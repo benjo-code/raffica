@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Raffica.Sheets.Editing;
+using Raffica.Sheets.Editing.Structure;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
@@ -56,10 +57,10 @@ public sealed class StructureCorpusTests
                     marks = book.Marks();
                     if (book.Editor.Delete(sheet, area, delete) is { IsDone: false } kept)
                     {
-                        // A formula that Excel writes anew in a way that Sheets does not know.
+                        // A formula that Excel writes anew in a way that Sheets does not know, or cells of rows that a filter hides, which Excel does not delete.
                         refusals.AddOrUpdate($"{entry.Id} deletion {kept.Refusal}", 1, (_, count) => count + 1);
                         Assert.Equal(marks, book.Marks());
-                        Assert.Equal(EditRefusal.CannotMove, kept.Refusal);
+                        Assert.Equal(FilteredRows.AreIn(book.Workbook.Sheets[sheet], area) ? EditRefusal.HiddenByFilter : EditRefusal.CannotMove, kept.Refusal);
                         Assert.Equal(EditRefusal.None, book.Editor.Undo().Refusal);
                         book.Run();
                         AssertOriginal(label + " and undo", isUndone: true, sheet, area, insert, delete);

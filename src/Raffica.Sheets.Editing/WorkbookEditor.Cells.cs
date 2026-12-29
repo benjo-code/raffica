@@ -8,6 +8,9 @@ namespace Raffica.Sheets.Editing;
 
 public sealed partial class WorkbookEditor
 {
+    // Each piece can become one of every rule that a range is cut out of.
+    private const int MostParts = 1_000;
+
     private static readonly CellRange s_wholeSheet = new(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1));
 
     /// <summary>
@@ -89,7 +92,8 @@ public sealed partial class WorkbookEditor
 
     /// <summary>
     /// Takes contents, formats or both out of a range. See <see cref="ClearWhat"/> for what belongs to each. Formats under a rule that Sheets cannot cut are refused with
-    /// <see cref="EditRefusal.CannotMove"/>.
+    /// <see cref="EditRefusal.CannotMove"/>. Rows of the range that a filter hides stay as they are, unless there are no others; for formats in more than 1,000 pieces or in
+    /// whole columns this is refused with <see cref="EditRefusal.HiddenByFilter"/>.
     /// </summary>
     public EditOutcome Clear(int sheet, CellRange range, ClearWhat what)
     {
@@ -100,42 +104,57 @@ public sealed partial class WorkbookEditor
 
         var worksheet = SheetAt(sheet, range);
         var (contents, formats) = (what != ClearWhat.Formats, what != ClearWhat.Contents);
+        var unseen = FilteredRows.Unseen(worksheet, range);
+        int[] unseenInOrder = [.. unseen.Order()];
         var refusal = !worksheet.IsLoaded ? EditRefusal.SheetNotLoaded : contents ? RefusalForContents(worksheet, range) : EditRefusal.None;
+        if (refusal == EditRefusal.None && contents && unseen.Count > 0 && worksheet.ArrayRanges().Any(array => IsSeenInPart(array.Range)))
+        {
+            refusal = EditRefusal.PartOfArray;
+        }
+
+        var parts = formats ? SeenParts(range, unseen) : [];
         if (refusal == EditRefusal.None && formats)
         {
-            refusal = worksheet.Merges.Any(merge => merge.Overlaps(range) && !range.Contains(merge)) ? EditRefusal.SplitsMerge
+            refusal = parts is null ? EditRefusal.HiddenByFilter
+                : worksheet.Merges.Any(merge => merge.Overlaps(range) && (!range.Contains(merge) || IsSeenInPart(merge))) ? EditRefusal.SplitsMerge
                 : ExtensionRules.HasIn(worksheet, range) ? EditRefusal.CannotMove
-                : !HasRoomForStyle(worksheet, range, 0) ? EditRefusal.TooLarge
+                : !HasRoomForStyle(worksheet, range, parts, 0) ? EditRefusal.TooLarge
                 : EditRefusal.None;
         }
+
+        int UnseenIn(CellRange cells) => PlaceOf(cells.Last.Row + 1) - PlaceOf(cells.First.Row);
+        int PlaceOf(int row) => Array.BinarySearch(unseenInOrder, row) is var at && at < 0 ? ~at : at;
+        bool IsSeen(CellRange cells) => UnseenIn(cells) < cells.Rows;
+        bool IsSeenInPart(CellRange cells) => cells.Overlaps(range) && UnseenIn(cells) is > 0 and var count && count < cells.Rows;
 
         return refusal != EditRefusal.None ? EditOutcome.Refused(refusal) : Edit([(sheet, range)], [sheet], () =>
         {
             if (contents)
             {
-                worksheet.ClearContents(range);
+                worksheet.ClearContents(range, cell => unseen.Contains(cell.Row));
 
                 // Excel takes a link away as a whole when one of its cells is cleared.
-                RemoveAll(worksheet.Hyperlinks, link => link.Range.Overlaps(range));
+                RemoveAll(worksheet.Hyperlinks, link => Rectangles.Common(link.Range, range) is { } part && IsSeen(part));
             }
 
             if (formats)
             {
-                worksheet.PutStyle(range, 0, DefaultWidth(worksheet));
-                RemoveAll(worksheet.Merges, range.Contains);
-                Cut(worksheet.ConditionalFormats, range, format => format.Ranges, Without);
+                // None is seen in part.
+                worksheet.PutStyle(parts!, 0, DefaultWidth(worksheet));
+                RemoveAll(worksheet.Merges, merge => range.Contains(merge) && IsSeen(merge));
+                Cut(worksheet.ConditionalFormats, parts!, format => format.Ranges, Without);
             }
 
             if (what == ClearWhat.All)
             {
-                Cut(worksheet.Validations, range, validation => validation.Ranges, Without);
+                Cut(worksheet.Validations, parts!, validation => validation.Ranges, Without);
             }
         });
     }
 
     /// <summary>
     /// Gives a range a style: 0 (the default) or an index of <see cref="StyleTable.CellFormats"/>. Whole columns and rows keep it themselves. The styles that an edit has
-    /// added to the table stay there after an undo.
+    /// added to the table stay there after an undo. For rows that a filter hides see <see cref="Clear"/>.
     /// </summary>
     public EditOutcome SetStyle(int sheet, CellRange range, int style)
     {
@@ -146,8 +165,31 @@ public sealed partial class WorkbookEditor
         }
 
         return !worksheet.IsLoaded ? EditOutcome.Refused(EditRefusal.SheetNotLoaded)
-            : !HasRoomForStyle(worksheet, range, style) ? EditOutcome.Refused(EditRefusal.TooLarge)
-            : Edit([(sheet, range)], [sheet], () => worksheet.PutStyle(range, style, DefaultWidth(worksheet)));
+            : SeenParts(range, FilteredRows.Unseen(worksheet, range)) is not { } parts ? EditOutcome.Refused(EditRefusal.HiddenByFilter)
+            : !HasRoomForStyle(worksheet, range, parts, style) ? EditOutcome.Refused(EditRefusal.TooLarge)
+            : Edit([(sheet, range)], [sheet], () => worksheet.PutStyle(parts, style, DefaultWidth(worksheet)));
+    }
+
+    /// <summary>A range without some of its rows; null when that would be too many pieces, or as good as every row of a sheet.</summary>
+    private static List<CellRange>? SeenParts(CellRange range, HashSet<int> unseen)
+    {
+        if (unseen.Count == 0)
+        {
+            return [range];
+        }
+
+        var (parts, first) = (new List<CellRange>(), range.First.Row);
+        foreach (var row in unseen.Append(range.Last.Row + 1).Order())
+        {
+            if (row > first)
+            {
+                parts.Add(new CellRange(range.First with { Row = first }, range.Last with { Row = row - 1 }));
+            }
+
+            first = row + 1;
+        }
+
+        return parts.Count > MostParts || range.Rows == CellRef.MaxRows ? null : parts;
     }
 
     /// <summary>The sheet at a place; what is not on a sheet is an error of the caller and no refusal.</summary>
@@ -191,9 +233,9 @@ public sealed partial class WorkbookEditor
         sheet.Cells.Formula(at.Row, at.Col) is >= 0 and var id && sheet.Formulas[id].Kind is FormulaKind.Normal or FormulaKind.Shared
         && string.Equals(sheet.FormulaText(at), text, StringComparison.Ordinal);
 
-    private bool HasRoomForStyle(Worksheet sheet, CellRange range, int style)
+    private bool HasRoomForStyle(Worksheet sheet, CellRange range, List<CellRange> parts, int style)
     {
-        var (cells, blocks) = sheet.CellsForStyle(range, style);
+        var (cells, blocks) = sheet.CellsForStyle(parts, style);
         return HasRoom(sheet, range, cells, blocks);
     }
 
@@ -226,11 +268,12 @@ public sealed partial class WorkbookEditor
 
     /// <summary>Takes a range out of the ranges of rules. A rule without one goes.</summary>
     /// <param name="rules">The rules.</param>
-    /// <param name="range">The range.</param>
+    /// <param name="parts">The pieces of the range, which is cut between rows, from top to bottom.</param>
     /// <param name="rangesOf">The ranges of a rule.</param>
     /// <param name="with">The same rule for other ranges, whose first cell is so many rows and columns away.</param>
-    private static void Cut<T>(TrackedList<T> rules, CellRange range, Func<T, IReadOnlyList<CellRange>> rangesOf, Func<T, List<CellRange>, int, int, T> with)
+    private static void Cut<T>(TrackedList<T> rules, List<CellRange> parts, Func<T, IReadOnlyList<CellRange>> rangesOf, Func<T, List<CellRange>, int, int, T> with)
     {
+        var range = parts[0] with { Last = parts[^1].Last };
         if (!rules.Any(rule => rangesOf(rule).Any(range.Overlaps)))
         {
             return;
@@ -246,8 +289,12 @@ public sealed partial class WorkbookEditor
                 continue;
             }
 
-            var after = before.SelectMany(each => Rectangles.Without(each, range)).ToList();
-            if (after.Count > 0)
+            var after = before.SelectMany(each => Rectangles.Without(each, parts)).ToList();
+            if (after.SequenceEqual(before))
+            {
+                kept.Add(rule);
+            }
+            else if (after.Count > 0)
             {
                 // The formulas are those of the first cell of all ranges together.
                 kept.Add(with(rule, after, after.Min(r => r.First.Row) - before.Min(r => r.First.Row), after.Min(r => r.First.Col) - before.Min(r => r.First.Col)));

@@ -21,7 +21,8 @@ public sealed partial class WorkbookEditor
 
     /// <summary>
     /// Deletes cells, whole rows or whole columns, and moves what is below or on the right of them. A formula that reads a deleted cell shows <c>#REF!</c>, and an undo
-    /// brings it back. Otherwise as <see cref="Insert"/>.
+    /// brings it back. Rows that a filter hides are not deleted with those around them, which is refused with <see cref="EditRefusal.HiddenByFilter"/>. Otherwise as
+    /// <see cref="Insert"/>.
     /// </summary>
     /// <param name="sheet">The place of the sheet.</param>
     /// <param name="area">The cells that go; of whole rows or columns only these count.</param>
@@ -108,6 +109,12 @@ public sealed partial class WorkbookEditor
         if (!worksheet.IsLoaded)
         {
             return EditOutcome.Refused(EditRefusal.SheetNotLoaded);
+        }
+
+        // Excel deletes the rows around them only.
+        if (kind is ShiftKind.DeleteRows or ShiftKind.DeleteCellsUp or ShiftKind.DeleteCellsLeft && FilteredRows.AreIn(worksheet, area))
+        {
+            return EditOutcome.Refused(EditRefusal.HiddenByFilter);
         }
 
         var plan = new ShiftPlan(workbook, shift);

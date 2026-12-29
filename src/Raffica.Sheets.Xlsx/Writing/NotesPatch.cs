@@ -146,7 +146,7 @@ internal static class NotesPatch
         public override string? ItemAt(XmlReader reader) => IsItem(reader) ? item : null;
 
         // A second place of the box, which only some versions of Excel write.
-        public override string? TextAt(XmlReader reader, string parent) => reader.LocalName == "commentPr" ? throw new XlsxFormatException() : null;
+        public override string? TextAt(XmlReader reader, string parent, IReadOnlyList<string> above) => reader.LocalName == "commentPr" ? throw new XlsxFormatException() : null;
 
         public override string? AttributeAt(XmlReader reader) => IsItem(reader) ? Ref : null;
 
@@ -159,7 +159,7 @@ internal static class NotesPatch
 
         public override string? ItemAt(XmlReader reader) => reader is { Depth: 1, NamespaceURI: Vml } && reader.LocalName != "shapetype" ? "shape" : null;
 
-        public override string? TextAt(XmlReader reader, string parent) =>
+        public override string? TextAt(XmlReader reader, string parent, IReadOnlyList<string> above) =>
             reader.NamespaceURI != Excel ? null
             : reader.LocalName is Row or Column or Box ? reader.LocalName
 

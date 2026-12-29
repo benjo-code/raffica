@@ -35,9 +35,15 @@ public sealed class FillTests
         ["history"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => Copy(book, "A2:A8", "K2")),
         ["onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => Copy(book, "A2", "D2")),
         ["filled over a part of a spill"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.FillDown(0, Range("C1:C3"))),
-        ["onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A2", "H2")),
+        ["onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A5:B6", "F2")),
+        ["formulas onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A5:B6", "F2", PasteWhat.Formulas)),
+        ["a value into merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A2", "G1", PasteWhat.Values)),
+        ["filled over merged cells"] = (EditRefusal.SplitsMerge, () => With(book => book.Sheet.Merges.Add(Range("K3:K4"))), book => book.Editor.FillDown(0, Range("K1:L5"))),
+        ["the handle over merged cells"] = (EditRefusal.SplitsMerge, () => With(book => book.Sheet.Merges.Add(Range("K3:K4"))), book => book.Editor.Fill(0, Range("K1:L1"), Range("K1:L5"), s_english)),
+        ["a value that waits into merged cells"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A8", 80))), book => Copy(book, "B8", "G1")),
         ["a series of merged cells that does not fit"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.Fill(0, Range("G1:H2"), Range("G1:H5"), s_english)),
         ["values into merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A1:B2", "G1", PasteWhat.Values)),
+        ["a number onto the totals of a table"] = (EditRefusal.TableTotals, () => new EditBook(TotalsRowTests.Open().Workbook), book => Copy(book, "B2", "A5")),
         ["onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => Copy(book, "B6", "B1")),
         ["a whole table"] = (EditRefusal.CannotMove, WithTable, book => Copy(book, "A1:B4", "F1")),
         ["columns of a table to the side"] = (EditRefusal.CannotMove, WithTable, book => book.Editor.Fill(0, Range("D1"), Range("D1:F1"), s_english)),
@@ -46,19 +52,18 @@ public sealed class FillTests
             book => Copy(book, "K1", "K2")),
         ["a rule whose reference would leave the sheet"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "K1>1", null, []))), book => Copy(book, "K5", "K2")),
         ["a turned formula that reads whole columns"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.SetFormula(At("J5"), "SUM(K:K)")), book => Copy(book, "J5:J6", "L20", PasteWhat.Transposed)),
-        ["a formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Rate*2"), book => Copy(book, "J5", "A1", toSheet: 1)),
-        ["shared formulas with a name of their sheet"] = (EditRefusal.CannotMove, () => WithRates("Rate*2", isShared: true), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
-        ["an array formula with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); WithArray(book, "Rate*A1:A2"); }), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
-        ["a turned formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Rate*2"), book => Copy(book, "J5:J6", "A1", PasteWhat.Transposed, 1)),
-        ["a name that the other sheet has too"] = (EditRefusal.CannotMove, () => WithRates("Own*2"), book => Copy(book, "J5", "A1", toSheet: 1)),
-        ["a colour rule with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRule("Rate>5"), book => Copy(book, "K5", "A1", PasteWhat.Formats, 1)),
-        ["a limit of a colour scale with a name of its sheet"] = (EditRefusal.CannotMove, () => WithScale("Rate"), book => Copy(book, "K5", "A1", toSheet: 1)),
-        ["a validation with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "list", null, "Rate", null, [])); }), book => Copy(book, "K5", "A1", toSheet: 1)),
+        ["a formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Alone*2"), book => Copy(book, "J5", "A1", toSheet: 1)),
+        ["shared formulas with a name of their sheet"] = (EditRefusal.CannotMove, () => WithRates("Alone*2", isShared: true), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
+        ["an array formula with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); WithArray(book, "Alone*A1:A2"); }), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
+        ["a turned formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Alone*2"), book => Copy(book, "J5:J6", "A1", PasteWhat.Transposed, 1)),
+        ["a colour rule with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRule("Alone>5"), book => Copy(book, "K5", "A1", PasteWhat.Formats, 1)),
+        ["a limit of a colour scale with a name of its sheet"] = (EditRefusal.CannotMove, () => WithScale("Alone"), book => Copy(book, "K5", "A1", toSheet: 1)),
+        ["a validation with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "list", null, "Alone", null, [])); }), book => Copy(book, "K5", "A1", toSheet: 1)),
         ["filled over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.FillDown(0, Range("K2:K5"))),
         ["the handle over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.Fill(0, Range("K2"), Range("K2:K5"), s_english)),
         ["copied from rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "K1:K6", "A1", PasteWhat.Values, 1)),
-        ["formats onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "A8", "K3", PasteWhat.Formats)),
-        ["rows that the filter of a table hides"] = (EditRefusal.HiddenByFilter, () => FilteredTable(), book => Copy(book, "B6", "B3")),
+        ["formats several times onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "A8", "K3:K4", PasteWhat.Formats)),
+        ["rows that the filter of a table hides"] = (EditRefusal.HiddenByFilter, () => FilteredTable(), book => Copy(book, "B6", "B2:B3")),
         ["rows that a filter with criteria elsewhere hides"] = (EditRefusal.HiddenByFilter, () => Filtered("<sheetPr filterMode=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>"), book => book.Editor.FillDown(0, Range("K2:K5"))),
         ["a value that waits"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A8", 80))), book => Copy(book, "B8", "K2", PasteWhat.Values)),
         ["a value that cannot be calculated"] = (EditRefusal.NotCalculated, Stale, book => Copy(book, "C6", "K2", PasteWhat.Values)),
@@ -285,6 +290,47 @@ public sealed class FillTests
         Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff]).Order(),
         s_refused.Values.Select(each => each.Refusal).Distinct().Order());
 
+    // Asked of Excel 16.0 build 20625 on 2026-12-29: a merged range stands for its cells, formulas are pasted under it, and everything else takes it apart.
+    [Theory]
+    [InlineData("A5:B6", "G1", PasteWhat.Formulas, "5 =10 6 =12", true)]
+    [InlineData("A5:B6", "H2", PasteWhat.Formulas, "5 =10 6 =12", true)]
+    [InlineData("A5", "G1", PasteWhat.Formulas, "5 5 5 5", true)]
+    [InlineData("A5:B5", "G1", PasteWhat.Formulas, "5 =10 5 =10", true)]
+    [InlineData("A5:B6", "H2", PasteWhat.All, "5 =10 6 =12", false)]
+    [InlineData("A5:A6", "G1", PasteWhat.All, "5 5 6 6", false)]
+    [InlineData("A5:B5", "G1", PasteWhat.All, "5 =10 5 =10", false)]
+    [InlineData("A5", "G1", PasteWhat.Formats, "merged - - -", false)]
+    [InlineData("A5", "H2", PasteWhat.All, "5 - - -", true)]
+    [InlineData("B5", "G1", PasteWhat.All, "10 - - -", true)]
+    [InlineData("B5", "G1:H2", PasteWhat.Transposed, "10 - - -", true)]
+    [InlineData("K1:L1", "G1", PasteWhat.All, "10 - - -", true)]
+    [InlineData("K1:L1", "G1", PasteWhat.Transposed, "10 - - -", true)]
+    public void AMergedTargetIsMeantAsAWhole(string source, string target, PasteWhat what, string cells, bool isMerged)
+    {
+        foreach (var isPasted in (bool[])[false, true])
+        {
+            var book = Sample();
+            Done(book.Formula("K1", "$B$5"));
+            book.Sheet.Merges.Add(Range("K1:L1"));
+            book.Run();
+            Done(book.Style("G1:H2", Bold));
+
+            var from = Range(source);
+            Done(isPasted ? book.Editor.Paste(0, Range(target), ClipboardTests.Fragment(book, from), what) : Copy(book, source, target, what));
+            book.Run();
+
+            var shown = ((string[])["G1", "H1", "G2", "H2"]).Select(at => (book.FormulaOf(at) is null ? string.Empty : "=") + (book[at].Kind switch
+            {
+                CellKind.Number => book[at].Number.ToString(CultureInfo.InvariantCulture),
+                CellKind.Text => book[at].Text,
+                _ => "-",
+            }));
+            Assert.Equal((cells, isMerged), (string.Join(' ', shown), book.Sheet.Merges.Contains(Range("G1:H2"))));
+            Assert.Equal(what is PasteWhat.Formulas || cells.EndsWith('-') && what != PasteWhat.Formats ? Bold : 0, book.StyleOf("H2"));
+            HistoryTests.AssertCalculated(book);
+        }
+    }
+
     // A filter that hides nothing here is no reason to refuse, and rows that the user has hidden are filled as in Excel.
     [Fact]
     public void OnlyRowsThatAFilterHidesAreInTheWay()
@@ -292,6 +338,10 @@ public sealed class FillTests
         var book = Filtered();
         Done(book.Editor.FillDown(0, Range("K1:K2")));
         Done(Copy(book, "K5", "K8"));
+
+        // What is pasted once goes into the rows as they follow each other, the hidden ones too.
+        Done(Copy(book, "K1:K2", "K3"));
+        Assert.Equal((CellValue.Num(1), CellValue.Num(1)), (book["K3"], book["K4"]));
 
         var plain = Sample();
         Done(plain.Set("K1", 1));
@@ -348,17 +398,21 @@ public sealed class FillTests
         }
     }
 
-    // On its own sheet a name means the same everywhere, and one of the workbook does on every sheet that has none of that name.
-    [Fact]
-    public void AFormulaWithANameIsCopiedWhereTheNameMeansTheSame()
+    // Asked of Excel 16.0 build 20625 on 2026-12-29: the text stays, and on another sheet the name of that sheet or of the workbook is meant.
+    [Theory]
+    [InlineData("Alone*2", 0, 6)]
+    [InlineData("Rate*2", 0, 20)]
+    [InlineData("Rate*2", 1, 198)]
+    [InlineData("Own*2", 1, 4)]
+    [InlineData("Everywhere+Sheet1!Rate", 1, 17)]
+    public void ACopiedNameIsTheOneOfItsNewSheet(string formula, int toSheet, double value)
     {
-        var book = WithRates("Rate*2");
-        Done(Copy(book, "J5", "J8"));
-        Done(book.Formula("J6", "Everywhere+Sheet1!Rate"));
-        Done(Copy(book, "J6", "A1", toSheet: 1));
+        var book = WithRates(formula);
+        Done(Copy(book, "J5", "J8", toSheet: toSheet));
         book.Run();
 
-        Assert.Equal((CellValue.Num(20), "Everywhere+Sheet1!Rate", CellValue.Num(17)), (book["J8"], book.Workbook.Sheets[1].FormulaText(At("A1")), book.Workbook.Sheets[1].Cells.Get(0, 0)));
+        var sheet = book.Workbook.Sheets[toSheet];
+        Assert.Equal((formula, CellValue.Num(value)), (sheet.FormulaText(At("J8")), sheet.Cells.Get(7, 9)));
         HistoryTests.AssertCalculated(book);
     }
 
@@ -517,10 +571,10 @@ public sealed class FillTests
         return book;
     }
 
-    // Rate is 10 on the first sheet and 99 elsewhere, Own is another one on the second sheet, and Everywhere is 7.
+    // Rate is 10 on the first sheet and 99 elsewhere, Own is another one on the second sheet, Everywhere is 7, and Alone is on the first sheet only.
     private static void WithRate(EditBook book)
     {
-        foreach (var (name, sheet, value) in ((string, int?, string)[])[("Rate", 0, "10"), ("Rate", null, "99"), ("Own", null, "1"), ("Own", 1, "2"), ("Everywhere", null, "7")])
+        foreach (var (name, sheet, value) in ((string, int?, string)[])[("Rate", 0, "10"), ("Rate", null, "99"), ("Own", null, "1"), ("Own", 1, "2"), ("Everywhere", null, "7"), ("Alone", 0, "3")])
         {
             book.Workbook.Names.Add(new DefinedName(name, sheet, value, false, []));
         }
@@ -564,7 +618,7 @@ public sealed class FillTests
     private static string FilterOf(string columns) => $"<autoFilter ref=\"K1:K6\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{columns}</autoFilter>";
 
     // A list in K1:K6 of which a filter hides the rows 3, 4 and 6.
-    private static EditBook Filtered(string? element = null) => With(book =>
+    internal static EditBook Filtered(string? element = null) => With(book =>
     {
         for (var row = 1; row <= 6; row++)
         {

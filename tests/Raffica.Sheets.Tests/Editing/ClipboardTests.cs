@@ -33,14 +33,14 @@ public sealed class ClipboardTests
         ["past the last row"] = (EditRefusal.TooLarge, () => Sample(), book => PasteHere(book, "A2:B3", "A1048576")),
         ["more cells than a sheet can hold"] = (EditRefusal.TooLarge, () => Sample(), book => PasteHere(book, "A1", "K1:XFD1048576")),
         ["onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => PasteHere(book, "A2", "D2")),
-        ["onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => PasteHere(book, "A2", "H2")),
+        ["onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => PasteHere(book, "A5:B6", "F2")),
         ["onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => PasteHere(book, "B6", "B1")),
         ["a whole table"] = (EditRefusal.CannotMove, WithTable, book => PasteHere(book, "A1:B4", "F1")),
         ["lost formulas"] = (EditRefusal.LostFormulas, () => With(book => book.Sheet.HasLostFormulas = true), book => PasteHere(book, "A2", "K2", PasteWhat.Values)),
         ["a value that waits"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A8", 80))), book => PasteHere(book, "B8", "K2", PasteWhat.Values)),
         ["a value that an array formula fills in"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A4", 3))), book => PasteHere(book, "C2", "K2", PasteWhat.Values)),
         ["rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => PasteHere(book, "K1:K6", "A1", PasteWhat.Values, 1)),
-        ["onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => PasteHere(book, "A8", "K3")),
+        ["several times onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => PasteHere(book, "A8", "K3:K4")),
         ["history"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => PasteHere(book, "A1:H8", "K1")),
         ["a formula with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithName(book, 0); Done(book.Formula("J5", "Rate*2")); }), book => PasteHere(book, "J5", "A1", toSheet: 1)),
         ["formulas whose cells have moved"] = (EditRefusal.CannotMove, () => Sample(), book => PasteAfterAShift(book)),
@@ -53,7 +53,6 @@ public sealed class ClipboardTests
         ["a text of which a part would come under merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.PasteText(0, At("G1"), "left\tright", s_english)),
         ["a text onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(0, At("D2"), "x", s_english)),
         ["a line that ends in front of a cell of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(0, At("C1"), "1\t2\n3\n4\t5\n6\t7", s_english)),
-        ["a text onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => book.Editor.PasteText(0, At("K2"), "1\n2", s_english)),
         ["a text onto a sheet that is not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Sheet.IsLoaded = false), book => book.Editor.PasteText(0, At("K2"), "1", s_english)),
         ["a text that needs a style and does not fit"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => book.Editor.PasteText(0, At("A1"), string.Concat(Enumerable.Repeat("50%\t50%\n", 8)), s_english)),
     };
@@ -916,7 +915,7 @@ public sealed class ClipboardTests
         CellFragment.Write(book.Workbook, book.Calculator, 0, cells) ?? throw new InvalidOperationException("The cells have no fragment.");
 
     /// <summary>Cells of a book through their bytes. <paramref name="part"/> is the part of them that is wanted.</summary>
-    private static CellFragment Fragment(EditBook book, CellRange cells, string? part = null)
+    internal static CellFragment Fragment(EditBook book, CellRange cells, string? part = null)
     {
         Assert.True(CellFragment.TryRead(Bytes(book, part is null ? cells : Range(part)), out var fragment));
         return fragment;

@@ -11,12 +11,12 @@ internal sealed record SeriesOrder(bool AlongRows, CultureInfo Culture);
 
 /// <summary>Where copied cells come from: a sheet of the workbook, or one that was made of a fragment.</summary>
 /// <param name="Sheet">The sheet.</param>
-/// <param name="Names">The names that mean something else where the cells go.</param>
+/// <param name="Names">The names that are not there where the cells go.</param>
 /// <param name="IsKnown">Whether the result of a cell with a formula is right.</param>
 internal sealed record CopySource(Worksheet Sheet, SheetNames Names, Func<CellRef, bool> IsKnown)
 {
     /// <summary>A sheet of the workbook. A formula that cannot be calculated has the value of the file as long as that is right.</summary>
-    public static CopySource Of(Workbook workbook, Calculator calculator, Worksheet from, Worksheet to) => new(from, new SheetNames(workbook, from, to), KnownIn(calculator, from.Index));
+    public static CopySource Of(Workbook workbook, Calculator calculator, Worksheet from, Worksheet to) => new(from, SheetNames.LostBetween(workbook, from, to), KnownIn(calculator, from.Index));
 
     public static Func<CellRef, bool> KnownIn(Calculator calculator, int sheet) => cell => calculator.StateOf(sheet, cell) is CellState.Current or CellState.NotSupported or CellState.Cycle;
 }
@@ -60,8 +60,8 @@ internal sealed class CopyPlan
     {
         (_workbook, _source, _from, _to, _tiling, _what, _isFill, _series) = (workbook, source, source.Sheet, to, tiling, what, isFill, series);
 
-        // What is pasted without merged ranges leaves the cells under those of the target empty.
-        _isLeftOut = what is PasteWhat.Values or PasteWhat.Formulas && to.IsLoaded ? WorkbookEditor.CoveredIn(to, tiling.Target) : _ => false;
+        // Formulas go into the cells under merged ones too, where they count for those that read them, as in Excel.
+        _isLeftOut = what == PasteWhat.Values && to.IsLoaded ? WorkbookEditor.CoveredIn(to, tiling.Target) : _ => false;
         _formulas = new CopiedFormulas(_from, tiling, _isLeftOut, source.Names);
     }
 
@@ -88,7 +88,9 @@ internal sealed class CopyPlan
             return EditRefusal.LostFormulas;
         }
 
-        if (FilteredRows.AreIn(_from, _tiling.Source) || FilteredRows.AreIn(_to, _tiling.Target))
+        // Cells that are pasted once go into the rows that follow each other. Excel leaves hidden ones out when it repeats or fills.
+        var isOnce = !_isFill && (_tiling.Rows, _tiling.Columns) == (_tiling.Target.Rows, _tiling.Target.Columns);
+        if (FilteredRows.AreIn(_from, _tiling.Source) || (!isOnce && FilteredRows.AreIn(_to, _tiling.Target)))
         {
             return EditRefusal.HiddenByFilter;
         }
@@ -166,7 +168,14 @@ internal sealed class CopyPlan
     {
         var (source, target) = (_tiling.Source, _tiling.Target);
         var old = _to.Merges.Where(merge => merge.Overlaps(target)).ToList();
-        if (_what == PasteWhat.Formulas || (_what == PasteWhat.Values && old.Count == 0))
+        if (_what == PasteWhat.Formulas)
+        {
+            return old.TrueForAll(target.Contains) ? EditRefusal.None : EditRefusal.SplitsMerge;
+        }
+
+        // The value alone of what is pasted with everything onto one merged range (WorkbookEditor.TakesValueOnly). Values that are asked for as such have the whole range as
+        // their target.
+        if (_what == PasteWhat.Values && (old.Count == 0 || (target.First == target.Last && old[0].First == target.First)))
         {
             return EditRefusal.None;
         }
@@ -204,7 +213,8 @@ internal sealed class CopyPlan
             return old.ToHashSet().SetEquals(now) ? EditRefusal.None : EditRefusal.SplitsMerge;
         }
 
-        if (old.Exists(merge => !target.Contains(merge)) || (_series is not null && old.Count > 0))
+        // Excel fills nothing where merged cells would be others afterwards.
+        if (old.Exists(merge => !target.Contains(merge)) || (_isFill && old.Count > 0 && !old.ToHashSet().SetEquals(now)))
         {
             return EditRefusal.SplitsMerge;
         }

@@ -9,7 +9,8 @@ public sealed partial class WorkbookEditor
     /// <summary>
     /// Copies cells. A target that is a multiple of them in both directions is filled with copies, and one row or column of it stands for as many as the cells have;
     /// otherwise its first cell says where the only one goes. References of formulas that are not fixed shift with them. The values are read before the first one is
-    /// written, so source and target may overlap.
+    /// written, so source and target may overlap. A target under merged cells stands for all of them. When these are all there is, and one cell or a merged range of another
+    /// size is copied, they stay as they are and get its value only.
     /// </summary>
     /// <param name="sheet">The place of the sheet with the cells.</param>
     /// <param name="source">The cells.</param>
@@ -24,10 +25,30 @@ public sealed partial class WorkbookEditor
         }
 
         var (from, to) = (SheetAt(sheet, source), SheetAt(toSheet, target));
+        target = WholeTarget(to, target);
+        if (TakesValueOnly(source, from.Merges, to, target, what))
+        {
+            return from == to && target.Contains(source.First) ? EditOutcome.Refused(EditRefusal.Nothing)
+                : MakeCopy(CopySource.Of(workbook, calculator, from, to), to, ValueTiling(source, target), target, PasteWhat.Values);
+        }
+
         return TilingOf(source, target, what) is not { } tiling ? EditOutcome.Refused(EditRefusal.TooLarge)
             : from == to && tiling.Target == source && what is not (PasteWhat.Values or PasteWhat.Transposed) ? EditOutcome.Refused(EditRefusal.Nothing)
             : MakeCopy(CopySource.Of(workbook, calculator, from, to), to, tiling, tiling.Target, what);
     }
+
+    /// <summary>A target that lies in a merged range stands for all of it, as when a user chooses it.</summary>
+    private static CellRange WholeTarget(Worksheet to, CellRange target) => to.Merges.Where(merge => merge.Contains(target)).Append(target).First();
+
+    /// <summary>Whether cells that are pasted with everything leave a merged range as it is and give it their value only: those that Excel does not find of the same shape.</summary>
+    private static bool TakesValueOnly(CellRange source, IEnumerable<CellRange> merges, Worksheet to, CellRange target, PasteWhat what)
+    {
+        var (rows, columns) = what == PasteWhat.Transposed ? (source.Columns, source.Rows) : (source.Rows, source.Columns);
+        return what is PasteWhat.All or PasteWhat.Transposed && to.Merges.Contains(target)
+            && (source.First == source.Last || ((rows, columns) != (target.Rows, target.Columns) && merges.Contains(source)));
+    }
+
+    private static Tiling ValueTiling(CellRange source, CellRange target) => new(new CellRange(source.First, source.First), new CellRange(target.First, target.First));
 
     /// <summary>Where copied cells go, once or several times, when a user has chosen <paramref name="target"/> for them; null when they would leave the sheet.</summary>
     private static Tiling? TilingOf(CellRange source, CellRange target, PasteWhat what)

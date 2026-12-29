@@ -91,7 +91,7 @@ internal static class WorkbookReader
         list.Read(part, "definedName", reader =>
         {
             var attributes = new ElementAttributes(reader, partName);
-            var name = XmlText.Unescape(attributes.TakeRequired("name"));
+            var name = EscapedText.Unescape(attributes.TakeRequired("name"));
             var sheet = attributes.TakeInt("localSheetId");
             if (sheet < 0 || sheet >= workbook.Sheets.Count)
             {

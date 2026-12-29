@@ -71,7 +71,7 @@ internal sealed class WorkbookWriter
     private static void WriteName(PartWriter writer, DefinedName name)
     {
         writer.Start("definedName");
-        writer.Attribute("name", XmlText.Escape(name.Name));
+        writer.Attribute("name", EscapedText.Escape(name.Name));
         if (name.SheetIndex is { } sheet)
         {
             writer.Attribute("localSheetId", sheet);

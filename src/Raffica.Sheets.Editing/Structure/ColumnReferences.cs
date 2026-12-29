@@ -63,13 +63,13 @@ internal sealed class ColumnReferences(string table, string old, string now)
                 }
 
                 // One without a table means the one it stands in, which is not known here.
-                if (name.IsEmpty || !IsPlain(now))
+                if (name.IsEmpty || !CanBeWritten(now))
                 {
                     return false;
                 }
 
                 written ??= new StringBuilder(text.Length + now.Length);
-                written.Append(text, copied, token.Start + start - copied).Append(now);
+                written.Append(text, copied, token.Start + start - copied).Append(Written(now, reference[start - 1] == '[' && start - 1 > open));
                 copied = token.Start + start + length;
             }
         }
@@ -155,6 +155,20 @@ internal sealed class ColumnReferences(string table, string old, string now)
         return name.ToString();
     }
 
-    // How Excel writes other signs in a file was not asked.
-    private static bool IsPlain(string name) => name[0] != ' ' && name[^1] != ' ' && name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '_');
+    // How Excel writes a name that begins like "@one", or with a line break at one of its ends, was not asked.
+    private static bool CanBeWritten(string name) => name[0] != '@' && !IsBlank(name[0]) && !IsBlank(name[^1]);
+
+    private static bool IsBlank(char c) => c != ' ' && char.IsWhiteSpace(c);
+
+    /// <summary>The new name as Excel writes it: an apostrophe in front of four signs, and brackets of its own around one with a space at one of its ends.</summary>
+    internal static string Written(string name, bool hasOwnBrackets)
+    {
+        var text = new StringBuilder(name.Length + 2);
+        foreach (var c in name)
+        {
+            _ = c is '[' or ']' or '#' or '\'' ? text.Append('\'').Append(c) : text.Append(c);
+        }
+
+        return hasOwnBrackets || (!name.StartsWith(' ') && !name.EndsWith(' ')) ? text.ToString() : $"[{text}]";
+    }
 }

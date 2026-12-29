@@ -315,7 +315,7 @@ internal sealed partial class SheetReader
         var text = _text.ReadElement(reader, CellLimits.RawText, XlsxLimitKind.CellText);
         if (type == CellType.Text)
         {
-            text = text[..XmlText.Unescape(text)];
+            text = text[..EscapedText.Unescape(text)];
             CellLimits.CheckText(text.Length, _partName);
             return (CellKind.Text, 0, _workbook.Strings.Intern(text), null);
         }

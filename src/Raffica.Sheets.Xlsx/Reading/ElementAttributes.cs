@@ -71,7 +71,7 @@ internal sealed class ElementAttributes
     public string TakeRequired(string localName, string @namespace = "") => Take(localName, @namespace) ?? throw Broken();
 
     /// <summary>A text whose escapes are decoded.</summary>
-    public string? TakeText(string localName) => Take(localName) is { } value ? XmlText.Unescape(value) : null;
+    public string? TakeText(string localName) => Take(localName) is { } value ? EscapedText.Unescape(value) : null;
 
     public bool TakeBool(string localName, bool absent = false) => Take(localName) is { } value ? IsTrue(value) : absent;
 

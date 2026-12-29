@@ -65,22 +65,25 @@ internal sealed class CellStep
     public bool TryFollow(int sheet, ref Anchor anchor) =>
         _places is { } places
             ? sheet != _sheet || anchor.TryFollow(places)
+            : _toSheet == _sheet ? sheet != _sheet || anchor.TryFollow(_area, _target)
             : !(sheet == _sheet && anchor.Cells.Overlaps(_area)) && !(sheet == _toSheet && anchor.Cells.Overlaps(_target));
 
     /// <summary>
-    /// A formula of a chart or a shape afterwards, null when it cannot be followed. That is also so for one whose cells are all gone: whether Excel still shows the values
-    /// that the chart keeps was not asked.
+    /// A formula of a chart or a shape afterwards, null when it cannot be followed. That is also so for one whose cells are all gone, unless it may lose them.
     /// </summary>
     /// <param name="formula">The formula.</param>
     /// <param name="home">The sheet that a reference without one means, null when that is not known.</param>
-    public string? Follow(string formula, int? home)
+    /// <param name="mayBeLost">Whether it may read nothing but a lost reference afterwards.</param>
+    public string? Follow(string formula, int? home, bool mayBeLost = false)
     {
         if (string.IsNullOrWhiteSpace(formula))
         {
             return formula;
         }
 
-        return _rewrite(formula, home) is { } now && (ReferenceEquals(now, formula) || Count(now) <= Count(formula)) ? now : null;
+        return _rewrite(formula, home) is { } now && (ReferenceEquals(now, formula) || Count(now) <= Count(formula) || (mayBeLost && IsLost(now))) ? now : null;
+
+        static bool IsLost(string text) => text.EndsWith('!' + Lost, StringComparison.Ordinal) && Count(text) == 1 && !text.Contains(',');
 
         static int Count(string text) => text.AsSpan().Count(Lost);
     }

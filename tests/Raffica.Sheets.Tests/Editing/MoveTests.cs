@@ -34,6 +34,7 @@ public sealed class MoveTests
         ["onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Move(book, "A2", "H2")),
         ["onto a part of merged cells of another sheet"] = (EditRefusal.SplitsMerge, () => With(book => book.Workbook.Sheets[1].Merges.Add(Range("A1:B2"))), book => Move(book, "A2", "B2", 1)),
         ["the header of a table"] = (EditRefusal.TableHeader, WithTable, book => Move(book, "A1", "K2")),
+        ["a number onto the totals of a table"] = (EditRefusal.TableTotals, () => new EditBook(TotalsRowTests.Open().Workbook), book => Move(book, "B6", "A5")),
         ["onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => Move(book, "B6", "B1")),
         ["a table onto a part of another"] = (EditRefusal.SplitsTable, WithTwoTables, book => Move(book, "A1:B4", "G2")),
         ["a table to another sheet"] = (EditRefusal.CannotMove, () => WithTableNamedBy(null), book => Move(book, "A1:B4", "A1", 1)),

@@ -82,7 +82,7 @@ internal sealed class StylesReader : IDisposable
     {
         var attributes = new ElementAttributes(reader, _partName);
         var id = ElementAttributes.Int(attributes.TakeRequired("numFmtId"), _partName);
-        _styles.FillNumberFormat(id, XmlText.Unescape(attributes.TakeRequired("formatCode")), attributes.Rest());
+        _styles.FillNumberFormat(id, EscapedText.Unescape(attributes.TakeRequired("formatCode")), attributes.Rest());
         reader.Skip();
     }
 

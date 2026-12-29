@@ -277,15 +277,18 @@ public sealed class ReaderCellTests
                 }
             });
 
-            var escaped = XmlText.Escape(text);
+            foreach (var escaped in (string[])[EscapedText.Escape(text), EscapedText.EscapeInTable(text)])
+            {
+                Assert.Equal(text, EscapedText.Unescape(escaped));
+                Assert.Equal(Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(escaped)), escaped);
+                Assert.DoesNotContain(escaped, c => c is '\r' or '\u0001' or '\uFFFE');
+            }
 
-            Assert.Equal(text, XmlText.Unescape(escaped));
-            Assert.Equal(Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(escaped)), escaped);
-            Assert.DoesNotContain(escaped, c => c is '\r' or '\u0001' or '\uFFFE');
+            Assert.DoesNotContain(EscapedText.EscapeInTable(text), c => c is '\n' or '\t');
         }
 
-        Assert.Same("plain text", XmlText.Escape("plain text"));
-        Assert.Same("plain text", XmlText.Unescape("plain text"));
+        Assert.Same("plain text", EscapedText.Escape("plain text"));
+        Assert.Same("plain text", EscapedText.Unescape("plain text"));
     }
 
     [Fact]

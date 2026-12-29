@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.IO.Compression;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Model;
@@ -14,8 +16,8 @@ internal sealed class EditBook
     public const int Bold = 1;
     public const int Red = 2;
 
-    public EditBook(Workbook workbook, EditOptions? options = null)
-        : this(workbook, CalculationOracle.NewCalculator(workbook), options)
+    public EditBook(Workbook workbook, EditOptions? options = null, CultureInfo? culture = null)
+        : this(workbook, CalculationOracle.NewCalculator(workbook, culture), options)
     {
     }
 
@@ -94,13 +96,15 @@ internal sealed class EditBook
 
     /// <summary>
     /// Keeps a saved workbook in the folder of the environment variable RAFFICA_EXCEL_CHECK_DIR, for a look with Excel: <c>pwsh tools/excel-open-check.ps1</c>. Does
-    /// nothing without it.
+    /// nothing without it. Excel refuses one with macros that has the name of another kind.
     /// </summary>
     public static void KeepForExcel(string name, byte[] saved)
     {
         if (Environment.GetEnvironmentVariable("RAFFICA_EXCEL_CHECK_DIR") is { Length: > 0 } folder)
         {
-            File.WriteAllBytes(Path.Combine(folder, name.Replace(':', '-').Replace(' ', '-') + ".xlsx"), saved);
+            using var types = new StreamReader(new ZipArchive(new MemoryStream(saved)).GetEntry("[Content_Types].xml")!.Open());
+            var kind = types.ReadToEnd().Contains("macroEnabled", StringComparison.Ordinal) ? ".xlsm" : ".xlsx";
+            File.WriteAllBytes(Path.Combine(folder, name.Replace(':', '-').Replace(' ', '-') + kind), saved);
         }
     }
 

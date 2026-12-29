@@ -66,7 +66,7 @@ internal static class TableReader
             if (reader.IsMain("tableColumn"))
             {
                 totals.AddItems(1, partName);
-                columns.Add(XmlText.Unescape(reader.GetAttribute("name") ?? throw XlsxFormatException.ForPart(partName)));
+                columns.Add(EscapedText.Unescape(reader.GetAttribute("name") ?? throw XlsxFormatException.ForPart(partName)));
             }
 
             reader.Skip();

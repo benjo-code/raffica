@@ -36,6 +36,7 @@ Log of architecture and technology decisions. Newest entries on top.
 - A typed `LAMBDA` and the call of a name of `LET` are refused (`BadFormula`): a file marks the parameters, which Sheets does not read. Those of a file stay as they are.
 - **Formats are not cleared where a rule, validation or data bar of the `x14` list applies** (`CannotMove`): half of it would stay.
 - Text written into one header cell of a table renames the column, in the table, the formulas and the names. Everything else in a header is refused (`TableHeader`), because the save would be.
+- **The row of totals of a table and its part say the same.** Excel does not open the file otherwise. Every edit of such a cell writes the label, the function or the formula into the table (`TotalsRow`); a number, logical value or error where the column has no function is refused (`TableTotals`), because Excel makes a text of it and Sheets converts nothing without a word.
 - **An edit is refused when the file could not be saved after it.** `Workbook.CanFollow` asks the open file (`MovingParts`) before cells move, with the same code that plans the save. The refusal of the save (`XlsxSaveProblem.CellsMoved`) stays as the backstop.
 - A save follows every shift since the file was opened on the parts as they were then (notes, threads, drawings, charts), so nothing moves twice, and an undo after a save brings a deleted note back.
 - Values are not copied from formulas without a right result (`NotCalculated`): they would stay wrong for good.
@@ -47,9 +48,10 @@ Log of architecture and technology decisions. Newest entries on top.
 
 | Refusal | When |
 |---|---|
-| `CannotMove` | Pivot tables; any `ext` on the sheet; form controls, ActiveX and web extensions anywhere in the file; a picture of a fixed size, or one that would lose all its rows, among the rows; rows inserted exactly at the lower edge of a chart or picture that grows with its cells; a chart whose cells all go; a formula that cannot be read (an add-in's function, a called `LAMBDA`), anywhere in the workbook; a table or column that goes while a formula or a name reads it; a colour rule that would come apart into too many pieces or in a way that is not known; whole tables, filters and protected ranges to another sheet; a formula with a name that means something else on the other sheet |
+| `CannotMove` | Pivot tables; any `ext` on the sheet; form controls, ActiveX and web extensions anywhere in the file; a change between the edges of a picture of a fixed size; a picture that would lose all its rows; a block of single cells that meets a part of a picture or chart; deleted cells that are all the categories of a chart, or the one a shape shows; a formula that cannot be read (an add-in's function, a called `LAMBDA`), anywhere in the workbook; a table or column that goes while a formula or a name reads it; a colour rule that would come apart into too many pieces or in a way that is not known; whole tables, filters and protected ranges to another sheet; a copied formula with a name that the other sheet does not have, a moved one with a name that means something else there |
 | `SplitsMerge`, `SplitsTable`, `PartOfArray` | A merged range, a table or an array would be cut; all rows of data of a table deleted; typing into a cell that a formula fills (Excel shows `#SPILL!`) |
-| `HiddenByFilter` | Copy, fill or paste from or over hidden rows of a filtered sheet |
+| `TableTotals` | A number, logical value or error in the row of totals of a table where the column has no function |
+| `HiddenByFilter` | Copies and fills from rows that a filter hides, several copies over them, and deleting them |
 | `NotCalculated` | Values of formulas that wait or cannot be calculated |
 | `DoesNotFitHistory` | A shift that replaces more than about 1.3 million values, or hides a million rows |
 | `TooLarge` | More than a cell, a sheet or a file holds; copied formulas over 5,000,000 cells, 2,000,000 texts of their own or 128 Mi characters |
@@ -60,17 +62,19 @@ Log of architecture and technology decisions. Newest entries on top.
 - *Insert, then delete:* `StructureCorpusTests.InsertThenDeleteGivesTheOriginalWorkbook`. Where a file refuses a shift there is nothing to compare, and a range that Excel makes smaller for good is compared with the smaller one.
 - *Hostile fragments:* every length of a cut-off fragment, damaged bytes and huge counts (`ClipboardTests`).
 
-**Not checked against Excel.** An Excel of the user was open while the clipboard, the save and the comparison were built, and it was not touched. The commands are in `Docs/sheets-excel-check.md`:
-- **The same 720 edits in Excel and in Sheets** (section "Editing (5.3b)"). `tools/excel-edit-probe.ps1 -Compare` was never run, so how many differences there are is not known, and the script itself may need corrections.
-- Whether Excel opens these without repair: new workbooks and a text file saved as a workbook, files whose notes, pictures and charts moved, a file with cells pasted from another workbook, the files after those 720 edits, and 21 files after random moves. The schema was checked for the first two groups only.
-- What Excel does with pictures of a fixed size and rows between their edges, rows at the lower edge of a chart, and a chart whose cells all go. Sheets refuses these until it is known, and users will meet the first two.
-- Copies over filtered rows and of formulas with names of one sheet (refused), and the rules for pasted text and for cells from another workbook (assumed).
-- Entries of an English Excel are inferred from a German one, and the script enters through `Range.FormulaLocal`, not the keyboard.
+- *With Excel on 2026-12-29* (`Docs/sheets-excel-check.md`, the sections marked (5.3b)): the same 720 edits in 24 workbooks in Excel and in Sheets, 0 differences (`tools/excel-edit-probe.ps1 -Compare`); the files saved after them, new workbooks, a text file saved as a workbook, files with moved notes, pictures and charts, cells pasted from another workbook, and 180 files after random shifts and moves opened without repair (`tools/excel-open-check.ps1`).
+
+**What those checks changed.** They found two faults that made a wrong result: a cell typed into the row of totals of a table made a file that Excel does not open (above), and edits onto merged cells did something else than Excel. Clearing and formatting now leave rows that a filter hides alone, and deleting them is refused. These were refused without need and are done now as Excel does them: rows and columns inserted exactly at an edge of a picture or chart, blocks of cells that take a whole picture along (one that grows with its cells), a chart whose values are all deleted (the series keeps `#REF!`), single copies and pastes over filtered rows, formulas with a name of one sheet when the other sheet or the workbook has that name, and new names of columns with any sign in them.
+
+**Not checked against Excel:**
+- Entries of an English Excel are inferred from a German one, and the scripts enter through `Range.FormulaLocal` and `Range.Value2`, not the keyboard.
+- A chart or picture that is cut with its cells to another sheet, or on its sheet when it does not grow with them, a deleted cell that a shape shows, a new column name that begins with `@`. All three are refused.
 
 **Known limits a user meets first:**
 - `1,50`, `1.10`, `0443`, and `5` in a cell with `0%` stay text, with the note: they would be shown otherwise. Formulas are typed with English names and commas.
 - A typed formula that spills in Excel shows one value (above).
 - Copied cells leave their notes and comments behind without a word: the model does not hold them. A paste through the clipboard format also leaves out colour rules, links and protected ranges, and says so (`EditOutcome.LeftOut`).
+- Dates of a text file saved as a workbook show `########` in Excel, as in Sheets, until the column is wider (5.6).
 - An edit beside a table does not make it larger, and a filled reference to a column of a table is refused.
 - Shifts are refused more often than in Excel (table above). One reason such as `CannotMove` stands for many causes, too coarse for a helpful message.
 - Formulas from another workbook that read another sheet, a name or a table are refused; Excel links to the other workbook.

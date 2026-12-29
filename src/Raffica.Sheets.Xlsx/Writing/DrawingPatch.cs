@@ -41,19 +41,18 @@ internal record struct Anchor(AnchorKind Kind, Edge Left, Edge Top, Edge Right, 
     /// <summary>Follows a shift of its sheet. False when what becomes of it is not certain.</summary>
     public bool TryFollow(in ShiftPlaces places)
     {
-        // What comes in below the first cell of one that says its size itself is nothing to it. Where lines come in just at the end of one that grows with its cells, Excel
-        // was not asked whether it grows.
+        // What comes in just at the end of one, or below the first cell of one that says its size itself, is nothing to it.
         if (!Cells.Overlaps(places.Region))
         {
-            return Kind != AnchorKind.WithCells || !places.IsInsert || !UpToEdge(places.AlongRows).Overlaps(places.Region);
+            return true;
         }
 
-        if (!places.IsWhole || Kind == AnchorKind.Fixed)
+        var (start, end) = places.AlongRows ? (Top, Bottom) : (Left, Right);
+        if (Kind == AnchorKind.Fixed || (!places.IsWhole && !IsPushedBySingleCells(places, start.Line)))
         {
             return false;
         }
 
-        var (start, end) = places.AlongRows ? (Top, Bottom) : (Left, Right);
         if (!TryFollow(places, ref start, ref end))
         {
             return false;
@@ -62,6 +61,37 @@ internal record struct Anchor(AnchorKind Kind, Edge Left, Edge Top, Edge Right, 
         (Top, Bottom, Left, Right) = places.AlongRows ? (start, end, Left, Right) : (Top, Bottom, start, end);
         return IsValid;
     }
+
+    /// <summary>Follows cells that go to another place of its sheet. False when what becomes of it is not certain.</summary>
+    /// <param name="area">The cells.</param>
+    /// <param name="target">Where they go.</param>
+    public bool TryFollow(CellRange area, CellRange target)
+    {
+        // It goes with its cells only when all of them do, and what comes onto them is nothing to it.
+        if (!area.Contains(Cells))
+        {
+            return true;
+        }
+
+        if (Kind != AnchorKind.WithCells)
+        {
+            return false;
+        }
+
+        var (rows, columns) = (target.First.Row - area.First.Row, target.First.Col - area.First.Col);
+        (Left, Top, Right, Bottom) = (Left with { Line = Left.Line + columns }, Top with { Line = Top.Line + rows }, Right with { Line = Right.Line + columns }, Bottom with { Line = Bottom.Line + rows });
+        return IsValid;
+    }
+
+    /// <summary>
+    /// Whether single cells take one along as whole lines do: as many as it is wide, in front of it. With fewer of them, or among its own, Excel does this or that. One that
+    /// keeps its size is measured again.
+    /// </summary>
+    private readonly bool IsPushedBySingleCells(in ShiftPlaces places, int first) =>
+        Kind == AnchorKind.WithCells && (places.IsInsert ? places.First <= first : places.First + places.Count <= first)
+        && (places.AlongRows
+            ? places.Region.First.Col <= Cells.First.Col && places.Region.Last.Col >= Cells.Last.Col
+            : places.Region.First.Row <= Cells.First.Row && places.Region.Last.Row >= Cells.Last.Row);
 
     private readonly bool TryFollow(in ShiftPlaces places, ref Edge start, ref Edge end)
     {
@@ -74,7 +104,8 @@ internal record struct Anchor(AnchorKind Kind, Edge Left, Edge Top, Edge Right, 
             return true;
         }
 
-        // Among its cells. How high the lines are is not known here, so one of a fixed size cannot be measured again; of one without any cell left Excel was not asked.
+        // Among its cells. How high the lines are is not known here, so one of a fixed size cannot be measured again. One without any cell left goes in Excel, which would take
+        // its part out of the file too.
         if (Kind != AnchorKind.WithCells || (!places.IsInsert && places.First <= first && last < behind))
         {
             return false;
@@ -90,10 +121,6 @@ internal record struct Anchor(AnchorKind Kind, Edge Left, Edge Top, Edge Right, 
         end = end.Line < behind ? Edge.At(places.First) : end with { Line = end.Line - count };
         return true;
     }
-
-    /// <summary>The cells under it with the line at which it ends, along the rows or the columns.</summary>
-    private readonly CellRange UpToEdge(bool rows) =>
-        new(Cells.First, rows ? new CellRef(Bottom.Line, Cells.Last.Col) : new CellRef(Cells.Last.Row, Right.Line));
 
     private static int LastOf(Edge start, Edge end) => end.IsAtLine && end.Line > start.Line ? end.Line - 1 : end.Line;
 }
@@ -265,7 +292,7 @@ internal static class DrawingPatch
             : reader.NamespaceURI == Names.MarkupCompatibility ? null
             : throw new XlsxFormatException();
 
-        public override string? TextAt(XmlReader reader, string parent) =>
+        public override string? TextAt(XmlReader reader, string parent, IReadOnlyList<string> above) =>
             reader.NamespaceURI == Spreadsheet && parent is "from" or "to" ? (reader.LocalName, parent == "from") switch
             {
                 (Col, true) => From + Col,

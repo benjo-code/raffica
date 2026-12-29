@@ -43,8 +43,8 @@
   the workbooks and beside each, as a list, the edits with all values, formulas and merged ranges of Sheets after each of them. ExcelEditFilesTests
   writes both when the environment variable RAFFICA_EXCEL_CHECK_DIR names the folder. The lines of a list are
   "cell<TAB>sheet<TAB>row<TAB>column<TAB>kind<TAB>value<TAB>formula" for each cell that is not empty (the kinds are n, t, b, e, x for a formula
-  that gives nothing, and ? for one that Sheets does not calculate, whose value is not compared), "merge<TAB>sheet<TAB>range", "end" behind each
-  state, and "edit<TAB>kind<TAB>sheet<TAB>cells<TAB>other sheet<TAB>target<TAB>text" before the next. The output has the place and the kind of each
+  that gives nothing, and ? for one that Sheets does not calculate or that reads a circle, whose value is not compared),
+  "merge<TAB>sheet<TAB>range", "end" behind each state, and "edit<TAB>kind<TAB>sheet<TAB>cells<TAB>other sheet<TAB>target<TAB>text" before the next. The output has the place and the kind of each
   difference, never what is in a cell. A workbook ends at its first edit with a difference, because the edits after it begin with other cells.
   Workbooks with "clipboard" in their names need the clipboard: they are left out, and named, when there is something in it.
 
@@ -633,6 +633,9 @@ function Get-KindAndValue {
     throw 'a value of Excel has no kind'
 }
 
+$script:compared = 0      # values that are the same
+$script:notCompared = 0   # values that say nothing, of cells whose formulas are the same
+
 function Compare-Cells {
     <# The places where a sheet of Excel is not as Sheets says. The arrays have the cells from a first row and column on; what is seen goes to $Seen. #>
     param([int]$Sheet, [int]$Row, [int]$Column, $Values, $Formulas, $Cells, $Seen)
@@ -652,9 +655,10 @@ function Compare-Cells {
             }
             [void]$Seen.Add($place)
             if ($expected[2] -creplace '_xlfn\.(_xlws\.)?', '' -cne $formula) { "${place}: formula" }
-            elseif ($expected[0] -ceq '?') { }
+            elseif ($expected[0] -ceq '?') { $script:notCompared++ }
             elseif ($expected[0] -cne $kind) { "${place}: kind of value" }
             elseif ($expected[1] -cne $value) { "${place}: value" }
+            else { $script:compared++ }
         }
     }
 }
@@ -712,7 +716,13 @@ function Invoke-ComparedEdit {
         'MoveToOther' { Invoke-Edit $App 'Move' $area $target }
         'PasteText' {
             [Windows.Forms.Clipboard]::SetText($text.Replace('|', "`r`n").Replace(';', "`t"))
-            try { [void]$sheet.Paste($area) } finally { [Windows.Forms.Clipboard]::Clear() }
+            try {
+                # Excel sometimes does not see a text yet that has only just come into the clipboard, and says no as to an edit it does not take.
+                for ($try = 1; ; $try++) {
+                    try { [void]$sheet.Paste($area); break } catch { if ($try -eq 5) { throw }; Start-Sleep -Milliseconds 200 }
+                }
+            }
+            finally { [Windows.Forms.Clipboard]::Clear() }
         }
         { $_ -cmatch '^(Insert|Delete)' } { Invoke-Shift $Workbook $kind $area '' '' }
         default { Invoke-Edit $App $kind $area $target }
@@ -780,6 +790,7 @@ if ($Compare) {
     finally { Stop-ExcelInstance $instance }
     "workbooks: $($lists.Count), with a difference: $different, left out: $leftOut"
     "edits the same in Excel and in Sheets: $same of $edits"
+    "values that are the same: $script:compared, not compared: $script:notCompared"
     exit [Math]::Min(100, $different + $leftOut)
 }
 if ($Series) {

@@ -23,8 +23,8 @@ public sealed class HeaderRenameTests
         ["half a character"] = (EditRefusal.TableHeader, Plain, "a\ud83d"),
         ["no character"] = (EditRefusal.TableHeader, Plain, "a\uffff"),
         ["a merged header"] = (EditRefusal.TableHeader, () => With(Plain, book => book.Sheet.Merges.Add(Range("B1:C1"))), "other"),
-        ["a bracket in a formula"] = (EditRefusal.TableHeader, () => Read("SUM(Table1[two])"), "a]b"),
-        ["a leading space in a formula"] = (EditRefusal.TableHeader, () => Read("SUM(Table1[two])"), " a"),
+        ["an at sign at the start in a formula"] = (EditRefusal.TableHeader, () => Read("SUM(Table1[two])"), "@a"),
+        ["a line break at the end in a formula"] = (EditRefusal.TableHeader, () => Read("SUM(Table1[two])"), "a\n"),
         ["a formula within the table"] = (EditRefusal.TableHeader, () => Read("SUM([two])"), "other"),
         ["the row of a typed formula"] = (EditRefusal.TableHeader, () => Read("Table1[@two]"), "other"),
         ["a formula that cannot be read"] = (EditRefusal.TableHeader, () => Read("Table1[two"), "other"),
@@ -82,7 +82,34 @@ public sealed class HeaderRenameTests
         AssertUntouched(before, book.Workbook);
     }
 
-    // Only a file can say what such a name is in a formula, and none was asked. Without a formula there is nothing to say.
+    // The texts Excel writes for these names (Docs/sheets-excel-check.md, "Names of columns in formulas").
+    [Theory]
+    [InlineData("a[b", "SUM(Table1[a'[b])", "Table1[[#This Row],[a'[b]]*2")]
+    [InlineData("a]b", "SUM(Table1[a']b])", "Table1[[#This Row],[a']b]]*2")]
+    [InlineData("a'b", "SUM(Table1[a''b])", "Table1[[#This Row],[a''b]]*2")]
+    [InlineData("#All", "SUM(Table1['#All])", "Table1[[#This Row],['#All]]*2")]
+    [InlineData("'", "SUM(Table1[''])", "Table1[[#This Row],['']]*2")]
+    [InlineData("a@b,c:d.e\"f{g}(h)$i^j&k*l+m=n-o>p<q/r!s%t;u|v\\w~x?y", "SUM(Table1[a@b,c:d.e\"f{g}(h)$i^j&k*l+m=n-o>p<q/r!s%t;u|v\\w~x?y])", "Table1[[#This Row],[a@b,c:d.e\"f{g}(h)$i^j&k*l+m=n-o>p<q/r!s%t;u|v\\w~x?y]]*2")]
+    [InlineData("a\nb", "SUM(Table1[a\nb])", "Table1[[#This Row],[a\nb]]*2")]
+    [InlineData(" ab", "SUM(Table1[[ ab]])", "Table1[[#This Row],[ ab]]*2")]
+    [InlineData("ab ", "SUM(Table1[[ab ]])", "Table1[[#This Row],[ab ]]*2")]
+    [InlineData("2026", "SUM(Table1[2026])", "Table1[[#This Row],[2026]]*2")]
+    [InlineData("\ud83d\ude00", "SUM(Table1[\ud83d\ude00])", "Table1[[#This Row],[\ud83d\ude00]]*2")]
+    public void FormulasHaveANameWithSignsAsExcelWritesIt(string name, string alone, string inBrackets)
+    {
+        foreach (var (formula, expected) in new[] { ("SUM(Table1[two])", alone), ("Table1[[#This Row],[two]]*2", inBrackets) })
+        {
+            var book = Read(formula);
+            Done(book.Set("B1", name));
+            Assert.Equal(expected, book.Workbook.Sheets[1].FormulaText(At("A1")));
+
+            // And it is found again by that text.
+            Done(book.Set("B1", "two"));
+            Assert.Equal(name.StartsWith(' ') || name.EndsWith(' ') ? formula.Replace("Table1[two]", "Table1[[two]]", StringComparison.Ordinal) : formula, book.Workbook.Sheets[1].FormulaText(At("A1")));
+        }
+    }
+
+    // Without a formula there is nothing to say.
     [Theory]
     [InlineData("a]b #1")]
     [InlineData("two\nlines")]
