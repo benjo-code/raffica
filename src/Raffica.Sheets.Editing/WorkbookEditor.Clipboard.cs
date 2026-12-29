@@ -38,10 +38,14 @@ public sealed partial class WorkbookEditor
             return EditOutcome.Refused(EditRefusal.SheetNotLoaded);
         }
 
-        if (TilingOf(fragment.Range, target, what) is not { } tiling)
+        target = WholeTarget(to, target);
+        var isValueOnly = TakesValueOnly(fragment.Range, fragment.Merges, to, target, what);
+        if ((isValueOnly ? ValueTiling(fragment.Range, target) : TilingOf(fragment.Range, target, what)) is not { } tiling)
         {
             return EditOutcome.Refused(EditRefusal.TooLarge);
         }
+
+        what = isValueOnly ? PasteWhat.Values : what;
 
         // Styles are added before the cells are looked at that need them.
         return WithStyles(() =>
@@ -102,11 +106,10 @@ public sealed partial class WorkbookEditor
         var isCovered = CoveredIn(worksheet, range);
         bool IsLeftOut(CellRef cell) => cell.Col - at.Col >= widths[cell.Row - at.Row] || isCovered(cell);
 
-        // What Excel does with one is not probed.
+        // Excel takes merged cells apart when a text is larger than they are. Into rows that a filter hides it writes as into all others.
         var refusal = RefusalForContents(worksheet, range) is var contents and not EditRefusal.None ? contents
             : LeavesPartOfArray(worksheet, range, widths) ? EditRefusal.PartOfArray
             : fields.Exists(field => isCovered(field.At)) ? EditRefusal.SplitsMerge
-            : FilteredRows.AreIn(worksheet, range) ? EditRefusal.HiddenByFilter
             : !HasRoom(worksheet, range, fields.Count, Math.Min(fields.Count, BlocksOf(range))) ? EditRefusal.TooLarge
             : EditRefusal.None;
         if (refusal != EditRefusal.None)

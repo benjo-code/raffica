@@ -1,6 +1,7 @@
 using System.Globalization;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
 using Raffica.Sheets.Xlsx;
@@ -36,6 +37,9 @@ public sealed class ExcelEditFilesTests
     public void TheSameEditsForExcel()
     {
         var folder = Environment.GetEnvironmentVariable("RAFFICA_EXCEL_CHECK_DIR");
+
+        // The files are for the Excel of this machine, which writes a number into a text in the language of the system: 0.5&"" is "0,5" in a German one.
+        var culture = folder is { Length: > 0 } ? CultureInfo.CurrentCulture : CultureInfo.InvariantCulture;
         var made = new List<string>();
         var refused = new List<string>();
         for (var number = 1; number <= 24; number++)
@@ -43,7 +47,7 @@ public sealed class ExcelEditFilesTests
             var isClipboard = number > 18;
             using var file = XlsxFile.Open(Workbook(new Random(number)).AsMemory());
             file.ReadAll(TestContext.Current.CancellationToken);
-            var book = new EditBook(file.Workbook);
+            var book = new EditBook(file.Workbook, culture: culture);
             book.Calculator.MarkAll();
             book.Run();
             var name = $"edit-{number:00}{(isClipboard ? "-clipboard" : string.Empty)}";
@@ -100,11 +104,13 @@ public sealed class ExcelEditFilesTests
     }
 
     /// <summary>
-    /// Every cell that has a value or a formula: "cell, sheet, row, column, kind, value, formula", all from 1. The kind is "?" for a formula that Sheets does not calculate.
+    /// Every cell that has a value or a formula: "cell, sheet, row, column, kind, value, formula", all from 1. The kind is "?" for a formula that Sheets does not calculate
+    /// and for one that reads a circle, itself or through others: Excel leaves such a cell with the value it had before, even when it calculates everything anew.
     /// Then the merged ranges, and "end".
     /// </summary>
     private static void Write(EditBook book, List<string> lines)
     {
+        var unknown = ReadersOfCircles(book);
         foreach (var sheet in book.Workbook.Sheets)
         {
             foreach (var at in sheet.Cells.CellsInRowOrder())
@@ -117,7 +123,7 @@ public sealed class ExcelEditFilesTests
 
                 var (kind, text) = value.Kind switch
                 {
-                    _ when book.Calculator.StateOf(sheet.Index, at) != CellState.Current => ("?", string.Empty),
+                    _ when book.Calculator.StateOf(sheet.Index, at) != CellState.Current || unknown.Contains((sheet.Index, at)) => ("?", string.Empty),
                     CellKind.Number => ("n", value.Number.ToString("R", CultureInfo.InvariantCulture)),
                     CellKind.Text => ("t", value.Text!),
                     CellKind.Bool => ("b", value.Number != 0 ? "TRUE" : "FALSE"),
@@ -132,6 +138,42 @@ public sealed class ExcelEditFilesTests
         }
 
         lines.Add("end");
+    }
+
+    private static HashSet<(int Sheet, CellRef At)> ReadersOfCircles(EditBook book)
+    {
+        var (graph, trees) = (new FormulaGraph(), new TreeCache(book.Workbook));
+        var circles = new Stack<(int Sheet, CellRef At)>();
+        foreach (var sheet in book.Workbook.Sheets)
+        {
+            foreach (var at in sheet.FormulaCells(new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1))))
+            {
+                graph.Add(new FormulaCells(sheet.Index, at.Col, at.Row, at.Row), trees.OfFormula(sheet.Index, sheet.Cells.Formula(at.Row, at.Col)));
+                if (book.Calculator.StateOf(sheet.Index, at) == CellState.Cycle)
+                {
+                    circles.Push((sheet.Index, at));
+                }
+            }
+        }
+
+        var readers = new HashSet<(int Sheet, CellRef At)>();
+        while (circles.TryPop(out var cell))
+        {
+            var found = new List<FormulaCells>();
+            graph.Dependents(cell.Sheet, new CellRange(cell.At, cell.At), found);
+            foreach (var run in found)
+            {
+                for (var row = run.FirstRow; row <= run.LastRow; row++)
+                {
+                    if (readers.Add((run.Sheet, new CellRef(row, run.Col))))
+                    {
+                        circles.Push((run.Sheet, new CellRef(row, run.Col)));
+                    }
+                }
+            }
+        }
+
+        return readers;
     }
 
     /// <summary>
@@ -188,7 +230,10 @@ public sealed class ExcelEditFilesTests
                 return (Line($"{area}", other, to.ToString(), string.Empty), editor => editor.Move(sheet, area, other, to));
             case "Copy" or "Values" or "Formulas" or "Transposed":
                 var (onto, what) = (random.Next(2), kind == "Copy" ? PasteWhat.All : Enum.Parse<PasteWhat>(kind));
-                return (Line($"{area}", onto, to.ToString(), string.Empty), editor => editor.Copy(sheet, area, onto, new CellRange(to, to), what));
+
+                // Its automation wants the whole of merged cells for the first of them.
+                var place = book.Workbook.Sheets[onto].Merges.Where(merge => merge.Contains(to)).Select(merge => merge.ToString()).FirstOrDefault(to.ToString());
+                return (Line($"{area}", onto, place, string.Empty), editor => editor.Copy(sheet, area, onto, new CellRange(to, to), what));
             case "PasteText":
                 var text = string.Join("|", Enumerable.Range(0, 2).Select(_ => string.Join(";", Enumerable.Range(0, 2).Select(_ => One(random, s_pasted)))));
                 return (Line(to.ToString(), 0, string.Empty, text), editor => editor.PasteText(sheet, to, text.Replace('|', '\n').Replace(';', '\t'), CultureInfo.InvariantCulture));

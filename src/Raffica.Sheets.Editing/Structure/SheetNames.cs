@@ -16,6 +16,14 @@ internal sealed class SheetNames
     {
     }
 
+    /// <summary>
+    /// The names that copied cells lose: limited to the sheet they come from, and there is none like it where they go. Where there is one, of the sheet or of the workbook,
+    /// it is meant from then on, as in Excel, which gives the other sheet a name of its own when there is none.
+    /// </summary>
+    public static SheetNames LostBetween(Workbook workbook, Worksheet from, Worksheet to) =>
+        new(from == to ? [] : ReferenceRewrite.NamesOf(workbook, from.Index)
+            .Except(workbook.Names.Where(name => name.SheetIndex is not { } sheet || sheet == to.Index).Select(name => name.Name), StringComparer.OrdinalIgnoreCase));
+
     public bool IsEmpty => _names.Count == 0;
 
     /// <summary>Whether a formula has one of them without its sheet. One that cannot be read counts as one that does.</summary>

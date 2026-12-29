@@ -53,12 +53,15 @@ public sealed partial class ExcelCopyTests
         (["arrayout"], ["Copy C5:E9>D7"], "c(r=D7){f(ref=D7:D11){ROW(B3:B10)}"),
         (["arraysingle"], ["Copy C5:E9>D7"], "c(r=D7){f(ref=D7){SUM(B3:B7*2)}"),
 
-        // Excel takes a merged range apart that a target holds only a part of, or leaves it. What is filled down or to the right does nothing there without a word.
-        (["mergetargetout"], ["Copy C:E>J:L", "Formats", "Transposed"], "refused SplitsMerge"),
+        // Excel takes a merged range apart that whole columns or their formats cut, or leaves it. What is filled down or to the right does nothing there without a word.
+        (["mergetargetout"], ["Copy C:E>J:L", "Formats C:E>J:L"], "refused SplitsMerge"),
         (["merges", "mergeblock", "mergeout"], ["FillDown", "FillRight"], "refused SplitsMerge"),
         (["mergerows"], ["FillRight"], "refused SplitsMerge"),
         (["mergeout"], ["Fill C5:E5>C5:E7"], "refused SplitsMerge"),
-        (["mergetargetout"], ["Formulas C5:E9>J12"], "c(r=I12){v{2}}"),
+
+        // Excel refuses a script that names a part of a merged range as the target. A user cannot choose one: with a paste it stands for the whole range, as here.
+        (["mergetargetout"], ["Copy C5:E9>J12"], "c(r=I12){v{1}}"),
+        (["mergetarget", "mergetargetout", "mergerows"], ["Copy D6:D7>J12"], "sheetData{row(r=5){c(r=C5){v{1}}}}"),
 
         // Excel copies one cell of a merged range with all of the range, so the copies cover each other; several copies of a cut one get its whole width.
         (["merges", "mergeout", "mergeblock", "mergerows"], ["Copy C5>J12:L16"], "c(r=J12"),

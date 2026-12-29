@@ -8,6 +8,9 @@ namespace Raffica.Sheets.Editing;
 
 public sealed partial class WorkbookEditor
 {
+    // Each part of a range costs time of its own.
+    private const int MostParts = 1_000;
+
     private static readonly CellRange s_wholeSheet = new(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1));
 
     /// <summary>
@@ -89,7 +92,8 @@ public sealed partial class WorkbookEditor
 
     /// <summary>
     /// Takes contents, formats or both out of a range. See <see cref="ClearWhat"/> for what belongs to each. Formats under a rule that Sheets cannot cut are refused with
-    /// <see cref="EditRefusal.CannotMove"/>.
+    /// <see cref="EditRefusal.CannotMove"/>. Rows of the range that a filter hides stay as they are, unless there are no others; for formats in more than 1,000 pieces or in
+    /// whole columns this is refused with <see cref="EditRefusal.HiddenByFilter"/>.
     /// </summary>
     public EditOutcome Clear(int sheet, CellRange range, ClearWhat what)
     {
@@ -100,42 +104,52 @@ public sealed partial class WorkbookEditor
 
         var worksheet = SheetAt(sheet, range);
         var (contents, formats) = (what != ClearWhat.Formats, what != ClearWhat.Contents);
+        var unseen = FilteredRows.Unseen(worksheet, range);
         var refusal = !worksheet.IsLoaded ? EditRefusal.SheetNotLoaded : contents ? RefusalForContents(worksheet, range) : EditRefusal.None;
+        if (refusal == EditRefusal.None && contents && unseen.Count > 0 && worksheet.ArrayRanges().Any(array => IsSeenInPart(array.Range)))
+        {
+            refusal = EditRefusal.PartOfArray;
+        }
+
+        var parts = formats ? SeenParts(range, unseen) : [];
         if (refusal == EditRefusal.None && formats)
         {
-            refusal = worksheet.Merges.Any(merge => merge.Overlaps(range) && !range.Contains(merge)) ? EditRefusal.SplitsMerge
+            refusal = parts is null ? EditRefusal.HiddenByFilter
+                : worksheet.Merges.Any(merge => merge.Overlaps(range) && (!range.Contains(merge) || IsSeenInPart(merge))) ? EditRefusal.SplitsMerge
                 : ExtensionRules.HasIn(worksheet, range) ? EditRefusal.CannotMove
-                : !HasRoomForStyle(worksheet, range, 0) ? EditRefusal.TooLarge
+                : !HasRoomForStyle(worksheet, range, parts, 0) ? EditRefusal.TooLarge
                 : EditRefusal.None;
         }
+
+        bool IsSeen(CellRange cells) => unseen.Count == 0 || Enumerable.Range(cells.First.Row, cells.Rows).Any(row => !unseen.Contains(row));
+        bool IsSeenInPart(CellRange cells) => cells.Overlaps(range) && IsSeen(cells) && Enumerable.Range(cells.First.Row, cells.Rows).Any(unseen.Contains);
 
         return refusal != EditRefusal.None ? EditOutcome.Refused(refusal) : Edit([(sheet, range)], [sheet], () =>
         {
             if (contents)
             {
-                worksheet.ClearContents(range);
+                worksheet.ClearContents(range, cell => unseen.Contains(cell.Row));
 
                 // Excel takes a link away as a whole when one of its cells is cleared.
-                RemoveAll(worksheet.Hyperlinks, link => link.Range.Overlaps(range));
+                RemoveAll(worksheet.Hyperlinks, link => Rectangles.Common(link.Range, range) is { } part && IsSeen(part));
             }
 
-            if (formats)
+            foreach (var part in parts!)
             {
-                worksheet.PutStyle(range, 0, DefaultWidth(worksheet));
-                RemoveAll(worksheet.Merges, range.Contains);
-                Cut(worksheet.ConditionalFormats, range, format => format.Ranges, Without);
-            }
-
-            if (what == ClearWhat.All)
-            {
-                Cut(worksheet.Validations, range, validation => validation.Ranges, Without);
+                worksheet.PutStyle(part, 0, DefaultWidth(worksheet));
+                RemoveAll(worksheet.Merges, part.Contains);
+                Cut(worksheet.ConditionalFormats, part, format => format.Ranges, Without);
+                if (what == ClearWhat.All)
+                {
+                    Cut(worksheet.Validations, part, validation => validation.Ranges, Without);
+                }
             }
         });
     }
 
     /// <summary>
     /// Gives a range a style: 0 (the default) or an index of <see cref="StyleTable.CellFormats"/>. Whole columns and rows keep it themselves. The styles that an edit has
-    /// added to the table stay there after an undo.
+    /// added to the table stay there after an undo. For rows that a filter hides see <see cref="Clear"/>.
     /// </summary>
     public EditOutcome SetStyle(int sheet, CellRange range, int style)
     {
@@ -146,8 +160,31 @@ public sealed partial class WorkbookEditor
         }
 
         return !worksheet.IsLoaded ? EditOutcome.Refused(EditRefusal.SheetNotLoaded)
-            : !HasRoomForStyle(worksheet, range, style) ? EditOutcome.Refused(EditRefusal.TooLarge)
-            : Edit([(sheet, range)], [sheet], () => worksheet.PutStyle(range, style, DefaultWidth(worksheet)));
+            : SeenParts(range, FilteredRows.Unseen(worksheet, range)) is not { } parts ? EditOutcome.Refused(EditRefusal.HiddenByFilter)
+            : !HasRoomForStyle(worksheet, range, parts, style) ? EditOutcome.Refused(EditRefusal.TooLarge)
+            : Edit([(sheet, range)], [sheet], () => parts.ForEach(part => worksheet.PutStyle(part, style, DefaultWidth(worksheet))));
+    }
+
+    /// <summary>A range without some of its rows; null when that would be too many pieces, or as good as every row of a sheet.</summary>
+    private static List<CellRange>? SeenParts(CellRange range, HashSet<int> unseen)
+    {
+        if (unseen.Count == 0)
+        {
+            return [range];
+        }
+
+        var (parts, first) = (new List<CellRange>(), range.First.Row);
+        foreach (var row in unseen.Append(range.Last.Row + 1).Order())
+        {
+            if (row > first)
+            {
+                parts.Add(new CellRange(range.First with { Row = first }, range.Last with { Row = row - 1 }));
+            }
+
+            first = row + 1;
+        }
+
+        return parts.Count > MostParts || range.Rows == CellRef.MaxRows ? null : parts;
     }
 
     /// <summary>The sheet at a place; what is not on a sheet is an error of the caller and no refusal.</summary>
@@ -191,10 +228,10 @@ public sealed partial class WorkbookEditor
         sheet.Cells.Formula(at.Row, at.Col) is >= 0 and var id && sheet.Formulas[id].Kind is FormulaKind.Normal or FormulaKind.Shared
         && string.Equals(sheet.FormulaText(at), text, StringComparison.Ordinal);
 
-    private bool HasRoomForStyle(Worksheet sheet, CellRange range, int style)
+    private bool HasRoomForStyle(Worksheet sheet, CellRange range, List<CellRange> parts, int style)
     {
-        var (cells, blocks) = sheet.CellsForStyle(range, style);
-        return HasRoom(sheet, range, cells, blocks);
+        var needed = parts.ConvertAll(part => sheet.CellsForStyle(part, style));
+        return HasRoom(sheet, range, needed.Sum(each => each.Cells), needed.Sum(each => each.Blocks));
     }
 
     /// <summary>Whether the workbook can take some more cells in a range. Both numbers may be too high by what is there already.</summary>

@@ -45,7 +45,7 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
             return refusal;
         }
 
-        source = new CopySource(SheetWith(styles), _from is null ? new SheetNames([]) : new SheetNames(workbook, _from, to), _ => true);
+        source = new CopySource(SheetWith(styles), _from is null ? new SheetNames([]) : SheetNames.LostBetween(workbook, _from, to), _ => true);
         return EditRefusal.None;
     }
 

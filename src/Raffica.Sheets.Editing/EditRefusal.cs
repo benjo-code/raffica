@@ -34,10 +34,16 @@ public enum EditRefusal
     TableHeader,
 
     /// <summary>
+    /// The edit would put a number, a logical value or an error into the row of totals of a table where the column has no function: Excel does not open such a file. Excel
+    /// itself makes a text of it.
+    /// </summary>
+    TableTotals,
+
+    /// <summary>
     /// The sheet holds something with positions that cannot be moved, or cut: formats are not cleared where a newer rule, validation or data bar of Excel applies, whose
     /// ranges Sheets keeps as they are. Also for what would mean something else at its new place, such as a formula with a name that is limited to a sheet, and for notes,
     /// pictures, charts and controls of the file that cannot follow: a picture that would lose all of its rows, one of a fixed size among them, a note that would leave its
-    /// sheet, a chart whose cells would all be gone.
+    /// sheet, the categories of a chart whose cells would all be gone.
     /// </summary>
     CannotMove,
 
@@ -50,7 +56,10 @@ public enum EditRefusal
     /// <summary>Values are copied of formulas whose results are not calculated, or cannot be: they would stay wrong for good.</summary>
     NotCalculated,
 
-    /// <summary>Cells would be copied from, or over, rows that a filter hides.</summary>
+    /// <summary>
+    /// Rows that a filter hides are among those that are copied, filled several times or deleted, or among more than can be left out when others are formatted. Excel
+    /// passes over them.
+    /// </summary>
     HiddenByFilter,
 
     /// <summary>There is nothing to change: the cells are like that already, or there is no step to undo or redo.</summary>

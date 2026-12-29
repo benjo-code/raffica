@@ -67,12 +67,12 @@ public sealed partial class Worksheet
         RaiseCellChanged();
     }
 
-    /// <summary>Takes the values and formulas out of a range. The styles stay.</summary>
-    internal void ClearContents(CellRange range)
+    /// <summary>Takes the values and formulas out of a range. The styles stay, and so do the cells that are left out.</summary>
+    internal void ClearContents(CellRange range, Func<CellRef, bool> isLeftOut)
     {
-        RemoveFormulas(range, _ => false);
+        RemoveFormulas(range, isLeftOut);
         var (col, columnStyle) = (-1, 0);
-        foreach (var cell in StoredCells(range, (block, index, _) => block.Kinds[index] != 0))
+        foreach (var cell in StoredCells(range, (block, index, cell) => block.Kinds[index] != 0 && !isLeftOut(cell)))
         {
             if (cell.Col != col)
             {
@@ -83,7 +83,7 @@ public sealed partial class Worksheet
             KeepDefaultStyle(cell, columnStyle);
         }
 
-        foreach (var cell in ExtrasIn(range).ToList())
+        foreach (var cell in ExtrasIn(range).Where(cell => !isLeftOut(cell)).ToList())
         {
             _extras.DropValue(cell);
         }

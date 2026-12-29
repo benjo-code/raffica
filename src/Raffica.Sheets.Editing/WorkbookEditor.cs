@@ -74,8 +74,10 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// <param name="work">Changes the sheets, and the names when cells move. What it cannot do has to be refused before.</param>
     /// <param name="moved">Where cells go, null when they stay.</param>
     /// <param name="told">The other ranges that the calculator has to know of when <paramref name="work"/> changes names or formulas and no cell moves.</param>
-    private EditOutcome Edit(IReadOnlyList<(int Sheet, CellRange Range)> changed, IReadOnlyList<int> sheets, Action work, MovedCells? moved = null, IReadOnlyList<(int Sheet, CellRange Range)>? told = null) =>
-        Change(
+    private EditOutcome Edit(IReadOnlyList<(int Sheet, CellRange Range)> changed, IReadOnlyList<int> sheets, Action work, MovedCells? moved = null, IReadOnlyList<(int Sheet, CellRange Range)>? told = null)
+    {
+        var areTotalsRefused = false;
+        return Change(
             changed,
             sheets,
             moved,
@@ -83,12 +85,23 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             () =>
             {
                 var lists = sheets.Select(sheet => (Sheet: workbook.Sheets[sheet], Filled: UnknownXml.FilledLists(workbook.Sheets[sheet]))).ToList();
+                int Totals(Func<Worksheet, List<CellRange>, bool, int> ask) =>
+                    sheets.Sum(sheet => ask(workbook.Sheets[sheet], [.. changed.Where(each => each.Sheet == sheet).Select(each => each.Range)], moved is not null));
+                var misfits = Totals(TotalsRow.Misfits);
                 work();
                 lists.ForEach(each => UnknownXml.RemoveEmptied(each.Sheet, each.Filled));
+
+                // A file from elsewhere can have some already.
+                areTotalsRefused = Totals(TotalsRow.Follow) > misfits;
                 return moved?.Told ?? told ?? [];
             },
             step =>
             {
+                if (areTotalsRefused)
+                {
+                    return EditRefusal.TableTotals;
+                }
+
                 if (step.IsEmpty)
                 {
                     return EditRefusal.Nothing;
@@ -102,6 +115,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
 
                 return GoOnUnrecorded();
             });
+    }
 
     private EditOutcome Restore(EditStep step, Func<EditStep, EditRefusal> accept) =>
         Change(

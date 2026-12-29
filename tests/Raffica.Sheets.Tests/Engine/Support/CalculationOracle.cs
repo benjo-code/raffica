@@ -164,7 +164,7 @@ internal static class CalculationOracle
 {
     private static readonly CalcOptions s_options = new(CultureInfo.InvariantCulture, () => new DateTime(2026, 6, 15, 12, 0, 0));
 
-    public static Calculator NewCalculator(Workbook workbook) => new(workbook, s_options);
+    public static Calculator NewCalculator(Workbook workbook, CultureInfo? culture = null) => new(workbook, culture is null ? s_options : s_options with { Culture = culture });
 
     public static void Run(Calculator calculator)
     {
