@@ -6,7 +6,10 @@ namespace Raffica.Sheets.Model;
 /// <summary>The extras of a sheet's cells, tracked like a <see cref="TrackedList{T}"/>.</summary>
 internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, CellExtra>
 {
-    private readonly Dictionary<CellRef, CellExtra> _items = [];
+    private Dictionary<CellRef, CellExtra> _items = [];
+
+    // Whether another sheet has the same dictionary, see ShareWith.
+    private bool _isShared;
 
     /// <summary>Notes what a change replaces, during an edit.</summary>
     public SheetState? Capture { get; set; }
@@ -31,11 +34,14 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
             if (!_items.TryGetValue(key, out var old) || old != value)
             {
                 Capture?.KeepExtra(key, old);
-                _items[key] = value;
+                Writable()[key] = value;
                 owner.RaiseChanged();
             }
         }
     }
+
+    /// <summary>Gives the extras to a sheet that has none. Both have the same dictionary until one of them writes, which makes a copy for itself.</summary>
+    public void ShareWith(CellExtras other) => (other._items, other._isShared, _isShared) = (_items, true, true);
 
     /// <summary>Sets an extra for a reader, null removes it: no revision, and allowed while the sheet is not loaded.</summary>
     public void Fill(CellRef key, CellExtra? value)
@@ -43,11 +49,11 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
         Capture?.KeepExtra(key, _items.GetValueOrDefault(key));
         if (value is null)
         {
-            _items.Remove(key);
+            Writable().Remove(key);
         }
         else
         {
-            _items[key] = value;
+            Writable()[key] = value;
         }
     }
 
@@ -68,11 +74,11 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
         Capture?.KeepExtra(key, old);
         if (kept.Phonetic || kept.ChildXml is not null)
         {
-            _items[key] = kept;
+            Writable()[key] = kept;
         }
         else
         {
-            _items.Remove(key);
+            Writable().Remove(key);
         }
 
         return true;
@@ -98,18 +104,18 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
         Capture?.KeepExtra(key, old);
         if (kept.CellMetadata is not null || kept.Phonetic || kept.ChildXml is not null)
         {
-            _items[key] = kept;
+            Writable()[key] = kept;
         }
         else
         {
-            _items.Remove(key);
+            Writable().Remove(key);
         }
     }
 
     public void Add(CellRef key, CellExtra value)
     {
         Check(key, value);
-        _items.Add(key, value);
+        Writable().Add(key, value);
         Capture?.KeepExtra(key, null);
         owner.RaiseChanged();
     }
@@ -117,11 +123,12 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
     public bool Remove(CellRef key)
     {
         owner.CheckCanChange();
-        if (!_items.Remove(key, out var old))
+        if (!_items.TryGetValue(key, out var old))
         {
             return false;
         }
 
+        Writable().Remove(key);
         Capture?.KeepExtra(key, old);
         owner.RaiseChanged();
         return true;
@@ -137,7 +144,7 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
                 Capture?.KeepExtra(key, value);
             }
 
-            _items.Clear();
+            Writable().Clear();
             owner.RaiseChanged();
         }
     }
@@ -161,6 +168,16 @@ internal sealed class CellExtras(IChangeOwner owner) : IDictionary<CellRef, Cell
     {
         owner.CheckCanChange();
         return _items.Contains(item) && Remove(item.Key);
+    }
+
+    private Dictionary<CellRef, CellExtra> Writable()
+    {
+        if (_isShared)
+        {
+            (_items, _isShared) = (new Dictionary<CellRef, CellExtra>(_items), false);
+        }
+
+        return _items;
     }
 
     private void Check(CellRef key, CellExtra value)

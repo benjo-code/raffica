@@ -38,6 +38,9 @@ internal sealed class EditStep
 
     public MovedCells? Moved { get; }
 
+    /// <summary>The <see cref="WorkbookEditor.State"/> that the workbook has when this was put back.</summary>
+    public long State { get; set; }
+
     /// <summary>About the memory this takes.</summary>
     public long Bytes { get; }
 

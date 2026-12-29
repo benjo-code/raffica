@@ -1,7 +1,7 @@
 namespace Raffica.Sheets.Model;
 
 /// <summary>A workbook: its sheets and what they share. One thread at a time uses it; other threads read cells through a <see cref="CellSnapshot"/>.</summary>
-public sealed class Workbook : IChangeOwner
+public sealed partial class Workbook : IChangeOwner
 {
     /// <summary>The <see cref="CompatibilityVersion"/> that Excel gives a new workbook (16.0, seen 2026-12-23).</summary>
     internal const int NewCompatibilityVersion = 2;
@@ -16,14 +16,20 @@ public sealed class Workbook : IChangeOwner
     private Guid? _id;
 
     public Workbook()
+        : this(new StringPool(), new StyleTable())
     {
+    }
+
+    private Workbook(StringPool strings, StyleTable styles)
+    {
+        (Strings, Styles) = (strings, styles);
         Names = new TrackedList<DefinedName>(new InputOwner(this, this));
         Unknown = new UnknownContent(this);
     }
 
-    public StringPool Strings { get; } = new();
+    public StringPool Strings { get; }
 
-    public StyleTable Styles { get; } = new();
+    public StyleTable Styles { get; }
 
     public IReadOnlyList<Worksheet> Sheets => _sheets;
 

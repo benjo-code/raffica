@@ -46,6 +46,9 @@ public sealed class TrackedList<T> : Collection<T>, ICapturedList
     /// <summary>Adds an item for a reader: no check, no revision.</summary>
     internal void Fill(T item) => Items.Add(item);
 
+    /// <summary>Takes over the items of another list for a frozen workbook: no check, no revision. The items themselves never change.</summary>
+    internal void FillFrom(TrackedList<T> other) => ((List<T>)Items).AddRange(other.Items);
+
     /// <summary>Replaces all items for a save that brings the list into the form of the file: no check, no revision.</summary>
     internal void Refill(IReadOnlyList<T> items)
     {

@@ -3,12 +3,16 @@ namespace Raffica.Sheets.Model;
 /// <summary>The formulas of a sheet; a cell holds the id of one. Ids count up from 0 and never change, a formula no cell refers to any more stays; only those of an edit that is taken back are given again.</summary>
 public sealed class FormulaTable
 {
-    private const int Shift = 10;
-    private const int ChunkSize = 1 << Shift;
+    internal const int Shift = 10;
+    internal const int ChunkSize = 1 << Shift;
 
     // A sheet may have a million formulas, nearly all of them normal: an entry holds the little these need, in chunks that are never copied to grow.
     private readonly List<FormulaEntry[]> _chunks = [];
     private readonly List<int> _ranged = [];
+
+    // Of each chunk whether a snapshot or a frozen table has it too. Then a write copies it first, a new formula included: the other table can take one in the same place.
+    private readonly List<bool> _isHeld = [];
+    private FormulaSnapshot? _lastSnapshot;
     private int _dropped;
 
     internal FormulaTable()
@@ -40,12 +44,29 @@ public sealed class FormulaTable
     }
 
     /// <summary>The text of a formula as the cell <paramref name="at"/> reads it: a shared formula is shifted from its anchor.</summary>
-    public string TextAt(int id, CellRef at)
+    public string TextAt(int id, CellRef at) => At(id).TextAt(at);
+
+    /// <summary>The formulas as they are now, for other threads. Copies the list of chunks only; without a write since the last snapshot it is the same one.</summary>
+    public FormulaSnapshot Snapshot()
     {
-        ref readonly var entry = ref At(id);
-        return entry.More?.Kind == FormulaKind.Shared
-            ? FormulaShift.Shift(entry.Text, at.Row - entry.Anchor.Row, at.Col - entry.Anchor.Col)
-            : entry.Text;
+        if (_lastSnapshot is null)
+        {
+            _lastSnapshot = new FormulaSnapshot([.. _chunks], Count);
+            HoldAll();
+        }
+
+        return _lastSnapshot;
+    }
+
+    /// <summary>The same table for a frozen workbook. Each of the two copies a chunk before it writes to it.</summary>
+    internal FormulaTable Freeze()
+    {
+        HoldAll();
+        var frozen = new FormulaTable { Count = Count, _dropped = _dropped };
+        frozen._chunks.AddRange(_chunks);
+        frozen._isHeld.AddRange(_isHeld);
+        frozen._ranged.AddRange(_ranged);
+        return frozen;
     }
 
     internal int Add(FormulaKind kind, string text, CellRef anchor, CellRange? range, IReadOnlyList<RawAttr> otherAttributes)
@@ -54,10 +75,11 @@ public sealed class FormulaTable
         if (id >> Shift == _chunks.Count)
         {
             _chunks.Add(new FormulaEntry[ChunkSize]);
+            _isHeld.Add(false);
         }
 
         var isPlain = kind == FormulaKind.Normal && range is null && otherAttributes.Count == 0;
-        _chunks[id >> Shift][id & (ChunkSize - 1)] = new FormulaEntry(text, anchor, isPlain ? null : new FormulaMore(kind, range, otherAttributes));
+        Writable(id >> Shift)[id & (ChunkSize - 1)] = new FormulaEntry(text, anchor, isPlain ? null : new FormulaMore(kind, range, otherAttributes));
         if (kind is FormulaKind.Array or FormulaKind.DataTable)
         {
             _ranged.Add(id);
@@ -71,10 +93,10 @@ public sealed class FormulaTable
     internal void SetAnchor(int id, CellRef anchor)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)id, (uint)Count, nameof(id));
-        ref var entry = ref _chunks[id >> Shift][id & (ChunkSize - 1)];
-        if ((entry.More?.Kind ?? FormulaKind.Normal) == FormulaKind.Normal)
+        ref readonly var entry = ref At(id);
+        if (entry.Anchor != anchor && (entry.More?.Kind ?? FormulaKind.Normal) == FormulaKind.Normal)
         {
-            entry = entry with { Anchor = anchor };
+            Writable(id >> Shift)[id & (ChunkSize - 1)] = entry with { Anchor = anchor };
         }
     }
 
@@ -82,11 +104,11 @@ public sealed class FormulaTable
     internal void SetRange(int id, CellRange range)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)id, (uint)Count, nameof(id));
-        ref var entry = ref _chunks[id >> Shift][id & (ChunkSize - 1)];
+        ref readonly var entry = ref At(id);
         var more = entry.More is { Kind: FormulaKind.Array or FormulaKind.DataTable } ranged
             ? ranged
             : throw new InvalidOperationException("Only an array or data table formula has a range that can be changed.");
-        entry = entry with { More = more with { Range = range } };
+        Writable(id >> Shift)[id & (ChunkSize - 1)] = entry with { More = more with { Range = range } };
     }
 
     /// <summary>
@@ -96,7 +118,7 @@ public sealed class FormulaTable
     {
         for (; _dropped < Count; _dropped++)
         {
-            ref var entry = ref _chunks[_dropped >> Shift][_dropped & (ChunkSize - 1)];
+            ref var entry = ref Writable(_dropped >> Shift)[_dropped & (ChunkSize - 1)];
             entry = entry.More is null ? default : entry;
         }
     }
@@ -105,11 +127,18 @@ public sealed class FormulaTable
     internal void TrimTo(int count)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)count, (uint)Count, nameof(count));
+        if (count == Count)
+        {
+            return;
+        }
+
         var chunks = (count + ChunkSize - 1) >> Shift;
         _chunks.RemoveRange(chunks, _chunks.Count - chunks);
+        _isHeld.RemoveRange(chunks, _isHeld.Count - chunks);
+        _lastSnapshot = null;
         if ((count & (ChunkSize - 1)) is not 0 and var used)
         {
-            Array.Clear(_chunks[^1], used, ChunkSize - used);
+            Array.Clear(Writable(chunks - 1), used, ChunkSize - used);
         }
 
         _ranged.RemoveAll(id => id >= count);
@@ -122,10 +151,35 @@ public sealed class FormulaTable
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)id, (uint)Count, nameof(id));
         return ref _chunks[id >> Shift][id & (ChunkSize - 1)];
     }
+
+    private void HoldAll()
+    {
+        for (var i = 0; i < _isHeld.Count; i++)
+        {
+            _isHeld[i] = true;
+        }
+    }
+
+    // A chunk that nobody else has.
+    private FormulaEntry[] Writable(int chunk)
+    {
+        _lastSnapshot = null;
+        if (_isHeld[chunk])
+        {
+            _chunks[chunk] = (FormulaEntry[])_chunks[chunk].Clone();
+            _isHeld[chunk] = false;
+        }
+
+        return _chunks[chunk];
+    }
 }
 
 /// <summary>A formula of a table. <paramref name="More"/> is null for a normal one without attributes.</summary>
-internal readonly record struct FormulaEntry(string Text, CellRef Anchor, FormulaMore? More);
+internal readonly record struct FormulaEntry(string Text, CellRef Anchor, FormulaMore? More)
+{
+    /// <summary>The text as a cell reads it: a shared formula is shifted from its anchor.</summary>
+    public string TextAt(CellRef at) => More?.Kind == FormulaKind.Shared ? FormulaShift.Shift(Text, at.Row - Anchor.Row, at.Col - Anchor.Col) : Text;
+}
 
 /// <summary>What nearly every formula does not have.</summary>
 internal sealed record FormulaMore(FormulaKind Kind, CellRange? Range, IReadOnlyList<RawAttr> OtherAttributes);

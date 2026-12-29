@@ -13,5 +13,7 @@
     <InternalsVisibleTo Include="Raffica.Sheets.App.Tests" />
     <!-- For the calculation chain that is kept on purpose (XlsxFile.KeepCalcChain). -->
     <InternalsVisibleTo Include="sheets-corpus" />
+    <!-- For the copies of a workbook that is edited (XlsxFile.Freeze and WriteCopyAsync). -->
+    <InternalsVisibleTo Include="RafficaSheets" />
   </ItemGroup>
 </Project>

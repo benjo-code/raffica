@@ -12,6 +12,7 @@ internal static class PackageWriter
     /// <param name="target">Takes the new package and stays open.</param>
     /// <param name="replace">What writes the content of an entry, by its name in the zip. An entry the source does not have comes at the end.</param>
     /// <param name="remove">The names of the entries that are left out.</param>
+    /// <param name="compression">How everything is compressed that is not stored without.</param>
     /// <param name="wrap">For tests: gets the name and the stream of each entry and gives the one to write to, which it closes with itself.</param>
     /// <param name="token">Asked between two pieces of an entry.</param>
     public static void Write(
@@ -19,6 +20,7 @@ internal static class PackageWriter
         Stream target,
         IReadOnlyDictionary<string, Action<Stream>> replace,
         IReadOnlySet<string> remove,
+        CompressionLevel compression = CompressionLevel.Optimal,
         Func<string, Stream, Stream>? wrap = null,
         CancellationToken token = default)
     {
@@ -39,7 +41,7 @@ internal static class PackageWriter
             // What is stored without compression is a picture, mostly, that is compressed already.
             var isStored = entry.CompressedLength == entry.Length;
             var isReplaced = replace.TryGetValue(entry.FullName, out var write);
-            var copy = to.CreateEntry(entry.FullName, isStored && !isReplaced ? CompressionLevel.NoCompression : CompressionLevel.Optimal);
+            var copy = to.CreateEntry(entry.FullName, isStored && !isReplaced ? CompressionLevel.NoCompression : compression);
             copy.LastWriteTime = entry.LastWriteTime;
             copy.ExternalAttributes = entry.ExternalAttributes;
             using var content = Open(copy);
@@ -59,7 +61,7 @@ internal static class PackageWriter
 
         foreach (var (name, write) in replace.Where(r => !written.Contains(r.Key)).OrderBy(r => r.Key, StringComparer.Ordinal))
         {
-            var added = to.CreateEntry(name, CompressionLevel.Optimal);
+            var added = to.CreateEntry(name, compression);
             added.LastWriteTime = s_noDate;
             using var content = Open(added);
             write(content);

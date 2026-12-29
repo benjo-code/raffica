@@ -13,6 +13,9 @@ public sealed partial class CellStore
     private long _generation;
     private CellSnapshot? _lastSnapshot;
 
+    // The texts have one writer, the thread of the workbook this one was made of.
+    private bool _isFrozen;
+
     public CellStore(StringPool strings)
     {
         ArgumentNullException.ThrowIfNull(strings);
@@ -213,6 +216,26 @@ public sealed partial class CellStore
         return _lastSnapshot;
     }
 
+    /// <summary>
+    /// The same cells for a frozen workbook. Each of the two copies a block or column before it writes to it, as with a snapshot. The other one takes no new text.
+    /// </summary>
+    internal CellStore Freeze()
+    {
+        // Always, and not only after a change of the revision: letting go of a block raises none.
+        _generation++;
+        return new CellStore(_strings)
+        {
+            _columns = (CellColumn?[])_columns.Clone(),
+            _generation = _generation,
+            _isFrozen = true,
+            RowCount = RowCount,
+            ColumnCount = ColumnCount,
+            Revision = Revision,
+            FormulaRevision = FormulaRevision,
+            BlockCount = BlockCount,
+        };
+    }
+
     /// <summary>The blocks of a column, null for one that was never written. For reading only, and only until the next write.</summary>
     internal CellColumn? ColumnAt(int col) => CellGrid.ColumnAt(_columns, col);
 
@@ -254,6 +277,11 @@ public sealed partial class CellStore
                 break;
             case CellKind.Text:
                 CellGrid.CheckCell(row, col);
+                if (_isFrozen)
+                {
+                    throw new InvalidOperationException("A frozen workbook takes no new text: its texts belong to another thread.");
+                }
+
                 SetCode(row, col, CellKind.Text, _strings.Intern(value.Text ?? string.Empty));
                 break;
             case CellKind.Error:

@@ -211,7 +211,7 @@ internal sealed class MovingParts
     /// <summary>One more of the shifts.</summary>
     private State? Follow(SaveSource source, Workbook workbook, State state, List<RecordedShift> shifts, CancellationToken token)
     {
-        var step = new CellStep(shifts[state.Count]);
+        var step = new CellStep(shifts[state.Count], workbook);
         var moved = new Dictionary<Part, IReadOnlyList<MovingItem>>(state.Moved);
         foreach (var part in _parts!)
         {

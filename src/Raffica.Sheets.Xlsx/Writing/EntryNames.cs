@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 namespace Raffica.Sheets.Xlsx.Writing;
 
 /// <summary>Finds the entry of a zip that holds a part. The name of a part differs from it by the slash in front, by the case and by percent signs for some characters.</summary>
@@ -10,6 +12,13 @@ internal sealed class EntryNames
     public EntryNames(ReadOnlyMemory<byte> package)
     {
         using var zip = PackageWriter.OpenRead(package);
+        Add(zip);
+    }
+
+    public EntryNames(ZipArchive zip) => Add(zip);
+
+    private void Add(ZipArchive zip)
+    {
         foreach (var entry in zip.Entries)
         {
             _names.TryAdd(Uri.UnescapeDataString(entry.FullName), entry.FullName);

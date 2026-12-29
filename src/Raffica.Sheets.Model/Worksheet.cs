@@ -17,18 +17,27 @@ public enum CellChange
 public sealed partial class Worksheet : IChangeOwner
 {
     private readonly Workbook _workbook;
-    private readonly SortedDictionary<int, RowInfo> _rows = [];
+    private SortedDictionary<int, RowInfo> _rows = [];
+
+    // Whether a frozen sheet, or the one it was made of, has the same rows: whoever writes first makes a copy.
+    private bool _areRowsShared;
     private readonly CellExtras _extras;
     private SheetView _view = new(0, 0, 100, true, false, null);
     private long _cleanRevision;
     private long _cleanFormulaRevision;
 
     internal Worksheet(Workbook workbook, int index, string name)
+        : this(workbook, index, name, new CellStore(workbook.Strings), new FormulaTable())
+    {
+    }
+
+    private Worksheet(Workbook workbook, int index, string name, CellStore cells, FormulaTable formulas)
     {
         _workbook = workbook;
         Index = index;
         Name = name;
-        Cells = new CellStore(workbook.Strings);
+        Cells = cells;
+        Formulas = formulas;
         Columns = new TrackedList<ColumnInfo>(this);
         Merges = new TrackedList<CellRange>(new InputOwner(this, workbook));
         ConditionalFormats = new TrackedList<ConditionalFormat>(this);
@@ -73,7 +82,7 @@ public sealed partial class Worksheet : IChangeOwner
 
     public CellStore Cells { get; }
 
-    public FormulaTable Formulas { get; } = new();
+    public FormulaTable Formulas { get; }
 
     /// <summary>The rows that have something of their own, by zero-based index in ascending order. <see cref="SetRow"/> changes them.</summary>
     public IReadOnlyDictionary<int, RowInfo> RowInfos => _rows;
@@ -226,6 +235,11 @@ public sealed partial class Worksheet : IChangeOwner
     internal void FillRow(int row, RowInfo? info)
     {
         _capture?.KeepRow(row, RowInfos.GetValueOrDefault(row));
+        if (_areRowsShared)
+        {
+            (_rows, _areRowsShared) = (new SortedDictionary<int, RowInfo>(_rows), false);
+        }
+
         if (info is null)
         {
             _rows.Remove(row);

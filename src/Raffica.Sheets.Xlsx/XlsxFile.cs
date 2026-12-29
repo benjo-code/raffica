@@ -21,6 +21,9 @@ public sealed partial class XlsxFile : IDisposable
     private readonly List<SheetReader?> _sheets = [];
     private string? _fullPath;
 
+    // The files that were open before a save under another name. Nothing is written over one of them without a question.
+    private readonly List<string> _formerPaths = [];
+
     // The file as it is now, which a save starts from.
     private SaveSource _source;
     private StyleCounts _knownStyles;
@@ -120,7 +123,7 @@ public sealed partial class XlsxFile : IDisposable
 
     /// <summary>
     /// Where the opened file is, null for one that was opened from memory and for a new one before its first save. After that only a save over another hard link of the
-    /// file changes it.
+    /// file changes it, and one with <see cref="SaveBinding.Target"/>.
     /// </summary>
     public string? Path { get; private set; }
 

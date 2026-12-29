@@ -20,4 +20,10 @@ public sealed class UnknownContent
 
     /// <summary>The attributes of the root element, its namespace declarations included.</summary>
     public TrackedList<RawAttr> RootAttributes { get; }
+
+    internal void FillFrom(UnknownContent other)
+    {
+        Elements.FillFrom(other.Elements);
+        RootAttributes.FillFrom(other.RootAttributes);
+    }
 }
