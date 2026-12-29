@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.Versioning;
+using System.Xml;
 using Raffica.Core.Saving;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Editing;
@@ -23,8 +24,11 @@ public sealed class CopyTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
-    [Fact]
-    public void ACopyWrittenWhileCellsChangeHoldsTheFrozenState()
+    // Once as it was opened, and once with a save behind it that has moved the notes, pictures and charts of the file already.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACopyWrittenWhileCellsChangeHoldsTheFrozenState(bool isSavedBefore)
     {
         var problems = new ConcurrentBag<string>();
         var (copies, during, inserts) = (0, 0, 0);
@@ -39,6 +43,13 @@ public sealed class CopyTests : IDisposable
 
             // An insert, whose notes, pictures and charts the copy has to follow from the parts of the file.
             Insert(book, twin, later);
+            if (isSavedBefore)
+            {
+                Save("before");
+                CorpusBooks.Play(book, random, count: 4, twin, later);
+                Insert(book, twin, later);
+            }
+
             var frozen = file.Freeze();
             using var started = new ManualResetEventSlim();
             using var goOn = new ManualResetEventSlim();
@@ -58,6 +69,13 @@ public sealed class CopyTests : IDisposable
             Interlocked.Add(ref inserts, Insert(book, later) ? 1 : 0);
             made += CorpusBooks.Play(book, random, count: 10, later).Count;
             goOn.Set();
+            if (isSavedBefore)
+            {
+                // Beside the copy, which has the images and parts of the save before.
+                SaveOf(file, "book");
+                SaveOf(laterFile, "later");
+            }
+
             made += CorpusBooks.Play(book, random, count: int.MaxValue, later).Count;
             while (book.Editor.CanUndo)
             {
@@ -70,16 +88,32 @@ public sealed class CopyTests : IDisposable
             later.Run();
 
             Assert.Equal(new FileInfo(path).Length, length);
-            Assert.Equal([path], Directory.GetFileSystemEntries(folder.Path));
-            using var written = XlsxFile.Open(File.ReadAllBytes(path).AsMemory());
+            Assert.DoesNotContain(Directory.GetFileSystemEntries(folder.Path), entry => !entry.EndsWith(".xlsx", StringComparison.Ordinal));
+            var bytes = File.ReadAllBytes(path);
+            using var written = XlsxFile.Open(bytes.AsMemory());
             written.ReadAll(CancellationToken.None);
-            SavedBook.AssertSame(SavedBook.Of(twinFile), written.Workbook, label);
+            var saved = SaveOf(twinFile, "twin");
+            using var expected = XlsxFile.Open(saved.AsMemory());
+            expected.ReadAll(CancellationToken.None);
+            SavedBook.AssertSame(expected.Workbook, written.Workbook, label);
+
+            // The model holds no notes, pictures and charts: the parts are those of a save.
+            AssertSameParts(saved, bytes);
 
             // The copy has brought its own workbook into the form of the file, not the one that is edited.
             SavedBook.AssertSame(later.Workbook, book.Workbook, label + ", the edited one");
             CorpusBooks.AssertNoFailures(book, twin, later);
             Interlocked.Increment(ref copies);
             Interlocked.Add(ref during, made);
+
+            void Save(string name) => Assert.All([(file, name + "1"), (twinFile, name + "2"), (laterFile, name + "3")], each => SaveOf(each.Item1, each.Item2));
+
+            byte[] SaveOf(XlsxFile each, string name)
+            {
+                var target = Path.Combine(folder.Path, name + ".xlsx");
+                each.SaveAsync(target, new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent, Binding: SaveBinding.Target)).GetAwaiter().GetResult();
+                return File.ReadAllBytes(target);
+            }
         });
 
         Assert.True(problems.IsEmpty, string.Join(Environment.NewLine, problems.Take(5)));
@@ -134,6 +168,82 @@ public sealed class CopyTests : IDisposable
         Assert.Equal(expected[ObjectBook.Chart], copy[ObjectBook.Chart]);
         await file.SaveAsync(BookPath, token: Token);
         Assert.Empty(file.Workbook.Shifts);
+    }
+
+    // A copy follows every shift since the file was opened, also those that a save has brought into the file since.
+    [Theory]
+    [InlineData("insert 1, save, insert 1", "B4 H3")]
+    [InlineData("insert 1, save, insert 1, save, insert 1", "B5 H4")]
+    [InlineData("insert 1, save, cell", "B3 H2")]
+    [InlineData("delete 2, save, insert 1", "H2")]
+    [InlineData("delete 2, save, insert 1, undo, undo", "B2 H1")]
+    [InlineData("insert 1, save, undo", "B2 H1")]
+    [InlineData("insert 1, insert 1, save, undo, delete 3", "H2")]
+    [InlineData("insert 1, save, undo, save, insert 1", "B3 H2")]
+    [InlineData("other sheet, save, insert 1", "B3 H2")]
+    public async Task ACopyAfterASaveIsWhatASaveWrites(string steps, string notes)
+    {
+        await File.WriteAllBytesAsync(BookPath, ObjectBook.Build(), Token);
+        using var file = XlsxFile.Open(BookPath);
+        file.ReadAll(Token);
+        var book = new EditBook(file.Workbook);
+        foreach (var step in steps.Split(", "))
+        {
+            var row = step[^1];
+            if (step == "save")
+            {
+                await file.SaveAsync(BookPath, new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent), Token);
+                continue;
+            }
+
+            EditBook.Done(step switch
+            {
+                "undo" => book.Editor.Undo(),
+                "cell" => book.Set("A1", 7),
+                "other sheet" => book.Editor.Insert(1, EditBook.Range("A1:A1"), ShiftKind.InsertRows),
+                _ when step.StartsWith("insert", StringComparison.Ordinal) => book.Editor.Insert(0, EditBook.Range($"A{row}:A{row}"), ShiftKind.InsertRows),
+                _ => book.Editor.Delete(0, EditBook.Range($"A{row}:A{row}"), ShiftKind.DeleteRows),
+            });
+        }
+
+        await XlsxFile.WriteCopyAsync(file.Freeze(), CopyPath, Token);
+
+        var copy = await File.ReadAllBytesAsync(CopyPath, Token);
+        var found = new SavedPackage(copy).Load(ObjectBook.Comments).GetElementsByTagName("comment", XlsxBuilder.Main).Cast<XmlElement>().Select(note => note.GetAttribute("ref"));
+        Assert.Equal(notes, string.Join(' ', found));
+        AssertSameParts((await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent))).Bytes, copy);
+        CorpusBooks.AssertNoFailures(book);
+    }
+
+    [Fact]
+    public async Task NothingIsFrozenWhileASaveRuns()
+    {
+        using var file = OpenBook();
+        file.Workbook.Sheets[0].SetValue(default, CellValue.Num(5));
+        using var started = new ManualResetEventSlim();
+        using var goOn = new ManualResetEventSlim();
+        file.WrapPartWrite = (_, stream) =>
+        {
+            started.Set();
+            Assert.True(goOn.Wait(TimeSpan.FromMinutes(2)));
+            return stream;
+        };
+        var save = file.SaveAsync(BookPath, token: Token);
+        Assert.True(started.Wait(TimeSpan.FromMinutes(2), Token));
+
+        Assert.Throws<InvalidOperationException>(file.Freeze);
+
+        goOn.Set();
+        await save;
+        file.Freeze();
+
+        // One that failed, or that never began, is over too.
+        file.WrapPartWrite = (_, _) => throw new IOException("full");
+        file.Workbook.Sheets[0].SetValue(default, CellValue.Num(6));
+        await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(BookPath, token: Token));
+        file.Freeze();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => file.SaveAsync(BookPath, token: new CancellationToken(canceled: true)));
+        file.Freeze();
     }
 
     [Theory]
@@ -290,6 +400,14 @@ public sealed class CopyTests : IDisposable
         // Writing it brings it into the form of the file, so it is written once.
         await XlsxFile.WriteCopyAsync(frozen, CopyPath, Token);
         await Assert.ThrowsAsync<InvalidOperationException>(() => XlsxFile.WriteCopyAsync(frozen, CopyPath, Token));
+    }
+
+    // By what is in the entries: a copy is compressed in another way.
+    private static void AssertSameParts(byte[] expected, byte[] actual)
+    {
+        var (save, copy) = (new SavedPackage(expected), new SavedPackage(actual));
+        Assert.Equal(save.Names, copy.Names);
+        Assert.Equal([], save.Names.FindAll(name => !save[name].AsSpan().SequenceEqual(copy[name])));
     }
 
     private static Workbook WithFullCalc(Workbook workbook)

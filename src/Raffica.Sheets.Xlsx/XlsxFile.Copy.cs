@@ -53,12 +53,17 @@ public sealed partial class XlsxFile
 {
     /// <summary>
     /// The workbook as it is now, for <see cref="WriteCopyAsync"/>. Costs little (<see cref="Workbook.Freeze"/>); the workbook can be edited, saved and closed at once.
-    /// Not while a save runs, as for every other use of the file.
+    /// Not while a save runs, which changes the workbook on another thread.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The workbook cannot be saved, see <see cref="SaveAsync"/>.</exception>
+    /// <exception cref="InvalidOperationException">A save runs, or the workbook cannot be saved, see <see cref="SaveAsync"/>.</exception>
     internal FrozenWorkbook Freeze()
     {
         CheckCanSave();
+        if (Volatile.Read(ref _runningSaves) != 0)
+        {
+            throw new InvalidOperationException("A workbook is not frozen while it is saved.");
+        }
+
         return new FrozenWorkbook
         {
             Workbook = Workbook.Freeze(),

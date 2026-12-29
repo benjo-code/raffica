@@ -101,7 +101,20 @@ public sealed partial class XlsxFile
         ArgumentException.ThrowIfNullOrEmpty(path);
         CheckCanSave();
         var target = System.IO.Path.GetFullPath(path);
-        return Task.Run(() => Save(target, options ?? new XlsxSaveOptions(), token), token);
+        Interlocked.Increment(ref _runningSaves);
+        return RunAsync();
+
+        async Task<XlsxSaveReport> RunAsync()
+        {
+            try
+            {
+                return await Task.Run(() => Save(target, options ?? new XlsxSaveOptions(), token), token).ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _runningSaves);
+            }
+        }
     }
 
     private void CheckCanSave()

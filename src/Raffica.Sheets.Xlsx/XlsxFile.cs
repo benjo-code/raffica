@@ -34,6 +34,9 @@ public sealed partial class XlsxFile : IDisposable
     // What saves over that file have moved with its cells.
     private ShiftedParts _shifted = ShiftedParts.None;
     private readonly MovingParts _moving = new();
+
+    // A save brings the workbook into the form of the file on another thread.
+    private int _runningSaves;
     private bool _isDisposed;
 
     // Made and not saved yet, so the package a save starts from is none the user has. The first save makes its target the file that is open.

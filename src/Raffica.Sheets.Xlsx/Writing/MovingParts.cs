@@ -87,7 +87,7 @@ internal sealed class MovingParts
     /// <param name="shift">The shift, which is not made yet.</param>
     /// <exception cref="IOException">The file cannot be read.</exception>
     public bool CanFollow(SaveSource source, Workbook workbook, ShiftedParts before, RecordedShift shift) =>
-        Follow(source, workbook, Joined(before.Shifts, [.. workbook.Shifts, shift]), CancellationToken.None) is not null;
+        Follow(source, workbook, before, Joined(before.Shifts, [.. workbook.Shifts, shift]), CancellationToken.None) is not null;
 
     /// <param name="source">The file as it is.</param>
     /// <param name="names">Its entries.</param>
@@ -106,7 +106,7 @@ internal sealed class MovingParts
         }
 
         var shifts = Joined(before.Shifts, workbook.Shifts);
-        var state = Follow(source, workbook, shifts, token) ?? throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
+        var state = Follow(source, workbook, before, shifts, token) ?? throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
         var shifted = new Dictionary<string, ShiftedPart>(StringComparer.Ordinal);
         var moved = new List<MovedPart>();
         foreach (var part in _parts!)
@@ -130,8 +130,7 @@ internal sealed class MovingParts
                 continue;
             }
 
-            // The first save that moves something of a part finds it as it was.
-            var original = former?.Original ?? KeptPart.Of(source.Package.OpenPart(part.Uri));
+            var original = former?.Original ?? KeptPart.Of(OpenOriginal(part, source, before));
             shifted.Add(part.Name, new ShiftedPart(original, now));
             moved.Add(new MovedPart(part.Name, original, new PartPlaces(MapOf(part.Kind), names.Of(part.Uri), source.Limits, token), now));
         }
@@ -177,7 +176,7 @@ internal sealed class MovingParts
     };
 
     /// <summary>Where everything is after the shifts, null when something cannot follow them.</summary>
-    private State? Follow(SaveSource source, Workbook workbook, List<RecordedShift> shifts, CancellationToken token)
+    private State? Follow(SaveSource source, Workbook workbook, ShiftedParts before, List<RecordedShift> shifts, CancellationToken token)
     {
         try
         {
@@ -196,7 +195,7 @@ internal sealed class MovingParts
 
         while (state.Count < shifts.Count)
         {
-            if (Follow(source, workbook, state, shifts, token) is not { } next)
+            if (Follow(source, workbook, before, state, shifts, token) is not { } next)
             {
                 return null;
             }
@@ -208,8 +207,11 @@ internal sealed class MovingParts
         return state;
     }
 
-    /// <summary>One more of the shifts.</summary>
-    private State? Follow(SaveSource source, Workbook workbook, State state, List<RecordedShift> shifts, CancellationToken token)
+    /// <summary>
+    /// One more of the shifts. The sheets are asked for their names and for the pictures of their headers and footers, which no edit changes, so a shift gives the same
+    /// whenever it is followed.
+    /// </summary>
+    private State? Follow(SaveSource source, Workbook workbook, ShiftedParts before, State state, List<RecordedShift> shifts, CancellationToken token)
     {
         var step = new CellStep(shifts[state.Count], workbook);
         var moved = new Dictionary<Part, IReadOnlyList<MovingItem>>(state.Moved);
@@ -227,7 +229,7 @@ internal sealed class MovingParts
                 continue;
             }
 
-            if (!TryRead(part, source, token) || !TryFollow(moved.GetValueOrDefault(part, part.Items!), step, sheet, part.Home, out var items))
+            if (!TryRead(part, source, before, token) || !TryFollow(moved.GetValueOrDefault(part, part.Items!), step, sheet, part.Home, out var items))
             {
                 return null;
             }
@@ -310,15 +312,25 @@ internal sealed class MovingParts
         return ids;
     }
 
-    /// <summary>Reads the items of a part that no cell has moved for yet. False when nobody can say what is in it.</summary>
-    private bool TryRead(Part part, SaveSource source, CancellationToken token)
+    /// <summary>
+    /// A part as it was before any cell moved. In the file it is another one once a save has moved something of it: every shift is followed from the start, so what is
+    /// read there would be moved twice. A part no save has moved is in the file as it was.
+    /// </summary>
+    private static Stream OpenOriginal(Part part, SaveSource source, ShiftedParts before) =>
+        before.Parts.TryGetValue(part.Name, out var shifted) ? shifted.Original.Open() : source.Package.OpenPart(part.Uri);
+
+    /// <summary>
+    /// Reads the items of a part that was not looked at yet. That can be after a save: a copy begins with nothing read, whatever was saved before it. False when nobody
+    /// can say what is in it.
+    /// </summary>
+    private bool TryRead(Part part, SaveSource source, ShiftedParts before, CancellationToken token)
     {
         if (part.Items is null && !part.IsUnreadable)
         {
             try
             {
                 Reads++;
-                using var content = source.Package.OpenPart(part.Uri);
+                using var content = OpenOriginal(part, source, before);
                 var items = new PartPlaces(MapOf(part.Kind), part.Uri.OriginalString, source.Limits, token).Read(content);
                 part.IsUnreadable = part.Kind == PartKind.Boxes && items.Exists(NotesPatch.HasLink);
                 part.Items = items.ConvertAll<MovingItem>(part.Kind switch
