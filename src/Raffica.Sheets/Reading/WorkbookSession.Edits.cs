@@ -23,6 +23,9 @@ internal sealed partial class WorkbookSession
     /// <summary>For tests: whether there is an editor. That is so from the first edit on, or once the formulas were read behind the first frame.</summary>
     internal bool HasEditor => Volatile.Read(ref _editor) is not null;
 
+    /// <summary>For tests, and only inside an edit, as the model belongs to the worker: whether a new text is found or added without a look at all others.</summary>
+    internal bool HasIndexedTexts => _workbook.Strings.IsIndexed;
+
     /// <summary>
     /// Makes an edit. The worker gives <paramref name="edit"/> the one editor of the workbook, as soon as what it <paramref name="needs"/> was read and the edits before it
     /// are made; it must keep nothing of it. The task ends when the scene that shows the edit is there, with the values that could be calculated in a few milliseconds;
@@ -134,6 +137,14 @@ internal sealed partial class WorkbookSession
         else if (_isSheetNew)
         {
             _calculator.Reset();
+        }
+
+        for (var sheet = 0; sheet < _failures.Length; sheet++)
+        {
+            if (_failures[sheet] is not null)
+            {
+                _calculator.CannotLoad(sheet);
+            }
         }
 
         _isSheetNew = false;

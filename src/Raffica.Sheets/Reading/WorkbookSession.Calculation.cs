@@ -16,7 +16,7 @@ internal sealed partial class WorkbookSession
     // Of the worker alone.
     private Calculator? _calculator;
 
-    // Whether a sheet was read to its end that the calculator has not been told of, and whether anything is another than in the file.
+    // Whether a sheet was read to its end, or found to be damaged, that the calculator has not been told of, and whether anything is another than in the file.
     private bool _isSheetNew;
     private bool _hasChanged;
 
@@ -143,15 +143,16 @@ internal sealed partial class WorkbookSession
             Tell();
         }
         while (!isDone);
-
-        if (!_isRestDue || _hasGivenUp)
-        {
-            EndCalculation();
-        }
     }
 
+    // Behind everything the worker does, as an edit can calculate all there is, and a file can turn out to be one that is not calculated.
     private void EndCalculation()
     {
+        if (_isRestDue && !_hasGivenUp)
+        {
+            return;
+        }
+
         lock (_gate)
         {
             _calculated.ForEach(calculated => calculated.TrySetResult());
@@ -248,6 +249,6 @@ internal sealed partial class WorkbookSession
         var phase = waits ? CalcPhase.WaitsForUser
             : (_isRestDue && MayCalculate) || _rulesDue.Count > 0 ? CalcPhase.Calculating
             : CalcPhase.Idle;
-        return new CalcStatus(phase, _calculator?.NotCurrentCells ?? 0, _workbook.Calc.Manual);
+        return new CalcStatus(phase, _calculator?.NotCurrentCells ?? 0, _workbook.Calc.Manual) { HasUnknown = _calculator?.HasUnknown ?? false };
     }
 }

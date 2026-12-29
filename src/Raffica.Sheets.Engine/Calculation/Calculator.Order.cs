@@ -568,7 +568,7 @@ public sealed partial class Calculator
                 if (!_owner._waiting.TryFirst(sheet, range, range.First, null, out var first))
                 {
                     // The value of a circular reference is what it should be, unless iterations would have given another one.
-                    HasReadStale |= _owner.HasStale(sheet, range) || (_owner._isIterative && _owner._cycles.Any(sheet, range));
+                    HasReadStale |= _owner.HasStale(sheet, range) || (_owner._isIterative && _owner._cycles.Any(sheet, range)) || _owner.MayBeOld(sheet);
                     return;
                 }
 

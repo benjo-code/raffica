@@ -48,7 +48,8 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private CellBits _stale = new();
     private CellBits _cycles = new();
 
-    // The formulas that every change reaches: those that are calculated, and those that cannot be, which are reached once and are stale from then on.
+    // The formulas that every change reaches: those that are calculated, and those that are stale from then on, which are reached once: they cannot be calculated, or read
+    // a sheet with formulas that nobody knows.
     private readonly CellBits _volatile = new();
     private readonly CellBits _blind = new();
 
@@ -90,6 +91,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     // meanwhile is kept for the formulas of that one: ranges, and cells that were reached or got another result. The last are the formulas that could not read its cells.
     private bool _hasUnread;
     private bool _lacksSheet;
+    private readonly HashSet<int> _unloadable = [];
     private readonly HashSet<(int Sheet, CellRange Range)> _missedRanges = [];
     private CellBits _missedResults = new();
     private CellBits _lacking = new();
@@ -115,7 +117,27 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     /// <summary>Whether every formula has the value it should have, so that no program needs to calculate when it opens the saved file.</summary>
     public bool CachedValuesAreCurrent =>
         IsPrepared && _edited is null && _waiting.Count + _placed.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0)
-        && !(_hasMovedRanges && _volatile.Count > 0) && !(_hasChanged && _hasUnread);
+        && !(_hasMovedRanges && _volatile.Count > 0) && !HasUnknown;
+
+    /// <summary>
+    /// Whether values may be old of which nobody can say it, because something has changed and a sheet is not loaded or has cells whose formulas were lost. It is found
+    /// out by <see cref="Prepare"/>. The formulas that read such a sheet are <see cref="CellState.Stale"/> then, one that is still to be loaded excepted
+    /// (<see cref="CannotLoad"/>); a cell whose formula was lost looks like one that never had any.
+    /// </summary>
+    public bool HasUnknown => _hasChanged && _hasUnread;
+
+    /// <summary>
+    /// Says that a sheet can never be loaded, whose formulas any change may reach: what reads the sheet is <see cref="CellState.Stale"/> after a change. It is a
+    /// <see cref="Reset"/> too, the first time.
+    /// </summary>
+    public void CannotLoad(int sheet)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
+        if (_unloadable.Add(sheet))
+        {
+            Reset();
+        }
+    }
 
     /// <summary>How often a formula was calculated, those that had to wait for another cell included.</summary>
     internal long Evaluations { get; private set; }
@@ -138,11 +160,16 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             return true;
         }
 
+        // Before the first formula is read, which can be one that reads the last sheet.
+        foreach (var sheet in workbook.Sheets)
+        {
+            _lacksSheet |= IsLacking(sheet);
+            _hasUnread |= IsLacking(sheet) || IsUnknown(sheet);
+        }
+
         for (; _next.Sheet < workbook.Sheets.Count; _next = (_next.Sheet + 1, 0, 0))
         {
             var sheet = workbook.Sheets[_next.Sheet];
-            _lacksSheet |= IsLacking(sheet);
-            _hasUnread |= _lacksSheet || sheet.HasLostFormulas;
             for (; sheet.IsLoaded && _next.Col < sheet.Cells.ColumnCount; _next = (_next.Sheet, _next.Col + 1, 0))
             {
                 while (_next.Row < sheet.Cells.RowCount)
@@ -471,7 +498,13 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         EndRounds();
     }
 
-    private static bool IsLacking(Worksheet sheet) => !sheet.IsLoaded && sheet.Kind == SheetKind.Cells;
+    private bool IsLacking(Worksheet sheet) => !sheet.IsLoaded && sheet.Kind == SheetKind.Cells && !_unloadable.Contains(sheet.Index);
+
+    // Whether a change can have reached cells of a sheet without a way to know it, now and later.
+    private bool IsUnknown(Worksheet sheet) => sheet.HasLostFormulas || (!sheet.IsLoaded && _unloadable.Contains(sheet.Index));
+
+    // Whether a sheet can have old values without a formula to say so.
+    private bool MayBeOld(int sheet) => _hasChanged && _hasUnread && workbook.Sheets[sheet].HasLostFormulas;
 
     private void Miss(int sheet, CellRange range)
     {
@@ -616,6 +649,10 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         if (tree.IsVolatile)
         {
             (tree.NotSupported == NotSupported.None ? _volatile : _blind).AddRows(cells, null);
+        }
+        else if (_hasUnread && tree.References.Any(reference => IsUnknown(workbook.Sheets[reference.Sheet < 0 ? cells.Sheet : reference.Sheet])))
+        {
+            _blind.AddRows(cells, null);
         }
 
         if (!IsPrepared && _changedNames.Count > 0 && tree.Names.Any(_changedNames.Contains))

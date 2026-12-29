@@ -399,4 +399,37 @@ public sealed class StringPoolTests
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(Read, TestContext.Current.CancellationToken)).Append(writer));
         Assert.Equal(Rounds * PerRound, pool.Count);
     }
+
+    [Fact]
+    public void TheIndexIsMadeInPieces()
+    {
+        var pool = new StringPool();
+        for (var i = 0; i < 10_000; i++)
+        {
+            pool.AddPlain($"text {i % 9_000}");
+        }
+
+        pool.AddRich("rich", "<r><t>rich</t></r>");
+        Assert.False(pool.IsIndexed);
+
+        // It goes on where it was, so each piece brings it nearer to the end.
+        var pieces = 0;
+        for (var looks = 0; !pool.IndexTexts(() => looks++ > 0); looks = 0)
+        {
+            Assert.False(pool.IsIndexed);
+            Assert.True(++pieces < 100, "it is never done");
+        }
+
+        Assert.True(pieces > 3, $"{pieces} pieces");
+        Assert.True(pool.IsIndexed);
+        Assert.True(pool.IndexTexts(() => true));
+
+        // As without it: the first of equal texts, and never a formatted one.
+        Assert.Equal((5, 8_999), (pool.Intern("text 5"), pool.Intern("text 8999")));
+        Assert.Equal(10_001, pool.Intern("rich"));
+        Assert.True(pool.IsIndexed);
+        pool.AddPlain("late");
+        Assert.False(pool.IsIndexed);
+        Assert.Equal(10_002, pool.Intern("late"));
+    }
 }

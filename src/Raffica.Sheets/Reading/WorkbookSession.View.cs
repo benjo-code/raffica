@@ -28,7 +28,7 @@ internal sealed partial class WorkbookSession
             }
 
             _view = shown;
-            if (_step is Step.CalculateView or Step.CalculateAll || (_step == Step.Read && Scene(sheet)?.Sheet.IsComplete == true))
+            if (_step is Step.CalculateView or Step.CalculateAll or Step.IndexTexts || (_step == Step.Read && Scene(sheet)?.Sheet.IsComplete == true))
             {
                 // It goes on with the cells that are on screen now. The read of another sheet goes on where it was, and one of a text file is never the one of another sheet.
                 _interrupt?.Cancel();

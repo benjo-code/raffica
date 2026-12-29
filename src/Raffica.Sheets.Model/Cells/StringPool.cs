@@ -21,7 +21,7 @@ public sealed class StringPool : ITextList
     private readonly RecentTexts _recent = new();
 
     // Plain texts only: a formatted text must never stand in for an unformatted one. Used by the writer alone.
-    // Filled up to _indexed by the first Intern that needs it, so a reader that only adds shared texts pays nothing for it.
+    // Filled up to _indexed by IndexTexts, or by the first Intern that needs it, so a reader that only adds shared texts pays nothing for it.
     private readonly TextIndex _plain = new();
     private int _indexed;
 
@@ -60,6 +60,29 @@ public sealed class StringPool : ITextList
     /// <summary><see cref="PooledText.SharedIndex"/> of an entry. As <see cref="SpanOf"/>, for any thread and without an allocation.</summary>
     internal int SharedIndexOf(int id) => ChunkOf(id).SharedIndexAt(id & (ChunkSize - 1));
 
+    /// <summary>Whether <see cref="Intern(string)"/> knows every text already; otherwise the next one has to look at those it does not know.</summary>
+    public bool IsIndexed => _indexed == _count;
+
+    /// <summary>
+    /// Does what the next <see cref="Intern(string)"/> would have to do for the texts it does not know yet. When <paramref name="pause"/> gives true it stops and goes on
+    /// there the next time; true at the end. For the writer.
+    /// </summary>
+    public bool IndexTexts(Func<bool> pause)
+    {
+        ArgumentNullException.ThrowIfNull(pause);
+        while (!IsIndexed)
+        {
+            if (pause())
+            {
+                return false;
+            }
+
+            IndexPlainTexts(Math.Min(_count, _indexed + ChunkSize));
+        }
+
+        return true;
+    }
+
     /// <summary>The id of an unformatted text; an equal unformatted text of the file is reused.</summary>
     public int Intern(string text)
     {
@@ -70,7 +93,7 @@ public sealed class StringPool : ITextList
     /// <summary><see cref="Intern(string)"/> of characters in a buffer.</summary>
     internal int Intern(ReadOnlySpan<char> text)
     {
-        IndexPlainTexts();
+        IndexPlainTexts(_count);
         var hash = TextIndex.HashOf(text);
         var id = _plain.Find(this, text, hash);
         if (id < 0)
@@ -126,9 +149,16 @@ public sealed class StringPool : ITextList
         return first;
     }
 
-    private void IndexPlainTexts()
+    private void IndexPlainTexts(int end)
     {
-        for (; _indexed < _count; _indexed++)
+        if (_indexed == end)
+        {
+            return;
+        }
+
+        // At once for all, because each time the table grows every text in it is put into its place again.
+        _plain.Reserve(_count);
+        for (; _indexed < end; _indexed++)
         {
             if (RichXmlOf(_indexed) is null)
             {

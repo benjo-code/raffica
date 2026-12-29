@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using Raffica.Sheets.Csv;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Grid;
@@ -352,6 +353,96 @@ public sealed class SessionCalculationTests : SessionFixture
         await DoneAsync(session.EditAsync(0, TypeFormula(0, "C1", "SUMIF(A1:A60000,\"<=4\")")));
         await session.CalculateNowAsync().WaitAsync(Patience, Token);
         Assert.Equal(CellValue.Num(10), ValueOf(session, 0, "C1"));
+    }
+
+    [Fact]
+    public async Task AnEditThatFinishesTheCalculationEndsTheWaitForIt()
+    {
+        // Both wait behind the first edit, so the second one comes right after the request and calculates all there is before its scene is published.
+        var session = await ReadAsync(Workbook(Rows(3, i => Formula($"B{i}", $"A{i}*2", 2 * i))));
+        HoldPublished();
+        var first = session.EditAsync(0, Type(0, "A1", 4));
+        await UntilPublishedAsync();
+        var calculated = session.CalculateNowAsync();
+        var second = session.EditAsync(0, Type(0, "A2", 10));
+        Release();
+        await DoneAsync(first);
+        await DoneAsync(second);
+        await UntilIdleAsync(session);
+        await calculated.WaitAsync(Patience, Token);
+        Assert.Equal((CellValue.Num(8), CellValue.Num(20)), (ValueOf(session, 0, "B1"), ValueOf(session, 0, "B2")));
+    }
+
+    [Fact]
+    public async Task ATextFileThatIsCalculatedBeforeItIsReadCanBeEdited()
+    {
+        // The rest of a text file comes in another workbook than its first screen.
+        Rest.Reset();
+        var session = await OpenAsync(Text("a;b\n" + string.Concat(Enumerable.Range(1, 5_000).Select(i => $"{i};{i}\n"))));
+        var calculated = session.CalculateNowAsync();
+        await UntilAsync(() => session.HasEditor);
+        Assert.False(session.Status.HasReadAll);
+        Rest.Set();
+        await calculated.WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.Equal(CalcStatus.Idle, session.Status.Calculation);
+
+        var reply = await DoneAsync(session.EditAsync(0, TypeFormula(0, "C1", "SUM(A2:A5001)")));
+        Assert.Equal((EditRefusal.None, CellValue.Num(12_502_500)), (reply.Outcome.Refusal, ValueOf(session, 0, "C1")));
+    }
+
+    [Fact]
+    public async Task ACalculationOfAFileThatTurnsOutTruncatedEnds()
+    {
+        Rest.Reset();
+        var session = await OpenAsync(Text(string.Concat(Enumerable.Range(1, 5_000).Select(i => $"{i};{i}\n"))), new CsvOptions(MaxRows: 3_000));
+        var calculated = session.CalculateNowAsync();
+        await UntilAsync(() => session.HasEditor);
+        Rest.Set();
+        await calculated.WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.True(session.Csv!.RowsNotLoaded > 0);
+        Assert.Equal((CalcStatus.Idle, false), (session.Status.Calculation, session.HasEditor));
+    }
+
+    [Fact]
+    public async Task WhatReadsASheetThatCannotBeReadIsNotCurrentAfterAnEdit()
+    {
+        // The way from A1 to A2 goes through the second sheet, which is damaged behind its formula.
+        var session = await OpenAsync(Workbook(
+            "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\">" + Formula("A2", "Sheet2!A1", 2) + Formula("B2", "A2+1", 3) + Formula("C2", "A1+1", 2) + "</row>",
+            "<row r=\"1\">" + Formula("A1", "Sheet1!A1*2", 2) + "</row><bad"));
+        session.ShowView(0, Range("A1:C20"));
+        await UntilIdleAsync(session);
+        Assert.NotNull(session.FailureOf(1));
+
+        // Nothing has changed, so the values of the file are what they should be.
+        Assert.Equal(CalcStatus.Idle, session.Status.Calculation);
+        Assert.Empty(session.Scene(0)!.Facts.Marks);
+
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await UntilIdleAsync(session);
+        Assert.True(session.Scene(0)!.Facts.Area.Contains(Range("A1:C2")));
+        Assert.Equal((CellMark.Stale, CellMark.Stale, null), (MarkOf(session, 0, "A2"), MarkOf(session, 0, "B2"), MarkOf(session, 0, "C2")));
+        Assert.Equal((CellValue.Num(2), CellValue.Num(11)), (ValueOf(session, 0, "A2"), ValueOf(session, 0, "C2")));
+        Assert.Equal(new CalcStatus(CalcPhase.Idle, 2, false) { HasUnknown = true }, session.Status.Calculation);
+    }
+
+    [Fact]
+    public async Task AnEditBeforeASheetIsFoundToBeDamagedReachesWhatReadsIt()
+    {
+        Rest.Reset();
+        var session = await OpenAsync(Workbook(
+            "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\">" + Formula("A2", "Sheet2!A1", 2) + "</row>",
+            "<row r=\"1\">" + Formula("A1", "Sheet1!A1*2", 2) + "</row><bad"));
+        session.ShowView(0, Range("A1:C20"));
+        OnPublished = published => AssertNothingWrong(published, 0, (row, _) => row == 0 ? 10 : 20);
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        Rest.Set();
+        await UntilIdleAsync(session);
+        Assert.NotNull(session.FailureOf(1));
+        Assert.Equal(CellMark.Stale, MarkOf(session, 0, "A2"));
+        Assert.Equal(new CalcStatus(CalcPhase.Idle, 1, false) { HasUnknown = true }, session.Status.Calculation);
     }
 
     [Fact]

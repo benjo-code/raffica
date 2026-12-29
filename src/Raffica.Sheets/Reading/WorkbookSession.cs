@@ -16,7 +16,8 @@ namespace Raffica.Sheets.Reading;
 /// </summary>
 /// <remarks>
 /// The worker does the first of these that there is (<see cref="Choose"/>): a job; what is known of the cells in view; the formulas in view, once an edit or a missing
-/// value asks for them; the next step of the read; the rest of the calculation; the colour rules. See the other parts of this class.
+/// value asks for them; the next step of the read; the index of the texts, for which the first text that is typed would have to wait otherwise; the rest of the calculation;
+/// the colour rules. See the other parts of this class.
 /// </remarks>
 internal sealed partial class WorkbookSession : IDisposable
 {
@@ -90,6 +91,7 @@ internal sealed partial class WorkbookSession : IDisposable
         TellAboutView,
         CalculateView,
         Read,
+        IndexTexts,
         CalculateAll,
         PrepareRules,
     }
@@ -474,6 +476,9 @@ internal sealed partial class WorkbookSession : IDisposable
                     case Step.TellAboutView:
                         TellAboutView();
                         break;
+                    case Step.IndexTexts:
+                        _workbook.Strings.IndexTexts(() => _token.IsCancellationRequested);
+                        break;
                     case Step.PrepareRules:
                         PrepareRules();
                         break;
@@ -484,6 +489,7 @@ internal sealed partial class WorkbookSession : IDisposable
 
                 // Outside the job: what a handler throws ends the session and is no failure of a change that was made.
                 Tell();
+                EndCalculation();
             }
             finally
             {
@@ -507,6 +513,9 @@ internal sealed partial class WorkbookSession : IDisposable
         catch (Exception ex)
         {
             failure = ex;
+
+            // The calculator has to hear of it: what a change reaches through this sheet is never known.
+            _isSheetNew = true;
         }
 
         lock (_gate)
@@ -609,6 +618,7 @@ internal sealed partial class WorkbookSession : IDisposable
             : HasViewToTell() ? Step.TellAboutView
             : _isViewDue && MayCalculate ? Step.CalculateView
             : sheet >= 0 ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
+            : !_workbook.Strings.IsIndexed ? Step.IndexTexts
             : HasFormulasToRead || (_isRestDue && MayCalculate) ? Step.CalculateAll
             : _rulesDue.Count > 0 ? Step.PrepareRules
             : Step.None;
@@ -635,6 +645,13 @@ internal sealed partial class WorkbookSession : IDisposable
             var isManual = _workbook.Calc.Manual;
             _workbook = _import.Workbook;
             SetCalc(isManual);
+
+            // Somebody who asked for a calculation before has made an editor for the first screen. The calculation stays due.
+            DropEditor();
+            if (_workbook.IsTruncated)
+            {
+                (_isViewDue, _isRestDue, _isAsked) = (false, false, false);
+            }
         }
 
         var sheet = _workbook.Sheets[index];

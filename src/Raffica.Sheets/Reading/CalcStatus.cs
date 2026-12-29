@@ -17,6 +17,12 @@ internal enum CalcPhase
 /// <param name="IsManual">Whether the workbook is calculated only when the user asks.</param>
 internal sealed record CalcStatus(CalcPhase Phase, int NotCurrent, bool IsManual)
 {
+    /// <summary>
+    /// Whether cells may be outdated of which nobody can say it, because something was changed and a sheet cannot be read or has cells whose formulas were lost: then
+    /// not all is current, whatever <see cref="NotCurrent"/> says.
+    /// </summary>
+    public bool HasUnknown { get; init; }
+
     public static CalcStatus Idle { get; } = new(CalcPhase.Idle, 0, false);
 }
 

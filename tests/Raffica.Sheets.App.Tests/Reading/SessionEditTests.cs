@@ -240,6 +240,24 @@ public sealed class SessionEditTests : SessionFixture
     }
 
     [Fact]
+    public async Task TheFirstTextFindsTheTextsIndexed()
+    {
+        // Without the index the first text that is typed would pay for all texts of the file.
+        foreach (var path in new[] { Text(string.Concat(Enumerable.Range(1, 5_000).Select(i => $"name {i};street {i}\n"))), Workbook(Rows(3, i => $"<c r=\"B{i}\" t=\"inlineStr\"><is><t>x{i}</t></is></c>")) })
+        {
+            var session = await ReadAsync(path);
+            var isIndexed = false;
+            await DoneAsync(session.EditAsync(0, editor =>
+            {
+                isIndexed = session.HasIndexedTexts;
+                return editor.SetValues(0, At("C2"), new[,] { { CellValue.Str("typed") } });
+            }));
+            Assert.True(isIndexed);
+            Assert.Equal(CellValue.Str("typed"), ValueOf(session, 0, "C2"));
+        }
+    }
+
+    [Fact]
     public async Task DisposeCancelsAnEdit()
     {
         Rest.Reset();

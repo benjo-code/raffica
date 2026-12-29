@@ -275,7 +275,8 @@ public sealed class CalculatorTests
 
         book.EditAndRun("A1", 5);
 
-        Assert.Equal("B1=2 Stale, C1=0 Current", book.Show("B1", "C1"));
+        // C1 reads no cell that has changed as far as is known, but A2 may be one whose formula was lost.
+        Assert.Equal("B1=2 Stale, C1=0 Stale", book.Show("B1", "C1"));
         Assert.False(book.Workbook.Sheets[0].ResultsChanged);
         Assert.Equal(CellValue.Num(7), book["A1", 1]);
         Assert.Equal(CellState.Stale, book.State("B1", 1));
@@ -292,6 +293,66 @@ public sealed class CalculatorTests
 
         Assert.Equal(0, book.Calculator.NotCurrentCells);
         Assert.False(book.Calculator.CachedValuesAreCurrent);
+        Assert.True(book.Calculator.HasUnknown);
+    }
+
+    // The way from the change to these formulas can go through a cell whose formula nobody knows.
+    [Fact]
+    public void WhatReadsASheetWithLostFormulasIsStaleAfterAnyChange()
+    {
+        var book = new CalculatedBook("Whole", "Lost").Fill("A1", 1).Fill("B1", "=Lost!A1", 2).Fill("C1", "=B1+1", 3).Fill("D1", "=A1+1", 2).Fill("E1", "=MEDIAN(Lost!A1)", 2).Fill("F1", "=Rate", 2)
+            .Fill("A1", 2, null, 1);
+        book.Workbook.Names.Add(new DefinedName("Rate", null, "Lost!$A$1", false, []));
+        book.Workbook.Sheets[1].HasLostFormulas = true;
+        book.Reopen();
+        book.Run();
+        Assert.Equal("B1=2 Current, C1=3 Current, D1=2 Current, E1=2 NotSupported, F1=2 Current", book.Show("B1", "C1", "D1", "E1", "F1"));
+        Assert.False(book.Calculator.HasUnknown);
+
+        // Twice, and after the formulas are read again: they stay stale.
+        for (var i = 0; i < 3; i++)
+        {
+            book.EditAndRun("A1", 5 + i);
+            Assert.Equal($"B1=2 Stale, C1=3 Stale, D1={6 + i} Current, E1=2 Stale, F1=2 Stale", book.Show("B1", "C1", "D1", "E1", "F1"));
+            Assert.Equal((4, true), (book.Calculator.NotCurrentCells, book.Calculator.HasUnknown));
+            if (i == 1)
+            {
+                book.Calculator.Reset();
+            }
+        }
+
+        // A formula that reads the sheet no more is current.
+        book.EditAndRun("B1", "=A1");
+        Assert.Equal("B1=7 Current, C1=8 Current", book.Show("B1", "C1"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatReadsASheetThatCannotBeLoadedIsStaleAfterAnyChange(bool isKnownFirst)
+    {
+        var book = new CalculatedBook("Whole", "Damaged").Fill("A1", 1).Fill("B1", "=Damaged!A1", 2).Fill("C1", "=B1+1", 3).Fill("D1", "=A1+1", 2).FillArray("E1:E2", "=Damaged!A1:A2", 2, 2).Fill("F1", "=E2", 2);
+        book.Workbook.Sheets[1].IsLoaded = false;
+        book.Open();
+        if (isKnownFirst)
+        {
+            book.Calculator.CannotLoad(1);
+            book.Run();
+            Assert.Equal("B1=2 Current, E2=2 Current", book.Show("B1", "E2"));
+            Assert.False(book.Calculator.HasUnknown);
+            book.EditAndRun("A1", 5);
+        }
+        else
+        {
+            // As long as it can still be loaded nothing is said of what the change does not reach.
+            book.EditAndRun("A1", 5);
+            Assert.Equal("B1=2 Current", book.Show("B1"));
+            book.Calculator.CannotLoad(1);
+            book.Run();
+        }
+
+        Assert.Equal("B1=2 Stale, C1=3 Stale, D1=6 Current, E1=2 Stale, E2=2 Stale, F1=2 Stale", book.Show("B1", "C1", "D1", "E1", "E2", "F1"));
+        Assert.Equal((false, true), (book.Calculator.CachedValuesAreCurrent, book.Calculator.HasUnknown));
     }
 
     // The second sheet is read later, as that of a large file.

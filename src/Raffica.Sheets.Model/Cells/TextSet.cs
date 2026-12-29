@@ -68,21 +68,34 @@ internal sealed class TextIndex
     /// <summary>Adds a text that <see cref="Find"/> did not find.</summary>
     public void Add(int id, int hash)
     {
-        if (_count >= _slots.Length / 4 * 3)
-        {
-            var old = _slots;
-            _slots = new Slot[old.Length * 2];
-            foreach (var slot in old)
-            {
-                if (slot.Entry != 0)
-                {
-                    Put(slot);
-                }
-            }
-        }
-
+        Reserve(_count + 1);
         Put(new Slot(hash, id + 1));
         _count++;
+    }
+
+    /// <summary>Makes room for so many texts, those that are there included.</summary>
+    public void Reserve(int count)
+    {
+        var length = _slots.Length;
+        while (count > length / 4 * 3)
+        {
+            length *= 2;
+        }
+
+        if (length == _slots.Length)
+        {
+            return;
+        }
+
+        var old = _slots;
+        _slots = new Slot[length];
+        foreach (var slot in old)
+        {
+            if (slot.Entry != 0)
+            {
+                Put(slot);
+            }
+        }
     }
 
     private void Put(Slot slot)
