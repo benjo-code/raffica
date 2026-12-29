@@ -17,6 +17,7 @@ using static Raffica.Sheets.Tests.Editing.StructureTests;
 
 namespace Raffica.Sheets.Tests.Editing;
 
+[Collection(WallClockGroup.Name)]
 public sealed class ClipboardTests
 {
     private const long MostBytes = 16L << 20;

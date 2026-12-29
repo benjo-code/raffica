@@ -13,6 +13,7 @@ using static Raffica.Sheets.Tests.Editing.StructureTests;
 
 namespace Raffica.Sheets.Tests.Editing;
 
+[Collection(WallClockGroup.Name)]
 public sealed class FillTests
 {
     private static readonly CultureInfo s_english = CultureInfo.GetCultureInfo("en-US");
