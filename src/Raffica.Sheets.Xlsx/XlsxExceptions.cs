@@ -121,11 +121,17 @@ public enum XlsxSaveProblem
     /// another name either.
     /// </summary>
     CellsMoved,
+
+    /// <summary>
+    /// A workbook that was made and not opened would take the place of a file that is no workbook package. That can be the text file it was read from, whose content would
+    /// be gone. It can be saved under another name.
+    /// </summary>
+    TargetIsNoWorkbook,
 }
 
 /// <summary>
 /// The file would have been damaged or refused by Excel, so the target was left as it was. A <see cref="XlsxSaveProblem.TableHeader"/> can be put right by the user at
-/// <see cref="Cell"/>, and <see cref="XlsxSaveProblem.CellsMoved"/> by an undo; the other problems were found in the written file before it took the place of the target, and name a part.
+/// <see cref="Cell"/>, <see cref="XlsxSaveProblem.CellsMoved"/> by an undo and <see cref="XlsxSaveProblem.TargetIsNoWorkbook"/> by another name; the other problems were found in the written file before it took the place of the target, and name a part.
 /// The message is a fixed sentence with at most a part name, and there is no inner exception, whose message could hold content.
 /// </summary>
 public sealed class XlsxSaveException : Exception

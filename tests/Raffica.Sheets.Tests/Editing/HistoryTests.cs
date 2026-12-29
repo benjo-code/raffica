@@ -140,7 +140,7 @@ public sealed class HistoryTests
 
         Assert.Equal((refusal, 0), (outcome.Refusal, outcome.Changed.Count));
         Assert.Equal(marks, book.Marks());
-        AssertSame(expected.Workbook, book.Workbook);
+        AssertUntouched(expected.Workbook, book.Workbook);
         book.Editor.Options = new EditOptions();
         Done(book.Editor.Redo());
         Done(book.Editor.Undo());

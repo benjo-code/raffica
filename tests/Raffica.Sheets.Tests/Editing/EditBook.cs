@@ -107,6 +107,19 @@ internal sealed class EditBook
     public static void AssertSame(Workbook expected, Workbook actual) => Assert.Empty(WorkbookComparer.Differences(expected, actual));
 
     /// <summary>
+    /// As <see cref="AssertSame"/> after an edit that was refused, also for sheets that only say they are not loaded: what is in them must be as it was too, and the
+    /// comparer says nothing of a sheet that is not loaded.
+    /// </summary>
+    public static void AssertUntouched(Workbook expected, Workbook actual)
+    {
+        Assert.Equal(expected.Sheets.Select(s => s.IsLoaded), actual.Sheets.Select(s => s.IsLoaded));
+        var closed = expected.Sheets.Concat(actual.Sheets).Where(s => !s.IsLoaded).ToList();
+        closed.ForEach(s => s.IsLoaded = true);
+        AssertSame(expected, actual);
+        closed.ForEach(s => s.IsLoaded = false);
+    }
+
+    /// <summary>
     /// A calculated workbook with something of everything that an edit of cells can meet: column A has numbers, B shared formulas, C1 spills down, D1:D3 is an older
     /// array formula, column F and row 7 have a style, G1:H2 are merged, and there are rules, validations and links on column A and I.
     /// </summary>

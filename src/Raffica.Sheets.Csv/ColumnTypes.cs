@@ -67,7 +67,7 @@ public static class ColumnTypes
     /// <summary>Gives a column its style without making the sheet dirty, and drops its entry when nothing else is in it.</summary>
     private static void SetColumnStyle(Worksheet sheet, int column, int style)
     {
-        var plain = new ColumnInfo(column, column, null, false, false, 0, []);
+        var plain = new ColumnInfo(column, column, SheetFiller.UsualWidth, false, false, 0, []);
         var info = (sheet.Columns.FirstOrDefault(c => c.Min == column) ?? plain) with { Style = style };
         var others = sheet.Columns.Where(c => c.Min != column);
         sheet.Columns.Refill([.. (info == plain ? others : others.Append(info)).OrderBy(c => c.Min)]);

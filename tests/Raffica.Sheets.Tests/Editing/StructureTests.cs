@@ -398,7 +398,7 @@ public sealed class StructureTests
         Assert.Equal((refusal, 0), (outcome.Refusal, outcome.Changed.Count));
         Assert.Equal(marks, book.Marks());
         Assert.Empty(book.Workbook.Shifts);
-        AssertSame(expected.Workbook, book.Workbook);
+        AssertUntouched(expected.Workbook, book.Workbook);
         Assert.Equal(0, book.Editor.Failures);
         while (book.Editor.CanUndo)
         {
@@ -406,7 +406,7 @@ public sealed class StructureTests
             Done(expected.Editor.Undo());
         }
 
-        AssertSame(expected.Workbook, book.Workbook);
+        AssertUntouched(expected.Workbook, book.Workbook);
     }
 
     internal static EditBook With(Action<EditBook> change)

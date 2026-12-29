@@ -128,6 +128,10 @@ public sealed class ThemeTests
         using var expected = XlsxFile.Open(With(Theme()).Build());
         using var same = XlsxFile.Open(With(Theme()).Build());
         using var actual = XlsxFile.Open(builder.Build());
+        foreach (var file in new[] { expected, same, actual })
+        {
+            file.ReadAll(TestContext.Current.CancellationToken);
+        }
 
         Assert.Empty(WorkbookComparer.Differences(expected.Workbook, same.Workbook));
         Assert.Equal(["workbook: theme"], WorkbookComparer.Differences(expected.Workbook, actual.Workbook));

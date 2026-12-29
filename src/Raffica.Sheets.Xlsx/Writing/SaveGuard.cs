@@ -38,7 +38,7 @@ internal sealed class SaveGuard : IDisposable
         (_beforeZip, _afterZip) = (PackageWriter.OpenRead(before.Bytes), PackageWriter.OpenRead(after.Bytes));
         _workbook = _beforeNames.Of(before.Package.Workbook);
         _workbookRelationships = _beforeNames.RelationshipsOf(before.Package.Workbook).Name;
-        _styles = before.Package.Styles is { } styles ? _beforeNames.Of(styles) : null;
+        _styles = before.Package.Styles is { } styles ? _beforeNames.Of(styles) : plan.FirstStyles;
         _sheets = plan.Sheets.Select(NameOf).ToHashSet(StringComparer.Ordinal);
         _sheetRelationships = plan.Sheets.Select(sheet => _beforeNames.RelationshipsOf(PartOf(sheet)).Name).ToHashSet(StringComparer.Ordinal);
     }
@@ -119,11 +119,19 @@ internal sealed class SaveGuard : IDisposable
         }
         else if (EntryNames.AreSame(name, EntryNames.ContentTypes))
         {
-            CheckChildren(name, child => child.Name == "Override" && _plan.Remove.Count > 0 && EntryNames.AreSame(child.PartName, _before.Package.CalcChain!.OriginalString), _ => false);
+            CheckChildren(
+                name,
+                child => child.Name == "Override" && ((_plan.Remove.Count > 0 && EntryNames.AreSame(child.PartName, _before.Package.CalcChain!.OriginalString)) || IsOfFirstStyles(child)),
+                IsOfFirstStyles);
         }
         else if (name == _workbookRelationships)
         {
-            CheckChildren(name, child => _plan.Remove.Count > 0 && _before.Package.IsChain(child.Relationship, _before.Package.CalcChain!), _ => false);
+            // That it leads to the new part, CheckContentTypes finds.
+            var isAdded = _plan.FirstStyles is null;
+            CheckChildren(
+                name,
+                child => _plan.Remove.Count > 0 && _before.Package.IsChain(child.Relationship, _before.Package.CalcChain!),
+                child => !isAdded && (isAdded = child is { Name: "Relationship", Relationship: { IsExternal: false, Type: Names.StylesType } }));
         }
         else if (_sheetRelationships.Contains(name))
         {
@@ -142,6 +150,8 @@ internal sealed class SaveGuard : IDisposable
     /// <summary>Whether <see cref="CheckModel"/> reads an entry; the part of a table is read with its sheet.</summary>
     private bool IsModelPart(string name) =>
         name == _workbook || name == _styles || _sheets.Contains(name) || _plan.Tables.Contains(name);
+
+    private bool IsOfFirstStyles(Child child) => _plan.FirstStyles is { } styles && child.Name == "Override" && EntryNames.AreSame(child.PartName, "/" + styles);
 
     private Uri PartOf(Worksheet sheet) => _before.Package.Sheets[sheet.Index].Part;
 
@@ -175,8 +185,13 @@ internal sealed class SaveGuard : IDisposable
             foreach (var child in Children(old, _before.Limits))
             {
                 _token.ThrowIfCancellationRequested();
-                ids.Add(child.Id);
-                if (!isGone(child) && (!after.MoveNext() || after.Current.Xml != child.Xml))
+                if (isGone(child))
+                {
+                    continue;
+                }
+
+                ids.Add(child.Id + child.PartName);
+                if (!after.MoveNext() || after.Current.Xml != child.Xml)
                 {
                     throw Changed(name);
                 }
@@ -189,7 +204,7 @@ internal sealed class SaveGuard : IDisposable
 
         while (after.MoveNext())
         {
-            if (!mayBeAdded(after.Current) || !ids.Add(after.Current.Id))
+            if (!mayBeAdded(after.Current) || !ids.Add(after.Current.Id + after.Current.PartName))
             {
                 throw Changed(name);
             }
@@ -218,13 +233,20 @@ internal sealed class SaveGuard : IDisposable
         }
     }
 
-    /// <summary>Every entry has the content type it had, and an added one, which holds relationships, the type for these.</summary>
+    /// <summary>Every entry has the content type it had, and an added one that of styles, which the workbook leads to, or else that of relationships.</summary>
     private void CheckContentTypes()
     {
+        if (_plan.FirstStyles is { } styles && (_after.Package.Styles is not { } part || _afterNames.Of(part) != styles))
+        {
+            throw Changed(_workbookRelationships);
+        }
+
         var (before, after) = (new ContentTypeMap(_beforeZip, _before.Limits), new ContentTypeMap(_afterZip, _after.Limits));
         foreach (var entry in _afterZip.Entries)
         {
-            var expected = _beforeZip.GetEntry(entry.FullName) is null ? RelationshipsContentType : before.TypeOf(entry.FullName);
+            var expected = _beforeZip.GetEntry(entry.FullName) is not null ? before.TypeOf(entry.FullName)
+                : entry.FullName == _plan.FirstStyles ? Names.StylesContentType
+                : RelationshipsContentType;
             if (!string.Equals(expected, after.TypeOf(entry.FullName), StringComparison.OrdinalIgnoreCase))
             {
                 throw Changed(entry.FullName);
@@ -237,7 +259,7 @@ internal sealed class SaveGuard : IDisposable
     {
         if (_plan.Remove.Count == 0)
         {
-            // Nothing is gone, and what is new leads out of the package.
+            // Nothing is gone, and what is new leads out of the package or to the first styles, see CheckContentTypes.
             return;
         }
 

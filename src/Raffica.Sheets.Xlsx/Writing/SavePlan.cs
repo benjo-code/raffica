@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Xml;
 using Raffica.Sheets.Model;
@@ -41,9 +42,9 @@ internal sealed class SavePlan
         (_source, _workbook, _token) = (source, workbook, token);
         _names = new EntryNames(source.Bytes);
         var package = source.Package;
-        if (workbook.Sheets.Count != package.Sheets.Count || (workbook.Styles.IsDirty && package.Styles is null))
+        if (workbook.Sheets.Count != package.Sheets.Count)
         {
-            throw new NotSupportedException("A sheet or a styles part cannot be added to a file yet.");
+            throw new NotSupportedException("A sheet cannot be added to a file yet.");
         }
 
         if (workbook.Shifts.Count > 0 && package.FixedParts.HasToMove(workbook.Shifts.SelectMany(SheetsOf).Select(sheet => package.Sheets[sheet].Part).Distinct()))
@@ -78,15 +79,21 @@ internal sealed class SavePlan
         {
             Replace[_names.Of(styles)] = new StylesWriter(workbook.Styles, knownStyles, styles.OriginalString, source.Limits).Write;
         }
+        else if (package.Styles is null && (workbook.Styles.IsDirty || (options.RewriteAll && workbook.Styles.CellFormats.Count > 0)))
+        {
+            FirstStyles = FreeStylesName();
+            StylesWriter.Complete(workbook.Styles, FirstStyles, source.Limits);
+            Replace[FirstStyles] = new StylesWriter(workbook.Styles, knownStyles, FirstStyles, source.Limits).Write;
+        }
 
         if (workbook.IsDirty || options.RewriteAll)
         {
             Replace[_names.Of(package.Workbook)] = new WorkbookWriter(workbook, package.Workbook.OriginalString, source.Limits).Write;
         }
 
-        if (chain is not null)
+        if (chain is not null || FirstStyles is not null)
         {
-            RemoveChain(chain);
+            ReplaceLists(chain);
         }
     }
 
@@ -96,6 +103,9 @@ internal sealed class SavePlan
     public HashSet<string> Remove { get; } = new(StringComparer.Ordinal);
 
     public bool FullCalcOnLoad { get; }
+
+    /// <summary>The entry of the styles, for a file that had none.</summary>
+    public string? FirstStyles { get; }
 
     /// <summary>The sheets whose parts are written from the model.</summary>
     public IReadOnlyList<Worksheet> Sheets { get; }
@@ -276,18 +286,53 @@ internal sealed class SavePlan
         return ids;
     }
 
-    private void RemoveChain(Uri chain)
+    /// <summary>A name for the styles beside the workbook part. A file may have an entry of the usual name that nothing leads to.</summary>
+    private string FreeStylesName()
+    {
+        var workbook = _names.Of(_source.Package.Workbook);
+        var folder = workbook[..(workbook.LastIndexOf('/') + 1)];
+        var name = folder + "styles.xml";
+        for (var number = 1; _names.Find(name) is not null; number++)
+        {
+            name = string.Create(CultureInfo.InvariantCulture, $"{folder}styles{number}.xml");
+        }
+
+        return name;
+    }
+
+    /// <summary>Takes the calculation chain out of what the package lists, and puts the first styles in.</summary>
+    private void ReplaceLists(Uri? chain)
     {
         var workbook = _source.Package.Workbook;
-        Remove.Add(_names.Of(chain));
-        ReplaceRelationships(workbook, relationship => _source.Package.IsChain(relationship, chain), []);
+        List<NewRelationship> added = [];
+        if (chain is not null)
+        {
+            Remove.Add(_names.Of(chain));
+        }
+
+        if (FirstStyles is not null)
+        {
+            var known = _source.Package.Relationships(workbook);
+            var number = 1;
+            while (known.ContainsKey(Id()))
+            {
+                number++;
+            }
+
+            added.Add(new NewRelationship(Id(), Names.StylesType, FirstStyles[(FirstStyles.LastIndexOf('/') + 1)..], IsExternal: false));
+            string Id() => string.Create(CultureInfo.InvariantCulture, $"rId{number}");
+        }
+
+        ReplaceRelationships(workbook, relationship => chain is not null && _source.Package.IsChain(relationship, chain), added);
         if (_names.Find(EntryNames.ContentTypes) is { } types)
         {
+            var styles = FirstStyles is null ? null : "/" + FirstStyles;
+            string[] removed = [.. new[] { chain?.OriginalString, styles }.OfType<string>()];
             Replace[types] = stream =>
             {
                 using var zip = PackageWriter.OpenRead(_source.Bytes);
                 using var reader = LimitedReader.CreateReader(zip.GetEntry(types)!.Open(), types, new NameTable(), _source.Limits, keepsComments: true);
-                PackageXml.WriteContentTypes(stream, reader, chain);
+                PackageXml.WriteContentTypes(stream, reader, removed, styles);
             };
         }
     }

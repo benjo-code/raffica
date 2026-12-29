@@ -548,3 +548,15 @@ Not asked yet, because an Excel of the user was open. Until it is, Sheets does w
 - **Styles from another workbook:** a cell without a format gets the font of its new workbook, but keeps the number format, fill and border that its own workbook gives to such cells: a 0.5 that was shown as 50% still is. Colours of the theme stay colours of the theme, so they are those of the new one. The name of a named style is not taken along, only what it looks like.
 - **Known limit:** a copy, fill or paste whose formulas would have more than 134,217,728 characters (128 Mi) in texts of their own is refused (`TooLarge`). A formula has a text of its own in each cell when it names another sheet, is turned, or is an array formula.
 - **Files to open in Excel:** `RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ClipboardTests"`, then `pwsh tools/excel-open-check.ps1` on `pasted-from-another-workbook.xlsx`.
+
+## New workbooks and text files saved as workbooks (5.3b)
+
+- **Compatibility version:** 2, as in a workbook Excel made: `testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx` (Excel 16.0 build 20625, read from the file, 2026-12-23). `ANewWorkbookHasTheCompatibilityVersionOfExcel` compares the two. What the version does is under "Compatibility version" above.
+- **Paper:** `paperSize` 9 is A4 and 1 is Letter.
+- **Not opened in Excel yet,** because an Excel of the user was open on 2026-12-29. Until then only the schema was checked: the validator of the Open XML SDK 3.5.1 (`Microsoft365`) finds nothing in the nine files. Open are whether Excel takes them without repair (new workbooks, a text file with every type, one that was edited and saved again, one with hidden sheets, and a file that got its first styles), the small theme of a new workbook, and whether Excel counts the emoji of `new-version.xlsx` as one character:
+
+```
+RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*NewWorkbookTests"
+pwsh tools/excel-open-check.ps1 <folder>/*.xlsx
+pwsh tools/excel-open-check.ps1 <folder>/new-version.xlsx -Expect 'Sheet1!A1=1'
+```

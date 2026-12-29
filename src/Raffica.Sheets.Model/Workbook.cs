@@ -3,6 +3,9 @@ namespace Raffica.Sheets.Model;
 /// <summary>A workbook: its sheets and what they share. One thread at a time uses it; other threads read cells through a <see cref="CellSnapshot"/>.</summary>
 public sealed class Workbook : IChangeOwner
 {
+    /// <summary>The <see cref="CompatibilityVersion"/> that Excel gives a new workbook (16.0, seen 2026-12-23).</summary>
+    internal const int NewCompatibilityVersion = 2;
+
     private readonly List<Worksheet> _sheets = [];
     private int _activeSheet;
     private CalcSettings _calc = new(false, false, []);
