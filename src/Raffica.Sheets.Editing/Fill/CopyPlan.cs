@@ -267,7 +267,7 @@ internal sealed class CopyPlan
 
         // Excel has neither in an array formula of several cells.
         var arrays = _formulas.Arrays.Where(array => array.First != array.Last).ToList();
-        return arrays.Count > 0 && (_to.Tables.Any(table => arrays.Exists(table.Range.Overlaps)) || (_merges ?? [.. _to.Merges]).Exists(merge => arrays.Exists(merge.Overlaps)))
+        return arrays.Count > 0 && Rectangles.AnyOverlap(arrays, [.. _to.Tables.Select(table => table.Range), .. _merges ?? [.. _to.Merges]])
             ? EditRefusal.CannotMove : EditRefusal.None;
     }
 

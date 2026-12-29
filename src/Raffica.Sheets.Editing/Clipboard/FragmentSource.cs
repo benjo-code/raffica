@@ -24,6 +24,13 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
 
     private bool TakesLooks => TakesAll || what == PasteWhat.Formats;
 
+    /// <summary>What the cells had that the paste does not bring.</summary>
+    public LeftOut LeftOut =>
+        (TakesLooks && Has(FragmentFlags.ColorRules) ? LeftOut.ColorRules : LeftOut.None)
+        | (TakesAll && Has(FragmentFlags.Links) ? LeftOut.Links : LeftOut.None)
+        | (TakesAll && Has(FragmentFlags.ProtectedRanges) ? LeftOut.ProtectedRanges : LeftOut.None)
+        | (what != PasteWhat.Formats && _from is null && fragment.Cells.Exists(cell => cell.TextId >= 0) ? LeftOut.TextFormats : LeftOut.None);
+
     /// <summary>Makes the sheet. It adds styles to the workbook; when it refuses, the caller takes them back.</summary>
     public EditRefusal Make(out CopySource? source)
     {

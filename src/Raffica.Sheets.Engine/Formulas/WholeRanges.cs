@@ -90,7 +90,8 @@ internal static class WholeRanges
         return result;
     }
 
-    private static ReadOnlySpan<char> Bare(string word)
+    /// <summary>The name of a function without the prefixes that a file gives to newer ones.</summary>
+    internal static ReadOnlySpan<char> Bare(string word)
     {
         var name = word.AsSpan();
         while (name.StartsWith("_xlfn.", StringComparison.OrdinalIgnoreCase) || name.StartsWith("_xlws.", StringComparison.OrdinalIgnoreCase))

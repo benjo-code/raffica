@@ -17,7 +17,9 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
     // Each cell with a formula is listed here, and then known to the calculator. Those with a text of their own take several times as much.
     private const long MostCells = 5_000_000;
     private const long MostTexts = 2_000_000;
-    private const long MostCharacters = 1 << 27;
+
+    // One long formula of a few kilobytes may be copied to millions of cells; its texts would take gigabytes.
+    internal const long MostCharacters = 1 << 27;
 
     // An array formula is looked at for each cell that is typed into.
     private const int MostArrays = 100_000;
@@ -136,7 +138,8 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
                 return EditRefusal.CannotMove;
             }
 
-            if (text.Length > FormulaLimits.Length)
+            _characters += text.Length;
+            if (text.Length > FormulaLimits.Length || _characters > MostCharacters)
             {
                 return EditRefusal.TooLarge;
             }

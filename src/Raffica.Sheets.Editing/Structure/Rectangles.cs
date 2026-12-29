@@ -32,6 +32,28 @@ internal static class Rectangles
         return true;
     }
 
+    /// <summary>Whether a cell of one of the ranges is in one of the others too. Those of one list may overlap each other.</summary>
+    public static bool AnyOverlap(IReadOnlyCollection<CellRange> ranges, IReadOnlyCollection<CellRange> others)
+    {
+        // As above, with the last row of each column for each of the two lists.
+        var ends = new[] { new int[CellRef.MaxColumns], new int[CellRef.MaxColumns] };
+        Array.ForEach(ends, rows => Array.Fill(rows, -1));
+        foreach (var (range, list) in ranges.Select(range => (range, 0)).Concat(others.Select(range => (range, 1))).OrderBy(each => each.range.First.Row))
+        {
+            if (ends[1 - list].AsSpan(range.First.Col, range.Columns).ContainsAnyInRange(range.First.Row, int.MaxValue))
+            {
+                return true;
+            }
+
+            foreach (ref var end in ends[list].AsSpan(range.First.Col, range.Columns))
+            {
+                end = Math.Max(end, range.Last.Row);
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>What is left of a range without another: above, on the left, on the right and below.</summary>
     public static List<CellRange> Without(CellRange range, CellRange cut)
     {

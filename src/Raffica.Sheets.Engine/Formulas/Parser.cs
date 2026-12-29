@@ -82,12 +82,9 @@ internal sealed class Parser
 
     private static string WithoutPrefixes(string word)
     {
-        while (word.StartsWith("_xlfn.", StringComparison.OrdinalIgnoreCase) || word.StartsWith("_xlws.", StringComparison.OrdinalIgnoreCase))
-        {
-            word = word[6..];
-        }
-
-        return word;
+        // One text at the end, not one for each prefix: a hostile formula has thousands of them.
+        var name = WholeRanges.Bare(word);
+        return name.Length == word.Length ? word : name.ToString();
     }
 
     private static string LocalName(string word) => word.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase) ? word[6..] : word;

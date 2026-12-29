@@ -10,8 +10,8 @@ namespace Raffica.Sheets.Editing.Clipboard;
 
 /// <summary>
 /// Copied cells in a form of Sheets' own, for a clipboard: values, formulas, styles, merged cells, validations, and what rows and columns have of their own. Not among
-/// them are colour rules, links, notes and pictures; <see cref="WorkbookEditor.Copy"/> takes the first two along. The bytes may come from any program, so
-/// <see cref="TryRead"/> takes nothing for granted.
+/// them are colour rules, links, protected ranges, notes and pictures. <see cref="WorkbookEditor.Copy"/> takes the first three along; a fragment notes that it has left them
+/// out, and <see cref="EditOutcome.LeftOut"/> of a paste says so. The bytes may come from any program, so <see cref="TryRead"/> takes nothing for granted.
 /// </summary>
 public sealed class CellFragment
 {
@@ -183,6 +183,9 @@ public sealed class CellFragment
                 | FlagIf(FragmentFlags.KeptParts, ExtensionRules.HasIn(sheet, range, withSparklines: true) || !validations.TrueForAll(FragmentRules.IsKnown))
                 | FlagIf(FragmentFlags.OtherValues, copied.Extras.Any(extra => IsOther(extra.Value) && !(extra.Value is { ValueMetadata: null, RawType: null, RawValue: null } && sheet.IsDynamicArray(extra.Key))))
                 | FlagIf(FragmentFlags.DataTable, hasTable) | FlagIf(FragmentFlags.UnknownResults, hasUnknown)
+                | FlagIf(FragmentFlags.ColorRules, sheet.ConditionalFormats.Any(format => format.Ranges.Any(range.Overlaps)))
+                | FlagIf(FragmentFlags.Links, sheet.Hyperlinks.Any(link => link.Range.Overlaps(range)))
+                | FlagIf(FragmentFlags.ProtectedRanges, Fill.CopiedElements.HasProtected(sheet, range))
                 | FlagIf(FragmentFlags.OwnPalette, FragmentRules.HasOwnPalette(workbook.Styles)),
         };
 

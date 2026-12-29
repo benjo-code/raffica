@@ -40,7 +40,7 @@ What Raffica Sheets makes of a sheet when cells are moved, copied, pasted or fil
 | The first cell of such a formula is moved alone | forgets its results | keeps them until they are calculated again |
 | Whole rows or columns are moved out of a filter | cuts the hidden name `_FilterDatabase`, not the filter | leaves both |
 | Cells with notes or comments are copied | copies these too | leaves them behind without a word: Sheets keeps notes in the file and does not know them |
-| A formula is copied to so many cells that more than 5,000,000 would have one, or 2,000,000 one with a text of its own (it names a sheet, or is turned) | does it | refuses (`TooLarge`) |
+| A formula is copied to so many cells that more than 5,000,000 would have one, or 2,000,000 one with a text of its own (it names a sheet, or is turned), or these texts together more than 128 Mi characters | does it | refuses (`TooLarge`) |
 
 Not among the edits of this folder: a rule for `J1:K30` that reads `C1` (`C1>1`), when `C5:E9` moves to `J12`. Excel leaves `C5` in the rule for `J5:K9`, whose cells have moved; Sheets writes `J12` there, as Excel does everywhere else.
 

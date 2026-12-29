@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Raffica.Sheets.Editing;
+using Raffica.Sheets.Editing.Fill;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Engine.Support;
@@ -455,6 +456,28 @@ public sealed class FillTests
         book.Run();
         Done(Copy(book, "B8", "K2", PasteWhat.Values));
         Assert.Equal(CellValue.Num(160), book["K2"]);
+    }
+
+    // One long formula is a text of its own in each cell, because it names another sheet or is an array formula.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void TheTextsOfCopiedFormulasHaveABound(bool isArray, bool isFill)
+    {
+        var text = string.Join('+', Enumerable.Repeat("Sheet2!$B$1", 680));
+        var most = (int)(CopiedFormulas.MostCharacters / text.Length);
+        EditOutcome Edit(int rows)
+        {
+            var book = Sample();
+            book.Sheet.Cells.SetFormula(0, 10, book.Sheet.Formulas.Add(new CellFormula(isArray ? FormulaKind.Array : FormulaKind.Normal, text, At("K1"), isArray ? Range("K1") : null, [])));
+            book.Calculator.Reset();
+            var editor = new WorkbookEditor(book.Workbook, book.Calculator, new EditOptions(AllowUnrecorded: true));
+            return isFill ? editor.Fill(0, Range("K1"), Range("K1:K" + rows), s_english) : editor.Copy(0, Range("K1"), 0, Range("K2:K" + rows), PasteWhat.All);
+        }
+
+        Assert.Equal(EditRefusal.TooLarge, Edit(most + 100).Refusal);
+        Assert.Equal(EditRefusal.None, Edit(most / 8).Refusal);
     }
 
     [Fact]

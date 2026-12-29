@@ -17,7 +17,32 @@ public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(in
     /// <summary>Whether what was typed looks like something else than a text and was kept as one, because it would have been shown otherwise: the user is told so.</summary>
     public bool KeptAsText { get; init; }
 
+    /// <summary>
+    /// What pasted cells had besides and have not here, because a <see cref="Clipboard.CellFragment"/> does not hold it: the user is told so. It is said too when there was
+    /// nothing else to paste (<see cref="EditRefusal.Nothing"/>). Notes and comments are not among it, as with <see cref="PasteWhat.All"/>.
+    /// </summary>
+    public LeftOut LeftOut { get; init; }
+
     internal static EditOutcome Refused(EditRefusal refusal) => new(refusal, []);
+}
+
+/// <summary>What <see cref="WorkbookEditor.Copy"/> takes along and a paste of a <see cref="Clipboard.CellFragment"/> cannot.</summary>
+[Flags]
+public enum LeftOut
+{
+    None = 0,
+
+    /// <summary>Colour rules.</summary>
+    ColorRules = 1,
+
+    /// <summary>Links.</summary>
+    Links = 1 << 1,
+
+    /// <summary>Ranges of a protected sheet that some people may change.</summary>
+    ProtectedRanges = 1 << 2,
+
+    /// <summary>The formats inside of a text, in another workbook.</summary>
+    TextFormats = 1 << 3,
 }
 
 /// <summary>What <see cref="WorkbookEditor.Clear"/> takes away.</summary>

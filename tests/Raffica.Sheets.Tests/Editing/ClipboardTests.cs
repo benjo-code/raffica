@@ -6,6 +6,7 @@ using Raffica.Sheets.Editing;
 using Raffica.Sheets.Editing.Clipboard;
 using Raffica.Sheets.Editing.Structure;
 using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Engine.Support;
 using Raffica.Sheets.Tests.Support;
@@ -48,6 +49,7 @@ public sealed class ClipboardTests
         ["a text that is too long"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(0, At("K1"), "1\t" + new string('x', SheetLimits.MaxText + 1), s_english)),
         ["a text without anything"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.PasteText(0, At("K1"), string.Empty, s_english)),
         ["a text onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => book.Editor.PasteText(0, At("A1"), "x\ty", s_english)),
+        ["a text of which a part would come under merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.PasteText(0, At("G1"), "left\tright", s_english)),
         ["a text onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(0, At("D2"), "x", s_english)),
         ["a line that ends in front of a cell of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(0, At("C1"), "1\t2\n3\n4\t5\n6\t7", s_english)),
         ["a text onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => book.Editor.PasteText(0, At("K2"), "1\n2", s_english)),
@@ -237,8 +239,8 @@ public sealed class ClipboardTests
         Done(book.Editor.PasteText(0, At("D1"), "1\t2\n3\n4", s_english));
         Assert.Equal((null, CellValue.Num(3), CellValue.Num(36)), (book.FormulaOf("D1"), book["D2"], book["E2"]));
 
-        // Under merged cells there is no place.
-        Done(book.Editor.PasteText(0, At("G1"), "a\tb\tc", s_english));
+        // Under merged cells there is no place, which an empty field does not need.
+        Done(book.Editor.PasteText(0, At("G1"), "a\t\tc", s_english));
         Assert.Equal((CellValue.Str("a"), default, CellValue.Str("c")), (book["G1"], book["H1"], book["I1"]));
         book.Run();
         HistoryTests.AssertCalculated(book);
@@ -663,6 +665,7 @@ public sealed class ClipboardTests
     [InlineData("validations")]
     [InlineData("ranges of validations")]
     [InlineData("arrays")]
+    [InlineData("arrays beside merges")]
     [InlineData("rows")]
     public void AFullFragmentIsPastedInTime(string name)
     {
@@ -689,7 +692,7 @@ public sealed class ClipboardTests
                     FragmentRules.Write(writer, new DataValidation([.. Enumerable.Range(0, 4_096).Select(row => new CellRange(new CellRef(row * 2, i), new CellRef(row * 2, i)))], "custom", null, "B1>1", null, []));
                 }
             }, Range("A1:GR10000")),
-            "arrays" => Lists(3, 60_000, writer =>
+            "arrays" or "arrays beside merges" => Lists(3, 60_000, writer =>
             {
                 for (var row = 0; row < 60_000; row++)
                 {
@@ -709,7 +712,7 @@ public sealed class ClipboardTests
         });
         Assert.True(CellFragment.TryRead(bytes, out var fragment));
         var book = Blank();
-        for (var row = 0; name == "merges beside merges" && row < 50_000; row++)
+        for (var row = 0; name.EndsWith("beside merges", StringComparison.Ordinal) && row < 50_000; row++)
         {
             book.Sheet.Merges.Add(new CellRange(new CellRef(row, 3), new CellRef(row, 4)));
         }
@@ -723,6 +726,165 @@ public sealed class ClipboardTests
 
         TestContext.Current.TestOutputHelper?.WriteLine($"{outcome.Refusal} after {watch.ElapsedMilliseconds} ms");
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
+    }
+
+    // The time to make a tree of nested elements grows with the square of their depth.
+    [Theory]
+    [InlineData(40)]
+    [InlineData(290_000)]
+    public void NestedStylesAreRefusedAtOnce(int depth)
+    {
+        foreach (var name in (string[])["font", "x"])
+        {
+            var nested = string.Concat(Enumerable.Repeat($"<{name[..1]}>", depth)) + string.Concat(Enumerable.Repeat($"</{name[..1]}>", depth));
+            var writer = Header(styles: $"<styles><parts><{name}>{nested}</{name}></parts><codes/><formats><xf/></formats></styles>");
+            Lists(writer, 0, 0, _ => { });
+            var bytes = WithLength(writer.Written.ToArray());
+            var watch = Stopwatch.StartNew();
+
+            Assert.False(CellFragment.TryRead(bytes, out _));
+
+            Assert.InRange(watch.Elapsed.TotalSeconds, 0, 2);
+        }
+    }
+
+    // Reading a formula takes no more memory for each of its prefixes.
+    [Fact]
+    public void ManyPrefixesOfAFunctionAreReadInTime()
+    {
+        var formula = string.Concat(Enumerable.Repeat("_xlfn.", 5_400)) + "SUM(1)";
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(FormulaProblem.None, FormulaText.Check(formula));
+
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 4L << 20);
+        var bytes = WithLength(Lists(4, 240, writer =>
+        {
+            for (var i = 0; i < 240; i++)
+            {
+                writer.Cell(At("A1"));
+                writer.Text(formula);
+            }
+        }));
+        before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.True(CellFragment.TryRead(bytes, out _));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 512L << 20);
+    }
+
+    [Theory]
+    [InlineData("looks")]
+    [InlineData("number formats")]
+    public void ManyStylesAreAddedInTime(string name)
+    {
+        const int Count = 37_000;
+        var (codes, formats) = (new StringBuilder(), new StringBuilder());
+        for (var i = 0; i < Count; i++)
+        {
+            if (name == "looks")
+            {
+                formats.Append(CultureInfo.InvariantCulture, $"<xf><alignment textRotation=\"{i % 181}\" indent=\"{i / 181}\"/></xf>");
+            }
+            else
+            {
+                codes.Append(CultureInfo.InvariantCulture, $"<code value=\"0.0&quot;{i}&quot;\"/>");
+                formats.Append(CultureInfo.InvariantCulture, $"<xf code=\"{i + 1}\"/>");
+            }
+        }
+
+        var text = $"<styles><parts/><codes>{codes}</codes><formats><xf/>{formats}</formats></styles>";
+        Assert.InRange(text.Length, 0, FragmentStyles.MaxLength);
+        var styles = FragmentStyles.Read(text)!;
+        Assert.Equal(Count + 1, styles.Count);
+        var (table, watch) = (Blank().Workbook.Styles, Stopwatch.StartNew());
+
+        Assert.Equal(EditRefusal.None, FragmentStyles.AddTo(table, styles, out var ids));
+        Assert.Equal(EditRefusal.None, FragmentStyles.AddTo(table, styles, out var again));
+
+        TestContext.Current.TestOutputHelper?.WriteLine($"twice in {watch.ElapsedMilliseconds} ms");
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
+        Assert.Equal((Count + 1, Count + 1), (ids.Distinct().Count(), table.CellFormats.Count));
+        Assert.Equal(ids, again);
+    }
+
+    // Says what does not come along, also when nothing else would.
+    [Fact]
+    public void APasteSaysWhatItLeavesOut()
+    {
+        var source = Sample();
+        source.Sheet.Unknown.Elements.Add(new UnknownElement("protectedRanges", $"<protectedRanges xmlns=\"{Main}\"><protectedRange sqref=\"A2:A3\" name=\"x\"/></protectedRanges>"));
+        var id = source.Workbook.Strings.AddRich("bold", "<r><rPr><b/></rPr><t>bold</t></r>");
+        source.Sheet.Cells.Set(0, 10, CellValue.Str("bold"));
+        source.Sheet.Cells.SetTextId(0, 10, id);
+        LeftOut Of(EditBook book, string cells, PasteWhat what, EditRefusal refusal = EditRefusal.None)
+        {
+            var outcome = book.Editor.Paste(0, At("M1"), Fragment(source, Range(cells)), what);
+            Assert.Equal(refusal, outcome.Refusal);
+            return outcome.LeftOut;
+        }
+
+        Assert.Equal(LeftOut.ColorRules | LeftOut.Links | LeftOut.ProtectedRanges, Of(Sample(), "A1:A8", PasteWhat.All));
+        Assert.Equal(LeftOut.ColorRules | LeftOut.Links, Of(Sample(), "A4:A8", PasteWhat.Transposed));
+        Assert.Equal(LeftOut.ColorRules, Of(Sample(), "A8", PasteWhat.All));
+        Assert.Equal(LeftOut.ColorRules, Of(Sample(), "A5", PasteWhat.Formats, EditRefusal.Nothing));
+        Assert.Equal(LeftOut.None, Of(Sample(), "A5", PasteWhat.Values));
+        Assert.Equal(LeftOut.None, Of(Sample(), "B1:B2", PasteWhat.All));
+        Assert.Equal(LeftOut.TextFormats, Of(Sample(), "K1", PasteWhat.Values));
+
+        // In its own workbook a text keeps its formats, and the rest is not in the fragment there either.
+        Assert.Equal(LeftOut.None, Of(source, "K1", PasteWhat.All));
+        Assert.Equal(LeftOut.Links | LeftOut.ColorRules, Of(source, "A5", PasteWhat.All));
+    }
+
+    // The first format of a workbook is how all its cells look that say nothing, so a value would be shown as another one with that of the other workbook.
+    [Fact]
+    public void AnUnformattedCellKeepsItsNumberFormat()
+    {
+        static EditBook Book(int number)
+        {
+            var book = Blank();
+            book.Workbook.Styles.AddFont("<font><sz val=\"11\"/><name val=\"Calibri\"/></font>");
+            book.Workbook.Styles.AddCellFormat(new CellFormat(number, 0, 0, 0, 0, "<xf/>"));
+            Done(book.Set("A1", 0.5));
+            return book;
+        }
+
+        foreach (var (from, to, expected) in ((int, int, string)[])[(9, 0, "50%"), (0, 9, "0.5"), (9, 9, "50%"), (2, 9, "0.50"), (0, 0, "0.5")])
+        {
+            var (source, book) = (Book(from), Book(to));
+            Done(book.Editor.Paste(0, At("C3"), Fragment(source, Range("A1")), PasteWhat.All));
+
+            Assert.Equal(expected + "\r\n", TabText.Write(book.Workbook, 0, Range("C3"), s_english));
+            Assert.Equal(from == to ? 1 : 2, book.Workbook.Styles.CellFormats.Count);
+        }
+    }
+
+    // The dates of eastern languages have numbers without a code.
+    [Theory]
+    [InlineData(14, true)]
+    [InlineData(27, true)]
+    [InlineData(36, true)]
+    [InlineData(50, true)]
+    [InlineData(58, true)]
+    [InlineData(81, true)]
+    [InlineData(4, false)]
+    [InlineData(44, false)]
+    public void ADayOfAnotherCalendarIsKnownByItsNumberFormat(int number, bool isDate)
+    {
+        var source = Blank();
+        source.Workbook.Date1904 = true;
+        Done(source.Set("A1", 45_000));
+        Done(source.Style("A1", source.Workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf/>")) + source.Workbook.Styles.AddCellFormat(new CellFormat(number, 0, 0, 0, 0, "<xf/>"))));
+
+        Assert.Equal(isDate ? EditRefusal.CannotMove : EditRefusal.None, Blank().Editor.Paste(0, At("A1"), Fragment(source, Range("A1")), PasteWhat.All).Refusal);
+    }
+
+    [Fact]
+    public void RangesOfTwoListsThatTouchAreFound()
+    {
+        Assert.False(Rectangles.AnyOverlap([], [Range("A1:B2")]));
+        Assert.False(Rectangles.AnyOverlap([Range("A1:B2"), Range("B2:C3")], [Range("C1:D1"), Range("A3:A9"), Range("A3:A4")]));
+        Assert.True(Rectangles.AnyOverlap([Range("A1:A9"), Range("A2:A3")], [Range("A8:A8")]));
+        Assert.True(Rectangles.AnyOverlap([Range("C3:D4")], [Range("A1:XFD3")]));
     }
 
     [Fact]
@@ -829,7 +991,7 @@ public sealed class ClipboardTests
     });
 
     /// <summary>The start of a fragment up to its lists, with one style.</summary>
-    private static FragmentWriter Header(CellRange? range = null)
+    private static FragmentWriter Header(CellRange? range = null, string styles = "<styles><parts/><codes/><formats><xf/></formats></styles>")
     {
         var writer = new FragmentWriter();
         writer.Raw(CellFragment.Mark);
@@ -838,7 +1000,7 @@ public sealed class ClipboardTests
         writer.Text("Sheet1");
         writer.Number(0);
         writer.Range(range ?? Range("A1:J10"));
-        writer.Text("<styles><parts/><codes/><formats><xf/></formats></styles>");
+        writer.Text(styles);
         return writer;
     }
 
@@ -846,6 +1008,12 @@ public sealed class ClipboardTests
     private static byte[] Lists(int place, int count, Action<FragmentWriter> write, CellRange? range = null)
     {
         var writer = Header(range);
+        Lists(writer, place, count, write);
+        return writer.Written.ToArray();
+    }
+
+    private static void Lists(FragmentWriter writer, int place, int count, Action<FragmentWriter> write)
+    {
         for (var i = 0; i < 7; i++)
         {
             writer.Number(i == place ? count : 0);
@@ -854,8 +1022,6 @@ public sealed class ClipboardTests
                 write(writer);
             }
         }
-
-        return writer.Written.ToArray();
     }
 
     private static byte[] WithLength(byte[] bytes)

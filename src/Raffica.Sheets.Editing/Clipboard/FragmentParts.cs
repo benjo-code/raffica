@@ -40,7 +40,16 @@ internal enum FragmentFlags
     /// <summary>A formula calls a defined name.</summary>
     CallsNames = 1 << 10,
 
-    All = (1 << 11) - 1,
+    /// <summary>Some have colour rules, which are not in the fragment.</summary>
+    ColorRules = 1 << 11,
+
+    /// <summary>Some have links, which are not in it.</summary>
+    Links = 1 << 12,
+
+    /// <summary>Some are in a range that is protected in a way of its own, which is not in it.</summary>
+    ProtectedRanges = 1 << 13,
+
+    All = (1 << 14) - 1,
 }
 
 /// <summary>A cell of a fragment.</summary>

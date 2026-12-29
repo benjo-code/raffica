@@ -13,6 +13,9 @@ internal static class StyleXml
     // More is no look of a cell: a gradient of Excel has three stops at most.
     private const int MostStops = 32;
 
+    // A colour in a stop of a gradient in the list of parts is 5 deep; what an extension of a file has inside is not looked at.
+    private const int MaxDepth = 32;
+
     private static readonly Dictionary<string, Func<string, bool>> s_color = new()
     {
         ["auto"] = IsFlag,
@@ -80,7 +83,7 @@ internal static class StyleXml
     public static string Look(XElement? xml) => TextOf(Clean(xml, s_look));
 
     /// <summary>An entry of a workbook, null when it is not there or cannot be read.</summary>
-    public static XElement? Read(string? xml) => xml is not null && KeptXml.TryParse(xml, out var element) ? element : null;
+    public static XElement? Read(string? xml) => xml is not null && KeptXml.TryParse(xml, MaxDepth, out var element) ? element : null;
 
     /// <summary>Whether a colour is one of the palette, which a workbook may have changed.</summary>
     public static bool HasPaletteColor(string xml)

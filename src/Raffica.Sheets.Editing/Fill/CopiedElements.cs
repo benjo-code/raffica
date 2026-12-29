@@ -76,6 +76,10 @@ internal static class CopiedElements
         return true;
     }
 
+    /// <summary>Whether a cell of a range is in a protected range, or may be because these cannot be read.</summary>
+    public static bool HasProtected(Worksheet sheet, CellRange range) => sheet.Unknown.Elements.Any(element =>
+        element.LocalName == Protected && (!TryItems(element, out _, out var items) || items.Exists(item => item.Ranges.Exists(range.Overlaps))));
+
     private static bool TryItems(UnknownElement element, out XElement root, out List<(XElement Element, List<CellRange> Ranges)> items)
     {
         items = [];

@@ -79,6 +79,9 @@ public sealed class StyleTable : IChangeOwner
         return _nextNumberFormat;
     }
 
+    /// <summary>The id of a format code of the table, null when it has none.</summary>
+    internal int? NumberFormatIdOf(string code) => _numberFormatIds.TryGetValue(code, out var id) ? id : null;
+
     /// <summary>Adds a cell format and gives its style index.</summary>
     public int AddCellFormat(CellFormat format)
     {

@@ -14,11 +14,27 @@ internal static class KeptXml
     private static readonly XmlReaderSettings s_reading = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
     private static readonly XmlWriterSettings s_writing = new() { OmitXmlDeclaration = true, NewLineHandling = NewLineHandling.Entitize, ConformanceLevel = ConformanceLevel.Fragment };
 
-    public static bool TryParse(string xml, [NotNullWhen(true)] out XElement? element)
+    public static bool TryParse(string xml, [NotNullWhen(true)] out XElement? element) => TryParse(xml, int.MaxValue, out element);
+
+    /// <summary>The same for an element that may come from elsewhere: false also when more elements are inside each other than there may be, before a tree is made of them.</summary>
+    public static bool TryParse(string xml, int maxDepth, [NotNullWhen(true)] out XElement? element)
     {
         element = null;
         try
         {
+            if (maxDepth < int.MaxValue)
+            {
+                // The time that a tree takes grows with the square of its depth.
+                using var scan = XmlReader.Create(new StringReader(xml), s_reading);
+                while (scan.Read())
+                {
+                    if (scan.Depth > maxDepth)
+                    {
+                        return false;
+                    }
+                }
+            }
+
             using var reader = XmlReader.Create(new StringReader(xml), s_reading);
             element = XElement.Load(reader, LoadOptions.PreserveWhitespace);
             return true;

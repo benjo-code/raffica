@@ -45,7 +45,8 @@ internal static class EntryStyles
         {
             // A save writes the text of an added format anew, so the texts alone say nothing.
             var each = styles.CellFormats[i];
-            if (each with { Xml = wanted.Xml } == wanted && (each.Xml == wanted.Xml || AreSame(Read(each.Xml), xml ??= Read(wanted.Xml))))
+            if (each.NumberFormatId == wanted.NumberFormatId && each.FontId == wanted.FontId && each.FillId == wanted.FillId && each.BorderId == wanted.BorderId && each.ParentId == wanted.ParentId
+                && (each.Xml == wanted.Xml || AreSame(Read(each.Xml), xml ??= Read(wanted.Xml))))
             {
                 return i;
             }
@@ -81,15 +82,7 @@ internal static class EntryStyles
             }
         }
 
-        foreach (var (id, each) in styles.NumberFormats)
-        {
-            if (each == code)
-            {
-                return id;
-            }
-        }
-
-        return null;
+        return styles.NumberFormatIdOf(code);
     }
 
     private static CellFormat With(CellFormat format, int? numberFormat)

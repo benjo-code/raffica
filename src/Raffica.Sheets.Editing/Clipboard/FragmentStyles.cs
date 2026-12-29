@@ -18,7 +18,12 @@ namespace Raffica.Sheets.Editing.Clipboard;
 /// <param name="Look">Alignment and protection.</param>
 internal sealed record FragmentStyle(int Id, int NumberFormat, string? Code, string Font, string Fill, string Border, string Look)
 {
-    public bool IsDate => Engine.Formats.NumberFormat.Parse(Code ?? BuiltInFormats.CodeOf(NumberFormat, CultureInfo.InvariantCulture) ?? "0").IsDate;
+    /// <summary>Whether it shows days or times. The numbers of dates in eastern languages have no code here, and are dates all the same.</summary>
+    public bool IsDate => (Code is null && NumberFormat is (>= 27 and <= 36) or (>= 50 and <= 58) or (>= 71 and <= 81))
+        || Engine.Formats.NumberFormat.Parse(Code ?? BuiltInFormats.CodeOf(NumberFormat, CultureInfo.InvariantCulture) ?? "0").IsDate;
+
+    /// <summary>Whether it is the look of a cell in a workbook that says nothing about its cells.</summary>
+    public bool IsPlain => this is { NumberFormat: 0, Code: null, Font: "", Fill: "", Border: "", Look: "" };
 
     public bool HasPaletteColor => StyleXml.HasPaletteColor(Font) || StyleXml.HasPaletteColor(Fill) || StyleXml.HasPaletteColor(Border);
 }
@@ -161,13 +166,15 @@ internal static class FragmentStyles
     }
 
     /// <summary>
-    /// Finds formats in a workbook that they do not come from, and adds those that it has not. The first of them is the one of a cell without a format, which has the look of
-    /// its workbook there too. What was added before a refusal is for the caller to take back.
+    /// Finds formats in a workbook that they do not come from, and adds those that it has not. The first of them is the one of a cell without a format: it takes the usual font
+    /// of its new workbook, but a number format, fill or border that it has goes along, or a value would be shown as another one. What was added before a refusal is for the
+    /// caller to take back.
     /// </summary>
     public static EditRefusal AddTo(StyleTable styles, List<FragmentStyle> wanted, out int[] ids)
     {
         ids = new int[wanted.Count];
-        if (wanted.Skip(1).All(IsPlain))
+        var isUsualPlain = Of(styles, [0]) is [var usual] && usual.IsPlain;
+        if (isUsualPlain && wanted.TrueForAll(style => style.IsPlain))
         {
             return EditRefusal.None;
         }
@@ -193,11 +200,11 @@ internal static class FragmentStyles
             }
         }
 
-        var looks = new Dictionary<int, string>();
-        for (var i = 1; i < wanted.Count; i++)
+        var found = new Dictionary<((int, int, int, int), string), int>();
+        for (var i = 0; i < wanted.Count; i++)
         {
             var style = wanted[i];
-            if (IsPlain(style))
+            if (isUsualPlain && style.IsPlain)
             {
                 continue;
             }
@@ -208,21 +215,21 @@ internal static class FragmentStyles
             }
 
             var numbers = (number, PlaceOf(fonts, style.Font, styles.AddFont), PlaceOf(fills, style.Fill, styles.AddFill), PlaceOf(borders, style.Border, styles.AddBorder));
-            var same = ListOf(numbers);
-            var place = same.FindIndex(id => LookOf(id) == style.Look);
-            if (place < 0)
+            if (known.Remove(numbers, out var same))
+            {
+                // Those of the workbook with the same numbers, each looked at once.
+                same.ForEach(id => found.TryAdd((numbers, StyleXml.Look(StyleXml.Read(styles.CellFormats[id].Xml))), id));
+            }
+
+            if (!found.TryGetValue((numbers, style.Look), out ids[i]))
             {
                 if (styles.CellFormats.Count == SheetLimits.MaxCellFormats)
                 {
                     return EditRefusal.TooLarge;
                 }
 
-                place = same.Count;
-                same.Add(styles.AddCellFormat(FormatOf(numbers, style.Look)));
-                looks[same[place]] = style.Look;
+                found[(numbers, style.Look)] = ids[i] = styles.AddCellFormat(FormatOf(numbers, style.Look));
             }
-
-            ids[i] = same[place];
         }
 
         return EditRefusal.None;
@@ -236,19 +243,7 @@ internal static class FragmentStyles
 
             return list;
         }
-
-        string LookOf(int id)
-        {
-            if (!looks.TryGetValue(id, out var look))
-            {
-                looks[id] = look = StyleXml.Look(StyleXml.Read(styles.CellFormats[id].Xml));
-            }
-
-            return look;
-        }
     }
-
-    private static bool IsPlain(FragmentStyle style) => style is { NumberFormat: 0, Code: null, Font: "", Fill: "", Border: "", Look: "" };
 
     private static bool IsCode(string code) => code.Length is > 0 and <= MaxCode && FragmentReader.IsWord(code);
 

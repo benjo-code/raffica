@@ -17,7 +17,8 @@ public sealed partial class WorkbookEditor
     /// <summary>
     /// Pastes cells that were copied, from this workbook or from another one, as <see cref="Copy"/> does. Within the workbook they keep their styles; another one gets those it
     /// has not. What would mean something else in another workbook is refused with <see cref="EditRefusal.CannotMove"/>: formulas with names, other sheets, tables or other
-    /// workbooks, results that spill, and dates when the days of the two count from different years. Their values can still be pasted, but for the dates.
+    /// workbooks, results that spill, and dates when the days of the two count from different years. Their values can still be pasted, but for the dates. Colour rules, links
+    /// and what else a fragment does not hold are named in <see cref="EditOutcome.LeftOut"/>.
     /// </summary>
     /// <param name="sheet">The place of the sheet.</param>
     /// <param name="target">Where they go: a cell, or cells that are filled with copies.</param>
@@ -45,15 +46,18 @@ public sealed partial class WorkbookEditor
         // Styles are added before the cells are looked at that need them.
         return WithStyles(() =>
         {
-            var refusal = new FragmentSource(fragment, workbook, to, what).Make(out var source);
-            return refusal == EditRefusal.None ? MakeCopy(source!, to, tiling, tiling.Target, what) : EditOutcome.Refused(refusal);
+            var cells = new FragmentSource(fragment, workbook, to, what);
+            var refusal = cells.Make(out var source);
+            var outcome = refusal == EditRefusal.None ? MakeCopy(source!, to, tiling, tiling.Target, what) : EditOutcome.Refused(refusal);
+            return outcome.Refusal is EditRefusal.None or EditRefusal.Nothing ? outcome with { LeftOut = cells.LeftOut } : outcome;
         });
     }
 
     /// <summary>
     /// Pastes a text: a tab goes to the next cell and a line break to the next row (see <see cref="TabText.Read"/>). Each field is read as if it was typed
     /// (<see cref="EntryParser.Parse"/>), with two exceptions: an apostrophe at the start is a character, and a formula that cannot be read is a text. An empty field empties
-    /// its cell; cells beside the end of a shorter line stay as they are.
+    /// its cell; cells beside the end of a shorter line stay as they are. A field with something in it that would come under merged cells, where nobody sees it, is refused with
+    /// <see cref="EditRefusal.SplitsMerge"/>.
     /// </summary>
     /// <param name="sheet">The place of the sheet.</param>
     /// <param name="at">The cell of the first field.</param>
@@ -97,8 +101,11 @@ public sealed partial class WorkbookEditor
         var range = new CellRange(at, new CellRef(at.Row + widths.Count - 1, at.Col + widths.Max() - 1));
         var isCovered = CoveredIn(worksheet, range);
         bool IsLeftOut(CellRef cell) => cell.Col - at.Col >= widths[cell.Row - at.Row] || isCovered(cell);
+
+        // What Excel does with one is not probed.
         var refusal = RefusalForContents(worksheet, range) is var contents and not EditRefusal.None ? contents
             : LeavesPartOfArray(worksheet, range, widths) ? EditRefusal.PartOfArray
+            : fields.Exists(field => isCovered(field.At)) ? EditRefusal.SplitsMerge
             : FilteredRows.AreIn(worksheet, range) ? EditRefusal.HiddenByFilter
             : !HasRoom(worksheet, range, fields.Count, Math.Min(fields.Count, BlocksOf(range))) ? EditRefusal.TooLarge
             : EditRefusal.None;
@@ -110,7 +117,6 @@ public sealed partial class WorkbookEditor
         return WithStyles(() =>
         {
             var reader = new PastedText(workbook, worksheet, culture);
-            fields.RemoveAll(field => IsLeftOut(field.At));
             var outcome = reader.TryRead(fields, out var entries)
                 ? Edit([(sheet, range)], [sheet], () => worksheet.PutEntries(range, entries, IsLeftOut))
                 : EditOutcome.Refused(EditRefusal.TooLarge);
