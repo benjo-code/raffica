@@ -10,6 +10,9 @@ internal sealed partial class WorkbookSession
 {
     private WorkbookEditor? _editor;
 
+    // Whether an edit was made. From then on it is worth the memory to find the entry of an equal text for each new one; nobody waits for that.
+    private bool _isEdited;
+
     // What the scenes and the outline were made of, by sheet: whatever has another one now has changed.
     private (long Sheet, long Cells)[] _published = [];
     private IReadOnlyList<DefinedName>? _outlinedNames;
@@ -23,7 +26,7 @@ internal sealed partial class WorkbookSession
     /// <summary>For tests: whether there is an editor. That is so from the first edit on, or once the formulas were read behind the first frame.</summary>
     internal bool HasEditor => Volatile.Read(ref _editor) is not null;
 
-    /// <summary>For tests, and only inside an edit, as the model belongs to the worker: whether a new text is found or added without a look at all others.</summary>
+    /// <summary>For tests, and only while the worker is idle, held or in an edit, as the model belongs to it: whether every text is in the index that new ones are looked up in.</summary>
     internal bool HasIndexedTexts => _workbook.Strings.IsIndexed;
 
     /// <summary>
@@ -58,7 +61,7 @@ internal sealed partial class WorkbookSession
 
         var changed = outcome.Changed;
         sheet = changed.Count > 0 ? changed[0].Sheet : sheet;
-        _hasChanged = true;
+        _hasChanged = _isEdited = true;
         AskForCalculation();
         CalculateUntil(_clock() + EditMs, all: !HasSheetsToRead);
         PublishChanged([sheet, .. changed.Select(each => each.Sheet)]);

@@ -26,6 +26,9 @@ public abstract class SessionFixture : IAsyncDisposable
     private readonly SemaphoreSlim _published = new(0);
     private readonly SemaphoreSlim _goOn = new(0);
     private volatile bool _isHeld;
+
+    // Apart from the list, which a worker must not read while a session is added.
+    private volatile WorkbookSession? _latest;
     private int _files;
 
     private protected static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -124,6 +127,7 @@ public abstract class SessionFixture : IAsyncDisposable
     private protected WorkbookSession Keep(WorkbookSession session)
     {
         _sessions.Add(session);
+        _latest = session;
         return session;
     }
 
@@ -184,7 +188,7 @@ public abstract class SessionFixture : IAsyncDisposable
         try
         {
             // The opened session is the caller's only a moment later.
-            if (OnPublished is { } published && _sessions is [.., var session])
+            if (OnPublished is { } published && _latest is { } session)
             {
                 published(session);
             }

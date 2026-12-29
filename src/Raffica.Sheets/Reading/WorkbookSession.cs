@@ -16,8 +16,8 @@ namespace Raffica.Sheets.Reading;
 /// </summary>
 /// <remarks>
 /// The worker does the first of these that there is (<see cref="Choose"/>): a job; what is known of the cells in view; the formulas in view, once an edit or a missing
-/// value asks for them; the next step of the read; the index of the texts, for which the first text that is typed would have to wait otherwise; the rest of the calculation;
-/// the colour rules. See the other parts of this class.
+/// value asks for them; the next step of the read; the index of the texts, once something was edited; the rest of the calculation; the colour rules. See the other parts of
+/// this class.
 /// </remarks>
 internal sealed partial class WorkbookSession : IDisposable
 {
@@ -618,7 +618,7 @@ internal sealed partial class WorkbookSession : IDisposable
             : HasViewToTell() ? Step.TellAboutView
             : _isViewDue && MayCalculate ? Step.CalculateView
             : sheet >= 0 ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
-            : !_workbook.Strings.IsIndexed ? Step.IndexTexts
+            : _isEdited && !_workbook.Strings.IsIndexed ? Step.IndexTexts
             : HasFormulasToRead || (_isRestDue && MayCalculate) ? Step.CalculateAll
             : _rulesDue.Count > 0 ? Step.PrepareRules
             : Step.None;

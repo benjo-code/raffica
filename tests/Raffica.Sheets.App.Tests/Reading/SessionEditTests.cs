@@ -240,22 +240,78 @@ public sealed class SessionEditTests : SessionFixture
     }
 
     [Fact]
-    public async Task TheFirstTextFindsTheTextsIndexed()
+    public async Task AViewerPaysForNoIndexOfTheTexts()
     {
-        // Without the index the first text that is typed would pay for all texts of the file.
-        foreach (var path in new[] { Text(string.Concat(Enumerable.Range(1, 5_000).Select(i => $"name {i};street {i}\n"))), Workbook(Rows(3, i => $"<c r=\"B{i}\" t=\"inlineStr\"><is><t>x{i}</t></is></c>")) })
+        // Of a workbook too: its shared strings are read with its cells.
+        var workbook = Write(new XlsxBuilder().SharedStrings("<t>one</t>", "<t>two</t>").Sheet(Rows(2, i => $"<c r=\"B{i}\" t=\"s\"><v>{i - 1}</v></c>")).Build());
+        foreach (var path in new[] { Names(5_000), workbook })
         {
             var session = await ReadAsync(path);
-            var isIndexed = false;
-            await DoneAsync(session.EditAsync(0, editor =>
-            {
-                isIndexed = session.HasIndexedTexts;
-                return editor.SetValues(0, At("C2"), new[,] { { CellValue.Str("typed") } });
-            }));
-            Assert.True(isIndexed);
-            Assert.Equal(CellValue.Str("typed"), ValueOf(session, 0, "C2"));
+            Assert.False(session.HasIndexedTexts);
+
+            // An idle worker has nothing left to do, so the index does not wait for its turn either. Neither a look nor a calculation nor an edit that is refused asks for it.
+            session.ShowView(0, Range("A1:C20"));
+            await session.CalculateNowAsync().WaitAsync(Patience, Token);
+            Assert.False((await DoneAsync(session.EditAsync(0, editor => editor.Undo()))).Outcome.IsDone);
+            await UntilIdleAsync(session);
+            Assert.False(session.HasIndexedTexts);
+
+            await DoneAsync(session.EditAsync(0, Type(0, "C2", 1)));
+            await UntilIdleAsync(session);
+            Assert.True(session.HasIndexedTexts);
         }
     }
+
+    [Fact]
+    public async Task ATextTypedBeforeTheIndexIsThereIsAsGoodAsOneTypedLater()
+    {
+        // "name 2" is the text of A3.
+        var session = await ReadAsync(Names(5_000));
+        var isIndexed = true;
+        HoldPublished();
+        var first = session.EditAsync(0, editor =>
+        {
+            var outcome = editor.SetValues(0, At("C1"), new[,] { { CellValue.Str("name 2"), CellValue.Str("new") } });
+            isIndexed = session.HasIndexedTexts;
+            return outcome;
+        });
+        await UntilPublishedAsync();
+        Assert.False(isIndexed, "the edit waited for the index");
+        Assert.False(session.HasIndexedTexts);
+        Release();
+        await DoneAsync(first);
+        await UntilIdleAsync(session);
+        Assert.True(session.HasIndexedTexts);
+
+        await DoneAsync(session.EditAsync(0, editor => editor.SetValues(0, At("C2"), new[,] { { CellValue.Str("name 2"), CellValue.Str("new") } })));
+        Assert.True(session.HasIndexedTexts);
+        Assert.Equal(ValueOf(session, 0, "A3"), ValueOf(session, 0, "C1"));
+        Assert.Equal(ValueOf(session, 0, "C1"), ValueOf(session, 0, "C2"));
+        Assert.Equal(ValueOf(session, 0, "D1"), ValueOf(session, 0, "D2"));
+
+        // The three of them are one text for every function, whatever entry of the pool each of them has.
+        foreach (var (formula, value) in new[] { ("COUNTIF(A1:C5001,\"name 2\")", 3.0), ("MATCH(C1,A1:A5001,0)", 3), ("ROWS(UNIQUE(C1:C2))", 1), ("SUM(IF(C1=C2,1,0),IF(C1=A3,1,0))", 2), ("COUNTIF(D1:D2,D1)", 2) })
+        {
+            await DoneAsync(session.EditAsync(0, TypeFormula(0, "F1", formula)));
+            await UntilIdleAsync(session);
+            Assert.Equal((formula, CellValue.Num(value)), (formula, ValueOf(session, 0, "F1")));
+        }
+
+        for (var i = 0; i < 7; i++)
+        {
+            Assert.True((await DoneAsync(session.EditAsync(0, editor => editor.Undo()))).Outcome.IsDone);
+        }
+
+        Assert.Equal((default, default), (ValueOf(session, 0, "C1"), ValueOf(session, 0, "D2")));
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.True((await DoneAsync(session.EditAsync(0, editor => editor.Redo()))).Outcome.IsDone);
+        }
+
+        Assert.Equal((CellValue.Str("name 2"), CellValue.Str("new")), (ValueOf(session, 0, "C1"), ValueOf(session, 0, "D2")));
+    }
+
+    private string Names(int count) => Text(string.Concat(Enumerable.Range(1, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"name {i - 1};street {i}\n"))));
 
     [Fact]
     public async Task DisposeCancelsAnEdit()
