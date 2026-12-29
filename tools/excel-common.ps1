@@ -121,10 +121,15 @@ function Set-CellValue {
 }
 
 function Wait-Calculated {
-    <# Waits until Excel has calculated everything; $false when it has not after the timeout. #>
+    <# Waits until Excel has calculated everything; $false when it has not after the timeout. A workbook that iterates and has a circle stays "pending" for good,
+       also after Calculate (asked 2026-12-29): one that has been so for ten seconds, without calculating in between, is as calculated as it gets. #>
     param($App, [int]$TimeoutSeconds = 600)
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    while ($App.CalculationState -ne 0) {
+    $calculating, $pending = 1, 2
+    $since = [Diagnostics.Stopwatch]::StartNew()
+    while (($state = $App.CalculationState) -ne 0) {
+        if ($state -eq $calculating) { $since.Restart() }
+        if ($state -eq $pending -and $since.Elapsed.TotalSeconds -gt 10 -and $App.Iteration) { return $true }
         if ($watch.Elapsed.TotalSeconds -gt $TimeoutSeconds) { return $false }
         Start-Sleep -Milliseconds 100
     }
