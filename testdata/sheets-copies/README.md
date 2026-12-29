@@ -31,7 +31,7 @@ What Raffica Sheets makes of a sheet when cells are moved, copied, pasted or fil
 | Merged cells are filled down or to the right, and do not fit | does nothing, without a word | refuses |
 | One cell of a merged range is copied, or a part of one several times | takes the whole merged range each time, so the copies cover each other | copies what was selected |
 | Merged cells are moved to a place that overlaps their own | loses them | moves them |
-| Values are pasted into merged cells | refuses | writes a single value, and more than one where none is lost |
+| Values are pasted into merged cells | refuses | refuses too, a single value as well, except from cells that are merged in the same way, where none is lost |
 | A colour rule in cells that are written over, when all of them have another rule that the copied cells have too | stays | goes, as everywhere else |
 | Rules, validations and links, when cells are filled up or to the left over a target that is no multiple | counts from the first cell, although the cells count from the nearest one | they go with their cells |
 | Links of cells that are filled or copied several times, or cut by a move | the last ones get a wrong link, a cell gets two, or cells between two parts get one | each copy has the link of its cell |
