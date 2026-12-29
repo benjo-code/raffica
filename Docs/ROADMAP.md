@@ -1247,6 +1247,16 @@ Goal: A workbook can be edited, calculated and saved in the app, with undo and r
 - [ ] A file the app saved after editing opens in Excel without repair (recorded)
 - [ ] The Write tests stay green after the recovery store has moved
 
+**Carried from the final review of 5.3b (2026-12-29)**
+Follow-ups for the app and the library it uses:
+
+- The formula table is not compacted: every shift that rewrites formulas leaves the old texts in memory for good (about 83 MiB per row inserted at the top of `formulas-50k.xlsx`).
+- Any `ext` element on a sheet refuses every shift, and files of Excel for Mac carry one.
+- `CannotMove` is too coarse for a message, and an I/O failure also reads as `CannotMove`.
+- Finish the calculation before `TabText.Write`, and use `Copy`, not `Paste`, within one workbook.
+- Slow operations (shifts, `Prepare` and `Run` after them, large pastes, saves) run off the UI thread.
+- After a shift, formulas Sheets cannot calculate (unsupported function, external link, structured table reference) stay `Stale` and `CachedValuesAreCurrent` stays false; the app has to show this. In a file with tables one inserted row flags every table formula for the session.
+
 ## Milestone 5.3.4 – Sheets: managing sheets
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.3
 

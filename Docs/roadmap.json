@@ -1747,6 +1747,12 @@
             { "text": "Recovery after a killed process restores the workbook (test)", "done": false },
             { "text": "A file the app saved after editing opens in Excel without repair (recorded)", "done": false },
             { "text": "The Write tests stay green after the recovery store has moved", "done": false }
+          ],
+          "blocks": [
+            {
+              "title": "Carried from the final review of 5.3b (2026-12-29)",
+              "text": "Follow-ups for the app and the library it uses:\n\n- The formula table is not compacted: every shift that rewrites formulas leaves the old texts in memory for good (about 83 MiB per row inserted at the top of `formulas-50k.xlsx`).\n- Any `ext` element on a sheet refuses every shift, and files of Excel for Mac carry one.\n- `CannotMove` is too coarse for a message, and an I/O failure also reads as `CannotMove`.\n- Finish the calculation before `TabText.Write`, and use `Copy`, not `Paste`, within one workbook.\n- Slow operations (shifts, `Prepare` and `Run` after them, large pastes, saves) run off the UI thread.\n- After a shift, formulas Sheets cannot calculate (unsupported function, external link, structured table reference) stay `Stale` and `CachedValuesAreCurrent` stays false; the app has to show this. In a file with tables one inserted row flags every table formula for the session."
+            }
           ]
         },
         {
