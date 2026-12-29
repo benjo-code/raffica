@@ -20,7 +20,8 @@ namespace Raffica.Sheets.Tests.Editing;
 /// saved file, read again and calculated whole (<see cref="SavedBook.AssertEqualToFull"/>);</item>
 /// <item>a refused edit has changed nothing, and the twin refuses it too. Every edit is refused once, after it was made, because the history has no room for it.</item>
 /// </list>
-/// In the end every step is undone and done again, one by one, and each leads to the workbook that was there before.
+/// In the end every step is undone and done again, and each leads to the workbook that was there before. Now and then nothing is calculated between a few of them, as when
+/// somebody holds the keys down; the twin is calculated after each all the same.
 /// </summary>
 [Collection(WallClockGroup.Name)]
 public sealed class EditOracleTests
@@ -52,7 +53,7 @@ public sealed class EditOracleTests
         files.ForEach(file => tally.Add(file.Tally));
         TestContext.Current.TestOutputHelper?.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"{files.Count} files, {files.Sum(file => file.CellsCompared)} cells compared with the saved file, {files.Sum(file => file.Undone)} steps undone, {files.Sum(file => file.Redone)} done again, {files.Sum(file => file.TakenBack)} taken back; {tally}"));
+            $"{files.Count} files, {files.Sum(file => file.CellsCompared)} cells compared with the saved file, {files.Sum(file => file.Undone)} steps undone, {files.Sum(file => file.Redone)} done again, {files.Sum(file => file.Uncalculated)} of both without a calculation before the next, {files.Sum(file => file.TakenBack)} taken back; {tally}"));
         foreach (var kind in Enum.GetValues<StepKind>())
         {
             var (done, not) = (made.GetValueOrDefault(kind), refused[kind].Count());
@@ -67,6 +68,7 @@ public sealed class EditOracleTests
         // Only three files of the corpus have a table with a header.
         Assert.All(Enum.GetValues<StepKind>(), kind => Assert.True(made.GetValueOrDefault(kind) >= (kind == StepKind.RenameHeader ? 1 : 10), $"{kind}: made {made.GetValueOrDefault(kind)} times."));
         Assert.True(files.Sum(file => file.CellsCompared) > 1_000_000 && tally.Formulas[CellState.Current] > 500_000, "Too little was compared.");
+        Assert.True(files.Sum(file => file.Uncalculated) > 500, "Something was calculated after nearly every step.");
         Assert.All(files, file => Assert.True(file.Made.Count > 10 && file.Undone > 0 && file.Redone > 0, file.Id + ": nothing was done."));
     }
 
@@ -96,6 +98,9 @@ public sealed class EditOracleTests
         /// <summary>What each of these steps was.</summary>
         private readonly List<string> _steps = [];
 
+        // The cells of each state whose formulas could not be calculated.
+        private readonly List<HashSet<(int Sheet, CellRef At)>> _stale = [];
+
         private int _at;
 
         public string Id => id;
@@ -119,6 +124,9 @@ public sealed class EditOracleTests
 
         public int Redone { get; private set; }
 
+        /// <summary>The steps back and forth after which nothing was calculated before the next one.</summary>
+        public int Uncalculated { get; private set; }
+
         public void Play(byte[] content)
         {
             using var file = Open(content);
@@ -126,7 +134,7 @@ public sealed class EditOracleTests
             var (book, twin) = (new EditBook(file.Workbook), new EditBook(twinFile.Workbook));
             CalculateWhole(book);
             CalculateWhole(twin);
-            _states.Add(SavedBook.Of(file));
+            Keep(book, file);
             var steps = new EditSteps(book, random);
             var kinds = Enum.GetValues<StepKind>();
             random.Shuffle(kinds);
@@ -176,10 +184,11 @@ public sealed class EditOracleTests
 
             Made.Add(step.Kind);
             _states.RemoveRange(_at + 1, _states.Count - _at - 1);
+            _stale.RemoveRange(_at + 1, _stale.Count - _at - 1);
             _steps.RemoveRange(_at, _steps.Count - _at);
             book.Run();
             CalculateWhole(twin);
-            _states.Add(SavedBook.Of(file));
+            Keep(book, file);
             _steps.Add(step.Where);
             _at++;
             Compare(book, twin, file);
@@ -195,7 +204,7 @@ public sealed class EditOracleTests
 
         private void Go(int steps, bool isBack, EditBook book, EditBook twin, XlsxFile file)
         {
-            for (; steps > 0; steps--)
+            for (var uncalculated = Together(); steps > 0; steps--)
             {
                 Label = $"{Id}, {(isBack ? "undo" : "redo")} of {_steps[isBack ? _at - 1 : _at]}";
                 foreach (var each in (EditBook[])[book, twin])
@@ -203,13 +212,24 @@ public sealed class EditOracleTests
                     Assert.Equal(EditRefusal.None, (isBack ? each.Editor.Undo() : each.Editor.Redo()).Refusal);
                 }
 
-                book.Run();
                 CalculateWhole(twin);
                 (_at, Undone, Redone) = isBack ? (_at - 1, Undone + 1, Redone) : (_at + 1, Undone, Redone + 1);
-                AssertIsState(file.Workbook, Label);
+                if (uncalculated > 0 && steps > 1)
+                {
+                    uncalculated--;
+                    Uncalculated++;
+                    continue;
+                }
+
+                uncalculated = Together();
+                book.Run();
+                AssertIsState(file.Workbook, Label, [.. KeptValues(book), .. EmptiedResults(_states[_at], file.Workbook)]);
                 Compare(book, twin, file);
             }
         }
+
+        // How many steps come before one that something is calculated after.
+        private int Together() => random.Next(3) == 0 ? 1 + random.Next(3) : 0;
 
         private void Compare(EditBook book, EditBook twin, XlsxFile file)
         {
@@ -219,10 +239,10 @@ public sealed class EditOracleTests
 
         // The formats that an edit has added to the tables of the workbook stay there when it is undone (Docs/DECISIONS.md): they are behind the ones that were there, and no
         // cell has them. Nothing else may differ: neither a format that was there nor one that is gone.
-        private void AssertIsState(Workbook now, string label)
+        private void AssertIsState(Workbook now, string label, IEnumerable<string>? others = null)
         {
             var (then, styles) = (_states[_at].Styles, now.Styles);
-            var expected = new List<string> { "workbook: calc settings" };
+            var expected = new List<string>(others ?? []) { "workbook: calc settings" };
             foreach (var (what, before, after) in ((string, int, int)[])[
                 ("cell format", then.CellFormats.Count, styles.CellFormats.Count), ("font", then.Fonts.Count, styles.Fonts.Count),
                 ("fill", then.Fills.Count, styles.Fills.Count), ("border", then.Borders.Count, styles.Borders.Count)])
@@ -246,6 +266,41 @@ public sealed class EditOracleTests
             var differences = WorkbookComparer.Differences(_states[_at], now, limit: 100_000).Except(expected).ToList();
             Assert.True(differences.Count == 0, label + ": " + string.Join("; ", differences.Take(4)));
         }
+
+        private void Keep(EditBook book, XlsxFile file)
+        {
+            _states.Add(SavedBook.Of(file));
+            _stale.Add([.. StaleCells(book)]);
+        }
+
+        // A formula that cannot be calculated keeps its last value by design, and which one that is depends on the steps after which something was calculated. So where one
+        // could not be calculated when the state was kept, and cannot be now, its value may be another one. No calculator calls such a value current, and Compare asks for the
+        // same formula and the same state as in the twin.
+        private IEnumerable<string> KeptValues(EditBook book)
+        {
+            foreach (var (sheet, at) in StaleCells(book).Where(_stale[_at].Contains))
+            {
+                yield return $"sheet {sheet + 1} {at}: kind";
+                yield return $"sheet {sheet + 1} {at}: value";
+            }
+        }
+
+        // A cell that a result has made goes on to look as it did when a calculation empties it, and so it is there with that style, also when its row has the same. Whether
+        // one was made and emptied depends on what was calculated between the steps. It has to be empty in both, and to look the same.
+        private static IEnumerable<string> EmptiedResults(Workbook then, Workbook now) =>
+            from pair in then.Sheets.Zip(now.Sheets)
+            from at in pair.First.Cells.CellsInRowOrder().Concat(pair.Second.Cells.CellsInRowOrder())
+            where pair.First.Cells.Contains(at.Row, at.Col) != pair.Second.Cells.Contains(at.Row, at.Col)
+                && IsEmpty(pair.First, at) && IsEmpty(pair.Second, at) && EditBook.Shown(pair.First, at) == EditBook.Shown(pair.Second, at)
+            select $"sheet {pair.Second.Index + 1} {at}: style";
+
+        private static bool IsEmpty(Worksheet sheet, CellRef at) => sheet.Cells.Get(at.Row, at.Col).Kind == CellKind.Empty && sheet.Cells.Formula(at.Row, at.Col) < 0;
+
+        private static IEnumerable<(int Sheet, CellRef At)> StaleCells(EditBook book) =>
+            from sheet in book.Workbook.Sheets
+            from at in sheet.Cells.CellsInRowOrder()
+            where book.Calculator.StateOf(sheet.Index, at) == CellState.Stale
+            select (sheet.Index, at);
 
         private static void CalculateWhole(EditBook book)
         {

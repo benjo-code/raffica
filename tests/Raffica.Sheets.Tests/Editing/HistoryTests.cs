@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Model;
@@ -646,4 +647,49 @@ public sealed class HistoryTests
 
     private static List<CellState> StatesOf(Workbook workbook, Calculator calculator) =>
         [.. workbook.Sheets.SelectMany(s => s.Cells.CellsInRowOrder().Select(at => calculator.StateOf(s.Index, at)))];
+
+    // A row of a million has eight cells, and a column behind them none. A walk over all cells takes 40 ms and more, the edit alone less than 3 ms on the same machine.
+    [Theory]
+    [InlineData(1_000_000, 8, "A5:A5", false)]
+    [InlineData(200_000, 20, "A5:A5", false)]
+    [InlineData(1_000_000, 8, "L1:L1", true)]
+    public void AFormatOfALineLooksOnlyAtItsOwnCells(int rows, int columns, string line, bool isColumn)
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("Sheet1");
+        for (var i = 0; i < 3; i++)
+        {
+            workbook.Styles.AddCellFormat(new CellFormat(0, i, 0, 0, 0, "<xf/>"));
+        }
+
+        for (var col = 0; col < columns; col++)
+        {
+            for (var row = 0; row < rows; row++)
+            {
+                sheet.Cells.Fill(row, col, CellKind.Number, row, 0, 0, -1);
+            }
+        }
+
+        sheet.IsLoaded = true;
+        var book = new EditBook(workbook);
+        var range = isColumn ? Columns(line) : Rows(line);
+        var best = (Edit: double.MaxValue, Undo: double.MaxValue, Redo: double.MaxValue);
+        for (var i = 0; i < 8; i++)
+        {
+            best.Edit = Math.Min(best.Edit, Milliseconds(() => book.Editor.SetStyle(0, range, Red)));
+            best.Undo = Math.Min(best.Undo, Milliseconds(() => book.Editor.Undo()));
+            best.Redo = Math.Min(best.Redo, Milliseconds(() => book.Editor.Redo()));
+            Done(book.Editor.Undo());
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Create(CultureInfo.InvariantCulture, $"edit {best.Edit:0.00} ms, undo {best.Undo:0.00} ms, redo {best.Redo:0.00} ms"));
+        Assert.True(Math.Max(best.Edit, Math.Max(best.Undo, best.Redo)) < 25, $"{best}");
+
+        static double Milliseconds(Func<EditOutcome> work)
+        {
+            var watch = Stopwatch.StartNew();
+            Done(work());
+            return watch.Elapsed.TotalMilliseconds;
+        }
+    }
 }

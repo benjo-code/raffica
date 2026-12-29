@@ -214,15 +214,40 @@ internal sealed class SheetState
     };
 }
 
-/// <summary>Rows and columns.</summary>
-internal sealed record RestyledLines(IReadOnlySet<int> Rows, IReadOnlySet<int> Columns)
+/// <summary>Some rows and columns.</summary>
+internal sealed class RestyledLines
 {
-    public long Bytes => 128 + (40L * (Rows.Count + Columns.Count));
+    private static readonly bool[] s_all = [.. Enumerable.Repeat(true, CellBlock.Rows)];
+    private readonly HashSet<int> _columns;
+    private readonly SortedDictionary<int, bool[]> _rows = [];
 
-    public bool Contains(int row, int col) => Columns.Contains(col) || Rows.Contains(row);
+    public RestyledLines(IEnumerable<int> rows, IEnumerable<int> columns)
+    {
+        _columns = [.. columns];
+        foreach (var row in rows)
+        {
+            if (!_rows.TryGetValue(row >> CellBlock.Shift, out var some))
+            {
+                _rows.Add(row >> CellBlock.Shift, some = new bool[CellBlock.Rows]);
+            }
 
-    /// <summary>Whether a block of cells may have some of them.</summary>
-    public bool MayMeet(int col) => Rows.Count > 0 || Columns.Contains(col);
+            some[row & CellBlock.Mask] = true;
+        }
+    }
+
+    public bool IsEmpty => _columns.Count + _rows.Count == 0;
+
+    public long Bytes => 256 + (40L * _columns.Count) + ((CellBlock.Rows + 96L) * _rows.Count);
+
+    /// <summary>The numbers of the blocks that have some of the rows, in ascending order.</summary>
+    public IReadOnlyCollection<int> RowBlocks => _rows.Keys;
+
+    public bool HasColumn(int col) => _columns.Contains(col);
+
+    /// <summary>Which rows of a block of cells are among them; null for none.</summary>
+    /// <param name="col">The column of the block.</param>
+    /// <param name="block">Its number.</param>
+    public bool[]? RowsIn(int col, int block) => _columns.Contains(col) ? s_all : _rows.GetValueOrDefault(block);
 }
 
 /// <summary>What a sheet and its workbook said of themselves before an edit.</summary>
@@ -253,10 +278,13 @@ internal abstract class ListState
 /// <param name="Top">The first row of the block.</param>
 /// <param name="Values">The kinds of the values, with what stands for them in <paramref name="Bits"/>.</param>
 /// <param name="Bits">The bits of a number, the pool id of a text or the code of an error, for each of <paramref name="Values"/>.</param>
-/// <param name="Styles">The styles as a block has them, <see cref="CellBlock.BlankStyle"/> among them.</param>
+/// <param name="Styles">The styles as a block has them, <see cref="CellBlock.BlankStyle"/> among them, and <see cref="NoCell"/> for a cell that was not there.</param>
 /// <param name="Formulas">The formulas as a block has them: the id plus 1, 0 for none.</param>
 internal sealed record CellPatch(int Col, int Top, PatchRows<byte>? Values, PatchRows<long>? Bits, PatchRows<int>? Styles, PatchRows<int>? Formulas)
 {
+    /// <summary>The style in <see cref="Styles"/> of a cell that was not there. It looked as its row or column does.</summary>
+    public const int NoCell = -2;
+
     public long Bytes => 64 + (Values?.Bytes ?? 0) + (Bits?.Bytes ?? 0) + (Styles?.Bytes ?? 0) + (Formulas?.Bytes ?? 0);
 }
 

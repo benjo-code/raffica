@@ -720,7 +720,7 @@ function Invoke-ComparedEdit {
 }
 
 function Compare-Workbook {
-    <# Does the edits of a list in Excel. Gives how many were compared and the places of the differences after the first edit that has some. #>
+    <# Does the edits of a list in Excel. Gives how many were the same and the places of the differences after the first edit that has some. #>
     param($App, [string]$List)
     $states = @(Read-States $List)
     $workbook = $App.Workbooks.Open([IO.Path]::ChangeExtension($List, '.xlsx'))
@@ -734,13 +734,13 @@ function Compare-Workbook {
                     $cause = $_.Exception
                     while ($null -ne $cause.InnerException) { $cause = $cause.InnerException }
                     if ($cause.HResult -ne $CannotEnter) { throw }
-                    return [pscustomobject]@{ Compared = $i; Edits = $states.Count - 1; What = $what; Places = @('refused by Excel') }
+                    return [pscustomobject]@{ Same = $i - 1; Edits = $states.Count - 1; What = $what; Places = @('refused by Excel') }
                 }
             }
             $places = @(Compare-State $App $workbook $states[$i])
-            if ($places.Count -gt 0) { return [pscustomobject]@{ Compared = $i; Edits = $states.Count - 1; What = $what; Places = $places } }
+            if ($places.Count -gt 0) { return [pscustomobject]@{ Same = [Math]::Max(0, $i - 1); Edits = $states.Count - 1; What = $what; Places = $places } }
         }
-        [pscustomobject]@{ Compared = $states.Count - 1; Edits = $states.Count - 1; What = ''; Places = @() }
+        [pscustomobject]@{ Same = $states.Count - 1; Edits = $states.Count - 1; What = ''; Places = @() }
     }
     finally { $workbook.Close($false) }
 }
@@ -757,7 +757,7 @@ if ($Compare) {
     if ($lists.Count -eq 0) { Stop-WithUsage 'the folder has no lists of edits' }
     Add-Type -AssemblyName System.Windows.Forms
     try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
-    $different, $leftOut, $compared, $edits = 0, 0, 0, 0
+    $different, $leftOut, $same, $edits = 0, 0, 0, 0
     try {
         'Excel {0}, {1}' -f (Get-ExcelVersionText $instance.App), [Globalization.CultureInfo]::CurrentCulture.Name
         foreach ($list in $lists) {
@@ -768,7 +768,7 @@ if ($Compare) {
             }
             $answer = Compare-Workbook $instance.App $list.FullName
             [GC]::Collect()   # lets go of the objects of Excel
-            $compared += $answer.Compared
+            $same += $answer.Same
             $edits += $answer.Edits
             if ($answer.Places.Count -eq 0) { continue }
             $different++
@@ -779,7 +779,7 @@ if ($Compare) {
     catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
     finally { Stop-ExcelInstance $instance }
     "workbooks: $($lists.Count), with a difference: $different, left out: $leftOut"
-    "edits the same in Excel and in Sheets: $compared of $edits"
+    "edits the same in Excel and in Sheets: $same of $edits"
     exit [Math]::Min(100, $different + $leftOut)
 }
 if ($Series) {

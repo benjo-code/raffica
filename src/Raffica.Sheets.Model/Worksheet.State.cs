@@ -78,9 +78,12 @@ public sealed partial class Worksheet
 
     /// <summary>
     /// Undoes an edit, or does it again, from what was kept of it. That is a change as any other: the revisions rise, so that a save writes it. Results that spill over
-    /// cells that get another content now go, as do those of an array formula that is replaced; the ranges that had them are given, for the calculator.
+    /// cells that get another content now go, as do those of an array formula that is replaced; the ranges that had them are given, for the calculator. So are the formulas
+    /// that get another value back than they have: it is from the time of the edit, and may never have been calculated.
     /// </summary>
-    internal List<CellRange> Restore(SheetState state)
+    /// <param name="state">What was kept of the edit.</param>
+    /// <param name="told">Ranges that the calculator is told of anyway.</param>
+    internal List<CellRange> Restore(SheetState state, IReadOnlyList<CellRange> told)
     {
         CheckCanChange();
         var freed = TakeArraysBack(state);
@@ -101,9 +104,9 @@ public sealed partial class Worksheet
             freed.Add(range);
         }
 
-        var results = CellsOfResults(state);
         foreach (var patch in state.Cells)
         {
+            freed.AddRange(OtherResults(patch, told));
             Cells.Apply(patch);
             for (var i = 0; i < patch.Formulas?.Count; i++)
             {
@@ -141,12 +144,7 @@ public sealed partial class Worksheet
             list.Restore();
         }
 
-        foreach (var cell in results)
-        {
-            var columnStyle = ColumnStyle(cell.Col);
-            ShowStyle(cell, StyleAround(cell, columnStyle), columnStyle);
-        }
-
+        RestoreStyles(state);
         Revision++;
         _workbook.ChangedCells |= state.HasContents;
         return freed;
@@ -157,31 +155,92 @@ public sealed partial class Worksheet
     /// <param name="rows">The rows before that are others now.</param>
     internal RestyledLines? RestyledSince(IReadOnlyList<ColumnInfo>? columns, IReadOnlyDictionary<int, RowInfo?> rows)
     {
-        var restyledRows = rows.Where(row => row.Value?.Style != _rows.GetValueOrDefault(row.Key)?.Style).Select(row => row.Key).ToHashSet();
-        var restyledColumns = new HashSet<int>();
+        var restyledColumns = new List<int>();
         if (columns is not null)
         {
             var (before, now) = (ColumnStyles(columns), ColumnStyles());
-            restyledColumns.UnionWith(Enumerable.Range(0, before.Length).Where(col => before[col] != now[col]));
+            restyledColumns.AddRange(Enumerable.Range(0, before.Length).Where(col => before[col] != now[col]));
         }
 
-        return restyledRows.Count + restyledColumns.Count == 0 ? null : new RestyledLines(restyledRows, restyledColumns);
+        var restyled = new RestyledLines(rows.Where(row => row.Value?.Style != _rows.GetValueOrDefault(row.Key)?.Style).Select(row => row.Key), restyledColumns);
+        return restyled.IsEmpty ? null : restyled;
     }
 
     /// <summary>
-    /// The cells that a calculation has made since the edit, in the rows and columns whose style goes back. A result that spills into a cell that was not there gives it the
-    /// style of its row or column, which the edit knows nothing of: such a cell goes on to look as its row or column does. The edit knows the style of all other cells there.
+    /// Gives the cells the look they had, once their contents and the styles of rows and columns are back. A calculation changes the look of no cell, but it makes cells and
+    /// empties them: a result that spills over a place without a cell gets the style of the row or column there, which the edit knows nothing of. So a cell that was not
+    /// there, and holds a result now, looks as its row or column does, and one that was there for its result goes on to look as it did.
     /// </summary>
-    private List<CellRef> CellsOfResults(SheetState state)
+    private void RestoreStyles(SheetState state)
     {
-        if (state.Restyled is not { } restyled)
+        var results = state.Restyled is { } restyled ? Cells.CellsBeside(state.Cells, restyled) : [];
+        foreach (var patch in state.Cells.Where(patch => patch.Styles is not null))
         {
-            return [];
+            var (columnStyle, block) = (ColumnStyle(patch.Col), Cells.BlockAt(patch.Top, patch.Col));
+            for (var i = 0; i < patch.Styles!.Count; i++)
+            {
+                var index = patch.Styles.RowAt(i);
+                var at = new CellRef(patch.Top + index, patch.Col);
+                var style = patch.Styles[i] switch
+                {
+                    CellPatch.NoCell => HasContent(block, index) ? StyleAround(at, columnStyle) : 0,
+                    0 when !HasContent(block, index) && StyleAround(at, columnStyle) != 0 => CellBlock.BlankStyle,
+                    var own => own,
+                };
+                if ((block?.Styles?[index] ?? 0) != style)
+                {
+                    Cells.PutStyle(at.Row, at.Col, style);
+                    block = Cells.BlockAt(patch.Top, patch.Col);
+                }
+            }
         }
 
-        var known = state.Cells.Where(patch => patch.Styles is not null).ToDictionary(patch => (patch.Col, patch.Top), patch => patch.Styles!);
-        return StoredCells(s_all, (block, index, cell) => restyled.Contains(cell.Row, cell.Col) && block.IsUsed(index)
-            && !(known.TryGetValue((cell.Col, cell.Row - index), out var styles) && styles.IndexOf(index) >= 0));
+        // They come column by column.
+        var (col, styleOfColumn) = (-1, 0);
+        foreach (var cell in results)
+        {
+            if (cell.Col != col)
+            {
+                (col, styleOfColumn) = (cell.Col, ColumnStyle(cell.Col));
+            }
+
+            Cells.PutStyle(cell.Row, cell.Col, HasContent(Cells.BlockAt(cell.Row, cell.Col), cell.Row & CellBlock.Mask) ? StyleAround(cell, styleOfColumn) : 0);
+        }
+
+        static bool HasContent(CellBlock? block, int index) => block is not null && (block.Kinds[index] != 0 || block.FormulaAt(index) >= 0);
+    }
+
+    // Formulas whose text is the same in both states, but not their number: a shift beside a shared formula makes several of it.
+    private List<CellRange> OtherResults(CellPatch patch, IReadOnlyList<CellRange> told)
+    {
+        var ranges = new List<CellRange>();
+        if (patch.Formulas is null || patch.Values is null)
+        {
+            return ranges;
+        }
+
+        var block = Cells.BlockAt(patch.Top, patch.Col);
+        for (var i = 0; i < patch.Formulas.Count; i++)
+        {
+            var index = patch.Formulas.RowAt(i);
+            var at = new CellRef(patch.Top + index, patch.Col);
+            if (patch.Formulas[i] == 0 || patch.Values.IndexOf(index) is not (>= 0 and var value) || told.Any(range => range.Contains(at))
+                || (patch.Values[value] == (block?.Kinds[index] ?? 0) && patch.Bits![value] == CellStore.BitsOf(block, index)))
+            {
+                continue;
+            }
+
+            if (ranges.Count > 0 && ranges[^1].Last.Row == at.Row - 1)
+            {
+                ranges[^1] = ranges[^1] with { Last = at };
+            }
+            else
+            {
+                ranges.Add(new CellRange(at, at));
+            }
+        }
+
+        return ranges;
     }
 
     private CellRange RangeOf(int formula) => Formulas.At(formula) is { More.Range: { } range } ? range : new CellRange(Formulas.At(formula).Anchor, Formulas.At(formula).Anchor);

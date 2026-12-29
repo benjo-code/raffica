@@ -30,25 +30,23 @@ public sealed partial class CellStore
     /// <param name="emptied">
     /// Ranges that are emptied before the patches are applied: the value and the style of each of their cells count, whether they are the same now or not.
     /// </param>
-    /// <param name="restyled">Rows and columns: the style of each cell that is there, or was, counts, whether it is the same now or not.</param>
+    /// <param name="restyled">Rows and columns: the style of each cell that is there, or was, counts, whether it is the same now or not. Null for none.</param>
     internal List<CellPatch> PatchesTo(CellSnapshot before, Func<CellRef, int, int, bool> isSame, IReadOnlyList<CellRange> emptied, RestyledLines? restyled)
     {
         var patches = new List<CellPatch>();
-        var maker = new PatchMaker(isSame, restyled);
+        var maker = new PatchMaker(isSame);
         for (var col = 0; col < ColumnCount; col++)
         {
             var old = before.ColumnAt(col);
             maker.Emptied = [.. emptied.Where(range => range.First.Col <= col && range.Last.Col >= col)];
-            var isRestyled = restyled?.MayMeet(col) == true;
-            if (old == _columns[col] && maker.Emptied.Count == 0 && !isRestyled)
-            {
-                continue;
-            }
 
-            for (var i = 0; i < Math.Max(old?.Blocks.Length ?? 0, _columns[col]?.Blocks.Length ?? 0); i++)
+            // A column that was not written has something to say only where a row or itself looks different now.
+            var isWhole = old != _columns[col] || maker.Emptied.Count > 0 || restyled?.HasColumn(col) == true;
+            foreach (var i in isWhole ? Enumerable.Range(0, Math.Max(old?.Blocks.Length ?? 0, _columns[col]?.Blocks.Length ?? 0)) : restyled?.RowBlocks ?? [])
             {
                 var (was, now) = (old?.BlockAt(i), _columns[col]?.BlockAt(i));
-                if (was == now && !isRestyled && !maker.IsEmptiedIn(i << CellBlock.Shift))
+                maker.Restyled = restyled?.RowsIn(col, i);
+                if (was == now && (was is null || maker.Restyled is null) && !maker.IsEmptiedIn(i << CellBlock.Shift))
                 {
                     continue;
                 }
@@ -68,7 +66,7 @@ public sealed partial class CellStore
         return patches;
     }
 
-    /// <summary>Puts the values, styles and formulas of a patch into its cells.</summary>
+    /// <summary>Puts the values and formulas of a patch into its cells. The styles come later: <see cref="Worksheet.Restore"/>.</summary>
     internal void Apply(CellPatch patch)
     {
         for (var i = 0; i < patch.Values?.Count; i++)
@@ -88,11 +86,6 @@ public sealed partial class CellStore
             }
         }
 
-        for (var i = 0; i < patch.Styles?.Count; i++)
-        {
-            PutStyle(patch.Top + patch.Styles.RowAt(i), patch.Col, patch.Styles[i]);
-        }
-
         for (var i = 0; i < patch.Formulas?.Count; i++)
         {
             SetFormula(patch.Top + patch.Formulas.RowAt(i), patch.Col, patch.Formulas[i] - 1);
@@ -106,6 +99,35 @@ public sealed partial class CellStore
         {
             (WritableBlock(row, col).Styles ??= new int[CellBlock.Rows])[row & CellBlock.Mask] = style;
         }
+    }
+
+    /// <summary>The cells that are there in some rows and columns, but for those whose style is among the patches.</summary>
+    internal List<CellRef> CellsBeside(IReadOnlyList<CellPatch> patches, RestyledLines lines)
+    {
+        var known = patches.Where(patch => patch.Styles is not null).ToDictionary(patch => (patch.Col, patch.Top), patch => patch.Styles!);
+        var found = new List<CellRef>();
+        for (var col = 0; col < ColumnCount; col++)
+        {
+            foreach (var i in lines.HasColumn(col) ? Enumerable.Range(0, _columns[col]?.Blocks.Length ?? 0) : lines.RowBlocks)
+            {
+                var top = i << CellBlock.Shift;
+                if (_columns[col]?.BlockAt(i) is not { } block || lines.RowsIn(col, i) is not { } rows)
+                {
+                    continue;
+                }
+
+                var styles = known.GetValueOrDefault((col, top));
+                for (var index = 0; index < CellBlock.Rows && styles?.Count != CellBlock.Rows; index++)
+                {
+                    if (rows[index] && block.IsUsed(index) && !(styles?.IndexOf(index) >= 0))
+                    {
+                        found.Add(new CellRef(top + index, col));
+                    }
+                }
+            }
+        }
+
+        return found;
     }
 
     /// <summary>How many blocks a range has.</summary>
@@ -123,8 +145,16 @@ public sealed partial class CellStore
         return count;
     }
 
+    /// <summary>What stands for the value of a cell in a patch: the bits of a number, the pool id of a text or the code of an error.</summary>
+    internal static long BitsOf(CellBlock? block, int index) => (CellKind)(block?.Kinds[index] ?? 0) switch
+    {
+        CellKind.Empty => 0,
+        CellKind.Number or CellKind.Bool => BitConverter.DoubleToInt64Bits(block!.Numbers![index]),
+        _ => block!.Codes![index],
+    };
+
     /// <summary>Compares blocks, with the same memory for all of them.</summary>
-    private sealed class PatchMaker(Func<CellRef, int, int, bool> isSame, RestyledLines? restyled)
+    private sealed class PatchMaker(Func<CellRef, int, int, bool> isSame)
     {
         private readonly ushort[] _rows = new ushort[CellBlock.Rows];
         private readonly byte[] _kinds = new byte[CellBlock.Rows];
@@ -133,6 +163,9 @@ public sealed partial class CellStore
 
         /// <summary>The ranges of the column that are emptied.</summary>
         public List<CellRange> Emptied { get; set; } = [];
+
+        /// <summary>The rows of the block whose cells look different around them now, null for none.</summary>
+        public bool[]? Restyled { get; set; }
 
         public bool IsEmptiedIn(int top) => Emptied.Exists(range => range.First.Row <= top + CellBlock.Mask && range.Last.Row >= top);
 
@@ -152,30 +185,37 @@ public sealed partial class CellStore
 
             var values = count == 0 ? null : new PatchRows<byte>(_rows.AsSpan(0, count), _kinds.AsSpan(0, count));
             var numbers = count == 0 ? null : new PatchRows<long>(_rows.AsSpan(0, count), _bits.AsSpan(0, count));
-            var isRestyled = restyled?.MayMeet(col) == true;
-            var styles = CompareIds(
-                was?.Styles,
-                now?.Styles,
-                !hasEmptied && !isRestyled ? null : i => (hasEmptied && now?.Kinds[i] > 0 && Emptied.Exists(range => range.First.Row <= top + i && range.Last.Row >= top + i))
-                    || (isRestyled && (was?.IsUsed(i) == true || now?.IsUsed(i) == true) && restyled!.Contains(top + i, col)));
-            var formulas = CompareIds(was?.Formulas, now?.Formulas, null);
+            var styles = CompareStyles(was, now, top, hasEmptied);
+            var formulas = CompareFormulas(was?.Formulas, now?.Formulas);
             return values is null && styles is null && formulas is null ? null : new CellPatch(col, top, values, numbers, styles, formulas);
         }
 
         // A result that is calculated later must not stay with another formula or none, so the value of such a cell counts even if it is the same now.
         private bool HasOtherResults(int was, int now, CellRef at) => was != now && (was < 0 || now < 0 || !isSame(at, was, now));
 
-        private static long BitsOf(CellBlock? block, int index) => (CellKind)(block?.Kinds[index] ?? 0) switch
+        // The style of a cell counts too when it is the same now, but another one would show without it: when the cell came or went, so that a result that is calculated later
+        // has the style of its row or column; when its row or column has another style now; and when it is emptied, because it then gets a style of its own.
+        private PatchRows<int>? CompareStyles(CellBlock? was, CellBlock? now, int top, bool hasEmptied)
         {
-            CellKind.Empty => 0,
-            CellKind.Number or CellKind.Bool => BitConverter.DoubleToInt64Bits(block!.Numbers![index]),
-            _ => block!.Codes![index],
-        };
+            var count = 0;
+            for (var i = 0; i < CellBlock.Rows; i++)
+            {
+                var (wasThere, isThere) = (was?.IsUsed(i) == true, now?.IsUsed(i) == true);
+                if (wasThere != isThere
+                    || (wasThere && (was!.Styles?[i] ?? 0) != (now!.Styles?[i] ?? 0))
+                    || (wasThere && Restyled?[i] == true)
+                    || (hasEmptied && now?.Kinds[i] > 0 && Emptied.Exists(range => range.First.Row <= top + i && range.Last.Row >= top + i)))
+                {
+                    (_rows[count], _ids[count++]) = ((ushort)i, wasThere ? was!.Styles?[i] ?? 0 : CellPatch.NoCell);
+                }
+            }
 
-        // A cell that is emptied goes on to show its style, with one of its own where its row has another. So the style of such a cell counts even if it is the same now.
-        private PatchRows<int>? CompareIds(int[]? was, int[]? now, Func<int, bool>? counts)
+            return count == 0 ? null : new PatchRows<int>(_rows.AsSpan(0, count), _ids.AsSpan(0, count));
+        }
+
+        private PatchRows<int>? CompareFormulas(int[]? was, int[]? now)
         {
-            if (was == now && counts is null)
+            if (was == now)
             {
                 return null;
             }
@@ -183,7 +223,7 @@ public sealed partial class CellStore
             var count = 0;
             for (var i = 0; i < CellBlock.Rows; i++)
             {
-                if ((was?[i] ?? 0) != (now?[i] ?? 0) || counts?.Invoke(i) == true)
+                if ((was?[i] ?? 0) != (now?[i] ?? 0))
                 {
                     (_rows[count], _ids[count++]) = ((ushort)i, was?[i] ?? 0);
                 }

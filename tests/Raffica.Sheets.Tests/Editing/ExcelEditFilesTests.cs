@@ -29,6 +29,9 @@ public sealed class ExcelEditFilesTests
 
     private static readonly string[] s_typed = ["12", "-3", "0.5", "abc", "Item 9", "TRUE", "7"];
 
+    // Excel reads what is pasted in the language of the system: a German one takes "0.5" for no number and "TRUE" for a text.
+    private static readonly string[] s_pasted = ["12", "-3", "abc", "Item 9", "7"];
+
     [Fact]
     public void TheSameEditsForExcel()
     {
@@ -187,7 +190,7 @@ public sealed class ExcelEditFilesTests
                 var (onto, what) = (random.Next(2), kind == "Copy" ? PasteWhat.All : Enum.Parse<PasteWhat>(kind));
                 return (Line($"{area}", onto, to.ToString(), string.Empty), editor => editor.Copy(sheet, area, onto, new CellRange(to, to), what));
             case "PasteText":
-                var text = string.Join("|", Enumerable.Range(0, 2).Select(_ => string.Join(";", Enumerable.Range(0, 2).Select(_ => One(random, s_typed[..^1].Where(each => each != "0.5").ToArray())))));
+                var text = string.Join("|", Enumerable.Range(0, 2).Select(_ => string.Join(";", Enumerable.Range(0, 2).Select(_ => One(random, s_pasted)))));
                 return (Line(to.ToString(), 0, string.Empty, text), editor => editor.PasteText(sheet, to, text.Replace('|', '\n').Replace(';', '\t'), CultureInfo.InvariantCulture));
             default:
                 var shift = Enum.Parse<ShiftKind>(kind);

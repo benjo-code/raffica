@@ -151,6 +151,54 @@ public sealed class MovedStateTests
         Assert.Equal("NOSUCHFUNCTION(A6)", book.FormulaOf("C1"));
     }
 
+    // F13 has the same shared formula as B13:D13, which go down and leave the group. Its value belongs to the edit before by then: nothing was calculated since that was undone.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AValueThatWaitedIsNotCurrentWhenAShiftBesideItComesBack(bool isUndo)
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("Sheet1");
+        sheet.SetValue(At("F1"), CellValue.Num(3));
+        var shared = sheet.Formulas.Add(new CellFormula(FormulaKind.Shared, "SUM(B1:B3)", At("B13"), Range("B13:G13"), []));
+        for (var col = At("B13").Col; col <= At("G13").Col; col++)
+        {
+            sheet.Cells.SetFormula(At("B13").Row, col, shared);
+        }
+
+        var book = new EditBook(workbook);
+        book.Calculator.MarkAll();
+        book.Run();
+        if (isUndo)
+        {
+            // The value of F13 is not calculated when the shift is made.
+            Done(book.Set("F3", 3));
+            Shift();
+            book.Run();
+            Assert.Equal(CellValue.Num(6), book["F13"]);
+            Done(book.Editor.Undo());
+            book.Run();
+            Assert.Equal((CellValue.Num(6), CellState.Current), (book["F13"], book.Calculator.StateOf(0, At("F13"))));
+            return;
+        }
+
+        Shift();
+        Done(book.Set("F3", 3));
+        book.Run();
+        Assert.Equal(CellValue.Num(6), book["F13"]);
+        Done(book.Editor.Undo());
+        Done(book.Editor.Undo());
+        book.Run();
+        Assert.Equal(CellValue.Num(3), book["F13"]);
+
+        Done(book.Editor.Redo());
+        Assert.NotEqual(CellState.Current, book.Calculator.StateOf(0, At("F13")));
+        book.Run();
+        Assert.Equal((CellValue.Num(3), CellState.Current), (book["F13"], book.Calculator.StateOf(0, At("F13"))));
+
+        void Shift() => Done(book.Editor.Insert(0, Range("B6:D6"), ShiftKind.InsertCellsDown));
+    }
+
     [Fact]
     public void ACircleGoesWithItsCells()
     {

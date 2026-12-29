@@ -111,7 +111,8 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             step.Moved is not null || step.Names is not null,
             () =>
             {
-                List<(int, CellRange)> freed = [.. step.States.SelectMany(state => workbook.Sheets[state.Sheet].Restore(state).Select(range => (state.Sheet, range)))];
+                var told = step.Changed.Concat(step.Moved is { } moved ? RangesOf(moved.Back.Shift) : []).ToLookup(each => each.Sheet, each => each.Range);
+                List<(int, CellRange)> freed = [.. step.States.SelectMany(state => workbook.Sheets[state.Sheet].Restore(state, [.. told[state.Sheet]]).Select(range => (state.Sheet, range)))];
                 step.Names?.Restore();
                 return [.. freed, .. step.Moved?.Told ?? []];
             },
