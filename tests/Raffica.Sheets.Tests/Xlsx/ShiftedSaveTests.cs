@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
 using System.Xml;
 using Raffica.Sheets.Editing;
@@ -7,6 +8,7 @@ using Raffica.Sheets.Tests.Csv;
 using Raffica.Sheets.Tests.Editing;
 using Raffica.Sheets.Tests.Support;
 using Raffica.Sheets.Xlsx;
+using Raffica.TestSupport;
 using Xunit;
 using static Raffica.Sheets.Tests.Editing.EditBook;
 using static Raffica.Sheets.Tests.Support.ObjectBook;
@@ -34,6 +36,8 @@ public sealed class ShiftedSaveTests : IDisposable
     private readonly TempFolder _folder = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static string CorpusFile => Path.Combine(TestData.Root, "testdata", "sheets-corpus", "generated-notes-chart-filter", "generated-notes-chart-filter.xlsx");
 
     private string BookPath => Path.Combine(_folder.Path, "book.xlsx");
 
@@ -117,15 +121,19 @@ public sealed class ShiftedSaveTests : IDisposable
         Assert.Equal(chart, Anchors(await Save(file))[1]);
     }
 
-    // An edge that lies between two rows belongs to the row above: rows that come in there are not under the picture.
+    // An edge that lies between two rows belongs to the row above, so what is deleted below is nothing to the picture. Whether it grows by rows that come in just there
+    // was not asked. One of a fixed size does not, by its nature.
     [Fact]
     public async Task RowsAtTheLowerEdgeOfAPictureAreNotUnderIt()
     {
         using var file = OpenBook((Drawing, "<xdr:rowOff>9</xdr:rowOff>", "<xdr:rowOff>0</xdr:rowOff>"));
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Insert(0, Range("A23"), ShiftKind.InsertRows));
+        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("A23"), ShiftKind.InsertRows));
+        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("C23"), ShiftKind.InsertCellsDown));
+        Done(book.Editor.Insert(0, Range("A24"), ShiftKind.InsertRows));
         Done(book.Editor.Delete(0, Range("A23:A40"), ShiftKind.DeleteRows));
+        Done(book.Editor.Insert(0, Range("K1"), ShiftKind.InsertColumns));
         Done(book.Set("A30", 1));
 
         Assert.Equal("0:0,8:0 6:7,22:0", Anchors(await Save(file))[1]);
@@ -164,10 +172,8 @@ public sealed class ShiftedSaveTests : IDisposable
         Assert.Equal("6,4 [5,15,6,2,7,31,10,1]", Boxes(saved)[0]);
         saved.AssertHolds(file.Workbook);
 
-        // To another sheet and back is no way at all.
-        Done(book.Editor.Move(0, Range("E7"), 1, At("C3")));
-        await AssertRefused(file);
-        Done(book.Editor.Move(1, Range("C3"), 0, At("E7")));
+        // To another sheet it does not go.
+        await AssertRefused(file, book, () => book.Editor.Move(0, Range("E7"), 1, At("C3")));
         Assert.Equal(["E7", "H1"], Refs(await Save(file), Comments, "comment"));
     }
 
@@ -319,28 +325,26 @@ public sealed class ShiftedSaveTests : IDisposable
         { "A2", "", ShiftKind.InsertRows, Chart, "Sheet1!$A$2:$A$5", "$A$2:$A$5" },
         { "A2", "", ShiftKind.InsertRows, Chart, "Sheet1!$A$2:$A$5", "SUM(" },
         { "A2", "", ShiftKind.InsertRows, Chart, "aName", "<b/>" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "textlink=\"Sheet1!$B$3\"", "textlink=\"$B$3\"" },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "textlink=\"Sheet1!$B$3\"", "textlink=\"SUM(\"" },
         { "A3", "", ShiftKind.DeleteColumns, Chart, "", "" },
     };
 
     [Theory]
     [MemberData(nameof(Refusals))]
-    public async Task WhatCannotBeMovedIsNotSaved(string area, string to, ShiftKind kind, string part, string old, string text)
+    public async Task WhatCannotBeMovedIsNotDone(string area, string to, ShiftKind kind, string part, string old, string text)
     {
         using var file = OpenBook(old.Length == 0 ? [s_noFilter] : [s_noFilter, (part, old, text)]);
         var book = new EditBook(file.Workbook);
         var target = to.Split('!');
 
-        Done(kind switch
+        await AssertRefused(file, book, () => kind switch
         {
             ShiftKind.Move => book.Editor.Move(0, Range(area), target.Length - 1, At(target[^1])),
             ShiftKind.InsertRows or ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight => book.Editor.Insert(0, Range(area), kind),
             _ => book.Editor.Delete(0, Range(area), kind),
         });
-        await AssertRefused(file);
 
         // Without the shift it can be saved, and nothing but the cell is another one.
-        Done(book.Editor.Undo());
         Done(book.Set("A40", 2));
         Assert.DoesNotContain((await Save(file)).ChangedSince(await File.ReadAllBytesAsync(BookPath, Token)), name => name != WorkbookPart && !name.StartsWith("xl/worksheets/", StringComparison.Ordinal));
     }
@@ -356,9 +360,9 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = XlsxFile.Open(BookPath);
         file.ReadAll(Token);
 
-        Done(new EditBook(file.Workbook).Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        var book = new EditBook(file.Workbook);
 
-        await AssertRefused(file);
+        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
     }
 
     [Fact]
@@ -368,9 +372,173 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = XlsxFile.Open(BookPath);
         file.ReadAll(Token);
 
-        Done(new EditBook(file.Workbook).Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        var book = new EditBook(file.Workbook);
 
-        await AssertRefused(file);
+        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+    }
+
+    // A reference without a sheet is about the sheet with the drawing, that of the chart for a shape in a chart. The cells of another one are nothing to it.
+    [Theory]
+    [InlineData(0, "A2", 0, "$B$4", "$A$1:$B$3")]
+    [InlineData(0, "B3", 1, "Sheet2!$F$9", "$A$1:$B$2")]
+    [InlineData(1, "A2", 1, "$B$3", "$A$1:$B$2")]
+    [InlineData(1, "B3", 2, "$B$3", "$A$1:$B$2")]
+    public async Task AReferenceWithoutASheetIsAboutTheSheetOfTheDrawing(int sheet, string cell, int toSheet, string link, string camera)
+    {
+        const string ChartShapes = "xl/drawings/drawing2.xml";
+        const string Shape = "<c:userShapes xmlns:c=\"urn:c\"><c:sp textlink=\"$B$3\"/></c:userShapes>";
+        var original = Builder((Drawing, "Sheet1!$B$3", "$B$3"), (Drawing, "<xdr:pic/>", "<xdr:pic><a:cameraTool cellRange=\"$A$1:$B$2\"/></xdr:pic>"))
+            .Part(ChartShapes, Shape, "application/vnd.openxmlformats-officedocument.drawingml.chartshapes+xml", Chart, XlsxBuilder.Rel + "/chartUserShapes")
+            .Build();
+        await File.WriteAllBytesAsync(BookPath, original, Token);
+        using var file = XlsxFile.Open(BookPath);
+        file.ReadAll(Token);
+        var book = new EditBook(file.Workbook);
+
+        Done(sheet == toSheet ? book.Editor.Insert(sheet, Range(cell), ShiftKind.InsertRows) : book.Editor.Move(sheet, Range(cell), toSheet, At("F9")));
+        var saved = await Save(file);
+
+        Assert.Equal(link, TextLink(saved));
+        Assert.Equal(camera, saved.Load(Drawing).GetElementsByTagName("a:cameraTool").OfType<XmlElement>().Single().GetAttribute("cellRange"));
+        Assert.Equal(link, saved.Load(ChartShapes).DocumentElement!.FirstChild!.Attributes!["textlink"]!.Value);
+        Assert.Equal(sheet != 0, !saved.ChangedSince(original).Any(name => name.Contains("drawing", StringComparison.Ordinal)));
+    }
+
+    // Whatever was done can be saved, also when the step has left the history. What is saved is the same whether the file was asked at each step, with saves between, or
+    // once for everything at the end.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatWasDoneCanBeSaved(bool isUnrecorded)
+    {
+        var options = isUnrecorded ? new EditOptions(MaxBytes: 1, AllowUnrecorded: true) : new EditOptions(MaxSteps: 3);
+        var (made, refused, saves, undone) = (0, 0, 0, 0);
+        for (var seed = 0; seed < 60; seed++)
+        {
+            var random = new Random(seed);
+            using var file = OpenBook(seed % 3 == 0 ? [] : seed % 3 == 1 ? s_far : [s_noFilter, (Drawing, " editAs=\"oneCell\"", string.Empty)]);
+            using var once = XlsxFile.Open(await File.ReadAllBytesAsync(BookPath, Token));
+            once.ReadAll(Token);
+            var (book, twin) = (new EditBook(file.Workbook, options), new EditBook(once.Workbook, options));
+            once.Workbook.CanFollow = null;
+            for (var step = 0; step < 25; step++)
+            {
+                var edit = NextEdit(random);
+                var outcome = edit(book.Editor);
+                if (outcome.IsDone)
+                {
+                    made++;
+                    Done(edit(twin.Editor));
+                }
+                else
+                {
+                    refused += outcome.Refusal == EditRefusal.CannotMove ? 1 : 0;
+                }
+
+                if (random.Next(5) == 0)
+                {
+                    saves++;
+                    await SaveOver(file);
+                }
+            }
+
+            while (random.Next(4) != 0 && book.Editor.CanUndo)
+            {
+                undone++;
+                Done(book.Editor.Undo());
+                Done(twin.Editor.Undo());
+                await SaveOver(file);
+            }
+
+            var (saved, expected) = (await SaveOver(file), await Save(once));
+            foreach (var part in (string[])[Drawing, Comments, Threads, Shapes, Chart])
+            {
+                Assert.True(expected[part].AsSpan().SequenceEqual(saved[part]), $"seed {seed}: {part}");
+            }
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine($"{made} made, {refused} refused, {saves} saves between, {undone} undone");
+        Assert.True(made > 500 && refused > 150 && saves > 200 && (isUnrecorded || undone > 40), "Too little was done to prove anything.");
+
+        static Func<WorkbookEditor, EditOutcome> NextEdit(Random random)
+        {
+            var sheet = random.Next(4) == 0 ? 1 : 0;
+            var at = new CellRef(random.Next(26), random.Next(12));
+            var area = new CellRange(at, new CellRef(at.Row + random.Next(4), at.Col + random.Next(2)));
+            var (kind, to, value) = (random.Next(12), new CellRef(random.Next(40), random.Next(20)), random.Next(100));
+            var toSheet = random.Next(5) == 0 ? 1 - sheet : sheet;
+            return kind switch
+            {
+                0 => editor => editor.Undo(),
+                1 => editor => editor.Redo(),
+                2 => editor => editor.SetValues(sheet, at, new[,] { { CellValue.Num(value) } }),
+                3 => editor => editor.Move(sheet, area, toSheet, to),
+                4 => editor => editor.Insert(sheet, area, ShiftKind.InsertCellsDown),
+                5 => editor => editor.Delete(sheet, area, ShiftKind.DeleteCellsUp),
+                6 => editor => editor.Insert(sheet, area, ShiftKind.InsertColumns),
+                7 => editor => editor.Delete(sheet, area, ShiftKind.DeleteColumns),
+                8 or 9 => editor => editor.Insert(sheet, area, ShiftKind.InsertRows),
+                _ => editor => editor.Delete(sheet, area, ShiftKind.DeleteRows),
+            };
+        }
+    }
+
+    // Three files for Excel, made of one of the corpus: a note with a thread that went with its row, and lists with nothing left in them.
+    [Theory]
+    [InlineData(true, "threads")]
+    [InlineData(false, "notes")]
+    public async Task EmptyListsOfNotesAndThreadsForExcel(bool hasThread, string name)
+    {
+        await File.WriteAllBytesAsync(BookPath, NotesOfCorpus(hasThread), Token);
+        using var file = XlsxFile.Open(BookPath);
+        file.ReadAll(Token);
+        var book = new EditBook(file.Workbook);
+        Done(book.Editor.Insert(0, Range("A3:A4"), ShiftKind.InsertRows));
+        var saved = await Save(file);
+        Assert.Equal(["B6", "F1", "A15"], Refs(saved, Comments, "comment"));
+        if (hasThread)
+        {
+            Assert.Equal(["B6", "B6"], Refs(saved, Threads, "threadedComment"));
+            KeepForExcel(name + "-insert-3-4", saved.Bytes);
+        }
+
+        Done(book.Editor.Undo());
+        Done(book.Editor.Delete(0, Range("A13"), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(0, Range("A4"), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(0, Range("F1"), ShiftKind.DeleteColumns));
+        saved = await Save(file);
+        KeepForExcel(name + "-all-deleted", saved.Bytes);
+        Assert.Empty(Refs(saved, Comments, "comment").Concat(Boxes(saved)).Concat(hasThread ? Refs(saved, Threads, "threadedComment") : []));
+        saved.AssertHolds(file.Workbook);
+    }
+
+    // The parts are read once, whatever comes after: edits, refusals, undos and saves.
+    [Fact]
+    public async Task AnEditDoesNotReadThePartsAgain()
+    {
+        using var file = OpenBook();
+        var book = new EditBook(file.Workbook);
+        Assert.Equal(0, file.MovingPartsRead);
+
+        // The notes of a sheet are read when its own cells move.
+        Done(book.Editor.Insert(1, Range("A1"), ShiftKind.InsertRows));
+        Assert.Equal(3, file.MovingPartsRead);
+        for (var i = 0; i < 4; i++)
+        {
+            Done(book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+            Assert.Equal(EditRefusal.CannotMove, book.Editor.Delete(0, Range("A1:A60"), ShiftKind.DeleteRows).Refusal);
+            Done(book.Editor.Undo());
+            Done(book.Editor.Redo());
+            await SaveOver(file);
+        }
+
+        for (var i = 0; i < 5; i++)
+        {
+            Done(book.Editor.Undo());
+        }
+
+        Assert.DoesNotContain((await SaveOver(file)).ChangedSince(Build()), name => name is Drawing or Comments or Threads or Shapes or Chart);
+        Assert.Equal(5, file.MovingPartsRead);
     }
 
     // Pictures of headers and footers stand on no cell. A reference without dollar signs means its cells in a chart, unlike in a name.
@@ -520,19 +688,79 @@ public sealed class ShiftedSaveTests : IDisposable
             (Drawing, "</xdr:wsDr>", pictures + "</xdr:wsDr>"),
             (Chart, "</c:barChart>", series + "</c:barChart>"));
         var book = new EditBook(file.Workbook);
-        for (var i = 0; i < 20; i++)
+        var clock = Stopwatch.StartNew();
+        Done(book.Editor.Insert(0, Range("A50"), ShiftKind.InsertRows));
+        var first = clock.ElapsedMilliseconds;
+        clock.Restart();
+        for (var i = 1; i < 20; i++)
         {
             Done(book.Editor.Insert(0, Range($"A{50 + (i * 3)}"), ShiftKind.InsertRows));
         }
 
-        var clock = Stopwatch.StartNew();
+        var others = clock.ElapsedMilliseconds;
+        clock.Restart();
         var saved = await SaveOver(file);
         clock.Stop();
 
-        TestContext.Current.TestOutputHelper?.WriteLine($"{clock.ElapsedMilliseconds} ms");
+        // Only the first edit reads the parts.
+        TestContext.Current.TestOutputHelper?.WriteLine($"first edit {first} ms, 19 others {others} ms, save {clock.ElapsedMilliseconds} ms");
+        Assert.Equal(5, file.MovingPartsRead);
+        Assert.InRange(first + others, 0, 30_000);
         Assert.Equal((200_002, "AD10120"), (Refs(saved, Comments, "comment").Length, Refs(saved, Comments, "comment")[^1]));
         Assert.Equal("Sheet1!$A$50119", Formulas(saved)[^1]);
         Assert.InRange(clock.ElapsedMilliseconds, 0, 20_000);
+    }
+
+    /// <summary>
+    /// The file of the corpus with a shape that shows another cell than the one of the first note. With a thread of two in the place of that note, as Excel keeps one: the
+    /// note says who wrote it by the id of the thread.
+    /// </summary>
+    private static byte[] NotesOfCorpus(bool hasThread)
+    {
+        const string Id = "{5B1F0A52-6C1D-4E2B-9A57-0D4C8E1F2A01}";
+        const string Person = "{9C2E7D10-31A4-4F6E-8B0C-6A5D3E2F1B02}";
+        const string Office = "http://schemas.microsoft.com/office/";
+        var stream = new MemoryStream();
+        stream.Write(File.ReadAllBytes(CorpusFile));
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            Change(Drawing, ("Rules!$C$4", "Rules!$C$5"));
+            if (hasThread)
+            {
+                Change(Comments, ("<authors>", $"<authors><author>tc={Id}</author>"), ("authorId=\"0\"", "authorId=\"1\""), ("ref=\"B4\" authorId=\"1\"", "ref=\"B4\" authorId=\"0\""), ("The third rule.", "[Threaded comment]\n\nComment:\n    The third rule.\nReply:\n    Yes."));
+                Change("xl/worksheets/_rels/sheet1.xml.rels", ("</Relationships>", $"<Relationship Id=\"rId9\" Type=\"{Office}2017/10/relationships/threadedComment\" Target=\"/{Threads}\"/></Relationships>"));
+                Change("xl/_rels/workbook.xml.rels", ("</Relationships>", $"<Relationship Id=\"rId9\" Type=\"{Office}2017/10/relationships/person\" Target=\"/xl/persons/person.xml\"/></Relationships>"));
+                Change("[Content_Types].xml", ("</Types>", $"<Override PartName=\"/{Threads}\" ContentType=\"application/vnd.ms-excel.threadedcomments+xml\"/><Override PartName=\"/xl/persons/person.xml\" ContentType=\"application/vnd.ms-excel.person+xml\"/></Types>"));
+                Write(Threads, $"<ThreadedComments xmlns=\"{Office}spreadsheetml/2018/threadedcomments\"><threadedComment ref=\"B4\" dT=\"2026-01-01T10:00:00.00\" personId=\"{Person}\" id=\"{Id}\"><text>The third rule.</text></threadedComment><threadedComment ref=\"B4\" dT=\"2026-01-01T10:05:00.00\" personId=\"{Person}\" id=\"{{5B1F0A52-6C1D-4E2B-9A57-0D4C8E1F2A03}}\" parentId=\"{Id}\"><text>Yes.</text></threadedComment></ThreadedComments>");
+                Write("xl/persons/person.xml", $"<personList xmlns=\"{Office}spreadsheetml/2018/threadedcomments\"><person displayName=\"Reviewer\" id=\"{Person}\" userId=\"Reviewer\" providerId=\"None\"/></personList>");
+            }
+
+            void Change(string name, params (string Old, string New)[] changes)
+            {
+                string text;
+                using (var reader = new StreamReader(zip.GetEntry(name)!.Open()))
+                {
+                    text = reader.ReadToEnd();
+                }
+
+                foreach (var (old, now) in changes)
+                {
+                    Assert.Contains(old, text, StringComparison.Ordinal);
+                    text = text.Replace(old, now, StringComparison.Ordinal);
+                }
+
+                zip.GetEntry(name)!.Delete();
+                Write(name, text);
+            }
+
+            void Write(string name, string text)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(text);
+            }
+        }
+
+        return stream.ToArray();
     }
 
     private static string[] Refs(SavedPackage saved, string part, string element) => [.. saved.Load(part).GetElementsByTagName(element).OfType<XmlElement>().Select(e => e.GetAttribute("ref"))];
@@ -587,7 +815,22 @@ public sealed class ShiftedSaveTests : IDisposable
         return new SavedPackage(await File.ReadAllBytesAsync(BookPath, Token));
     }
 
-    private async Task AssertRefused(XlsxFile file)
+    /// <summary>The edit is refused and changes nothing. Made all the same, as if nobody had asked the file, it cannot be saved.</summary>
+    private async Task AssertRefused(XlsxFile file, EditBook book, Func<EditOutcome> edit)
+    {
+        var (marks, shifts, ask) = (book.Marks(), file.Workbook.Shifts.Count, file.Workbook.CanFollow);
+        var outcome = edit();
+        Assert.Equal((EditRefusal.CannotMove, 0), (outcome.Refusal, outcome.Changed.Count));
+        Assert.Equal((marks, shifts), (book.Marks(), file.Workbook.Shifts.Count));
+
+        file.Workbook.CanFollow = null;
+        Done(edit());
+        file.Workbook.CanFollow = ask;
+        await AssertNotSaved(file);
+        Done(book.Editor.Undo());
+    }
+
+    private async Task AssertNotSaved(XlsxFile file)
     {
         var path = Path.Combine(_folder.Path, "copy.xlsx");
         var before = await File.ReadAllBytesAsync(BookPath, Token);

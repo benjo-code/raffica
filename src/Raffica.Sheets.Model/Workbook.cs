@@ -100,6 +100,12 @@ public sealed class Workbook : IChangeOwner
     /// </summary>
     internal IReadOnlyList<RecordedShift> Shifts => _shifts;
 
+    /// <summary>
+    /// Whether everything in the file that the model does not hold can follow one more shift, so that the workbook can still be saved after it. Changes nothing. Null
+    /// without a file that is open. An edit has to ask before it moves cells. An undo has not: it goes back to a state that was asked for before, and so does a redo.
+    /// </summary>
+    internal Func<RecordedShift, bool>? CanFollow { get; set; }
+
     /// <summary>What copied cells know the workbook by, for as long as it is open. The same file opened again is another one.</summary>
     internal Guid Id => _id ??= Guid.NewGuid();
 

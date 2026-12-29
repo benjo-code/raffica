@@ -117,7 +117,7 @@ public sealed partial class XlsxFile
             }
 
             var metadata = AtomicFile.TargetMetadata.Read(resolved);
-            var plan = new SavePlan(_source, Workbook, TablePartsOf, _knownStyles, _selection, _shifted, options, KeepCalcChain, token);
+            var plan = new SavePlan(_source, Workbook, TablePartsOf, _knownStyles, _selection, _moving, _shifted, options, KeepCalcChain, token);
 
             // From here on every entry is in the form of the file, whatever becomes of the save.
             _knownStyles = StyleCounts.Of(Workbook.Styles);

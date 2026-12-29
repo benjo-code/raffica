@@ -45,7 +45,8 @@ internal sealed class WorkbookState(Workbook workbook, long revision, bool chang
 /// <summary>A shift of cells that was made.</summary>
 /// <param name="Shift">The shift.</param>
 /// <param name="Rewrite">
-/// What a formula with a sheet in front of its references is after the shift, as a chart has it: the same string when it does not change, null when it cannot be followed.
+/// What a formula of a chart or a shape is after the shift: the same string when it does not change, null when it cannot be followed. The number is the sheet that a
+/// reference without one means; without it such a formula cannot be followed.
 /// </param>
 /// <param name="Edit">The edit it belongs to: the same for a shift and the one that takes it back.</param>
-internal sealed record RecordedShift(Shift Shift, Func<string, string?> Rewrite, object Edit);
+internal sealed record RecordedShift(Shift Shift, Func<string, int?, string?> Rewrite, object Edit);

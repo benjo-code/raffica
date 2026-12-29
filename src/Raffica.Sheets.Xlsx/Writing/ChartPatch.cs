@@ -10,21 +10,15 @@ internal static class ChartPatch
 {
     public static PlaceMap Chart { get; } = new FormulaMap();
 
-    /// <summary>The formulas afterwards, null when one cannot be followed.</summary>
-    public static List<PlacedItem?>? Follow(IReadOnlyList<PlacedItem> formulas, CellMoves moves)
+    public static MovingItem Begin(PlacedItem formula) => new Formula(formula, formula.Places[0].Text);
+
+    private sealed record Formula(PlacedItem Original, string Text) : MovingItem(Original)
     {
-        var after = new List<PlacedItem?>(formulas.Count);
-        foreach (var formula in formulas)
-        {
-            if (moves.Follow(formula.Places[0].Text) is not { } now)
-            {
-                return null;
-            }
+        public override PlacedItem Now => Original.With(_ => Text);
 
-            after.Add(formula.With(_ => now));
-        }
-
-        return after;
+        // A chart always names the sheet, and what one without means is not known.
+        public override MovingItem? Follow(CellStep step, int? sheet, int? home) =>
+            step.Follow(Text, null) is not { } now ? null : now == Text ? this : this with { Text = now };
     }
 
     private sealed class FormulaMap : PlaceMap

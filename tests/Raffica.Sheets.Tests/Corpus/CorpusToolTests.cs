@@ -354,7 +354,7 @@ public sealed class CorpusToolTests : IDisposable
 
     [Theory]
     [InlineData("--insert-rows", "0!3", 0, "")]
-    [InlineData("--delete-rows", "0!9:13", 1, "not saved (CellsMoved)")]
+    [InlineData("--delete-rows", "0!9:13", 1, "refused (CannotMove)")]
     [InlineData("--insert-rows", "0!1048576:1048576", 0, "")]
     [InlineData("--insert-rows", "0!2:1048576", 1, "refused (WouldPushCellsOff)")]
     [InlineData("--insert-rows", "0!4:3", 2, "")]

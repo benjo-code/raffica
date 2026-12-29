@@ -274,7 +274,7 @@ public sealed class StructureTests
     [Theory]
     [InlineData("xl/drawings/drawing1.xml", "application/vnd.openxmlformats-officedocument.drawing+xml", "/drawing", "<drawing r:id=\"rId1\"/>")]
     [InlineData("xl/comments1.xml", Types + "comments+xml", "/comments", "")]
-    public async Task AFileWithNotesOrPicturesThatCannotBeReadIsNotSavedAfterAShift(string part, string type, string relationship, string element)
+    public async Task CellsDoNotMoveInAFileWithNotesOrPicturesThatCannotBeRead(string part, string type, string relationship, string element)
     {
         using var folder = new TempFolder();
         var path = Path.Combine(folder.Path, "copy.xlsx");
@@ -284,12 +284,11 @@ public sealed class StructureTests
             .Build());
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
-        var refused = await Assert.ThrowsAsync<XlsxSaveException>(() => file.SaveAsync(path, new XlsxSaveOptions(), TestContext.Current.CancellationToken));
-        Assert.Equal((XlsxSaveProblem.CellsMoved, false), (refused.Problem, File.Exists(path)));
+        var marks = book.Marks();
+        Assert.Equal(EditRefusal.CannotMove, book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows).Refusal);
+        Assert.Equal((marks, 0), (book.Marks(), file.Workbook.Shifts.Count));
 
-        // Without the shift, and with any other edit, it can be saved.
-        Done(book.Editor.Undo());
+        // With any other edit it can be saved.
         Done(book.Set("A1", 2));
         await file.SaveAsync(path, new XlsxSaveOptions(), TestContext.Current.CancellationToken);
         Assert.True(File.Exists(path));

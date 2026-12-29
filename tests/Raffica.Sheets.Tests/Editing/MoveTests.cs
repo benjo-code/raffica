@@ -408,7 +408,7 @@ public sealed class MoveTests
     [InlineData(1, 0, 1, true)]
     [InlineData(1, 0, 0, false)]
     [InlineData(2, 0, 1, false)]
-    public async Task AFileWithNotesThatCannotBeReadIsNotSavedWhereCellsMove(int notes, int sheet, int toSheet, bool isRefused)
+    public async Task CellsDoNotMoveWhereNotesCannotBeRead(int notes, int sheet, int toSheet, bool isRefused)
     {
         using var folder = new TempFolder();
         var path = Path.Combine(folder.Path, "copy.xlsx");
@@ -426,16 +426,12 @@ public sealed class MoveTests
             XlsxBuilder.Rel + "/comments").Build());
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Move(sheet, Range("A1"), toSheet, At("C3")));
-        var save = () => file.SaveAsync(path, new XlsxSaveOptions(), TestContext.Current.CancellationToken);
-        if (isRefused)
-        {
-            Assert.Equal((XlsxSaveProblem.CellsMoved, false), ((await Assert.ThrowsAsync<XlsxSaveException>(save)).Problem, File.Exists(path)));
-            Done(book.Editor.Undo());
-            Done(book.Set("A1", 2));
-        }
+        var marks = book.Marks();
+        Assert.Equal(isRefused ? EditRefusal.CannotMove : EditRefusal.None, book.Editor.Move(sheet, Range("A1"), toSheet, At("C3")).Refusal);
+        Assert.Equal((isRefused, isRefused ? 0 : 1), (marks == book.Marks(), file.Workbook.Shifts.Count));
+        Done(book.Set("A1", 2));
 
-        await save();
+        await file.SaveAsync(path, new XlsxSaveOptions(), TestContext.Current.CancellationToken);
         Assert.True(File.Exists(path));
     }
 

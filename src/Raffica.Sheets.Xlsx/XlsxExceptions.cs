@@ -118,8 +118,8 @@ public enum XlsxSaveProblem
 
     /// <summary>
     /// Rows, columns or cells came or went, and something that belongs to them cannot follow: a picture of a fixed size among them or without any cell left, a note that
-    /// leaves its sheet or whose place is taken, a chart whose cells are all gone, a control, a part that cannot be read. Such a workbook cannot be saved, not under another
-    /// name either, until the edit is taken back.
+    /// leaves its sheet or whose place is taken, a chart whose cells are all gone, a control, a part that cannot be read. The editor asks
+    /// before and refuses such an edit, so this is only for cells that were moved in another way.
     /// </summary>
     CellsMoved,
 
@@ -132,7 +132,7 @@ public enum XlsxSaveProblem
 
 /// <summary>
 /// The file would have been damaged or refused by Excel, so the target was left as it was. A <see cref="XlsxSaveProblem.TableHeader"/> can be put right by the user at
-/// <see cref="Cell"/>, <see cref="XlsxSaveProblem.CellsMoved"/> by an undo and <see cref="XlsxSaveProblem.TargetIsNoWorkbook"/> by another name; the other problems were found in the written file before it took the place of the target, and name a part.
+/// <see cref="Cell"/> and <see cref="XlsxSaveProblem.TargetIsNoWorkbook"/> by another name; the other problems were found in the written file before it took the place of the target, and name a part.
 /// The message is a fixed sentence with at most a part name, and there is no inner exception, whose message could hold content.
 /// </summary>
 public sealed class XlsxSaveException : Exception

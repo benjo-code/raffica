@@ -565,20 +565,25 @@ pwsh tools/excel-open-check.ps1 <folder>/new-version.xlsx -Expect 'Sheet1!A1=1'
 
 ## Notes, pictures and charts of moved cells (5.3b)
 
-**Not asked yet,** because an Excel of the user was open on 2026-12-29. What Sheets does when cells with such objects moved, and what it does not save (`XlsxSaveProblem.CellsMoved`) instead of a guess:
+**Not asked yet,** because an Excel of the user was open on 2026-12-29. What Sheets does when cells with such objects move, and which edits it refuses (`EditRefusal.CannotMove`) instead of a guess. The edit is refused and not the save, because work that cannot be saved is lost; a save refuses too (`XlsxSaveProblem.CellsMoved`), for cells that were moved without the question.
 
-| Object | What a save does | Not saved |
+| Object | What a save does | The edit is refused for |
 |---|---|---|
 | Note, its thread and its box | goes with its cell; the note of a deleted cell goes too, in all three parts | a note that would leave the sheet, one that ends on another sheet, one on a cell that other cells are moved onto |
-| Picture, shape, chart | moves with whole rows and columns in front of it; one that is bound to two cells grows or shrinks with the rows and columns between them, and an edge on a deleted one goes to the place of the deletion | one whose rows or columns are all deleted; one of a fixed size (`editAs="oneCell"`) with a change between its edges; an inserted, deleted or moved block of single cells that meets it; an unknown kind of anchor |
-| Formula of a chart, cell that a shape shows | follows as a defined name does; the values a chart keeps stay as they are until Excel draws it | one that would become `#REF!`, one without the name of a sheet, one that cannot be read |
+| Picture, shape, chart | moves with whole rows and columns in front of it; one that is bound to two cells grows or shrinks with the rows and columns between them, and an edge on a deleted one goes to the place of the deletion | one whose rows or columns are all deleted; one of a fixed size (`editAs="oneCell"`) with a change between its edges; one that grows with its cells, when rows or columns come in exactly at its lower or right edge; an inserted, deleted or moved block of single cells that meets it; an unknown kind of anchor |
+| Formula of a chart, cell that a shape shows | follows as a defined name does; without the name of a sheet it means the sheet of the drawing (a shape, a camera picture, a shape in a chart); the values a chart keeps stay as they are until Excel draws it | one that would become `#REF!`, one of a chart without the name of a sheet, one that cannot be read |
 | Form control, ActiveX control, web extension | | every workbook with one, after any move of cells |
 
-Each limit needs a probe with Excel before it is lifted: what becomes of a picture whose rows are deleted, of a note under moved cells, and of a chart that loses its cells.
+Each limit needs a probe with Excel before it is lifted. **Not probed** (an Excel of the user was open on 2026-12-29, also after the review):
+
+- Rows inserted or deleted between the edges of a picture that keeps its size (`twoCellAnchor` with `editAs="oneCell"`, which Excel gives a picture by default): which cell its lower edge is at then depends on the heights of the rows. Refused.
+- A deleted column or deleted rows with all cells of a series of a chart: whether the series stays with `#REF!`, or goes. Refused.
+- Rows inserted exactly at the lower edge of a picture or chart that grows with its cells, when the edge is on the line between two rows (offset 0), and columns at the right edge: whether it grows. Refused. A deletion that begins there gives the same edge either way and is done.
+- A picture without any row left, and a note under cells that are moved onto it. Refused.
 
 **A renamed header of a table** is the new name of its column in the table and in every formula. When a formula reads the column, only letters, digits, spaces and `_` are taken: how Excel writes other signs in a file (`'` in front of `[`, `]`, `#`, and what else) was not asked.
 
-**Files to open in Excel.** The eight of `sheets-corpus edit` and the two of the tests satisfy the schema (validator of the Open XML SDK 3.5.1, `Microsoft365`), and nothing more is known of them:
+**Files to open in Excel.** The eight of `sheets-corpus edit` and the five of the tests satisfy the schema (validator of the Open XML SDK 3.5.1, `Microsoft365`), and nothing more is known of them:
 
 ```
 G=testdata/sheets-corpus/generated-notes-chart-filter/generated-notes-chart-filter.xlsx
@@ -596,4 +601,4 @@ RAFFICA_EXCEL_CHECK_DIR=$O dotnet test tests/Raffica.Sheets.Tests -c Release --f
 pwsh tools/excel-open-check.ps1 $G $O/*.xlsx
 ```
 
-Then look at them beside `$G`: in `list-insert-3-4.xlsx` the note of `B4` stands at `B6`, the picture at `H5`, the filter covers `A1:C15`, and both charts show two gaps.
+Then look at them beside `$G`: in `list-insert-3-4.xlsx` the note of `B4` stands at `B6`, the picture at `H5`, the filter covers `A1:C15`, and both charts show two gaps. `threads-insert-3-4.xlsx` has a thread of two comments at `B6`. In `notes-all-deleted.xlsx` and `threads-all-deleted.xlsx` every note, box and thread is gone and the parts are there with empty lists: that Excel opens those without repair is not known.

@@ -34,11 +34,12 @@ internal sealed class SavePlan
     /// <param name="tableParts">The table parts of a sheet.</param>
     /// <param name="knownStyles">The entries of the styles that need no look.</param>
     /// <param name="selection">Which sheets are selected in the file, for those whose view in the model may say something else. Corrected here.</param>
+    /// <param name="moving">Knows the parts that go with the cells.</param>
     /// <param name="shifted">What earlier saves made of the parts that go with the cells.</param>
     /// <param name="options">What the caller wants.</param>
     /// <param name="keepCalcChain">See <see cref="XlsxFile.KeepCalcChain"/>.</param>
     /// <param name="token">Asked while a sheet is written.</param>
-    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
+    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, MovingParts moving, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
     {
         (_source, _workbook, _token) = (source, workbook, token);
         _names = new EntryNames(source.Bytes);
@@ -48,7 +49,7 @@ internal sealed class SavePlan
             throw new NotSupportedException("A sheet cannot be added to a file yet.");
         }
 
-        Moved = SheetPatch.Plan(source, _names, workbook, shifted, out shifted, token).ToDictionary(part => part.Name, StringComparer.Ordinal);
+        Moved = moving.Plan(source, _names, workbook, shifted, out shifted, token).ToDictionary(part => part.Name, StringComparer.Ordinal);
         Shifted = shifted;
         var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || s.ResultsChanged || options.RewriteAll)).ToList();
         Sheets = sheets;

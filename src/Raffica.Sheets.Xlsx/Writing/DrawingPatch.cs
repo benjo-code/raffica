@@ -41,10 +41,11 @@ internal record struct Anchor(AnchorKind Kind, Edge Left, Edge Top, Edge Right, 
     /// <summary>Follows a shift of its sheet. False when what becomes of it is not certain.</summary>
     public bool TryFollow(in ShiftPlaces places)
     {
-        // What comes in below the first cell of one that says its size itself is nothing to it.
+        // What comes in below the first cell of one that says its size itself is nothing to it. Where lines come in just at the end of one that grows with its cells, Excel
+        // was not asked whether it grows.
         if (!Cells.Overlaps(places.Region))
         {
-            return true;
+            return Kind != AnchorKind.WithCells || !places.IsInsert || !UpToEdge(places.AlongRows).Overlaps(places.Region);
         }
 
         if (!places.IsWhole || Kind == AnchorKind.Fixed)
@@ -90,6 +91,10 @@ internal record struct Anchor(AnchorKind Kind, Edge Left, Edge Top, Edge Right, 
         return true;
     }
 
+    /// <summary>The cells under it with the line at which it ends, along the rows or the columns.</summary>
+    private readonly CellRange UpToEdge(bool rows) =>
+        new(Cells.First, rows ? new CellRef(Bottom.Line, Cells.Last.Col) : new CellRef(Cells.Last.Row, Right.Line));
+
     private static int LastOf(Edge start, Edge end) => end.IsAtLine && end.Line > start.Line ? end.Line - 1 : end.Line;
 }
 
@@ -116,92 +121,43 @@ internal static class DrawingPatch
     /// <summary>The shapes in a chart, which stand on no cell.</summary>
     public static PlaceMap ChartShapes { get; } = new ShapeMap("userShapes");
 
-    /// <summary>The items afterwards, null when one cannot be followed. Without a sheet, or on one whose cells have not moved, only formulas are.</summary>
-    public static List<PlacedItem?>? Follow(IReadOnlyList<PlacedItem> items, int? sheet, CellMoves moves)
+    public static MovingItem Begin(PlacedItem item)
     {
-        var after = new List<PlacedItem?>(items.Count);
-        foreach (var item in items)
-        {
-            var now = item;
-            if (sheet is { } index && item.Kind is TwoCells or OneCell && !TryFollow(ref now, index, moves))
-            {
-                return null;
-            }
-
-            var isLost = false;
-            now = now.With(place =>
-            {
-                var formula = place.Name is TextLink or CameraRange ? moves.Follow(place.Text) : place.Text;
-                isLost |= formula is null;
-                return formula ?? string.Empty;
-            });
-            if (isLost)
-            {
-                return null;
-            }
-
-            after.Add(now);
-        }
-
-        return after;
+        var isAnchor = item.Kind is TwoCells or OneCell;
+        var formulas = item.Places.Where(IsFormula).Select(place => place.Text).ToArray();
+        return new Drawn(item, isAnchor && TryAnchor(item, out var anchor) ? anchor : null, isAnchor) { Formulas = formulas };
     }
 
-    private static bool TryFollow(ref PlacedItem item, int sheet, CellMoves moves)
+    private static bool IsFormula(Place place) => place.Name is TextLink or CameraRange;
+
+    private static bool TryAnchor(PlacedItem item, out Anchor anchor)
     {
+        anchor = default;
         if (!item.TryGet(EditAs, out var editAs) || !TryEdge(item, From + Col, From + ColOff, out var left) || !TryEdge(item, From + Row, From + RowOff, out var top))
         {
             return false;
         }
 
-        Edge right, bottom;
-        AnchorKind kind;
         if (item.Kind == OneCell)
         {
-            (kind, right, bottom) = (AnchorKind.AtFirstCell, new Edge(left.Line, string.Empty), new Edge(top.Line, string.Empty));
-        }
-        else if (!TryEdge(item, To + Col, To + ColOff, out right) || !TryEdge(item, To + Row, To + RowOff, out bottom))
-        {
-            return false;
-        }
-        else
-        {
-            switch (editAs)
-            {
-                case null or "twoCell":
-                    kind = AnchorKind.WithCells;
-                    break;
-                case "oneCell":
-                    kind = AnchorKind.WithFirstCell;
-                    break;
-                case "absolute":
-                    kind = AnchorKind.Fixed;
-                    break;
-                default:
-                    return false;
-            }
+            anchor = new Anchor(AnchorKind.AtFirstCell, left, top, new Edge(left.Line, string.Empty), new Edge(top.Line, string.Empty));
+            return anchor.IsValid;
         }
 
-        var anchor = new Anchor(kind, left, top, right, bottom);
-        if (!anchor.IsValid || !moves.TryFollow(sheet, ref anchor))
+        AnchorKind? kind = editAs switch
+        {
+            null or "twoCell" => AnchorKind.WithCells,
+            "oneCell" => AnchorKind.WithFirstCell,
+            "absolute" => AnchorKind.Fixed,
+            _ => null,
+        };
+        if (kind is not { } known || !TryEdge(item, To + Col, To + ColOff, out var right) || !TryEdge(item, To + Row, To + RowOff, out var bottom))
         {
             return false;
         }
 
-        item = item.With(place => place.Name switch
-        {
-            From + Col => Text(place, left, anchor.Left),
-            From + ColOff => anchor.Left.Offset,
-            From + Row => Text(place, top, anchor.Top),
-            From + RowOff => anchor.Top.Offset,
-            To + Col => Text(place, right, anchor.Right),
-            To + ColOff => anchor.Right.Offset,
-            To + Row => Text(place, bottom, anchor.Bottom),
-            To + RowOff => anchor.Bottom.Offset,
-            _ => place.Text,
-        });
-        return true;
-
-        static string Text(Place place, Edge before, Edge now) => before.Line == now.Line ? place.Text : now.Line.ToString(CultureInfo.InvariantCulture);
+        anchor = new Anchor(known, left, top, right, bottom);
+        return anchor.IsValid;
     }
 
     private static bool TryEdge(PlacedItem item, string line, string offset, out Edge edge)
@@ -215,6 +171,75 @@ internal static class DrawingPatch
 
         edge = new Edge(at, distance);
         return true;
+    }
+
+    /// <param name="Original">The item.</param>
+    /// <param name="First">Where it stands in the file, null when it does not say so, or on no cell.</param>
+    /// <param name="IsAnchor">Whether it has to stand on a cell.</param>
+    private sealed record Drawn(PlacedItem Original, Anchor? First, bool IsAnchor) : MovingItem(Original)
+    {
+        private Anchor? At { get; init; } = First;
+
+        /// <summary>What it reads, in the order of its places.</summary>
+        public required string[] Formulas { get; init; }
+
+        public override PlacedItem Now
+        {
+            get
+            {
+                if (At == First && Formulas.Length == 0)
+                {
+                    return Original;
+                }
+
+                var (before, now, formula) = (First.GetValueOrDefault(), At.GetValueOrDefault(), 0);
+                return Original.With(place => place.Name switch
+                {
+                    From + Col => Text(place, before.Left, now.Left),
+                    From + ColOff => At is null ? place.Text : now.Left.Offset,
+                    From + Row => Text(place, before.Top, now.Top),
+                    From + RowOff => At is null ? place.Text : now.Top.Offset,
+                    To + Col => Text(place, before.Right, now.Right),
+                    To + ColOff => At is null ? place.Text : now.Right.Offset,
+                    To + Row => Text(place, before.Bottom, now.Bottom),
+                    To + RowOff => At is null ? place.Text : now.Bottom.Offset,
+                    TextLink or CameraRange => Formulas[formula++],
+                    _ => place.Text,
+                });
+
+                static string Text(Place place, Edge before, Edge now) => before.Line == now.Line ? place.Text : now.Line.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        public override MovingItem? Follow(CellStep step, int? sheet, int? home)
+        {
+            var now = this;
+            if (sheet is { } index && IsAnchor)
+            {
+                if (At is not { } anchor || !step.TryFollow(index, ref anchor))
+                {
+                    return null;
+                }
+
+                now = anchor == At ? this : this with { At = anchor };
+            }
+
+            for (var i = 0; i < Formulas.Length; i++)
+            {
+                if (step.Follow(Formulas[i], home) is not { } formula)
+                {
+                    return null;
+                }
+
+                if (formula != now.Formulas[i])
+                {
+                    now = ReferenceEquals(now.Formulas, Formulas) ? now with { Formulas = [.. Formulas] } : now;
+                    now.Formulas[i] = formula;
+                }
+            }
+
+            return now;
+        }
     }
 
     /// <summary>Shapes that show the text of a cell, and pictures that Excel's camera takes of cells.</summary>

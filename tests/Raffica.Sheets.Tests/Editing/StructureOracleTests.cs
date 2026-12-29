@@ -84,9 +84,9 @@ public sealed class StructureOracleTests
                         refusals.AddOrUpdate($"{Kind(what)} {outcome.Refusal}", 1, (_, count) => count + 1);
                     }
 
-                    if ((step + 1) % stepsPerSave == 0 && Saved(file) is { } saved)
+                    if ((step + 1) % stepsPerSave == 0)
                     {
-                        Interlocked.Add(ref compared, AssertEqualToFull(book, file, saved, label));
+                        Interlocked.Add(ref compared, AssertEqualToFull(book, file, Saved(file), label));
                     }
                 }
 
@@ -220,20 +220,12 @@ public sealed class StructureOracleTests
         }
     }
 
-    /// <summary>The workbook as a save writes it, null when the save is refused: something in a drawing or a note cannot follow.</summary>
-    private static Workbook? Saved(XlsxFile file, string? keptAs = null)
+    /// <summary>The workbook as a save writes it. No save is refused: what could not be saved is not done.</summary>
+    private static Workbook Saved(XlsxFile file, string? keptAs = null)
     {
         using var folder = new TempFolder();
         var path = Path.Combine(folder.Path, "copy.xlsx");
-        try
-        {
-            file.SaveAsync(path, new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent)).GetAwaiter().GetResult();
-        }
-        catch (XlsxSaveException ex) when (ex.Problem == XlsxSaveProblem.CellsMoved)
-        {
-            return null;
-        }
-
+        file.SaveAsync(path, new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent)).GetAwaiter().GetResult();
         var saved = File.ReadAllBytes(path);
         if (keptAs is not null)
         {
@@ -245,14 +237,11 @@ public sealed class StructureOracleTests
         return copy.Workbook;
     }
 
-    private static void AssertSame(Workbook? expected, Workbook? actual, string label)
+    private static void AssertSame(Workbook expected, Workbook actual, string label)
     {
-        if (expected is not null && actual is not null)
-        {
-            // A save of a changed workbook asks for a calculation.
-            var differences = WorkbookComparer.Differences(expected, actual, limit: 100_000).Where(each => each != "workbook: calc settings").ToList();
-            Assert.True(differences.Count == 0, label + ": " + string.Join("; ", differences.Take(4)));
-        }
+        // A save of a changed workbook asks for a calculation.
+        var differences = WorkbookComparer.Differences(expected, actual, limit: 100_000).Where(each => each != "workbook: calc settings").ToList();
+        Assert.True(differences.Count == 0, label + ": " + string.Join("; ", differences.Take(4)));
     }
 
     private static long AssertEqualToFull(EditBook book, XlsxFile file, Workbook saved, string label)
@@ -273,7 +262,7 @@ public sealed class StructureOracleTests
                 {
                     if (trusting is null)
                     {
-                        var second = Saved(file)!;
+                        var second = Saved(file);
                         trusting = (second, Calculated(second, fullCalcOnLoad: false));
                     }
 

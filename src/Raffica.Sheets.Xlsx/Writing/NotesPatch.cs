@@ -26,82 +26,18 @@ internal static class NotesPatch
 
     public static PlaceMap Boxes { get; } = new BoxMap();
 
-    /// <summary>Notes or threads afterwards; null for the whole when one cannot be followed.</summary>
-    public static List<PlacedItem?>? Follow(IReadOnlyList<PlacedItem> notes, int sheet, CellMoves moves)
-    {
-        var after = new List<PlacedItem?>(notes.Count);
-        foreach (var note in notes)
-        {
-            if (note.Places.Count != 1 || !CellRef.TryParse(note.Places[0].Text, out var cell))
-            {
-                return null;
-            }
+    /// <summary>A note or a thread.</summary>
+    public static MovingItem Begin(PlacedItem note) =>
+        new Note(note, note.Places.Count == 1 && CellRef.TryParse(note.Places[0].Text, out var cell) ? cell : null, null);
 
-            var before = cell;
-            switch (moves.Follow(sheet, ref cell))
-            {
-                case CellFate.Unclear:
-                    return null;
-                case CellFate.Gone:
-                    after.Add(null);
-                    break;
-                default:
-                    after.Add(cell == before ? note : note.With(_ => cell.ToString()));
-                    break;
-            }
-        }
-
-        return after;
-    }
-
-    /// <summary>The shapes of a sheet afterwards. Null when one is not the box of a note, but a control or an old picture.</summary>
-    public static List<PlacedItem?>? FollowBoxes(IReadOnlyList<PlacedItem> shapes, int sheet, CellMoves moves)
-    {
-        var after = new List<PlacedItem?>(shapes.Count);
-        foreach (var shape in shapes)
-        {
-            if (!shape.TryGet(Type, out var type) || type != "Note"
-                || !shape.TryGet(Row, out var row) || !TryNumber(row, CellRef.MaxRows, out var atRow)
-                || !shape.TryGet(Column, out var column) || !TryNumber(column, CellRef.MaxColumns, out var atColumn)
-                || !shape.TryGet(Box, out var box))
-            {
-                return null;
-            }
-
-            var before = new CellRef(atRow, atColumn);
-            var cell = before;
-            switch (moves.Follow(sheet, ref cell))
-            {
-                case CellFate.Unclear:
-                    return null;
-                case CellFate.Gone:
-                    after.Add(null);
-                    continue;
-                case CellFate.Kept when cell == before:
-                    after.Add(shape);
-                    continue;
-            }
-
-            if (box is not null)
-            {
-                box = Moved(box, cell.Row - before.Row, cell.Col - before.Col);
-                if (box is null)
-                {
-                    return null;
-                }
-            }
-
-            after.Add(shape.With(place => place.Name switch
-            {
-                Row => cell.Row.ToString(CultureInfo.InvariantCulture),
-                Column => cell.Col.ToString(CultureInfo.InvariantCulture),
-                Box => box!,
-                _ => place.Text,
-            }));
-        }
-
-        return after;
-    }
+    /// <summary>A shape of the old kind: the box of a note, or a control or an old picture, which are not followed.</summary>
+    public static MovingItem BeginBox(PlacedItem shape) =>
+        shape.TryGet(Type, out var type) && type == "Note"
+            && shape.TryGet(Row, out var row) && TryNumber(row, CellRef.MaxRows, out var atRow)
+            && shape.TryGet(Column, out var column) && TryNumber(column, CellRef.MaxColumns, out var atColumn)
+            && shape.TryGet(Box, out var box)
+            ? new Note(shape, new CellRef(atRow, atColumn), box)
+            : new Note(shape, null, null);
 
     /// <summary>Whether a shape of any sheet is a control that takes its values from cells or gives them one.</summary>
     public static bool HasLink(PlacedItem shape) => shape.Places.Any(place => place.Name == Link && !string.IsNullOrWhiteSpace(place.Text));
@@ -144,6 +80,61 @@ internal static class NotesPatch
             distance = Math.Clamp(distance, -first, limit - 1 - last);
             (first, last) = (first + distance, last + distance);
             return true;
+        }
+    }
+
+    /// <param name="Original">The item.</param>
+    /// <param name="Cell">Its cell in the file, null when it does not say one.</param>
+    /// <param name="BoxText">Where its box is in the file, null without one.</param>
+    private sealed record Note(PlacedItem Original, CellRef? Cell, string? BoxText) : MovingItem(Original)
+    {
+        private CellRef At { get; init; } = Cell ?? default;
+
+        private bool IsGone { get; init; }
+
+        public override PlacedItem? Now
+        {
+            get
+            {
+                if (IsGone)
+                {
+                    return null;
+                }
+
+                if (Cell is not { } first || At == first)
+                {
+                    return Original;
+                }
+
+                var box = BoxText is null ? null : Moved(BoxText, At.Row - first.Row, At.Col - first.Col);
+                return Original.With(place => place.Name switch
+                {
+                    Ref => At.ToString(),
+                    Row => At.Row.ToString(CultureInfo.InvariantCulture),
+                    Column => At.Col.ToString(CultureInfo.InvariantCulture),
+                    Box => box!,
+                    _ => place.Text,
+                });
+            }
+        }
+
+        public override MovingItem? Follow(CellStep step, int? sheet, int? home)
+        {
+            if (sheet is not { } index || IsGone)
+            {
+                return this;
+            }
+
+            var cell = At;
+            return Cell is null ? null : step.Follow(index, ref cell) switch
+            {
+                CellFate.Unclear => null,
+                CellFate.Gone => this with { IsGone = true },
+                _ when cell == At => this,
+
+                // What a box says can be moved by any distance or by none.
+                _ => BoxText is not null && Moved(BoxText, 0, 0) is null ? null : this with { At = cell },
+            };
         }
     }
 

@@ -30,6 +30,7 @@ public sealed partial class XlsxFile : IDisposable
 
     // What saves over that file have moved with its cells.
     private ShiftedParts _shifted = ShiftedParts.None;
+    private readonly MovingParts _moving = new();
     private bool _isDisposed;
 
     // Made and not saved yet, so the package a save starts from is none the user has. The first save makes its target the file that is open.
@@ -88,6 +89,7 @@ public sealed partial class XlsxFile : IDisposable
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
         Workbook.HasFile = true;
+        Workbook.CanFollow = CanFollow;
         Workbook.MarkClean();
     }
 
@@ -111,6 +113,7 @@ public sealed partial class XlsxFile : IDisposable
 
         _strings = new SharedStrings(package, workbook.Strings, limits);
         workbook.HasFile = true;
+        workbook.CanFollow = CanFollow;
     }
 
     public Workbook Workbook { get; } = new();
@@ -123,6 +126,9 @@ public sealed partial class XlsxFile : IDisposable
 
     /// <summary>Whether everything was read: every worksheet and every shared string. A chart sheet has no cells to read and does not count.</summary>
     public bool IsComplete => _strings.IsComplete && !_sheets.Where((reader, i) => reader is not null && !Workbook.Sheets[i].IsLoaded).Any();
+
+    /// <summary>For tests: how many of the parts that go with cells were read for that.</summary>
+    internal int MovingPartsRead => _moving.Reads;
 
     /// <summary>The stamp of the file, taken before it was read or when it was saved.</summary>
     internal FileStamp? Stamp { get; private set; }
@@ -211,6 +217,7 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _isDisposed = true;
+        Workbook.CanFollow = null;
         foreach (var sheet in _sheets)
         {
             sheet?.Dispose();
@@ -230,6 +237,19 @@ public sealed partial class XlsxFile : IDisposable
         _sheets[sheet]?.Dispose();
         _sheets[sheet] = null;
         Workbook.ForgetSheet(sheet);
+    }
+
+    // A file that cannot be read cannot be saved either.
+    private bool CanFollow(RecordedShift shift)
+    {
+        try
+        {
+            return _moving.CanFollow(_source, Workbook, _shifted, shift);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     private static XlsxFile Open(string? path, FileStamp? stamp, FileImage file, XlsxLimits limits)
