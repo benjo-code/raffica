@@ -40,18 +40,33 @@ public sealed class TrackedList<T> : Collection<T>, ICapturedList
     private readonly IChangeOwner _owner;
     private bool _isCaptured;
     private T[]? _former;
+    private IReadOnlyList<T>? _snapshot;
 
     internal TrackedList(IChangeOwner owner) => _owner = owner;
 
+    /// <summary>
+    /// The items as they are now, for other threads too: a list that never changes. As long as nothing was changed it is the same object, so who has it can tell.
+    /// </summary>
+    public IReadOnlyList<T> Snapshot() => _snapshot ??= Array.AsReadOnly<T>([.. Items]);
+
     /// <summary>Adds an item for a reader: no check, no revision.</summary>
-    internal void Fill(T item) => Items.Add(item);
+    internal void Fill(T item)
+    {
+        _snapshot = null;
+        Items.Add(item);
+    }
 
     /// <summary>Takes over the items of another list for a frozen workbook: no check, no revision. The items themselves never change.</summary>
-    internal void FillFrom(TrackedList<T> other) => ((List<T>)Items).AddRange(other.Items);
+    internal void FillFrom(TrackedList<T> other)
+    {
+        _snapshot = null;
+        ((List<T>)Items).AddRange(other.Items);
+    }
 
     /// <summary>Replaces all items for a save that brings the list into the form of the file: no check, no revision.</summary>
     internal void Refill(IReadOnlyList<T> items)
     {
+        _snapshot = null;
         Items.Clear();
         foreach (var item in items)
         {
@@ -112,7 +127,12 @@ public sealed class TrackedList<T> : Collection<T>, ICapturedList
         }
     }
 
-    private void KeepFormer() => _former ??= _isCaptured ? [.. this] : null;
+    // In front of every change of an item.
+    private void KeepFormer()
+    {
+        _snapshot = null;
+        _former ??= _isCaptured ? [.. this] : null;
+    }
 
     private sealed class State : ListState
     {

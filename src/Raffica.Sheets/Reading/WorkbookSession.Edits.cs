@@ -1,0 +1,148 @@
+using Raffica.Sheets.Editing;
+using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Engine.Formulas;
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Reading;
+
+// The edits of the user, all through one editor, which is made by the first of them or when there is nothing left to read.
+internal sealed partial class WorkbookSession
+{
+    private WorkbookEditor? _editor;
+
+    // What the scenes and the outline were made of, by sheet: whatever has another one now has changed.
+    private (long Sheet, long Cells)[] _published = [];
+    private IReadOnlyList<DefinedName>? _outlinedNames;
+    private IReadOnlyList<SheetTable>?[] _outlinedTables = [];
+
+    private volatile EditStatus _status = EditStatus.Empty;
+
+    /// <summary>What an edit has left the workbook as, and how far it is calculated. It is published after the scenes: who sees a state here finds it in the scenes too.</summary>
+    public EditStatus Status => _status;
+
+    /// <summary>For tests: whether there is an editor. That is so from the first edit on, or once the formulas were read behind the first frame.</summary>
+    internal bool HasEditor => Volatile.Read(ref _editor) is not null;
+
+    /// <summary>
+    /// Makes an edit. The worker gives <paramref name="edit"/> the one editor of the workbook, as soon as what it <paramref name="needs"/> was read and the edits before it
+    /// are made; it must keep nothing of it. The task ends when the scene that shows the edit is there, with the values that could be calculated in a few milliseconds;
+    /// the rest follows (<see cref="Changed"/>). It always ends: with <see cref="Dispose"/> it is cancelled, when the sheet cannot be read it throws that failure, and
+    /// it throws what <paramref name="edit"/> throws.
+    /// </summary>
+    public Task<EditReply> EditAsync(int sheet, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs = EditNeeds.Sheet)
+    {
+        CheckSheet(sheet);
+        ArgumentNullException.ThrowIfNull(edit);
+        return _outline.Sheets[sheet].Kind != SheetKind.Cells
+            ? Task.FromResult(new EditReply(new EditOutcome(EditRefusal.SheetNotLoaded, []), sheet, _status.State, NotSupported.None))
+            : Add(new Job<EditReply>(sheet, int.MaxValue, () => Edit(sheet, edit)) { Needs = needs, IsInOrder = true });
+    }
+
+    private EditReply Edit(int sheet, Func<WorkbookEditor, EditOutcome> edit)
+    {
+        if (_workbook.IsTruncated)
+        {
+            return new EditReply(new EditOutcome(EditRefusal.Truncated, []), sheet, 0, NotSupported.None);
+        }
+
+        var calculator = ReadyCalculator();
+        var editor = _editor!;
+        var outcome = edit(editor);
+        if (!outcome.IsDone)
+        {
+            return new EditReply(outcome, sheet, editor.State, NotSupported.None);
+        }
+
+        var changed = outcome.Changed;
+        sheet = changed.Count > 0 ? changed[0].Sheet : sheet;
+        _hasChanged = true;
+        AskForCalculation();
+        CalculateUntil(_clock() + EditMs, all: !HasSheetsToRead);
+        PublishChanged([sheet, .. changed.Select(each => each.Sheet)]);
+        var reason = changed is [{ Range: var range }] && range.First == range.Last ? calculator.ReasonOf(sheet, range.First) : NotSupported.None;
+        return new EditReply(outcome, sheet, editor.State, reason);
+    }
+
+    /// <summary>Publishes the sheets that are others than their scenes, what is known of the cells in view, the outline and the status.</summary>
+    /// <param name="edited">The sheets whose scenes have to be of the state of now in any case.</param>
+    private void PublishChanged(IReadOnlyCollection<int> edited)
+    {
+        foreach (var sheet in _workbook.Sheets)
+        {
+            // One that is not read to its end is not changed, and is published by its read.
+            if (Scene(sheet.Index) is not { Sheet.IsComplete: true } scene)
+            {
+                continue;
+            }
+
+            if (_published[sheet.Index] != RevisionsOf(sheet) || edited.Contains(sheet.Index))
+            {
+                PublishScene(sheet, int.MaxValue, preparesRules: false);
+            }
+            else if (FactsOf(sheet.Index, scene.Sheet) is var facts && !facts.IsSame(scene.Facts))
+            {
+                Volatile.Write(ref _scenes[sheet.Index], scene with { Facts = facts });
+                _isNews = true;
+            }
+        }
+
+        _lastPublished = _clock();
+        FollowOutline();
+        SetStatus();
+    }
+
+    // Names and tables change with few edits, so they are listed again only then.
+    private void FollowOutline()
+    {
+        var hasChanged = _outlinedNames is { } names && !ReferenceEquals(names, _workbook.Names.Snapshot());
+        _outlinedNames = _workbook.Names.Snapshot();
+        foreach (var sheet in _workbook.Sheets)
+        {
+            var tables = sheet.Tables.Snapshot();
+            hasChanged |= _outlinedTables[sheet.Index] is { } before && !ReferenceEquals(before, tables);
+            _outlinedTables[sheet.Index] = tables;
+        }
+
+        if (hasChanged)
+        {
+            _outline = _outline.After(_workbook);
+            _isNews = true;
+        }
+    }
+
+    private void SetStatus()
+    {
+        var status = new EditStatus(_editor?.State ?? 0, _editor?.CanUndo ?? false, _editor?.CanRedo ?? false, _sheetsToRead == 0, CalculationStatus());
+        _faults = _faultsBefore + (_editor?.Failures ?? 0) + (_calculator?.Failures ?? 0);
+        if (status != _status)
+        {
+            _status = status;
+            _isNews = true;
+        }
+    }
+
+    private static (long Sheet, long Cells) RevisionsOf(Worksheet sheet) => (sheet.Revision, sheet.Cells.Revision);
+
+    /// <summary>The calculator, which knows of every sheet that was read; with it there is an editor.</summary>
+    private Calculator ReadyCalculator()
+    {
+        if (_calculator is null)
+        {
+            _calculator = new Calculator(_workbook, new CalcOptions(_culture, _seams.Now ?? (() => DateTime.Now)));
+            _editor = new WorkbookEditor(_workbook, _calculator, new EditOptions());
+        }
+        else if (_isSheetNew)
+        {
+            _calculator.Reset();
+        }
+
+        _isSheetNew = false;
+        return _calculator;
+    }
+
+    private void DropEditor()
+    {
+        _faultsBefore += (_editor?.Failures ?? 0) + (_calculator?.Failures ?? 0);
+        (_editor, _calculator, _isSheetNew) = (null, null, false);
+    }
+}

@@ -16,6 +16,7 @@ public sealed class SheetsProjectTests
         "Raffica.Fonts",
         "Raffica.Hosting",
         "Raffica.Sheets.Csv",
+        "Raffica.Sheets.Editing",
         "Raffica.Sheets.Engine",
         "Raffica.Sheets.Grid",
         "Raffica.Sheets.Model",

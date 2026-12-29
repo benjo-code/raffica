@@ -290,6 +290,104 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     }
 
     /// <summary>
+    /// Lets the next <see cref="Run"/> calculate the formulas whose results can change without a cell that changes, such as NOW, and what reads them, as it does after an
+    /// edit. For who asks for a calculation by hand.
+    /// </summary>
+    public void Renew() => Change();
+
+    /// <summary>
+    /// The cells of a range whose value is not what it should be, each with its state: <see cref="CellState.Waiting"/>, <see cref="CellState.Stale"/> or
+    /// <see cref="CellState.Cycle"/>, as <see cref="StateOf"/> says it. It costs what there is of them, and next to nothing when there is none in the workbook.
+    /// </summary>
+    /// <param name="sheet">The sheet of the range.</param>
+    /// <param name="range">The cells that are asked for.</param>
+    /// <param name="allWait">
+    /// Whether every formula of the range that is current as far as is known is said to wait: for a caller that has sheets still to load, whose formulas a change can have
+    /// reached, and through them any other.
+    /// </param>
+    public IReadOnlyDictionary<CellRef, CellState> NotCurrentIn(int sheet, CellRange range, bool allWait = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
+        var found = new Dictionary<CellRef, CellState>();
+        if (!HasNotCurrent && !allWait)
+        {
+            return found;
+        }
+
+        foreach (var cells in (ReadOnlySpan<CellBits>)[_waiting, _cycles, _stale])
+        {
+            foreach (var at in cells.In(sheet, range))
+            {
+                AddState(at);
+            }
+        }
+
+        // Cells that arrays fill, or want to, of which not each one is noted.
+        var filled = (_largeStale.Count > 0 ? _largeStaleRanges.Keys(sheet, range).Select(at => SpillOf(sheet, at)) : [])
+            .Concat(_doubts > 0 ? _doubted.Keys(sheet, range).Select(at => _ranges.TryGetValue(new Cell(sheet, at), out var array) ? array.Wanted ?? array.Range : (CellRange?)null) : []);
+        foreach (var part in filled.OfType<CellRange>().ToList())
+        {
+            AddStates(part);
+        }
+
+        if (allWait || (!IsPrepared && _hasChanged))
+        {
+            // Which ones the change reaches is not known yet.
+            var cells = workbook.Sheets[sheet].Cells;
+            for (var col = range.First.Col; col <= Math.Min(range.Last.Col, cells.ColumnCount - 1); col++)
+            {
+                for (var row = range.First.Row; row <= Math.Min(range.Last.Row, cells.RowCount - 1); row++)
+                {
+                    if (cells.BlockAt(row, col) is not { Formulas: not null } block)
+                    {
+                        row |= CellBlock.Mask;
+                    }
+                    else if (block.FormulaAt(row & CellBlock.Mask) >= 0)
+                    {
+                        AddState(new CellRef(row, col), isResult: true);
+                    }
+                }
+            }
+
+            foreach (var (_, results) in workbook.Sheets[sheet].ArrayRanges())
+            {
+                AddStates(results, areResults: true);
+            }
+        }
+
+        return found;
+
+        void AddStates(CellRange part, bool areResults = false)
+        {
+            for (var row = Math.Max(part.First.Row, range.First.Row); row <= Math.Min(part.Last.Row, range.Last.Row); row++)
+            {
+                for (var col = Math.Max(part.First.Col, range.First.Col); col <= Math.Min(part.Last.Col, range.Last.Col); col++)
+                {
+                    AddState(new CellRef(row, col), areResults);
+                }
+            }
+        }
+
+        void AddState(CellRef at, bool isResult = false)
+        {
+            if (!found.ContainsKey(at) && StateOf(sheet, at) is var state)
+            {
+                if (state is CellState.Waiting or CellState.Stale or CellState.Cycle)
+                {
+                    found.Add(at, state);
+                }
+                else if (isResult && allWait)
+                {
+                    found.Add(at, CellState.Waiting);
+                }
+            }
+        }
+    }
+
+    /// <summary>Whether <see cref="NotCurrentIn"/> can find anything anywhere. False says that every value of the workbook is what it should be as far as is known.</summary>
+    public bool HasNotCurrent => _waiting.Count + _cycles.Count + _stale.Count + _largeStale.Count + _doubts > 0 || (!IsPrepared && _hasChanged);
+
+    /// <summary>
     /// What the value of a cell is worth; <see cref="CellState.Current"/> for one without a formula. After a change every formula waits until <see cref="Prepare"/> has
     /// found the ones that the change reaches.
     /// </summary>
@@ -310,6 +408,12 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         if (_graph.TreeAt(sheet, at) is { } tree)
         {
             return tree.NotSupported;
+        }
+
+        // Before the formulas were read the text of this one tells as much.
+        if (!IsPrepared && workbook.Sheets[sheet].Cells.Formula(at.Row, at.Col) is >= 0 and var id)
+        {
+            return _evaluator.Trees.OfFormula(sheet, id).NotSupported;
         }
 
         // A cell that an array formula fills has no other reason than that one.

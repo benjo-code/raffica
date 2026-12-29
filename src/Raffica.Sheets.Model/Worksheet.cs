@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Raffica.Sheets.Model;
 
 /// <summary>What an edit of a cell did.</summary>
@@ -19,8 +21,9 @@ public sealed partial class Worksheet : IChangeOwner
     private readonly Workbook _workbook;
     private SortedDictionary<int, RowInfo> _rows = [];
 
-    // Whether a frozen sheet, or the one it was made of, has the same rows: whoever writes first makes a copy.
+    // Whether a frozen sheet, the one it was made of, or a snapshot has the same rows: whoever writes first makes a copy.
     private bool _areRowsShared;
+    private IReadOnlyDictionary<int, RowInfo>? _rowSnapshot;
     private readonly CellExtras _extras;
     private SheetView _view = new(0, 0, 100, true, false, null);
     private long _cleanRevision;
@@ -86,6 +89,16 @@ public sealed partial class Worksheet : IChangeOwner
 
     /// <summary>The rows that have something of their own, by zero-based index in ascending order. <see cref="SetRow"/> changes them.</summary>
     public IReadOnlyDictionary<int, RowInfo> RowInfos => _rows;
+
+    /// <summary>
+    /// <see cref="RowInfos"/> as they are now, for other threads too: a dictionary that never changes. Nothing is copied before the next change of a row, and until then
+    /// it is the same object, so who has it can tell.
+    /// </summary>
+    public IReadOnlyDictionary<int, RowInfo> SnapshotRows()
+    {
+        _areRowsShared = true;
+        return _rowSnapshot ??= new ReadOnlyDictionary<int, RowInfo>(_rows);
+    }
 
     public TrackedList<ColumnInfo> Columns { get; }
 
@@ -237,7 +250,7 @@ public sealed partial class Worksheet : IChangeOwner
         _capture?.KeepRow(row, RowInfos.GetValueOrDefault(row));
         if (_areRowsShared)
         {
-            (_rows, _areRowsShared) = (new SortedDictionary<int, RowInfo>(_rows), false);
+            (_rows, _areRowsShared, _rowSnapshot) = (new SortedDictionary<int, RowInfo>(_rows), false, null);
         }
 
         if (info is null)

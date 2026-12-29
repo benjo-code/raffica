@@ -664,6 +664,31 @@ public sealed class TabTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task TheSessionIsToldWhatIsOnScreen()
+    {
+        using var fixture = new WindowFixture();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(2_000, 50)));
+        var tab = window.Workspace.Active!;
+        await WaitAsync(() => tab.Session.Status.HasReadAll);
+
+        // A formula that reads itself is a mark, and with one something is said of the cells in view alone.
+        var reply = await tab.Session.EditAsync(0, editor => editor.SetFormula(0, new CellRef(0, 2), "C1+1"));
+        Assert.True(reply.Outcome.IsDone);
+        await WaitAsync(() => tab.Session.Scene(0)!.Facts.Marks.Count > 0);
+        await WaitAsync(() => ReferenceEquals(tab.Session.Scene(0), tab.View.Cells.Scene));
+        var facts = tab.View.Cells.Scene!.Facts;
+        Assert.True(facts.Area.Contains(new CellRef(5, 1)) && !facts.Area.Contains(new CellRef(1_990, 1)));
+
+        // After a scroll of those that are in view then, and on another sheet of its cells.
+        Layout(window);
+        tab.View.Cells.GoTo(new CellRange(new CellRef(1_990, 1), new CellRef(1_990, 1)));
+        await WaitAsync(() => tab.Session.Scene(0)!.Facts.Area.Contains(new CellRef(1_990, 1)));
+        Assert.False(tab.Session.Scene(1)!.Facts.Area.Contains(new CellRef(5, 1)));
+        tab.ShowSheet(1);
+        await WaitAsync(() => tab.Session.Scene(1)!.Facts.Area.Contains(new CellRef(5, 1)));
+    }
+
     private sealed class Stop(Action stop) : IDisposable
     {
         public void Dispose() => stop();

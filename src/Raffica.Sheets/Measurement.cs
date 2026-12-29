@@ -114,7 +114,7 @@ internal sealed partial class Measurement : MeasurementRun
         {
             Fail("no document is shown");
         }
-        else if (!tab.IsReading && tab.Session.HasReadAll)
+        else if (!tab.IsReading && tab.Session.HasReadAll && tab.Session.IsIdle)
         {
             run(tab.View.Cells);
         }

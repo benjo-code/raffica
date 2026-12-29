@@ -62,6 +62,11 @@ public enum EditRefusal
     /// </summary>
     HiddenByFilter,
 
+    /// <summary>
+    /// Only a part of the file is there, because it has more rows than a sheet: a save would lose the rest. The editor does not ask, whoever opened the file does.
+    /// </summary>
+    Truncated,
+
     /// <summary>There is nothing to change: the cells are like that already, or there is no step to undo or redo.</summary>
     Nothing,
 }

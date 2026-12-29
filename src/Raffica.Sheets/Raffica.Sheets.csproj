@@ -29,6 +29,7 @@
     <ProjectReference Include="..\Raffica.Fonts\Raffica.Fonts.csproj" />
     <ProjectReference Include="..\Raffica.Hosting\Raffica.Hosting.csproj" />
     <ProjectReference Include="..\Raffica.Sheets.Csv\Raffica.Sheets.Csv.csproj" />
+    <ProjectReference Include="..\Raffica.Sheets.Editing\Raffica.Sheets.Editing.csproj" />
     <ProjectReference Include="..\Raffica.Sheets.Engine\Raffica.Sheets.Engine.csproj" />
     <ProjectReference Include="..\Raffica.Sheets.Grid\Raffica.Sheets.Grid.csproj" />
     <ProjectReference Include="..\Raffica.Sheets.Model\Raffica.Sheets.Model.csproj" />

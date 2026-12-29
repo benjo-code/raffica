@@ -180,10 +180,10 @@ public sealed class MoveTests
         AssertRefused(refusal, make, edit);
     }
 
-    // Nothing is pushed off by a move, no formula is typed and no value is taken for right.
+    // The editor never says that a file is cut short. Nothing is pushed off by a move, no formula is typed and no value is taken for right.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.WouldPushCellsOff]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.WouldPushCellsOff]).Order(),
         s_refused.Values.Select(each => each.Refusal).Distinct().Order());
 
     // The rules and validations that stay, when C5:E9 moves to J12 (probed; what is no cell there reads as Excel writes it).

@@ -474,6 +474,33 @@ public sealed class GridViewTests : IDisposable
         Assert.Equal((40, 0), First(view, window));
     }
 
+    [AvaloniaTheory]
+    [InlineData(0, 0)]
+    [InlineData(12, 2)]
+    public void TheCellsInViewAreToldWithoutTheFrozenOnes(int rows, int columns)
+    {
+        var kit = new SheetKit().Set("AZ3000", 1);
+        kit.Sheet.View = kit.Sheet.View with { FrozenRows = rows, FrozenColumns = columns };
+        var (window, view) = Show(kit.Scene());
+        var told = new List<CellRange>();
+        view.InView = told.Add;
+        view.ScrollBy(10 * Column, 1_000 * Row);
+        Render(window);
+
+        // The headers behind the frozen ones are those of the cells in view.
+        var (left, top) = (view.LastFrame!.Regions.Last(r => r.Kind == RegionKind.ColumnHeaders).Cells, view.LastFrame!.Regions.Last(r => r.Kind == RegionKind.RowHeaders).Cells);
+        var range = told[^1];
+        Assert.Equal((1_000 + rows, 10 + columns), (range.First.Row, range.First.Col));
+        Assert.Equal((top[0].Cell.Row, left[0].Cell.Col), (range.First.Row, range.First.Col));
+        Assert.InRange(range.Last.Row - top[^1].Cell.Row, 0, 1);
+        Assert.InRange(range.Last.Col - left[^1].Cell.Col, 0, 1);
+
+        // Without a new frame nothing is said.
+        var count = told.Count;
+        Render(window);
+        Assert.Equal(count, told.Count);
+    }
+
     [AvaloniaFact]
     public void AWindowSmallerThanTheFrozenPanesLosesNoScrollPosition()
     {

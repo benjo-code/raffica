@@ -188,7 +188,7 @@ internal sealed partial class GridView : Control
     private GridGeometry Measure(SheetScene scene, int zoom)
     {
         var font = scene.Styles.Default.Font;
-        return GridGeometry.Of(scene.Sheet, zoom / 100.0, _shaper.MaxDigitWidth(font, (float)(font.SizePt * 96 / 72)));
+        return GridGeometry.Of(scene.Sheet, zoom / 100.0, _shaper.MaxDigitWidth(font, (float)(font.SizePt * 96 / 72)), _geometry);
     }
 
     private void SetScene(SheetScene scene, GridGeometry geometry)

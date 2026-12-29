@@ -1,5 +1,6 @@
 using System.Globalization;
 using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Engine.Support;
 using Xunit;
@@ -330,5 +331,79 @@ public sealed class CalculatorPauseTests
         }
 
         Assert.Equal(full.NotCurrentCells, calculator.NotCurrentCells);
+        AssertNotCurrentIn(actual, calculator);
+    }
+
+    // Asked for a range and cell by cell, the answer is the same.
+    private static void AssertNotCurrentIn(Workbook workbook, Calculator calculator)
+    {
+        var count = 0;
+        foreach (var sheet in workbook.Sheets)
+        {
+            var range = new CellRange(new CellRef(3, 1), new CellRef(Rows + 6, 7));
+            var states = Enumerable.Range(3, Rows + 4).SelectMany(row => Enumerable.Range(1, 7).Select(col => new CellRef(row, col)))
+                .Select(cell => (cell, State: calculator.StateOf(sheet.Index, cell)))
+                .Where(cell => cell.State is CellState.Waiting or CellState.Stale or CellState.Cycle)
+                .ToDictionary(cell => cell.cell, cell => cell.State);
+            Assert.Equal(states.OrderBy(cell => (cell.Key.Row, cell.Key.Col)), calculator.NotCurrentIn(sheet.Index, range).OrderBy(cell => (cell.Key.Row, cell.Key.Col)));
+
+            // Or every formula waits that is not worth less, with the cells that arrays fill.
+            var results = workbook.Sheets[sheet.Index].ArrayRanges().Select(array => array.Range).ToList();
+            var all = calculator.NotCurrentIn(sheet.Index, range, allWait: true);
+            Assert.All(states, cell => Assert.Equal(cell.Value, all[cell.Key]));
+            Assert.All(all.Keys.Except(states.Keys), cell => Assert.Equal(CellState.Waiting, all[cell]));
+            Assert.All(
+                Enumerable.Range(3, Rows + 4).SelectMany(row => Enumerable.Range(1, 7).Select(col => new CellRef(row, col))),
+                cell => Assert.Equal(states.ContainsKey(cell) || sheet.Cells.Formula(cell.Row, cell.Col) >= 0 || results.Exists(array => array.Contains(cell)), all.ContainsKey(cell)));
+            count += calculator.NotCurrentIn(sheet.Index, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1))).Count;
+        }
+
+        Assert.Equal(calculator.HasNotCurrent, count > 0);
+    }
+
+    [Fact]
+    public void AViewIsCalculatedAndTheRestIsLeft()
+    {
+        var book = new CalculatedBook().Fill("A1", 1);
+        for (var row = 1; row <= 300; row++)
+        {
+            book.Fill($"B{row}", $"=A1+{row}", 1 + row);
+        }
+
+        book.Fill("C300", "=B299*2", 600).Open();
+        book.Edit("A1", 10);
+
+        var view = new CellRange(new CellRef(295, 2), new CellRef(299, 2));
+        Assert.True(book.Calculator.RunView(() => false, 0, view));
+
+        Assert.Equal("C300=618 Current, B299=309 Current, B300=301 Waiting, B1=2 Waiting", book.Show("C300", "B299", "B300", "B1"));
+        Assert.Empty(book.Calculator.NotCurrentIn(0, view));
+        Assert.Equal(299, book.Calculator.NotCurrentIn(0, new CellRange(new CellRef(0, 1), new CellRef(299, 1))).Count);
+        book.Run();
+        Assert.Equal(("B300=310 Current", false), (book.Show("B300"), book.Calculator.HasNotCurrent));
+    }
+
+    [Fact]
+    public void RenewCalculatesTheVolatileCells()
+    {
+        var book = new CalculatedBook().Fill("A1", "=NOW()", 5).Fill("B1", "=A1*0+1", 1).Fill("C1", "=1+1", 7).Open();
+        book.Run();
+        Assert.Equal("A1=5 Current, B1=1 Current, C1=7 Current", book.Show("A1", "B1", "C1"));
+
+        book.Calculator.Renew();
+        book.Run();
+
+        Assert.NotEqual(CellValue.Num(5), book["A1"]);
+        Assert.Equal("B1=1 Current, C1=7 Current", book.Show("B1", "C1"));
+    }
+
+    [Fact]
+    public void TheReasonOfAFormulaIsKnownBeforeTheOthersAreRead()
+    {
+        var book = new CalculatedBook().Fill("A1", "=NOSUCH(1)", 5).Fill("B1", "=1+1", 2);
+
+        Assert.Equal(NotSupported.None, book.Calculator.ReasonOf(0, new CellRef(0, 1)));
+        Assert.NotEqual(NotSupported.None, book.Calculator.ReasonOf(0, default));
+        Assert.False(book.Calculator.IsPrepared);
     }
 }

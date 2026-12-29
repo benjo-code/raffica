@@ -55,6 +55,7 @@ internal sealed partial class SheetsTab : IDisposable
         _runLater = runLater;
         Chip = new DocumentTab(System.IO.Path.GetFileName(path), path);
         View = new SheetPage(shaper);
+        View.Cells.InView = TellSession;
         _dispatcher = View.Dispatcher;
         Session = session;
         ActiveSheet = session.FirstSheet;
@@ -210,6 +211,15 @@ internal sealed partial class SheetsTab : IDisposable
 
         // The view has drawn its first frame and says so once, so this session is let on by hand: behind the render pass that makes the frame of its first screen.
         _dispatcher.Post(session.ReleaseRead, DispatcherPriority.Background);
+    }
+
+    // The worker calculates first what is on screen. Asked by a render pass, and it waits for nobody.
+    private void TellSession(CellRange view)
+    {
+        if (_shown is { } shown && !_isDisposed)
+        {
+            shown.Session.ShowView(shown.Sheet, view);
+        }
     }
 
     private void KeepPosition()

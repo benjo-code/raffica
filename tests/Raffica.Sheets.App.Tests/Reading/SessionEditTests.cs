@@ -1,0 +1,259 @@
+using System.Globalization;
+using Raffica.Sheets.Csv;
+using Raffica.Sheets.Editing;
+using Raffica.Sheets.Engine.Formulas;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
+using Raffica.Sheets.Tests.Support;
+using Raffica.Sheets.Xlsx;
+using Raffica.SheetsApp.Tests.Documents;
+using Xunit;
+
+namespace Raffica.SheetsApp.Tests.Reading;
+
+public sealed class SessionEditTests : SessionFixture
+{
+    [Fact]
+    public async Task AnEditIsPublishedWithItsState()
+    {
+        var session = await ReadAsync(Workbook(Rows(3, i => Formula($"B{i}", $"A{i}*2", 2 * i)), Numbers(1)));
+        var (before, other) = (session.Scene(0)!, session.Scene(1)!);
+        Assert.Equal(new EditStatus(0, false, false, true, CalcStatus.Idle), session.Status);
+
+        var reply = await DoneAsync(session.EditAsync(0, Type(0, "A2", 10)));
+
+        // The formula that reads the cell is calculated in the same scene, because it takes no time.
+        var scene = session.Scene(0)!;
+        Assert.Equal((EditRefusal.None, 0, NotSupported.None), (reply.Outcome.Refusal, reply.Sheet, reply.Reason));
+        Assert.NotEqual(0, reply.State);
+        Assert.Equal((reply.State, reply.State), (scene.State, session.Status.State));
+        Assert.Equal((CellValue.Num(10), CellValue.Num(20)), (ValueOf(session, 0, "A2"), ValueOf(session, 0, "B2")));
+        Assert.Equal(CellValue.Num(2), before.Sheet.Cells.Get(1, 0));
+        Assert.Equal("A2*2", FormulaOf(session, 0, "B2"));
+        Assert.Equal(new EditStatus(reply.State, true, false, true, CalcStatus.Idle), session.Status);
+        Assert.Same(other, session.Scene(1));
+
+        // And back again.
+        var undone = await DoneAsync(session.EditAsync(1, editor => editor.Undo()));
+        Assert.Equal((0, 0L), (undone.Sheet, undone.State));
+        Assert.Equal((CellValue.Num(2), CellValue.Num(4)), (ValueOf(session, 0, "A2"), ValueOf(session, 0, "B2")));
+        Assert.Equal(new EditStatus(0, false, true, true, CalcStatus.Idle), session.Status);
+        var redone = await DoneAsync(session.EditAsync(1, editor => editor.Redo()));
+        Assert.Equal((reply.State, CellValue.Num(20)), (redone.State, ValueOf(session, 0, "B2")));
+    }
+
+    [Fact]
+    public async Task ATypedFormulaIsInTheSceneAndSaysWhyItHasNoResult()
+    {
+        var session = await ReadAsync(Workbook(Numbers(3)));
+        var known = await DoneAsync(session.EditAsync(0, TypeFormula(0, "C1", "SUM(A1:A3)")));
+        Assert.Equal((NotSupported.None, CellValue.Num(6), "SUM(A1:A3)"), (known.Reason, ValueOf(session, 0, "C1"), FormulaOf(session, 0, "C1")));
+
+        var unknown = await DoneAsync(session.EditAsync(0, TypeFormula(0, "C2", "WEBSERVICE(A1)")));
+        Assert.True(unknown.Outcome.IsDone);
+        Assert.NotEqual(NotSupported.None, unknown.Reason);
+    }
+
+    [Fact]
+    public async Task ARefusedEditPublishesNothing()
+    {
+        var session = await ReadAsync(Workbook(Numbers(3)));
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 5)));
+        await UntilIdleAsync(session);
+        var (scene, status, raised) = (session.Scene(0), session.Status, 0);
+        session.Changed += () => Interlocked.Increment(ref raised);
+
+        var reply = await DoneAsync(session.EditAsync(0, TypeFormula(0, "A1", "SUM(")));
+        await UntilIdleAsync(session);
+
+        Assert.Equal((EditRefusal.BadFormula, status.State), (reply.Outcome.Refusal, reply.State));
+        Assert.Same(scene, session.Scene(0));
+        Assert.Same(status, session.Status);
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public async Task AnEditBeforeTheSheetIsReadIsMadeWhenItIs()
+    {
+        Rest.Reset();
+        var session = await OpenAsync(Workbook(Numbers(5_000), Numbers(300)));
+        var log = new List<int>();
+        var second = session.EditAsync(1, editor => Logged(2, Type(1, "A300", -2)(editor)));
+
+        // Its sheet is shown to its end already, but it was given later.
+        var first = session.EditAsync(0, editor => Logged(1, Type(0, "A5000", -1)(editor)));
+        Assert.Null(await session.FormulaAsync(0, default).WaitAsync(Patience, Token));
+        Assert.False(second.IsCompleted || first.IsCompleted);
+        Assert.Equal((0L, false), (session.Status.State, session.Status.HasReadAll));
+
+        Rest.Set();
+        await DoneAsync(second);
+        await DoneAsync(first);
+        Assert.Equal([2, 1], log);
+        Assert.Equal((CellValue.Num(-1), CellValue.Num(-2)), (ValueOf(session, 0, "A5000"), ValueOf(session, 1, "A300")));
+        Assert.Equal(CellValue.Num(4_999), ValueOf(session, 0, "A4999"));
+
+        EditOutcome Logged(int number, EditOutcome outcome)
+        {
+            log.Add(number);
+            return outcome;
+        }
+    }
+
+    [Fact]
+    public async Task AnEditThatNeedsAllSheetsWaitsForThem()
+    {
+        Rest.Reset();
+        var session = await OpenAsync(Workbook(Numbers(3), "<row r=\"1\">" + Formula("A1", "Sheet1!A3", 3) + "</row>"));
+        var insert = session.EditAsync(0, editor => editor.Insert(0, new CellRange(At("A1"), new CellRef(0, CellRef.MaxColumns - 1)), ShiftKind.InsertRows), EditNeeds.AllSheets);
+        Assert.Null(await session.FormulaAsync(0, default).WaitAsync(Patience, Token));
+        Assert.False(insert.IsCompleted);
+
+        Rest.Set();
+        Assert.True((await DoneAsync(insert)).Outcome.IsDone);
+        Assert.Equal(("Sheet1!A4", CellValue.Num(3)), (FormulaOf(session, 1, "A1"), ValueOf(session, 1, "A1")));
+        Assert.Equal((CellValue.Num(1), CellKind.Empty), (ValueOf(session, 0, "A2"), ValueOf(session, 0, "A1").Kind));
+    }
+
+    [Fact]
+    public async Task AnEditOfADamagedSheetFailsAndTheNextJobRuns()
+    {
+        Rest.Reset();
+        var session = await OpenAsync(Write(SampleFiles.BrokenBehind(-3, 5)));
+        var broken = session.EditAsync(1, Type(1, "A1", 5));
+        var next = session.EditAsync(0, Type(0, "A1", 6));
+        var all = session.EditAsync(0, Type(0, "A2", 7), EditNeeds.AllSheets);
+        Rest.Set();
+
+        await Assert.ThrowsAsync<XlsxFormatException>(() => DoneAsync(broken));
+        Assert.True((await DoneAsync(next)).Outcome.IsDone);
+        Assert.True((await DoneAsync(all)).Outcome.IsDone);
+        Assert.Equal((CellValue.Num(6), CellValue.Num(7)), (ValueOf(session, 0, "A1"), ValueOf(session, 0, "A2")));
+        await UntilIdleAsync(session);
+        Assert.False(session.Status.HasReadAll);
+    }
+
+    [Fact]
+    public async Task AnEditThatThrowsEndsItsTaskOnly()
+    {
+        var session = await ReadAsync(Workbook(Numbers(3)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => DoneAsync(session.EditAsync(0, _ => throw new InvalidOperationException())));
+        Assert.True((await DoneAsync(session.EditAsync(0, Type(0, "A1", 5)))).Outcome.IsDone);
+        Assert.Throws<ArgumentOutOfRangeException>(() => { _ = session.EditAsync(1, Type(0, "A1", 5)); });
+    }
+
+    [Fact]
+    public async Task ATruncatedWorkbookRefusesEdits()
+    {
+        var session = await ReadAsync(Text("id;name\n1;a\n2;b\n3;c\n"), new CsvOptions(MaxRows: 3));
+        Assert.True(session.Csv!.RowsNotLoaded > 0);
+        var scene = session.Scene(0);
+        session.ShowView(0, Range("A1:C10"));
+
+        var reply = await DoneAsync(session.EditAsync(0, _ => throw new InvalidOperationException("nobody gets the editor")));
+        Assert.Equal(EditRefusal.Truncated, reply.Outcome.Refusal);
+        await session.CalculateNowAsync().WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.Same(scene, session.Scene(0));
+        Assert.Equal(new EditStatus(0, false, false, true, CalcStatus.Idle), session.Status);
+        Assert.False(session.HasEditor);
+    }
+
+    [Fact]
+    public async Task ASheetWithoutCellsIsNotEdited()
+    {
+        var session = await ReadAsync(Write(SampleFiles.WithChartSheet("visible")));
+        var reply = await DoneAsync(session.EditAsync(1, _ => throw new InvalidOperationException("nobody gets the editor")));
+        Assert.Equal(EditRefusal.SheetNotLoaded, reply.Outcome.Refusal);
+    }
+
+    [Fact]
+    public async Task TheOutlineFollowsANameThatWasMoved()
+    {
+        var session = await ReadAsync(Write(new XlsxBuilder().Sheet(Numbers(3)).Workbook(after: "<definedNames><definedName name=\"here\">Sheet1!$A$2</definedName></definedNames>").Build()));
+        var before = session.Outline;
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 5)));
+        Assert.Same(before, session.Outline);
+
+        await DoneAsync(session.EditAsync(0, editor => editor.Insert(0, new CellRange(At("A1"), new CellRef(0, CellRef.MaxColumns - 1)), ShiftKind.InsertRows), EditNeeds.AllSheets));
+        Assert.Equal(("Sheet1!$A$2", "Sheet1!$A$3"), (Assert.Single(before.Names).Formula, Assert.Single(session.Outline.Names).Formula));
+        Assert.True(session.Outline.IsComplete);
+    }
+
+    [Fact]
+    public async Task ANewWorkbookIsEdited()
+    {
+        var session = Keep(await WorkbookSession.NewAsync("Tabelle1", letter: false, CultureInfo.InvariantCulture, new DateOnly(2026, 6, 15), TimeSpan.Zero, Seams()));
+        Assert.Equal((0, "Tabelle1"), (session.FirstSheet, Assert.Single(session.Outline.Sheets).Name));
+        await DoneAsync(session.EditAsync(0, Type(0, "B2", 5)));
+        await DoneAsync(session.EditAsync(0, TypeFormula(0, "B3", "B2+1")));
+        Assert.Equal(CellValue.Num(6), ValueOf(session, 0, "B3"));
+        Assert.Null(session.Csv);
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => WorkbookSession.NewAsync("a/b", false, CultureInfo.InvariantCulture, default));
+    }
+
+    [Fact]
+    public async Task NothingOfEditingIsMadeBeforeTheFirstFrame()
+    {
+        // The hold that the app has, long enough that the test never sits it out.
+        var session = await OpenAsync(Workbook(Rows(3, i => Formula($"B{i}", $"A{i}*2", 2 * i))), restHold: TimeSpan.FromHours(1));
+        Assert.Equal("A1*2", await session.FormulaAsync(0, At("B1")).WaitAsync(Patience, Token));
+        session.ShowView(0, Range("A1:C10"));
+        Assert.False(session.HasEditor);
+
+        // Closed before that, it never has one.
+        var closed = await OpenAsync(Workbook(Numbers(3)), restHold: TimeSpan.FromHours(1));
+        closed.Dispose();
+        await closed.Stopped.WaitAsync(Patience, Token);
+        Assert.False(closed.HasEditor);
+
+        // Then the formulas are read, so that the first edit finds that done.
+        session.ReleaseRead();
+        await UntilIdleAsync(session);
+        Assert.True(session.HasEditor);
+    }
+
+    [Fact]
+    public async Task AnEditEndsTheHold()
+    {
+        var session = await OpenAsync(Workbook(Numbers(1_000)), restHold: TimeSpan.FromHours(1));
+        await DoneAsync(session.EditAsync(0, Type(0, "A1000", 5)));
+        Assert.Equal(CellValue.Num(5), ValueOf(session, 0, "A1000"));
+        await UntilIdleAsync(session);
+    }
+
+    [Fact]
+    public async Task ATextFileIsEditedAndItsColumnTypesStayThen()
+    {
+        var session = await ReadAsync(Text("id;name\n1;a\n2;b\n"));
+        await session.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(Patience, Token);
+        Assert.Equal(CellValue.Str("1"), ValueOf(session, 0, "A2"));
+
+        // The editor that was made after the read did not know of that.
+        await DoneAsync(session.EditAsync(0, TypeFormula(0, "C2", "LEN(A2)")));
+        Assert.Equal(CellValue.Num(1), ValueOf(session, 0, "C2"));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.SetColumnTypeAsync(0, ColumnType.Number).WaitAsync(Patience, Token));
+        await DoneAsync(session.EditAsync(0, editor => editor.Undo()));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.SetColumnTypeAsync(0, ColumnType.Number).WaitAsync(Patience, Token));
+        Assert.Equal((CellValue.Str("1"), true), (ValueOf(session, 0, "A2"), session.Status.CanRedo));
+    }
+
+    [Fact]
+    public async Task DisposeCancelsAnEdit()
+    {
+        Rest.Reset();
+        var session = await OpenAsync(Workbook(Numbers(1_000)));
+        var edit = session.EditAsync(0, Type(0, "A1", 5));
+        session.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DoneAsync(edit));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => DoneAsync(session.EditAsync(0, Type(0, "A1", 5))));
+    }
+
+    private async Task<WorkbookSession> ReadAsync(string path, CsvOptions options)
+    {
+        var session = await OpenAsync(path, options);
+        await UntilIdleAsync(session);
+        return session;
+    }
+}

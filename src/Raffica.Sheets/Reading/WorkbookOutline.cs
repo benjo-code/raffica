@@ -29,7 +29,7 @@ internal sealed record WorkbookOutline(
     /// <summary>The outline of a workbook of which no sheet was read yet.</summary>
     public static WorkbookOutline Of(Workbook workbook) => new(
         [.. workbook.Sheets.Select(EntryOf)],
-        [.. workbook.Names.Select(n => new NameEntry(n.Name, n.SheetIndex, n.Formula, n.Hidden))],
+        NamesOf(workbook),
         [],
         [],
         workbook.Unknown.Elements.Where(e => e.LocalName == "externalReferences").Sum(e => ReferencesIn(e.Xml)),
@@ -46,8 +46,7 @@ internal sealed record WorkbookOutline(
 
         if (sheet.IsLoaded && sheet.Tables.Count > 0)
         {
-            var tables = sheet.Tables.Select(t => new TableEntry(sheet.Index, t.Name, t.Range));
-            outline = outline with { Tables = [.. Tables.Where(t => t.Sheet < sheet.Index), .. tables, .. Tables.Where(t => t.Sheet > sheet.Index)] };
+            outline = outline with { Tables = [.. Tables.Where(t => t.Sheet < sheet.Index), .. TablesOf(sheet), .. Tables.Where(t => t.Sheet > sheet.Index)] };
         }
 
         if (sheet.IsLoaded && sheet.Unknown.Elements.Any(e => e.LocalName == "drawing"))
@@ -57,6 +56,17 @@ internal sealed record WorkbookOutline(
 
         return outline.IsComplete == isComplete ? outline : outline with { IsComplete = isComplete };
     }
+
+    /// <summary>The outline after an edit that changed names or tables. The sheets and what lies on them stay.</summary>
+    public WorkbookOutline After(Workbook workbook) => this with
+    {
+        Names = NamesOf(workbook),
+        Tables = [.. workbook.Sheets.Where(sheet => sheet.IsLoaded).SelectMany(TablesOf)],
+    };
+
+    private static IReadOnlyList<NameEntry> NamesOf(Workbook workbook) => [.. workbook.Names.Select(n => new NameEntry(n.Name, n.SheetIndex, n.Formula, n.Hidden))];
+
+    private static IEnumerable<TableEntry> TablesOf(Worksheet sheet) => sheet.Tables.Select(t => new TableEntry(sheet.Index, t.Name, t.Range));
 
     private static SheetEntry EntryOf(Worksheet sheet) => new(sheet.Index, sheet.Name, sheet.Kind, sheet.Visibility, sheet.View.RightToLeft);
 

@@ -424,6 +424,73 @@ public sealed class ConditionalRulesTests
         Assert.Equal((".xx", 3L), (Coloured(rules, 3), rules.PreparedCells));
     }
 
+    private (GridSheet Capture, ConditionalRules Rules) After(GridSheet capture, ConditionalRules rules, CellStyles styles)
+    {
+        var next = GridSheet.Capture(_workbook, _sheet, int.MaxValue, capture);
+        return (next, ConditionalRules.For(next, styles, s_today, rules));
+    }
+
+    [Fact]
+    public void AnEditOutsideTheRangesOfARuleKeepsItsStatistics()
+    {
+        SetColumn([CellValue.Num(1), CellValue.Num(2), CellValue.Num(2)]);
+        Set("C1", CellValue.Num(7));
+        Add("A1:A3", Rule("duplicateValues"));
+        Add("C1:C9", Rule("top10", attributes: "rank=1"));
+        var styles = new CellStyles(_workbook.Styles, null, s_english);
+        var capture = GridSheet.Capture(_workbook, _sheet, int.MaxValue);
+        var rules = ConditionalRules.For(capture, styles, s_today, null);
+        rules.Prepare(CancellationToken.None);
+        Assert.Equal((".xx", 4L), (Coloured(rules, 3), rules.PreparedCells));
+
+        // In no range: nothing is gone through again.
+        Set("B1", CellValue.Num(2));
+        (capture, rules) = After(capture, rules, styles);
+        Assert.True(rules.IsPrepared);
+        rules.Prepare(CancellationToken.None);
+        Assert.Equal((".xx", 4L), (Coloured(rules, 3), rules.PreparedCells));
+
+        // In one range: the rules keep what they knew until that one is gone through again.
+        Set("A3", CellValue.Num(1));
+        (_, rules) = After(capture, rules, styles);
+        Assert.Equal((false, ".x."), (rules.IsPrepared, Coloured(rules, 3)));
+        rules.Prepare(CancellationToken.None);
+        Assert.Equal((true, "x.x", 7L), (rules.IsPrepared, Coloured(rules, 3), rules.PreparedCells));
+    }
+
+    [Fact]
+    public void RulesThatWereMovedKeepWhatTheyKnewUntilTheyArePrepared()
+    {
+        SetColumn([CellValue.Num(1), CellValue.Num(2), CellValue.Num(2)]);
+        Add("A1:A3", Rule("duplicateValues"));
+        var styles = new CellStyles(_workbook.Styles, null, s_english);
+        var capture = GridSheet.Capture(_workbook, _sheet, int.MaxValue);
+        var rules = ConditionalRules.For(capture, styles, s_today, null);
+        rules.Prepare(CancellationToken.None);
+
+        var format = _sheet.ConditionalFormats[0];
+        _sheet.ConditionalFormats[0] = new ConditionalFormat([Range("A1:A4")], format.Rules);
+        Set("A4", CellValue.Num(1));
+        (_, rules) = After(capture, rules, styles);
+
+        Assert.Equal((false, ".xx."), (rules.IsPrepared, Coloured(rules, 4)));
+        rules.Prepare(CancellationToken.None);
+        Assert.Equal((true, "xxxx"), (rules.IsPrepared, Coloured(rules, 4)));
+    }
+
+    [Fact]
+    public void WhatWasPreparedBeforeACancellationCounts()
+    {
+        SetColumn(Enumerable.Range(0, 3).Select(_ => CellValue.Num(1)));
+        Add("A1:A3", Rule("duplicateValues"));
+        var rules = Rules(prepared: false);
+
+        Assert.Throws<OperationCanceledException>(() => rules.Prepare(new CancellationToken(true)));
+        Assert.Equal((false, "..."), (rules.IsPrepared, Coloured(rules, 3)));
+        rules.Prepare(CancellationToken.None);
+        Assert.Equal((true, "xxx"), (rules.IsPrepared, Coloured(rules, 3)));
+    }
+
     [Fact]
     public void PrepareOfAMillionCellsIsUnderTwoSeconds()
     {

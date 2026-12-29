@@ -284,10 +284,10 @@ public sealed class FillTests
         AssertRefused(refusal, make, edit);
     }
 
-    // Nothing is pushed off by a copy, no formula is typed, and tables are not moved.
+    // The editor never says that a file is cut short. Nothing is pushed off by a copy, no formula is typed, and tables are not moved.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff]).Order(),
         s_refused.Values.Select(each => each.Refusal).Distinct().Order());
 
     // Asked of Excel 16.0 build 20625 on 2026-12-29: a merged range stands for its cells, formulas are pasted under it, and everything else takes it apart.

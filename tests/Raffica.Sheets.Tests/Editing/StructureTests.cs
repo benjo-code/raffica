@@ -80,10 +80,10 @@ public sealed class StructureTests
         AssertRefused(refusal, make, edit);
     }
 
-    // Only a formula that is typed can be a bad one, only a copy of values asks whether they are calculated, and no other cell gets into the totals of a table.
+    // The editor never says that a file is cut short. Only a formula that is typed can be a bad one, only a copy of values asks whether they are calculated, and no other cell gets into the totals of a table.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.TableTotals]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.TableTotals]).Order(),
         s_refused.Values.Select(each => each.Refusal).Distinct().Order());
 
     [Fact]

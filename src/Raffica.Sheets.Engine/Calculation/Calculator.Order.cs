@@ -25,21 +25,7 @@ public sealed partial class Calculator
     /// </summary>
     public bool Run(Func<bool> pause, int viewSheet = -1, CellRange view = default)
     {
-        ArgumentNullException.ThrowIfNull(pause);
-        if (!Prepare(pause))
-        {
-            return false;
-        }
-
-        Begin();
-        if (_view != (viewSheet, view))
-        {
-            _view = (viewSheet, view);
-            DropWalk();
-        }
-
-        _watcher.Begin(this, pause);
-        if (!Unwind(pause) || (viewSheet >= 0 && !Calculate(viewSheet, view, pause)))
+        if (!RunView(pause, viewSheet, view))
         {
             return false;
         }
@@ -64,6 +50,44 @@ public sealed partial class Calculator
         _undecided.Clear();
         EndRounds();
         _isRunning = false;
+        return true;
+    }
+
+    /// <summary>
+    /// Calculates what waits in <paramref name="view"/> and what that reads, and leaves the rest for a <see cref="Run"/>, which goes on from there. For a caller that has
+    /// something else to do before the rest, such as a sheet to load; its cells can come out differently then, so <see cref="Reset"/> makes those wait again that read it.
+    /// True when nothing waits in the view any more.
+    /// </summary>
+    public bool RunView(Func<bool> pause, int viewSheet, CellRange view)
+    {
+        ArgumentNullException.ThrowIfNull(pause);
+        if (!Prepare(pause))
+        {
+            return false;
+        }
+
+        Begin();
+        if (_view != (viewSheet, view))
+        {
+            _view = (viewSheet, view);
+            DropWalk();
+        }
+
+        _watcher.Begin(this, pause);
+        if (!Unwind(pause))
+        {
+            return false;
+        }
+
+        // More than once when a range that has grown makes cells wait that were passed already.
+        while (viewSheet >= 0 && _waiting.Any(viewSheet, view))
+        {
+            if (!Calculate(viewSheet, view, pause))
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 
