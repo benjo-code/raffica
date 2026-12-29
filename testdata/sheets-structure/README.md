@@ -25,3 +25,12 @@ A summary is `element(attribute=value,...){children}` with the styles by their n
 | All rows of data of a table deleted (not among the shifts of this folder) | keeps one empty row | refuses: it would not be what was asked for |
 | `SUBTOTAL(109,Table[column])` in the row of totals, when rows of the table go | the new sum | the old value, which the saved file does not vouch for: references to the columns of a table are not calculated yet |
 | The first column is hidden after a deletion | scrolls the window past it | leaves the window |
+
+## Refused by Sheets and not among the shifts of this folder
+
+| Case | Reason |
+|---|---|
+| A table, or a column of one, is deleted while a formula or a name reads it. A column whose name is a part of another one's name (`Name`, `First Name`) counts as read with it | what becomes of such a formula was not asked |
+| A colour rule or validation would come apart into more than 4,096 pieces or 256 rules, or has a formula that cannot be read | a bound for hostile files, and no guess |
+| The sheet has an `ext` in its extension list, whatever it is for: newer rules, data bars and sparklines, but also harmless ones | Sheets keeps these as they are, with old places in them |
+| One formula or name anywhere in the workbook cannot be read | it could refer to the moved cells |

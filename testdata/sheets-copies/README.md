@@ -16,7 +16,7 @@ What Raffica Sheets makes of a sheet when cells are moved, copied, pasted or fil
 |---|---|---|
 | A whole table is copied | makes a second table with a name of its own | refuses |
 | Cells are moved, copied or filled beside a table | makes the table larger | leaves it |
-| Cells of the head of a table are written over | changes the names of its columns, and formulas with them | refuses, until a table head can be edited |
+| Cells of the head of a table are written over | changes the names of its columns, and formulas with them | refuses. Only a text that is typed or set into one header cell renames its column (`HeaderRenameTests`) |
 | A whole table, a filter, a protected range or the cells of a scenario go to another sheet; a rule then reads another sheet | does it | refuses: Sheets cannot write that yet |
 | Protected ranges are copied to another sheet | makes a second range with a name of its own | refuses |
 | A formula with columns of a table is filled to the side | goes on with the next columns | refuses |
@@ -54,4 +54,5 @@ Not among the edits of this folder: a rule for `J1:K30` that reads `C1` (`C1>1`)
 | Such a formula is moved, and the name is one of the workbook that the other sheet has too | refuses (`CannotMove`); a name of the sheet that it leaves is written with that sheet, as Excel does it (`testdata/sheets-shifts`) |
 | A filter with a condition is moved up or down with all its cells, but not with whole rows | refuses (`CannotMove`) |
 | A formula that fills other cells is moved to another sheet | does it; Excel ends itself when a script asks (see above) |
+| A colour rule or validation that would come apart into more than 4,096 pieces or 256 rules when cells move, or that cannot be read | refuses (`CannotMove`) |
 | Notes and comments of copied cells | what the table above says of Excel is known from its use, not from an answer in this folder |

@@ -15,6 +15,77 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-29 – Raffica Sheets: the editing library (M5.3b)
+
+**Context:** Milestone 5.3.2 makes every edit of 5.3 an operation on the model that can be undone and saved. No app uses it yet: entry in the grid, the clipboard of the system, background calculation, Save and recovery are 5.3c. Plan: `Docs/superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md`. Excel's answers: the sections marked (5.3b) of `Docs/sheets-excel-check.md`; differences on purpose: the README files of `testdata/sheets-entry`, `sheets-shifts`, `sheets-structure`, `sheets-series` and `sheets-copies`.
+
+**Decision: the library.** `Raffica.Sheets.Editing` references the model and the engine only. `WorkbookEditor` is its entry point (`SetValues`, `SetFormula`, `Enter`, `Clear`, `SetStyle`, `Insert`, `Delete`, `SetHidden`, `Move`, `Copy`, `FillDown`, `FillRight`, `Fill`, `Paste`, `PasteText`, `Undo`, `Redo`). An edit is made as a whole or refused with an `EditRefusal`, and a refused one leaves the workbook, the history and the calculator as they were. The editor tells the `Calculator` what changed; the caller calls `Run`. References are rewritten by one pass in the engine (`ReferenceRewrite`), and `Shift` and `ShiftKind` live in the model, because the XLSX writer follows the same shifts and does not reference the engine.
+
+**The calls of the plan, as built:**
+1. Undo stores what was replaced (blocks of cells, rows, whole lists, names, the panes), no inverse operations. Texts and styles that an edit added stay in their tables after an undo.
+2. The history holds 1,000 steps and 16 MiB. An edit that does not fit is refused with `DoesNotFitHistory`; asked again with `EditOptions.AllowUnrecorded` it runs and **clears the history**, because the older steps could not be undone correctly from another workbook. The spec says the history is never cleared; the owner approved this difference with the plan.
+3. An operation that rewrites references needs every sheet loaded and no lost formula (`SheetNotLoaded`, `LostFormulas`).
+4. Insert, delete and move refuse where something has places that cannot follow: a pivot table on the sheet or reading it, parts that Sheets does not know, an `ext` in the sheet's extension list.
+5. Formulas of charts (`c:f`) and of shapes that read moved cells are rewritten in the save, so that a saved chart never shows other cells.
+6. A pasted text that starts with `=` is a formula, one that starts with `+`, `-` or `@` and is no number stays text.
+7. The fill handle continues numbers, dates, times, names of days and months and quarters (English and German) and texts with a number at one end; everything else is copied.
+
+**Decided while building:**
+- **A typed or pasted text becomes a number, a date, a logical value or an error only when the cell, or the formula bar, then shows exactly what was typed** (`EditOutcome.KeptAsText` says when it stayed a text). A number format is set only on a General cell. A date keeps the form in which it was typed; ISO 8601 only when typed so.
+- **A typed formula is stored as a normal formula.** One that spills in Excel (`=SEQUENCE(3)`) shows one value, as Excel shows it when it reads such a file. Making dynamic arrays needs work in the writer that no task of 5.3b has.
+- A typed `LAMBDA` and the call of a name of `LET` are refused (`BadFormula`): a file marks the parameters, which Sheets does not read. Those of a file stay as they are.
+- **Formats are not cleared where a rule, validation or data bar of the `x14` list applies** (`CannotMove`): half of it would stay.
+- Text written into one header cell of a table renames the column, in the table, the formulas and the names. Everything else in a header is refused (`TableHeader`), because the save would be.
+- **An edit is refused when the file could not be saved after it.** `Workbook.CanFollow` asks the open file (`MovingParts`) before cells move, with the same code that plans the save. The refusal of the save (`XlsxSaveProblem.CellsMoved`) stays as the backstop.
+- A save follows every shift since the file was opened on the parts as they were then (notes, threads, drawings, charts), so nothing moves twice, and an undo after a save brings a deleted note back.
+- Values are not copied from formulas without a right result (`NotCalculated`): they would stay wrong for good.
+- Right after a shift, or its undo, every formula is `Waiting` until `Calculator.Prepare` has read the formulas again: no old value is called current.
+- `XlsxFile.New` makes a workbook with one sheet, A4 or Letter, Calibri 11 and compatibility version 2; `XlsxFile.From` takes a workbook that was read from a text file. The target of the first save is the opened file from then on. A save never replaces a file with content that is no zip package (`TargetIsNoWorkbook`), so not the text file either, whatever the options say; an encrypted workbook or an `.xls` as the target is refused for the same reason. A save can make the first styles part of a file, which 5.1 refused.
+- A `CellFragment` (Sheets' own format of the clipboard) is read as untrusted data: 8 MiB, 200,000 cells, counts checked before anything is allocated, styles written anew from a list of what is allowed.
+
+**What is refused, by the reasons a user meets:**
+
+| Refusal | When |
+|---|---|
+| `CannotMove` | Pivot tables; any `ext` on the sheet; form controls, ActiveX and web extensions anywhere in the file; a picture of a fixed size, or one that would lose all its rows, among the rows; rows inserted exactly at the lower edge of a chart or picture that grows with its cells; a chart whose cells all go; a formula that cannot be read (an add-in's function, a called `LAMBDA`), anywhere in the workbook; a table or column that goes while a formula or a name reads it; a colour rule that would come apart into too many pieces or in a way that is not known; whole tables, filters and protected ranges to another sheet; a formula with a name that means something else on the other sheet |
+| `SplitsMerge`, `SplitsTable`, `PartOfArray` | A merged range, a table or an array would be cut; all rows of data of a table deleted; typing into a cell that a formula fills (Excel shows `#SPILL!`) |
+| `HiddenByFilter` | Copy, fill or paste from or over hidden rows of a filtered sheet |
+| `NotCalculated` | Values of formulas that wait or cannot be calculated |
+| `DoesNotFitHistory` | A shift that replaces more than about 1.3 million values, or hides a million rows |
+| `TooLarge` | More than a cell, a sheet or a file holds; copied formulas over 5,000,000 cells, 2,000,000 texts of their own or 128 Mi characters |
+
+**Checked:**
+- *Against Excel* (16.0 build 20625, German, Windows PC, 2026-12-28; the answers are in the repository and the tests compare them): 618 typed entries, none with another number or date than Excel's; 14,273 rewritten references, 552 of them refused and 3 written in another way with the same meaning; 55 insertions and deletions on 36 sheets (2,016 answers); 1,320 fills; 40 moves, copies and fills on 52 sheets (2,479 answers). The differences on purpose are pinned one by one in the tests. 130 files saved after shifts, 41 after the probed moves and copies and 53 after random ones opened without repair.
+- *Undo:* `EditOracleTests` makes edits of all 33 kinds in every file of the corpus, undoes and redoes them, and holds the results against a full calculation and against the saved file read again. It found two faults of the product that are fixed: a wrong look after an undo, and an old value shown as current.
+- *Insert, then delete:* `StructureCorpusTests.InsertThenDeleteGivesTheOriginalWorkbook`. Where a file refuses a shift there is nothing to compare, and a range that Excel makes smaller for good is compared with the smaller one.
+- *Hostile fragments:* every length of a cut-off fragment, damaged bytes and huge counts (`ClipboardTests`).
+
+**Not checked against Excel.** An Excel of the user was open while the clipboard, the save and the comparison were built, and it was not touched. The commands are in `Docs/sheets-excel-check.md`:
+- **The same 720 edits in Excel and in Sheets** (section "Editing (5.3b)"). `tools/excel-edit-probe.ps1 -Compare` was never run, so how many differences there are is not known, and the script itself may need corrections.
+- Whether Excel opens these without repair: new workbooks and a text file saved as a workbook, files whose notes, pictures and charts moved, a file with cells pasted from another workbook, the files after those 720 edits, and 21 files after random moves. The schema was checked for the first two groups only.
+- What Excel does with pictures of a fixed size and rows between their edges, rows at the lower edge of a chart, and a chart whose cells all go. Sheets refuses these until it is known, and users will meet the first two.
+- Copies over filtered rows and of formulas with names of one sheet (refused), and the rules for pasted text and for cells from another workbook (assumed).
+- Entries of an English Excel are inferred from a German one, and the script enters through `Range.FormulaLocal`, not the keyboard.
+
+**Known limits a user meets first:**
+- `1,50`, `1.10`, `0443`, and `5` in a cell with `0%` stay text, with the note: they would be shown otherwise. Formulas are typed with English names and commas.
+- A typed formula that spills in Excel shows one value (above).
+- Copied cells leave their notes and comments behind without a word: the model does not hold them. A paste through the clipboard format also leaves out colour rules, links and protected ranges, and says so (`EditOutcome.LeftOut`).
+- An edit beside a table does not make it larger, and a filled reference to a column of a table is refused.
+- Shifts are refused more often than in Excel (table above). One reason such as `CannotMove` stands for many causes, too coarse for a helpful message.
+- Formulas from another workbook that read another sheet, a name or a table are refused; Excel links to the other workbook.
+
+**Known limits, cost** (Windows PC, JIT, single runs): on 1,000,000 rows with 1,000,000 shared formulas a row is inserted in 4.2 s and taken back in 0.44 s, and a refusal can take as long as the edit. A paste of text takes long with very many merged cells (17.6 s with 50,000). Every save follows all shifts since the file was opened (800 shifts with many formulas 11.3 s). Large copies leave up to about 80 MiB each in the pool of formulas, outside the 16 MiB of the history. The first edit that moves cells reads the notes, drawings and charts of the file.
+
+**Known limits, small ones:** a blank cell with the style of its row can stay after an undo around a spill; two spills in each other's way can stay `Stale` where the reopened file is current (seed 52 of the oracle, no wrong value is called current); a column that is named inside another one's name (`Name`, `First Name`) counts as read by its formulas and is not deleted; one drawing or chart that cannot be read refuses every shift, and so does one defined name that cannot be read.
+
+**Carried to 5.3c:** one editor for each workbook, and every change through it; calculate before copying (`TabText.Write` takes the values as they are); while the source workbook is open and unchanged, `Copy` and not `Paste`; insert, delete, move, large pastes and saves off the UI thread; the question before `AllowUnrecorded`; words for every `EditRefusal` and for `TargetIsNoWorkbook`, with another name offered; the notes `KeptAsText` and `LeftOut`.
+
+**Rejected alternatives:**
+- Inverse operations for undo: what a shift does to rules, tables and ranges cannot be worked out backwards (a range that got smaller stays smaller).
+- Guessing where Excel's rule was not found: 58 of 248 ranges changed when cells came in beside a part of them, and about a third in moves along both axes. Sheets refuses these.
+- Refusing only at the save: work that cannot be saved is lost.
+
 ## 2026-12-28 – Raffica Sheets: the formula engine library (M5.3a)
 
 **Context:** Milestone 5.3.1 builds the engine that "Raffica Sheets: the formula engine (M5)" chose to write in C#, as product code with tests. It calculates what an edit reaches, starting from the results stored in the file. No app uses it yet: editing is 5.3b, the app and saving from it are 5.3c. Plan: `Docs/superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md`. Excel's answers: `Docs/sheets-excel-check.md`, "The engine (5.3a)", "Formulas as they are typed (5.3a)" and "What formulas give (5.3a)"; differences: `testdata/sheets-functions/README.md`.
