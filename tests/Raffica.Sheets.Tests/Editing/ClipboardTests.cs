@@ -447,6 +447,10 @@ public sealed class ClipboardTests
 
         AssertRefused(refusal, () => Sample(), book => book.Editor.Paste(0, At("K1"), fragment, what));
 
+        // The values mean the same everywhere, but for the days. They may be none, or not calculated.
+        var values = Sample().Editor.Paste(0, At("K1"), fragment, PasteWhat.Values);
+        Assert.Equal(name == "a day of another calendar", values.Refusal == EditRefusal.CannotMove);
+
         // It is the other workbook that is in the way, unless what is named is nowhere.
         if (name is not ("a table" or "a link to a third workbook"))
         {
