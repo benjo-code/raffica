@@ -67,7 +67,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | 2026-12-27 |
 | 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
 | 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) | 2026-12-29 |
-| 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | 🟡 planned | [Plan](superpowers/plans/2026-12-29-milestone-05-3c-sheets-app-editing.md) | – |
 | 5.3.4 | Sheets: managing sheets | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1216,7 +1216,7 @@ Goal: Every edit of 5.3 is an operation on the model that can be undone and save
 - [x] An edited workbook, a new one and a CSV saved as XLSX open in Excel without repair (script, recorded) – `pwsh tools/excel-open-check.ps1` on the Windows PC (Excel 16.0 build 20625, 2026-12-29), 0 failed: the 24 workbooks saved after the 720 edits, 9 new workbooks and text files saved as workbooks, 19 files with moved notes, pictures and charts or renamed headers (18 edits and the workbook they come from), 1 with cells pasted from another workbook, 22 with edited totals or formulas of a table, and 180 after random shifts and moves of the corpus; `Docs/sheets-excel-check.md`, the sections marked (5.3b)
 
 ## Milestone 5.3.3 – Sheets: editing in the app (5.3c)
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.2
+**Status:** 🟡 planned · **Plan:** [2026-12-29-milestone-05-3c-sheets-app-editing.md](superpowers/plans/2026-12-29-milestone-05-3c-sheets-app-editing.md) · **Prerequisites:** M5.3.2
 
 Goal: A workbook can be edited, calculated and saved in the app, with undo and recovery.
 
