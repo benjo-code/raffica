@@ -52,7 +52,7 @@ internal sealed class PartWriter : IDisposable
 
     public void End() => Xml.WriteEndElement();
 
-    /// <summary>An attribute, left out when it is null. The value is written as it is; a text of the user goes through <see cref="XmlText.Escape"/> first.</summary>
+    /// <summary>An attribute, left out when it is null. The value is written as it is; a text of the user goes through <see cref="EscapedText.Escape"/> first.</summary>
     public void Attribute(string name, string? value)
     {
         if (value is not null)
@@ -126,7 +126,7 @@ internal sealed class PartWriter : IDisposable
     /// <summary>The text of the element just started: escaped, and with <c>xml:space</c> when a reader would cut its outer white space.</summary>
     public void Text(string text)
     {
-        var escaped = XmlText.Escape(text);
+        var escaped = EscapedText.Escape(text);
         if (escaped.Length > 0 && (escaped[0] <= ' ' || escaped[^1] <= ' '))
         {
             Xml.WriteAttributeString("xml", "space", null, "preserve");

@@ -104,7 +104,7 @@ internal static class TablePatch
         var byName = new Dictionary<string, XElement>(StringComparer.Ordinal);
         foreach (var column in old)
         {
-            byName.TryAdd(XmlText.Unescape((string?)column.Attribute("name") ?? string.Empty), column);
+            byName.TryAdd(EscapedText.Unescape((string?)column.Attribute("name") ?? string.Empty), column);
         }
 
         var chosen = names.Select(name => byName.Remove(name, out var column) ? column : null).ToList();
@@ -117,7 +117,7 @@ internal static class TablePatch
             if (column is null)
             {
                 column = names.Count == old.Count && taken.Add(old[i]) ? old[i] : new XElement(s_column, new XAttribute("id", nextId++));
-                column.SetAttributeValue("name", XmlText.Escape(names[i]).Replace("\n", "_x000a_", StringComparison.Ordinal));
+                column.SetAttributeValue("name", EscapedText.EscapeInTable(names[i]));
             }
 
             columns.Add(column);

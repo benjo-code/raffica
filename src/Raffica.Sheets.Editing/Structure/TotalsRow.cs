@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Xml.Linq;
 using Raffica.Sheets.Model;
@@ -32,6 +33,9 @@ internal static class TotalsRow
     /// <summary>The cells of totals that a table cannot say anything right of.</summary>
     public static int Misfits(Worksheet sheet, List<CellRange> ranges, bool moves) => In(sheet, ranges, moves).Sum(table => Follow(sheet, table, ranges, out _));
 
+    /// <summary>The tables with one of their totals in the ranges that cannot be brought in line, because what they say cannot be read.</summary>
+    public static int Unreadable(Worksheet sheet, List<CellRange> ranges, bool moves) => In(sheet, ranges, moves: false).Count(table => !TryColumns(table, out _, out _));
+
     /// <summary>Brings the tables in line with the cells. Gives the cells of which they cannot say anything right.</summary>
     public static int Follow(Worksheet sheet, List<CellRange> ranges, bool moves)
     {
@@ -62,8 +66,9 @@ internal static class TotalsRow
     private static int Follow(Worksheet sheet, SheetTable table, List<CellRange> ranges, out string xml)
     {
         xml = table.Xml;
-        if (!KeptXml.TryParse(table.Xml, out var root) || TableFollower.Columns(root).ToList() is not { } columns || columns.Count != table.Columns.Count)
+        if (!TryColumns(table, out var root, out var columns))
         {
+            // One that the edit does not touch may stay as it is, see Unreadable.
             return 0;
         }
 
@@ -76,6 +81,12 @@ internal static class TotalsRow
 
         xml = KeptXml.TextOf(root);
         return misfits;
+    }
+
+    private static bool TryColumns(SheetTable table, [NotNullWhen(true)] out XElement? root, out List<XElement> columns)
+    {
+        columns = KeptXml.TryParse(table.Xml, out root) ? [.. TableFollower.Columns(root)] : [];
+        return root is not null && columns.Count == table.Columns.Count;
     }
 
     private static bool TryFollow(Worksheet sheet, SheetTable table, int column, XElement element, CellRef at, bool isEdited)
@@ -108,7 +119,7 @@ internal static class TotalsRow
                 Say(element, null, null, null, false);
                 return true;
             case CellKind.Text when isEdited || !fits:
-                Say(element, value.Text is { Length: > 0 } text && TableFollower.Escaped(text) is { Length: <= MaxLabel } label ? label : null, null, null, false);
+                Say(element, value.Text is { Length: > 0 } text && EscapedText.EscapeInTable(text) is { Length: <= MaxLabel } label ? label : null, null, null, false);
                 return true;
             case CellKind.Empty or CellKind.Text:
                 return true;
@@ -127,7 +138,7 @@ internal static class TotalsRow
             return;
         }
 
-        var element = new XElement(KeptXml.Main + "totalsRowFormula", isArray ? new XAttribute("array", 1) : null, formula);
+        var element = new XElement(KeptXml.Main + "totalsRowFormula", isArray ? new XAttribute("array", 1) : null, EscapedText.Escape(formula));
         if (column.Element(KeptXml.Main + "calculatedColumnFormula") is { } before)
         {
             before.AddAfterSelf(element);

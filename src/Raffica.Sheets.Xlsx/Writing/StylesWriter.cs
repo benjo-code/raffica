@@ -123,7 +123,7 @@ internal sealed class StylesWriter
     {
         writer.Start("numFmt");
         writer.Attribute("numFmtId", format.Key);
-        writer.Attribute("formatCode", XmlText.Escape(format.Value));
+        writer.Attribute("formatCode", EscapedText.Escape(format.Value));
         writer.Others(_styles.NumberFormatAttributes.GetValueOrDefault(format.Key, []));
         writer.End();
     }

@@ -136,14 +136,15 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
     {
         foreach (var formula in Columns(root).Elements().Where(each => each.Name.LocalName is "calculatedColumnFormula" or "totalsRowFormula" && !each.IsEmpty))
         {
-            if (!change(formula.Value, IsArray(formula), out var text))
+            var before = TextOf(formula);
+            if (!change(before, IsArray(formula), out var text))
             {
                 return false;
             }
 
-            if (text != formula.Value)
+            if (text != before)
             {
-                formula.Value = text;
+                formula.Value = EscapedText.Escape(text);
             }
         }
 
@@ -255,7 +256,7 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
                     return false;
                 }
 
-                var column = new XElement(KeptXml.Main + "tableColumn", new XAttribute("id", ++next), new XAttribute("name", Escaped(name)));
+                var column = new XElement(KeptXml.Main + "tableColumn", new XAttribute("id", ++next), new XAttribute("name", EscapedText.EscapeInTable(name)));
                 before.AddAfterSelf(column);
                 before = column;
                 names.Insert(at + i, name);
@@ -303,12 +304,12 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
 
             var place = new CellRef(beside, old.Range.First.Col + i);
             var references = new List<Token>();
-            if (!FormulaFollower.TryReferences(formula.Value, references))
+            if (!FormulaFollower.TryReferences(TextOf(formula), references))
             {
                 return false;
             }
 
-            var (text, distance) = (formula.Value, (int?)null);
+            var (text, distance) = (TextOf(formula), (int?)null);
             if (references.Exists(token => IsRelative(token.First) || IsRelative(token.Last)))
             {
                 var id = sheet.Cells.Formula(place.Row, place.Col);
@@ -340,20 +341,8 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
 
     private static bool IsRelative(RefPart part) => (part.Row >= 0 && !part.FixedRow) || (part.Col >= 0 && !part.FixedColumn);
 
-    // As a file has it: what XML cannot hold as "_x000a_", and a text that looks like that with its first "_" so.
-    internal static string Escaped(string name)
-    {
-        var text = new System.Text.StringBuilder(name.Length);
-        for (var i = 0; i < name.Length; i++)
-        {
-            var c = name[i];
-            var looksEscaped = c == '_' && i + 6 < name.Length && name[i + 1] == 'x' && name[i + 6] == '_' && name.Skip(i + 2).Take(4).All(char.IsAsciiHexDigit);
-            var isLone = char.IsHighSurrogate(c) ? i + 1 == name.Length || !char.IsLowSurrogate(name[i + 1]) : char.IsLowSurrogate(c) && (i == 0 || !char.IsHighSurrogate(name[i - 1]));
-            _ = looksEscaped || isLone || c is < ' ' or '\uFFFE' or '\uFFFF' ? text.Append(CultureInfo.InvariantCulture, $"_x{(int)c:x4}_") : text.Append(c);
-        }
-
-        return text.ToString();
-    }
+    // Such a formula has the escapes of a text in it, as those of cells have in the file.
+    private static string TextOf(XElement formula) => EscapedText.Unescape(formula.Value);
 
     // The rows between the header and the totals.
     private static (int First, int Last) Body(SheetTable table) =>

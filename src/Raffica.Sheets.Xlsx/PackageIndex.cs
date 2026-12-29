@@ -376,6 +376,6 @@ internal sealed class PackageIndex : IDisposable
             "veryHidden" => SheetVisibility.VeryHidden,
             _ => SheetVisibility.Visible,
         };
-        return new SheetPart(XmlText.Unescape(name), Existing(Workbook, relationship), visibility, relationship.RelationshipType);
+        return new SheetPart(EscapedText.Unescape(name), Existing(Workbook, relationship), visibility, relationship.RelationshipType);
     }
 }

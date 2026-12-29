@@ -1,4 +1,5 @@
 using System.Xml;
+using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Xlsx;
 
@@ -83,7 +84,7 @@ internal sealed class FixedParts(PackageIndex package)
                 return false;
             }
 
-            sources.Add(XmlText.Unescape(sheet));
+            sources.Add(EscapedText.Unescape(sheet));
         }
 
         return true;

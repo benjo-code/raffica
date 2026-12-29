@@ -155,7 +155,7 @@ internal sealed class HeaderRename(Workbook workbook, Worksheet home, SheetTable
                     return false;
                 }
 
-                columns[_column].SetAttributeValue("name", TableFollower.Escaped(name));
+                columns[_column].SetAttributeValue("name", EscapedText.EscapeInTable(name));
                 other = table with { Columns = [.. table.Columns.Select((column, i) => i == _column ? name : column)] };
             }
 

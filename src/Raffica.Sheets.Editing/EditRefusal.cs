@@ -35,7 +35,7 @@ public enum EditRefusal
 
     /// <summary>
     /// The edit would put a number, a logical value or an error into the row of totals of a table where the column has no function: Excel does not open such a file. Excel
-    /// itself makes a text of it.
+    /// itself makes a text of it. Also for any edit of these cells when Sheets cannot read what the table says of its columns.
     /// </summary>
     TableTotals,
 

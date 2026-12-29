@@ -248,7 +248,7 @@ internal sealed partial class SheetWriter
         writer.End();
     }
 
-    private static string? Escaped(string? text) => text is null ? null : XmlText.Escape(text);
+    private static string? Escaped(string? text) => text is null ? null : EscapedText.Escape(text);
 
     private static void WriteTablePart(PartWriter writer, string id)
     {

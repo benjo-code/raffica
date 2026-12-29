@@ -173,7 +173,8 @@ internal sealed class CopyPlan
             return old.TrueForAll(target.Contains) ? EditRefusal.None : EditRefusal.SplitsMerge;
         }
 
-        // One value goes into the first cell of a merged range.
+        // The value alone of what is pasted with everything onto one merged range (WorkbookEditor.TakesValueOnly). Values that are asked for as such have the whole range as
+        // their target.
         if (_what == PasteWhat.Values && (old.Count == 0 || (target.First == target.Last && old[0].First == target.First)))
         {
             return EditRefusal.None;

@@ -1,4 +1,5 @@
 using System.Xml;
+using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Xlsx.Reading;
 
@@ -63,7 +64,7 @@ internal sealed class TextBuffer(string partName)
     public ReadOnlySpan<char> ReadFormula(XmlReader reader)
     {
         var text = ReadElement(reader, CellLimits.RawFormula, XlsxLimitKind.FormulaLength);
-        text = text[..XmlText.Unescape(text)];
+        text = text[..EscapedText.Unescape(text)];
         CellLimits.CheckFormula(text, partName);
         return text;
     }
@@ -85,7 +86,7 @@ internal sealed class TextBuffer(string partName)
     }
 
     /// <summary>Decodes the escapes from <paramref name="start"/> on.</summary>
-    public void Unescape(int start) => _length = start + XmlText.Unescape(_chars.AsSpan(start, _length - start));
+    public void Unescape(int start) => _length = start + EscapedText.Unescape(_chars.AsSpan(start, _length - start));
 
     /// <summary>Drops the outer white space of the text from <paramref name="start"/> on unless the element whose end tag the reader stands on preserves it.</summary>
     public void Trim(int start, XmlReader reader)

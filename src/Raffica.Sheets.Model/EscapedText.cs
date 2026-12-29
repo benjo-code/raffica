@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text;
 
-namespace Raffica.Sheets.Xlsx;
+namespace Raffica.Sheets.Model;
 
 /// <summary>The escapes of Open XML for characters XML cannot hold: <c>_xHHHH_</c> is the character with this code, <c>_x005F_</c> an underscore that starts no escape.</summary>
-internal static class XmlText
+internal static class EscapedText
 {
     private const int EscapeLength = 7;
 
@@ -46,11 +46,17 @@ internal static class XmlText
         return to;
     }
 
-    public static string Escape(string s)
+    /// <summary>A text as an element holds it.</summary>
+    public static string Escape(string s) => Escape(s, inTable: false);
+
+    /// <summary>A text as an attribute of a table holds it, in the form that Excel writes there: a line break and a tab are escapes too, and the digits are small.</summary>
+    public static string EscapeInTable(string s) => Escape(s, inTable: true);
+
+    private static string Escape(string s, bool inTable)
     {
         ArgumentNullException.ThrowIfNull(s);
         var at = 0;
-        while (at < s.Length && !IsEscaped(s, at))
+        while (at < s.Length && !IsEscaped(s, at, inTable))
         {
             at++;
         }
@@ -63,38 +69,42 @@ internal static class XmlText
         var result = new StringBuilder(s.Length + 16).Append(s, 0, at);
         for (; at < s.Length; at++)
         {
-            if (IsEscaped(s, at))
+            if (!IsEscaped(s, at, inTable))
             {
-                result.Append(CultureInfo.InvariantCulture, $"_x{(int)s[at]:X4}_");
+                result.Append(s[at]);
+            }
+            else if (inTable)
+            {
+                result.Append(CultureInfo.InvariantCulture, $"_x{(int)s[at]:x4}_");
             }
             else
             {
-                result.Append(s[at]);
+                result.Append(CultureInfo.InvariantCulture, $"_x{(int)s[at]:X4}_");
             }
         }
 
         return result.ToString();
     }
 
-    private static bool IsEscaped(string s, int at)
+    private static bool IsEscaped(string s, int at, bool inTable)
     {
         var c = s[at];
         if (c == '_')
         {
             // An escaped character begins with an underscore too, and with it "_x0041" in front of it would read as an escape.
-            return StartsEscape(s, at) && at + EscapeLength <= s.Length && (s[at + EscapeLength - 1] == '_' || IsNoXmlCharacter(s, at + EscapeLength - 1));
+            return StartsEscape(s, at) && at + EscapeLength <= s.Length && (s[at + EscapeLength - 1] == '_' || IsNoXmlCharacter(s, at + EscapeLength - 1, inTable));
         }
 
-        return IsNoXmlCharacter(s, at);
+        return IsNoXmlCharacter(s, at, inTable);
     }
 
     // A carriage return is one XML can hold, but a reader turns it into a line feed.
-    private static bool IsNoXmlCharacter(string s, int at)
+    private static bool IsNoXmlCharacter(string s, int at, bool inTable)
     {
         var c = s[at];
         return c switch
         {
-            '\t' or '\n' => false,
+            '\t' or '\n' => inTable,
             < ' ' or '\uFFFE' or '\uFFFF' => true,
             _ when char.IsHighSurrogate(c) => at + 1 == s.Length || !char.IsLowSurrogate(s[at + 1]),
             _ when char.IsLowSurrogate(c) => at == 0 || !char.IsHighSurrogate(s[at - 1]),

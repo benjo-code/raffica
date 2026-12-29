@@ -92,7 +92,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
                 lists.ForEach(each => UnknownXml.RemoveEmptied(each.Sheet, each.Filled));
 
                 // A file from elsewhere can have some already.
-                areTotalsRefused = Totals(TotalsRow.Follow) > misfits;
+                areTotalsRefused = Totals(TotalsRow.Follow) > misfits || Totals(TotalsRow.Unreadable) > 0;
                 return moved?.Told ?? told ?? [];
             },
             step =>

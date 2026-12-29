@@ -156,7 +156,7 @@ internal static class NewWorkbook
                 SheetVisibility.VeryHidden => " state=\"veryHidden\"",
                 _ => string.Empty,
             };
-            list.Append(CultureInfo.InvariantCulture, $"<sheet name=\"{SecurityElement.Escape(XmlText.Escape(sheets[i].Name))}\" sheetId=\"{id}\"{state} r:id=\"rId{id}\"/>");
+            list.Append(CultureInfo.InvariantCulture, $"<sheet name=\"{SecurityElement.Escape(EscapedText.Escape(sheets[i].Name))}\" sheetId=\"{id}\"{state} r:id=\"rId{id}\"/>");
             relationships.Append(Relationship(id, Names.WorksheetType, file));
             types.Append(Override(file, WorksheetType));
         }
