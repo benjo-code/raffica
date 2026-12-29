@@ -121,22 +121,96 @@ public sealed class ShiftedSaveTests : IDisposable
         Assert.Equal(chart, Anchors(await Save(file))[1]);
     }
 
-    // An edge that lies between two rows belongs to the row above, so what is deleted below is nothing to the picture. Whether it grows by rows that come in just there
-    // was not asked. One of a fixed size does not, by its nature.
+    // An edge that lies between two rows belongs to the row above: what comes in or is deleted just there is nothing to the picture, as in Excel (asked on 2026-12-29).
     [Fact]
     public async Task RowsAtTheLowerEdgeOfAPictureAreNotUnderIt()
     {
         using var file = OpenBook((Drawing, "<xdr:rowOff>9</xdr:rowOff>", "<xdr:rowOff>0</xdr:rowOff>"));
         var book = new EditBook(file.Workbook);
 
-        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("A23"), ShiftKind.InsertRows));
-        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("C23"), ShiftKind.InsertCellsDown));
+        Done(book.Editor.Insert(0, Range("A23"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(0, Range("C23"), ShiftKind.InsertCellsDown));
         Done(book.Editor.Insert(0, Range("A24"), ShiftKind.InsertRows));
         Done(book.Editor.Delete(0, Range("A23:A40"), ShiftKind.DeleteRows));
         Done(book.Editor.Insert(0, Range("K1"), ShiftKind.InsertColumns));
         Done(book.Set("A30", 1));
 
         Assert.Equal("0:0,8:0 6:7,22:0", Anchors(await Save(file))[1]);
+    }
+
+    // Asked of Excel 16.0 build 20625 on 2026-12-29 with a picture that grows with its cells: as many single cells as it is wide, in front of it, take it along like whole
+    // rows. The chart is on A9:G23 and the picture, which is one of that kind here, on H9:J13.
+    [Theory]
+    [InlineData(ShiftKind.InsertCellsDown, "A1:G2", "0:0,10:0 6:7,24:9", "7:0,8:0 10:0,12:3")]
+    [InlineData(ShiftKind.InsertCellsDown, "A9:K9", "0:0,9:0 6:7,23:9", "7:0,9:0 10:0,13:3")]
+    [InlineData(ShiftKind.InsertCellsRight, "A9:A23", "1:0,8:0 7:7,22:9", "8:0,8:0 11:0,12:3")]
+    [InlineData(ShiftKind.InsertCellsRight, "H9:H13", "0:0,8:0 6:7,22:9", "8:0,8:0 11:0,12:3")]
+    [InlineData(ShiftKind.DeleteCellsUp, "A7:J8", "0:0,6:0 6:7,20:9", "7:0,6:0 10:0,10:3")]
+    [InlineData(ShiftKind.InsertCellsDown, "A2:F2", null, null)]
+    [InlineData(ShiftKind.InsertCellsDown, "A12:J12", null, null)]
+    [InlineData(ShiftKind.DeleteCellsUp, "A8:J9", null, null)]
+    [InlineData(ShiftKind.DeleteCellsLeft, "G10:G11", null, null)]
+    public async Task SingleCellsTakeAPictureAlongWhenTheyAreAsWideAsItIs(ShiftKind kind, string area, string? chart, string? picture)
+    {
+        using var file = OpenBook(s_noFilter, (Drawing, " editAs=\"oneCell\"", string.Empty), (Drawing, "<xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row>", "<xdr:col>40</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row>"));
+        var book = new EditBook(file.Workbook);
+        EditOutcome Make() => kind is ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight ? book.Editor.Insert(0, Range(area), kind) : book.Editor.Delete(0, Range(area), kind);
+
+        if (chart is null)
+        {
+            await AssertRefused(file, book, Make);
+            return;
+        }
+
+        Done(Make());
+        var saved = await Save(file);
+        Assert.Equal((chart, picture), (Anchors(saved)[1], Anchors(saved)[2]));
+        saved.AssertHolds(file.Workbook);
+        Done(book.Editor.Undo());
+        Assert.Equal("0:0,8:0 6:7,22:9", Anchors(await Save(file))[1]);
+    }
+
+    // Asked on the same day: it goes with cells that are moved when all of its own are among them, and stays when they are a part of its own or come onto it.
+    [Theory]
+    [InlineData("A9:G23", "C40", "2:0,39:0 8:7,53:9")]
+    [InlineData("A8:G30", "A40", "0:0,40:0 6:7,54:9")]
+    [InlineData("A9:G22", "A40", "0:0,8:0 6:7,22:9")]
+    [InlineData("A15:B16", "M40", "0:0,8:0 6:7,22:9")]
+    [InlineData("M40:N41", "G22", "0:0,8:0 6:7,22:9")]
+    [InlineData("A30:G50", "A7", "0:0,8:0 6:7,22:9")]
+    public async Task AChartGoesWithCellsThatAreMovedWhenAllOfItsOwnAre(string area, string to, string chart)
+    {
+        using var file = OpenBook(s_noFilter);
+        var book = new EditBook(file.Workbook);
+
+        Done(book.Editor.Move(0, Range(area), 0, At(to)));
+        var saved = await Save(file);
+        Assert.Equal(["7:0,2:5", chart, "7:0,8:0 10:0,12:3"], Anchors(saved));
+        saved.AssertHolds(file.Workbook);
+
+        Done(book.Editor.Undo());
+        Assert.Equal("0:0,8:0 6:7,22:9", Anchors(await Save(file))[1]);
+    }
+
+    // Excel keeps a series whose name or values are gone, and the values it had (asked on 2026-12-29). Categories go out of its chart, so these are refused.
+    [Fact]
+    public async Task ASeriesKeepsItsPlaceWithoutItsCells()
+    {
+        using var file = OpenBook(s_noFilter, (Drawing, "Sheet1!$B$3", "Sheet1!$K$3"), (Chart, "aName", "Sheet1!$B$1"));
+        var book = new EditBook(file.Workbook);
+
+        Done(book.Editor.Delete(0, Range("B1"), ShiftKind.DeleteColumns));
+        var saved = await Save(file);
+        Assert.Equal(["Sheet1!$A$2:$A$5", "Sheet1!#REF!", "(Sheet1!$A$3,Sheet1!$B$5)", "[1]Other!$A$2", "Sheet1!#REF!"], Formulas(saved));
+        saved.AssertHolds(file.Workbook);
+
+        // The lost ones stay as they are when others go on.
+        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
+        Assert.Equal(["Sheet1!$A$3:$A$6", "Sheet1!#REF!", "(Sheet1!$A$4,Sheet1!$B$6)", "[1]Other!$A$2", "Sheet1!#REF!"], Formulas(await Save(file)));
+
+        Done(book.Editor.Undo());
+        Done(book.Editor.Undo());
+        Assert.Equal(["Sheet1!$A$2:$A$5", "Sheet1!$B$2:$B$5", "(Sheet1!$A$3,Sheet1!$C$5)", "[1]Other!$A$2", "Sheet1!$B$1"], Formulas(await Save(file)));
     }
 
     [Theory]
@@ -312,8 +386,8 @@ public sealed class ShiftedSaveTests : IDisposable
         { "H1", "", ShiftKind.InsertCellsDown, Drawing, "", "" },
         { "A9", "", ShiftKind.InsertCellsRight, Drawing, "", "" },
         { "H1", "", ShiftKind.DeleteCellsUp, Drawing, "", "" },
-        { "A15:B16", "M40", ShiftKind.Move, Drawing, "", "" },
-        { "M40:N41", "G22", ShiftKind.Move, Drawing, "", "" },
+        { "A15:B16", "Sheet2!M40", ShiftKind.Move, Drawing, "", "" },
+        { "G3:M30", "K40", ShiftKind.Move, Drawing, "", "" },
         { "H3", "M40", ShiftKind.Move, Drawing, "", "" },
 
         // A note under a cell that is moved there, and one that leaves its sheet.
@@ -512,6 +586,29 @@ public sealed class ShiftedSaveTests : IDisposable
         saved.AssertHolds(file.Workbook);
     }
 
+    // Two files for Excel, made of the same one: the chart beside the cells it was moved with, and both charts after the column of their values is gone.
+    [Fact]
+    public async Task AMovedChartAndLostSeriesForExcel()
+    {
+        await File.WriteAllBytesAsync(BookPath, await File.ReadAllBytesAsync(CorpusFile, Token), Token);
+        using var file = XlsxFile.Open(BookPath);
+        file.ReadAll(Token);
+        var book = new EditBook(file.Workbook);
+
+        Done(book.Editor.Move(0, Range("A17:G31"), 0, At("L20")));
+        var saved = await Save(file);
+        KeepForExcel("chart-moved-with-its-cells", saved.Bytes);
+        Assert.Equal(["7:0,2:0", "11:0,19:0 17:0,33:0", "7:0,8:0 10:0,12:0"], Anchors(saved));
+
+        // A shape shows C4, and it has to be somewhere.
+        Done(book.Editor.Move(0, Range("C4"), 0, At("E20")));
+        Done(book.Editor.Delete(0, Range("C1"), ShiftKind.DeleteColumns));
+        saved = await Save(file);
+        KeepForExcel("series-without-cells", saved.Bytes);
+        Assert.Equal(["Rules!$A$2:$A$13", "Rules!#REF!"], Formulas(saved));
+        saved.AssertHolds(file.Workbook);
+    }
+
     // The parts are read once, whatever comes after: edits, refusals, undos and saves.
     [Fact]
     public async Task AnEditDoesNotReadThePartsAgain()
@@ -649,6 +746,26 @@ public sealed class ShiftedSaveTests : IDisposable
         saved = await SaveOver(file);
         using var restored = saved.Open();
         StructureTests.AssertRestored(StructureTests.Open(original).Workbook, restored.Workbook);
+    }
+
+    // Files for Excel: in D1 the sum of the column is to be 60 with each of the names.
+    [Theory]
+    [InlineData("signs", "[a]#'b @c, \"d\"", "SUM(Table1['[a']'#''b @c, \"d\"])")]
+    [InlineData("space", " a ", "SUM(Table1[[ a ]])")]
+    [InlineData("lines", "a\nb_x000A_", "SUM(Table1[a\nb_x005F_x000A_])")]
+    public async Task AHeaderWithSignsIsReadByItsFormulaForExcel(string kind, string name, string formula)
+    {
+        await File.WriteAllBytesAsync(BookPath, StructureTests.TableFile().Build(), Token);
+        using var file = XlsxFile.Open(BookPath);
+        file.ReadAll(Token);
+        var book = new EditBook(file.Workbook);
+
+        Done(book.Set("B1", name));
+        var saved = await SaveOver(file);
+
+        KeepForExcel("header-with-" + kind, saved.Bytes);
+        saved.AssertHolds(file.Workbook);
+        Assert.Equal(formula, saved.Load(Sheet1).GetElementsByTagName("f").OfType<XmlElement>().Single().InnerText);
     }
 
     [Theory]

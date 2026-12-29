@@ -50,7 +50,10 @@ internal abstract class PlaceMap
     public virtual string? ItemAt(XmlReader reader) => null;
 
     /// <summary>The name of the place that is the text of an element, null when it is none.</summary>
-    public virtual string? TextAt(XmlReader reader, string parent) => null;
+    /// <param name="reader">Stands on the element.</param>
+    /// <param name="parent">The element it is in.</param>
+    /// <param name="above">All that it is in, from the root on.</param>
+    public virtual string? TextAt(XmlReader reader, string parent, IReadOnlyList<string> above) => null;
 
     /// <summary>The attribute of an element that is a place, null for none. It has no namespace.</summary>
     public virtual string? AttributeAt(XmlReader reader) => null;
@@ -183,8 +186,7 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
 
         var parent = depth > 0 ? _path[depth - 1] : string.Empty;
         _path.RemoveRange(depth, _path.Count - depth);
-        _path.Add(reader.LocalName);
-        if (map.TextAt(reader, parent) is { } text)
+        if (map.TextAt(reader, parent, _path) is { } text)
         {
             Name = text;
         }
@@ -202,6 +204,8 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
 
             _places++;
         }
+
+        _path.Add(reader.LocalName);
 
         // The end of an element without content is the element itself.
         _isItemOver |= depth == _itemDepth && reader.IsEmptyElement;
