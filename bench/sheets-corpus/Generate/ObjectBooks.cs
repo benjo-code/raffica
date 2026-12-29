@@ -51,6 +51,51 @@ internal static class ObjectBooks
         return book;
     }
 
+    /// <summary>
+    /// A filtered list with everything that has to go with its rows when some are inserted or deleted: notes on it and beside it, a picture beside it, a chart and a shape that
+    /// read it, and a chart on another sheet.
+    /// </summary>
+    public static BookBuilder OnFilteredRows()
+    {
+        const string Drawing = "xl/drawings/drawing1.xml";
+        const string Overview = "xl/drawings/drawing2.xml";
+        const int Rows = 12;
+        string Note(string cell, string text) => $"<comment ref=\"{cell}\" authorId=\"0\"><text><t>{text}</t></text></comment>";
+        double Hits(int row) => ((row * 37) % 23) + 5;
+
+        string[] names = [.. Enumerable.Range(1, Rows).Select(row => "rule " + row.ToString(CultureInfo.InvariantCulture))];
+        double[] hits = [.. Enumerable.Range(1, Rows).Select(Hits)];
+        var book = new BookBuilder { Styles = StyleSheets.Rich };
+        var sheet = book.NextSheetPart;
+        var drawing = book.Attach(sheet, Drawing, TypePrefix + "drawing+xml", "drawing", DrawingXml("Rules!$C$4", 16));
+        book.Package.Media("xl/media/image1.png", "image/png", Convert.FromBase64String(Picture));
+        book.Package.Relate(Drawing, BookBuilder.Rel + "/image", "xl/media/image1.png");
+        Charts.Add(book, Drawing, "Rules!$A$2:$A$13", names, "Rules!$C$2:$C$13", hits);
+        book.Attach(sheet, "xl/comments1.xml", TypePrefix + "spreadsheetml.comments+xml", "comments", $"""<comments xmlns="{BookBuilder.Main}"><authors><author>Reviewer</author></authors><commentList>{Note("B4", "The third rule.")}{Note("F1", "Above the list.")}{Note("A13", "The last rule.")}</commentList></comments>""");
+        book.Package.Media("xl/drawings/vmlDrawing1.vml", TypePrefix + "vmlDrawing", System.Text.Encoding.UTF8.GetBytes(CommentShapes((3, 1), (0, 5), (12, 0))));
+        var shapes = book.Package.Relate(sheet, BookBuilder.Rel + "/vmlDrawing", "xl/drawings/vmlDrawing1.vml");
+        book.Sheet(
+            "Rules",
+            cells =>
+            {
+                cells.Row(1).Text("Rule").Text("Zone").Text("Hits");
+                for (var row = 1; row <= Rows; row++)
+                {
+                    cells.Row(row + 1).Text(names[row - 1]).Text(s_rows[row % s_rows.Length].Zone).Number(Hits(row));
+                }
+
+                cells.Row(15).Text("Total").At('C').Formula("SUBTOTAL(9,C2:C13)", hits.Sum().ToString(CultureInfo.InvariantCulture));
+            },
+            before: Selected,
+            after: $"""<autoFilter ref="A1:C13"/>{Margins}<drawing r:id="{drawing}"/><legacyDrawing r:id="{shapes}"/>""");
+
+        var second = book.Attach(book.NextSheetPart, Overview, TypePrefix + "drawing+xml", "drawing", $"""<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="{BookBuilder.Drawing}"><xdr:twoCellAnchor>{Anchor(1, 2, 8, 16)}{Charts.Frame(2, "rId1")}<xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>""");
+        Charts.Add(book, Overview, "Rules!$A$2:$A$5", names[..4], "Rules!$C$2:$C$5", hits[..4], "xl/charts/chart2.xml");
+        book.Sheet("Overview", cells => cells.Row(1).Text("The first rules"), after: $"""{Margins}<drawing r:id="{second}"/>""");
+        book.After = """<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Rules!$A$1:$C$13</definedName></definedNames>""";
+        return book;
+    }
+
     /// <summary>A pivot table with its records.</summary>
     public static BookBuilder Pivot()
     {
@@ -96,7 +141,7 @@ internal static class ObjectBooks
     }
 
     // The picture is the first relationship of the drawing, the chart the second.
-    private static string DrawingXml() => $"""<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="{BookBuilder.Drawing}"><xdr:oneCellAnchor><xdr:from><xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="609600" cy="609600"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Picture 1" descr="A checkerboard"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="{BookBuilder.Rel}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="609600" cy="609600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor><xdr:twoCellAnchor>{Anchor(0, 8, 6, 22)}{Charts.Frame(3, "rId2")}<xdr:clientData/></xdr:twoCellAnchor><xdr:twoCellAnchor editAs="oneCell">{Anchor(7, 8, 10, 12)}<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="4" name="Shape 3"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="762000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="92D050"/></a:solidFill></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>A shape</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>""";
+    private static string DrawingXml(string link = "", int chartRow = 8) => $"""<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="{BookBuilder.Drawing}"><xdr:oneCellAnchor><xdr:from><xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="609600" cy="609600"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Picture 1" descr="A checkerboard"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="{BookBuilder.Rel}" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="609600" cy="609600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor><xdr:twoCellAnchor>{Anchor(0, chartRow, 6, chartRow + 14)}{Charts.Frame(3, "rId2")}<xdr:clientData/></xdr:twoCellAnchor><xdr:twoCellAnchor editAs="oneCell">{Anchor(7, 8, 10, 12)}<xdr:sp macro="" textlink="{link}"><xdr:nvSpPr><xdr:cNvPr id="4" name="Shape 3"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1828800" cy="762000"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="92D050"/></a:solidFill></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>A shape</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>""";
 
     private static string Anchor(int col, int row, int toCol, int toRow) => string.Create(CultureInfo.InvariantCulture, $"<xdr:from><xdr:col>{col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>{toCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{toRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>");
 

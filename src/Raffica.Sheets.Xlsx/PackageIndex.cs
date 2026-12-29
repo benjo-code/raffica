@@ -160,12 +160,12 @@ internal sealed class PackageIndex : IDisposable
         return LimitedReader.CreateReader(OpenPart(own), own.OriginalString, new NameTable(), _limits, keepsComments: true);
     }
 
-    /// <summary>Whether a part has a content type with one of some words in it.</summary>
-    public bool HasContentType(params string[] words)
+    /// <summary>Every part with its content type.</summary>
+    public IReadOnlyList<(Uri Part, string ContentType)> Parts()
     {
         lock (_gate)
         {
-            return _package.GetParts().Any(part => words.Any(word => part.ContentType.Contains(word, StringComparison.OrdinalIgnoreCase)));
+            return [.. _package.GetParts().Select(part => (part.Uri, part.ContentType))];
         }
     }
 

@@ -220,7 +220,7 @@ public sealed class StructureOracleTests
         }
     }
 
-    /// <summary>The workbook as a save writes it, null when the save is refused: pictures and charts do not follow yet.</summary>
+    /// <summary>The workbook as a save writes it, null when the save is refused: something in a drawing or a note cannot follow.</summary>
     private static Workbook? Saved(XlsxFile file, string? keptAs = null)
     {
         using var folder = new TempFolder();

@@ -27,6 +27,9 @@ public sealed partial class XlsxFile : IDisposable
 
     // Which sheets are selected in that file, where the view in the model may say something else: it was read from the first file or changed for another one.
     private readonly Dictionary<int, bool> _selection = [];
+
+    // What saves over that file have moved with its cells.
+    private ShiftedParts _shifted = ShiftedParts.None;
     private bool _isDisposed;
 
     // Made and not saved yet, so the package a save starts from is none the user has. The first save makes its target the file that is open.

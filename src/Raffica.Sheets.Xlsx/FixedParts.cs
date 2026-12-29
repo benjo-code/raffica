@@ -14,9 +14,6 @@ internal sealed class FixedParts(PackageIndex package)
         "hyperlink", "table", "printerSettings", "image", "customProperty", "queryTable", "drawing", "vmlDrawing", "comments", "threadedComment",
     };
 
-    // What a save cannot move yet.
-    private static readonly HashSet<string> s_moving = new(StringComparer.Ordinal) { "drawing", "vmlDrawing", "comments", "threadedComment" };
-
     private HashSet<string>? _sources;
 
     // Something that could be about every sheet.
@@ -42,13 +39,8 @@ internal sealed class FixedParts(PackageIndex package)
         }
     }
 
-    /// <summary>
-    /// Whether pictures, charts, notes or controls of the file would have to follow when cells of some sheets move. A chart can read any sheet, wherever it stands.
-    /// </summary>
-    public bool HasToMove(IEnumerable<Uri> sheets) =>
-        package.HasContentType("drawing", "chart", "controlproperties") || sheets.Any(sheet => package.Relationships(sheet).Values.Any(relationship => s_moving.Contains(KindOf(relationship))));
-
-    private static string KindOf(PartRelationship relationship) => relationship.Type[(relationship.Type.LastIndexOf('/') + 1)..];
+    /// <summary>What a relationship is about: the last part of its type.</summary>
+    public static string KindOf(PartRelationship relationship) => relationship.Type[(relationship.Type.LastIndexOf('/') + 1)..];
 
     private void ReadWorkbook()
     {

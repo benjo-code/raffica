@@ -141,6 +141,10 @@ internal sealed class SaveGuard : IDisposable
         {
             CheckSelected(entry, copy);
         }
+        else if (_plan.Moved.TryGetValue(name, out var moved))
+        {
+            CheckMoved(entry, moved);
+        }
         else if (!IsModelPart(name))
         {
             throw Changed(name);
@@ -170,6 +174,25 @@ internal sealed class SaveGuard : IDisposable
         using var actual = new Matching(entry.Open(), entry.FullName, _token);
         copy.Head.Write(actual, part, copy.IsSelected, _token);
         actual.Finish();
+    }
+
+    /// <summary>A part with notes, pictures or a chart: what it was before any cell moved, with the places the plan has for it, or just that.</summary>
+    private void CheckMoved(ZipArchiveEntry entry, MovedPart part)
+    {
+        using var original = part.Original.Open();
+        if (part.Places is null)
+        {
+            using var actual = new Matching(entry.Open(), entry.FullName, _token);
+            original.CopyTo(actual);
+            actual.Finish();
+            return;
+        }
+
+        using var written = entry.Open();
+        if (!part.Places.Matches(original, written, part.Items))
+        {
+            throw Changed(entry.FullName);
+        }
     }
 
     /// <summary>

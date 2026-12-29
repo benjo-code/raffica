@@ -34,10 +34,11 @@ internal sealed class SavePlan
     /// <param name="tableParts">The table parts of a sheet.</param>
     /// <param name="knownStyles">The entries of the styles that need no look.</param>
     /// <param name="selection">Which sheets are selected in the file, for those whose view in the model may say something else. Corrected here.</param>
+    /// <param name="shifted">What earlier saves made of the parts that go with the cells.</param>
     /// <param name="options">What the caller wants.</param>
     /// <param name="keepCalcChain">See <see cref="XlsxFile.KeepCalcChain"/>.</param>
     /// <param name="token">Asked while a sheet is written.</param>
-    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
+    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
     {
         (_source, _workbook, _token) = (source, workbook, token);
         _names = new EntryNames(source.Bytes);
@@ -47,16 +48,18 @@ internal sealed class SavePlan
             throw new NotSupportedException("A sheet cannot be added to a file yet.");
         }
 
-        if (workbook.Shifts.Count > 0 && package.FixedParts.HasToMove(workbook.Shifts.SelectMany(SheetsOf).Select(sheet => package.Sheets[sheet].Part).Distinct()))
-        {
-            throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
-        }
-
+        Moved = SheetPatch.Plan(source, _names, workbook, shifted, out shifted, token).ToDictionary(part => part.Name, StringComparer.Ordinal);
+        Shifted = shifted;
         var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || s.ResultsChanged || options.RewriteAll)).ToList();
         Sheets = sheets;
         var tables = sheets.ConvertAll(sheet => MatchTables(sheet, tableParts(sheet)));
 
         sheets.ForEach(CheckTableHeaders);
+        foreach (var part in Moved.Values)
+        {
+            Replace[part.Name] = part.Write;
+        }
+
         SelectSheets(sheets, selection);
 
         // Before the sheets are brought into form, which can give a cell a formula of its own that means the same. A formula the reader lost is gone from the file with
@@ -116,11 +119,14 @@ internal sealed class SavePlan
     /// <summary>The parts of sheets in which only the selection changes, by the names of their entries.</summary>
     public Dictionary<string, SelectedCopy> Selected { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The notes, pictures and charts that go with cells, by the names of their entries.</summary>
+    public Dictionary<string, MovedPart> Moved { get; }
+
+    /// <summary>What the next save has to know of them when this one is done.</summary>
+    public ShiftedParts Shifted { get; }
+
     /// <summary>Whether each sheet is selected in the new file, for the sheets this save was about; the others are as they were.</summary>
     public Dictionary<int, bool> Selection { get; } = [];
-
-    /// <summary>The sheets on which cells went to other places. A move can take them to a second one.</summary>
-    private static IEnumerable<int> SheetsOf(RecordedShift each) => each.Shift is { Kind: ShiftKind.Move, ToSheet: >= 0 and var to } shift ? [shift.Sheet, to] : [each.Shift.Sheet];
 
     // A result counts as a change of its own: a calculation that stopped, or that could not give every formula one, has written some and left others.
     private static bool MayHoldOldResults(Workbook workbook, CachedValues values) => values switch

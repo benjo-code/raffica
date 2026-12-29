@@ -27,7 +27,10 @@ public enum EditRefusal
     /// <summary>The edit would cut a table in two.</summary>
     SplitsTable,
 
-    /// <summary>The edit would change the header of a table, which is the name of a column too.</summary>
+    /// <summary>
+    /// The edit would change the header of a table, which is the name of a column too, to something that is no name for it or that a formula reading the column cannot
+    /// follow.
+    /// </summary>
     TableHeader,
 
     /// <summary>

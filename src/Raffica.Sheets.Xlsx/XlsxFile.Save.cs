@@ -117,7 +117,7 @@ public sealed partial class XlsxFile
             }
 
             var metadata = AtomicFile.TargetMetadata.Read(resolved);
-            var plan = new SavePlan(_source, Workbook, TablePartsOf, _knownStyles, _selection, options, KeepCalcChain, token);
+            var plan = new SavePlan(_source, Workbook, TablePartsOf, _knownStyles, _selection, _shifted, options, KeepCalcChain, token);
 
             // From here on every entry is in the form of the file, whatever becomes of the save.
             _knownStyles = StyleCounts.Of(Workbook.Styles);
@@ -139,13 +139,13 @@ public sealed partial class XlsxFile
             metadata.AfterReplace(resolved);
             if (_isNew)
             {
-                Take(next, stamp, plan.Selection);
+                Take(next, stamp, plan);
                 next = null;
                 (Path, _fullPath, _isNew, _isConverted) = (target, target, false, false);
             }
             else if (isOrigin)
             {
-                Take(next, stamp, plan.Selection);
+                Take(next, stamp, plan);
                 next = null;
                 if (!PathRules.AreEqual(AtomicFile.ResolveLink(_fullPath!), resolved) && FileIdentity.AreSameFile(_fullPath!, resolved) == false)
                 {
@@ -232,7 +232,7 @@ public sealed partial class XlsxFile
     /// Makes the file just written the opened one. What was not read yet still comes from the package the file was opened with: a save changes no sheet that is not read
     /// and never the shared strings.
     /// </summary>
-    private void Take(SaveSource next, FileStamp? stamp, Dictionary<int, bool> selection)
+    private void Take(SaveSource next, FileStamp? stamp, SavePlan plan)
     {
         if (!ReferenceEquals(_source.Package, _package))
         {
@@ -245,12 +245,13 @@ public sealed partial class XlsxFile
             _package = next.Package;
         }
 
-        foreach (var (sheet, isSelected) in selection)
+        foreach (var (sheet, isSelected) in plan.Selection)
         {
             _selection[sheet] = isSelected;
         }
 
         _source = next;
+        _shifted = plan.Shifted;
         Stamp = stamp;
         Workbook.MarkClean();
     }

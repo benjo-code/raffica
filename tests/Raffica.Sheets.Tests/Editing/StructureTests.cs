@@ -274,7 +274,7 @@ public sealed class StructureTests
     [Theory]
     [InlineData("xl/drawings/drawing1.xml", "application/vnd.openxmlformats-officedocument.drawing+xml", "/drawing", "<drawing r:id=\"rId1\"/>")]
     [InlineData("xl/comments1.xml", Types + "comments+xml", "/comments", "")]
-    public async Task AFileWithNotesOrPicturesIsNotSavedAfterAShift(string part, string type, string relationship, string element)
+    public async Task AFileWithNotesOrPicturesThatCannotBeReadIsNotSavedAfterAShift(string part, string type, string relationship, string element)
     {
         using var folder = new TempFolder();
         var path = Path.Combine(folder.Path, "copy.xlsx");

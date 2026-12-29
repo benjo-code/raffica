@@ -271,9 +271,15 @@ internal sealed class FormulaPlan
             cells.RemoveAll(places.IsKnown);
         }
 
+        _told.AddRange(RangesOf(cells));
+    }
+
+    /// <summary>Ranges with all the cells, which are sorted for it; not many, so that some hold other cells too.</summary>
+    internal static List<CellRange> RangesOf(List<CellRef> cells)
+    {
         cells.Sort((a, b) => a.Col != b.Col ? a.Col.CompareTo(b.Col) : a.Row.CompareTo(b.Row));
         var ranges = Joined(cells, 1);
-        _told.AddRange(ranges.Count <= MostRanges ? ranges : Joined(cells, CellRef.MaxRows));
+        return ranges.Count <= MostRanges ? ranges : Joined(cells, CellRef.MaxRows);
     }
 
     /// <summary>Ranges of one column with all the cells; those in a range are at most so many rows apart.</summary>

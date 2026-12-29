@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Xml;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
@@ -326,6 +327,52 @@ public sealed class CorpusToolTests : IDisposable
         Assert.Equal(0, Run("edit", "--in", At("old.xlsx"), "--out", At("again.xlsx"), "--set", "0!C1=1", "--calculate").Code);
         using var again = new SavedPackage(File.ReadAllBytes(At("again.xlsx"))).Open();
         Assert.True(again.Workbook.Calc.FullCalcOnLoad);
+    }
+
+    // Notes, the picture, the chart that reads the rows, the shape and the filter.
+    [Theory]
+    [InlineData("--insert-rows", "0!3:4", "B6 F1 A15", "A1:C15", "Rules!$C$2:$C$15", "4 18 32 10 14", "Rules!$C$2:$C$7")]
+    [InlineData("--delete-rows", "0!2:2", "B3 F1 A12", "A1:C12", "Rules!$C$2:$C$12", "1 15 29 7 11", "Rules!$C$2:$C$4")]
+    [InlineData("--delete-rows", "0!13:13", "B4 F1", "A1:C12", "Rules!$C$2:$C$12", "2 15 29 8 12", "Rules!$C$2:$C$5")]
+    public void EditTakesWhatStandsOnRowsAlong(string option, string rows, string notes, string filter, string hits, string anchors, string first)
+    {
+        var source = Path.Combine(s_corpus, "generated-notes-chart-filter", "generated-notes-chart-filter.xlsx");
+
+        var result = Run("edit", "--in", source, "--out", At("edited.xlsx"), option, rows, "--calculate");
+
+        Assert.Equal((0, ""), (result.Code, result.Error));
+
+        var saved = new SavedPackage(File.ReadAllBytes(At("edited.xlsx")));
+        string All(string part, string element) => string.Join(' ', saved.Load(part).GetElementsByTagName(element).OfType<XmlElement>().Select(e => e.HasAttribute("ref") ? e.GetAttribute("ref") : e.InnerText));
+        Assert.Equal((notes, filter), (All("xl/comments1.xml", "comment"), All("xl/worksheets/sheet1.xml", "autoFilter")));
+        Assert.EndsWith(" " + hits, All("xl/charts/chart1.xml", "c:f"), StringComparison.Ordinal);
+        Assert.EndsWith(" " + first, All("xl/charts/chart2.xml", "c:f"), StringComparison.Ordinal);
+        Assert.Equal(anchors, All("xl/drawings/drawing1.xml", "xdr:row"));
+        using var file = saved.Open();
+        Assert.False(file.Workbook.Calc.FullCalcOnLoad);
+    }
+
+    [Theory]
+    [InlineData("--insert-rows", "0!3", 0, "")]
+    [InlineData("--delete-rows", "0!9:13", 1, "not saved (CellsMoved)")]
+    [InlineData("--insert-rows", "0!1048576:1048576", 0, "")]
+    [InlineData("--insert-rows", "0!2:1048576", 1, "refused (WouldPushCellsOff)")]
+    [InlineData("--insert-rows", "0!4:3", 2, "")]
+    [InlineData("--insert-rows", "0!0:3", 2, "")]
+    [InlineData("--insert-rows", "0!3:4:5", 2, "")]
+    [InlineData("--insert-rows", "0!B3", 2, "")]
+    [InlineData("--delete-rows", "2!3:4", 2, "")]
+    [InlineData("--delete-rows", "3:4", 2, "")]
+    public void EditOfRowsSaysWhyItIsNotDone(string option, string rows, int code, string reason)
+    {
+        var source = Path.Combine(s_corpus, "generated-notes-chart-filter", "generated-notes-chart-filter.xlsx");
+
+        var result = Run("edit", "--in", source, "--out", At("edited.xlsx"), option, rows);
+
+        Assert.Equal(code, result.Code);
+        Assert.Contains(reason, result.Output, StringComparison.Ordinal);
+        Assert.Equal(code == 0, File.Exists(At("edited.xlsx")));
+        Assert.Equal(2, Run("edit", "--in", source, "--out", At("both.xlsx"), option, rows, "--set", "0!A1=1").Code);
     }
 
     [Fact]

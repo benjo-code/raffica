@@ -313,12 +313,12 @@ public sealed class EditorTests
     }
 
     [Fact]
-    public void TheHeaderOfATableIsRefused()
+    public void TheHeaderOfATableTakesNothingButAName()
     {
         using var file = FullFile();
         var book = new EditBook(file.Workbook);
 
-        Assert.Equal(EditRefusal.TableHeader, book.Set("K1", "other").Refusal);
+        Assert.Equal(EditRefusal.TableHeader, book.Set("K1", 1).Refusal);
         Assert.Equal(EditRefusal.TableHeader, book.Formula("L1", "1").Refusal);
         Assert.Equal(EditRefusal.TableHeader, book.Clear("J1:L4", ClearWhat.All).Refusal);
         Done(book.Style("K1", Bold));

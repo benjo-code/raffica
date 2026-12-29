@@ -9,7 +9,7 @@ What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workb
 - `sheets-corpus calculate --in <file> --expect <copy>` calculates the file with the engine and compares every cell with the copy, numbers bit by bit. Volatile cells and what reads them are left out; a cell that has no result of the engine (its formula is refused, or it reads such a cell) is compared as it is, counted and marked, and a sheet with a formula that cannot be read is named. "0 differences" says something only about the others.
 - `tools/excel-make-specimens.ps1` makes the corpus files `excel-formulas`, `excel-formats` and `excel-arrays`.
 - `sheets-corpus run --keep <dir>` leaves both saved forms of every workbook of the corpus: `plain/` (nothing changed, so nothing is written anew) and `rewritten/` (every sheet, the styles and the workbook part written from the model, `RewriteAll`).
-- `sheets-corpus edit` makes one change through the library; its sheets count from 0. With `--calculate` the engine calculates what the change reaches before the save.
+- `sheets-corpus edit` makes one change through the library; its sheets count from 0. `--insert-rows` and `--delete-rows` move everything that belongs to the rows. With `--calculate` the engine calculates what the change reaches before the save.
 
 `$corpus` below stands for `dotnet run --project bench/sheets-corpus -c Release --`.
 
@@ -562,3 +562,38 @@ RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Relea
 pwsh tools/excel-open-check.ps1 <folder>/*.xlsx
 pwsh tools/excel-open-check.ps1 <folder>/new-version.xlsx -Expect 'Sheet1!A1=1'
 ```
+
+## Notes, pictures and charts of moved cells (5.3b)
+
+**Not asked yet,** because an Excel of the user was open on 2026-12-29. What Sheets does when cells with such objects moved, and what it does not save (`XlsxSaveProblem.CellsMoved`) instead of a guess:
+
+| Object | What a save does | Not saved |
+|---|---|---|
+| Note, its thread and its box | goes with its cell; the note of a deleted cell goes too, in all three parts | a note that would leave the sheet, one that ends on another sheet, one on a cell that other cells are moved onto |
+| Picture, shape, chart | moves with whole rows and columns in front of it; one that is bound to two cells grows or shrinks with the rows and columns between them, and an edge on a deleted one goes to the place of the deletion | one whose rows or columns are all deleted; one of a fixed size (`editAs="oneCell"`) with a change between its edges; an inserted, deleted or moved block of single cells that meets it; an unknown kind of anchor |
+| Formula of a chart, cell that a shape shows | follows as a defined name does; the values a chart keeps stay as they are until Excel draws it | one that would become `#REF!`, one without the name of a sheet, one that cannot be read |
+| Form control, ActiveX control, web extension | | every workbook with one, after any move of cells |
+
+Each limit needs a probe with Excel before it is lifted: what becomes of a picture whose rows are deleted, of a note under moved cells, and of a chart that loses its cells.
+
+**A renamed header of a table** is the new name of its column in the table and in every formula. When a formula reads the column, only letters, digits, spaces and `_` are taken: how Excel writes other signs in a file (`'` in front of `[`, `]`, `#`, and what else) was not asked.
+
+**Files to open in Excel.** The eight of `sheets-corpus edit` and the two of the tests satisfy the schema (validator of the Open XML SDK 3.5.1, `Microsoft365`), and nothing more is known of them:
+
+```
+G=testdata/sheets-corpus/generated-notes-chart-filter/generated-notes-chart-filter.xlsx
+J=testdata/sheets-corpus/generated-objects/generated-objects.xlsx
+O=artifacts/excel-check-9
+$corpus edit --in $G --out $O/list-insert-3-4.xlsx --insert-rows 0!3:4 --calculate
+$corpus edit --in $G --out $O/list-insert-18.xlsx --insert-rows 0!18:18
+$corpus edit --in $G --out $O/list-delete-2.xlsx --delete-rows 0!2:2 --calculate
+$corpus edit --in $G --out $O/list-delete-13.xlsx --delete-rows 0!13:13 --calculate
+$corpus edit --in $G --out $O/list-delete-18-25.xlsx --delete-rows 0!18:25
+$corpus edit --in $J --out $O/objects-insert-3.xlsx --insert-rows 0!3:3 --calculate
+$corpus edit --in $J --out $O/objects-delete-2.xlsx --delete-rows 0!2:2 --calculate
+$corpus edit --in $J --out $O/objects-delete-7.xlsx --delete-rows 0!7:7
+RAFFICA_EXCEL_CHECK_DIR=$O dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ShiftedSaveTests"
+pwsh tools/excel-open-check.ps1 $G $O/*.xlsx
+```
+
+Then look at them beside `$G`: in `list-insert-3-4.xlsx` the note of `B4` stands at `B6`, the picture at `H5`, the filter covers `A1:C15`, and both charts show two gaps.

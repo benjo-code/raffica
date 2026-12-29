@@ -15,7 +15,7 @@ internal delegate bool FormulaChange(string text, bool isArray, out string now);
 internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, Shift shift)
 {
     // Excel takes no longer text for a header.
-    private const int MaxName = 255;
+    internal const int MaxName = 255;
 
     private readonly ShiftPlaces _places = new(shift);
     private readonly bool _movesHere = sheet.Index == shift.Sheet;
@@ -334,14 +334,14 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
         return true;
     }
 
-    private static IEnumerable<XElement> Columns(XElement root) => root.Elements(KeptXml.Main + "tableColumns").Elements(KeptXml.Main + "tableColumn");
+    internal static IEnumerable<XElement> Columns(XElement root) => root.Elements(KeptXml.Main + "tableColumns").Elements(KeptXml.Main + "tableColumn");
 
     private static bool IsArray(XElement formula) => formula.Attribute("array")?.Value is "1" or "true";
 
     private static bool IsRelative(RefPart part) => (part.Row >= 0 && !part.FixedRow) || (part.Col >= 0 && !part.FixedColumn);
 
     // As a file has it: what XML cannot hold as "_x000a_", and a text that looks like that with its first "_" so.
-    private static string Escaped(string name)
+    internal static string Escaped(string name)
     {
         var text = new System.Text.StringBuilder(name.Length);
         for (var i = 0; i < name.Length; i++)

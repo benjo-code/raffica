@@ -96,7 +96,7 @@ public sealed partial class WorkbookEditor
         var (cells, blocks) = plan.Room();
         var back = new Shift(toSheet, ShiftKind.Move, plan.Target, sheet, source.First);
         return !HasRoom(target, plan.Target, cells, Math.Min(blocks, BlocksOf(plan.Target))) ? EditOutcome.Refused(EditRefusal.TooLarge)
-            : Edit([(sheet, source), (toSheet, plan.Target)], plan.Sheets, plan.Apply, new MovedCells(Recorded(shift), Recorded(back), plan.Told));
+            : Edit([(sheet, source), (toSheet, plan.Target)], plan.Sheets, plan.Apply, Moved(shift, back, plan.Told));
     }
 
     private EditOutcome MakeShift(int sheet, CellRange area, ShiftKind kind)
@@ -117,9 +117,26 @@ public sealed partial class WorkbookEditor
 
         var (cells, blocks) = plan.Room();
         return !HasRoom(worksheet, places.Region, cells, blocks) ? EditOutcome.Refused(EditRefusal.TooLarge)
-            : Edit([(sheet, places.Area)], plan.Sheets, plan.Apply, new MovedCells(Recorded(shift), Recorded(ShiftPlaces.Inverse(shift)), plan.Told));
+            : Edit([(sheet, places.Area)], plan.Sheets, plan.Apply, Moved(shift, ShiftPlaces.Inverse(shift), plan.Told));
     }
 
-    /// <summary>A shift for the parts of a file that the model does not hold. Their formulas name the sheet of every reference, as names do.</summary>
-    private RecordedShift Recorded(Shift shift) => new(shift, text => ReferenceRewrite.TryRewriteName(text, null, shift, workbook, out var now) ? now : null);
+    /// <summary>
+    /// A shift and what takes it back, also for the parts of a file that the model does not hold. Formulas in them name the sheet of every reference, and a range is always
+    /// meant as a whole. One without a sheet is not followed: which one it means is not known.
+    /// </summary>
+    private MovedCells Moved(Shift shift, Shift back, IReadOnlyList<(int Sheet, CellRange Range)> told)
+    {
+        var edit = new object();
+        return new MovedCells(Recorded(shift), Recorded(back), told);
+
+        RecordedShift Recorded(Shift each) => new(
+            each,
+            text =>
+            {
+                var references = new List<Token>();
+                return FormulaFollower.TryReferences(text, references) && references.TrueForAll(reference => reference.Sheet is not null)
+                    && ReferenceRewrite.TryRewrite(text, -1, each, workbook, out var now, isArray: true) ? now : null;
+            },
+            edit);
+    }
 }

@@ -408,7 +408,7 @@ public sealed class MoveTests
     [InlineData(1, 0, 1, true)]
     [InlineData(1, 0, 0, false)]
     [InlineData(2, 0, 1, false)]
-    public async Task AFileWithNotesWhereCellsMoveIsNotSaved(int notes, int sheet, int toSheet, bool isRefused)
+    public async Task AFileWithNotesThatCannotBeReadIsNotSavedWhereCellsMove(int notes, int sheet, int toSheet, bool isRefused)
     {
         using var folder = new TempFolder();
         var path = Path.Combine(folder.Path, "copy.xlsx");

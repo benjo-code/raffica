@@ -12,6 +12,7 @@ public sealed partial class WorkbookEditor
 
     /// <summary>
     /// Puts values into cells, from <paramref name="at"/> on; an empty one empties its cell. Formulas there go, styles stay. Cells under a merged one are left out.
+    /// One text for one cell in the header of a table gives the column another name, in the table and in every formula.
     /// </summary>
     /// <param name="sheet">The place of the sheet.</param>
     /// <param name="at">The first cell.</param>
@@ -40,6 +41,14 @@ public sealed partial class WorkbookEditor
         }
 
         var range = new CellRange(at, new CellRef(at.Row + rows - 1, at.Col + columns - 1));
+        if (values.Length == 1 && values[0, 0] is { Kind: CellKind.Text, Text: { } name } && HeaderRename.TableAt(worksheet, at) is { } table)
+        {
+            var rename = new HeaderRename(workbook, worksheet, table, at, name);
+            return rename.Make() is var reason and not EditRefusal.None ? EditOutcome.Refused(reason)
+                : !HasRoom(worksheet, range, 1, 1) ? EditOutcome.Refused(EditRefusal.TooLarge)
+                : Edit([(sheet, range)], rename.Sheets, rename.Apply, told: rename.Told);
+        }
+
         return RefusalForContents(worksheet, range) is var refusal and not EditRefusal.None ? EditOutcome.Refused(refusal)
             : !HasRoom(worksheet, range, filled, Math.Min(filled, BlocksOf(range))) ? EditOutcome.Refused(EditRefusal.TooLarge)
             : Edit([(sheet, range)], [sheet], () => worksheet.PutValues(at, values, CoveredIn(worksheet, range)));

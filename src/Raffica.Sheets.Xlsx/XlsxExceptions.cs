@@ -117,8 +117,9 @@ public enum XlsxSaveProblem
     ModelNotReadable,
 
     /// <summary>
-    /// Rows, columns or cells came or went, and the file has pictures, charts, notes or controls that would have to follow them. Such a file cannot be saved yet, not under
-    /// another name either.
+    /// Rows, columns or cells came or went, and something that belongs to them cannot follow: a picture of a fixed size among them or without any cell left, a note that
+    /// leaves its sheet or whose place is taken, a chart whose cells are all gone, a control, a part that cannot be read. Such a workbook cannot be saved, not under another
+    /// name either, until the edit is taken back.
     /// </summary>
     CellsMoved,
 
