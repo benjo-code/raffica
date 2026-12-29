@@ -14,16 +14,18 @@ namespace Raffica.Hosting;
 /// <param name="AppFolder">The app's folder name for the shell settings, <c>Pdf</c>, <c>Write</c> or <c>Sheets</c>.</param>
 /// <param name="SettingsName">The file name of the app settings.</param>
 /// <param name="RecentName">The file name of the recent files.</param>
-public sealed record AppFiles(string AppFolder, string SettingsName, string RecentName)
+/// <param name="RecoveryFolder">The name of the folder of the recovery copies in the config folder; each app has its own, so none sees the copies of another.</param>
+/// <param name="RecoveryExtension">The extension of a recovery copy, with its dot.</param>
+public sealed record AppFiles(string AppFolder, string SettingsName, string RecentName, string RecoveryFolder, string RecoveryExtension)
 {
     /// <summary>The names of Raffica PDF.</summary>
-    public static AppFiles Pdf { get; } = new("Pdf", "pdf-settings.json", "recent.json");
+    public static AppFiles Pdf { get; } = new("Pdf", "pdf-settings.json", "recent.json", "pdf-recovery", ".pdf");
 
     /// <summary>The names of Raffica Write.</summary>
-    public static AppFiles Write { get; } = new("Write", "write-settings.json", "write-recent.json");
+    public static AppFiles Write { get; } = new("Write", "write-settings.json", "write-recent.json", "recovery", ".docx");
 
     /// <summary>The names of Raffica Sheets.</summary>
-    public static AppFiles Sheets { get; } = new("Sheets", "sheets-settings.json", "sheets-recent.json");
+    public static AppFiles Sheets { get; } = new("Sheets", "sheets-settings.json", "sheets-recent.json", "sheets-recovery", ".xlsx");
 
     /// <summary>The shell settings file: the one given with <c>--settings-file</c>, else the default place of the app.</summary>
     public string ShellPathFor(string? settingsFile) =>
@@ -34,6 +36,9 @@ public sealed record AppFiles(string AppFolder, string SettingsName, string Rece
 
     /// <summary>The recent files next to the given shell settings file, else in the config folder of the user.</summary>
     public string RecentPathFor(string? settingsFile) => Path.Combine(ConfigDirectoryFor(settingsFile), RecentName);
+
+    /// <summary>The folder of the recovery copies next to the given shell settings file, else in the config folder of the user.</summary>
+    public string RecoveryFolderFor(string? settingsFile) => Path.Combine(ConfigDirectoryFor(settingsFile), RecoveryFolder);
 
     /// <summary>The config folder: the folder of the given shell settings file, else <see cref="UserDataPaths.ConfigDirectory()"/>. A malformed path goes to the temp folder.</summary>
     public static string ConfigDirectoryFor(string? settingsFile) => FolderOf(settingsFile) ?? UserDataPaths.ConfigDirectory();

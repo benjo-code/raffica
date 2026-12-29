@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Raffica.TestSupport;
 using Raffica.Write.Documents;
 using Raffica.Write.Recovery;
 using Raffica.WriteApp.Tests.Documents;

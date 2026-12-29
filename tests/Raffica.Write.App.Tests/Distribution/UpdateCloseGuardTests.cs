@@ -4,6 +4,11 @@ using Avalonia.Input.TextInput;
 using Raffica.Core.Updates;
 using Raffica.Distribution;
 using Raffica.Distribution.Updating;
+using Raffica.Hosting;
+using Raffica.Hosting.Recovery;
+using Raffica.Hosting.Saving;
+using Raffica.Shell.Localization;
+using Raffica.TestSupport;
 using Raffica.Write;
 using Raffica.Write.Documents;
 using Raffica.Write.Recovery;
@@ -52,7 +57,7 @@ public sealed class UpdateCloseGuardTests
 
     private static async Task<RecoveryEntry> LeftoverCopyAsync(string recoveryFolder, string folder)
     {
-        var store = new RecoveryStore(recoveryFolder);
+        var store = new RecoveryStore(recoveryFolder, ".docx");
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
         File.Copy(WindowFixture.Poi, store.DocxPathOf(id));
@@ -312,7 +317,7 @@ public sealed class UpdateCloseGuardTests
         SaveHarness.Edit(tab);
 
         var run = await WriteUpdateKit.ChooseInstallAsync(window);
-        await WindowFixture.WaitAsync(() => window.Host.ActiveDialog?.Title == WriteStrings.UnsavedTitle);
+        await WindowFixture.WaitAsync(() => window.Host.ActiveDialog?.Title == ShellStrings.UnsavedTitle);
         window.Close();
         WindowFixture.Pump();
         SaveHarness.Click(window, "PART_Cancel");
@@ -464,7 +469,7 @@ public sealed class UpdateCloseGuardTests
                 w.RecoveryProbe = new NoProcess();
             },
         };
-        await LeftoverCopyAsync(RecoveryStore.FolderFor(fixture.SettingsFile), fixture.Folder);
+        await LeftoverCopyAsync(AppFiles.Write.RecoveryFolderFor(fixture.SettingsFile), fixture.Folder);
 
         var window = fixture.Show();
         await WindowFixture.WaitAsync(() => window.Host.IsOpen);

@@ -441,4 +441,61 @@
   <data name="CrashOpenFolder" xml:space="preserve">
     <value>Open folder</value>
   </data>
+  <data name="UnsavedTitle" xml:space="preserve">
+    <value>Save changes?</value>
+  </data>
+  <data name="UnsavedMessageFormat" xml:space="preserve">
+    <value>{0} has unsaved changes. Do you want to save them before closing?</value>
+  </data>
+  <data name="UnsavedDontSave" xml:space="preserve">
+    <value>Don't save</value>
+  </data>
+  <data name="ChangedTitle" xml:space="preserve">
+    <value>The file has changed</value>
+  </data>
+  <data name="ChangedMessageFormat" xml:space="preserve">
+    <value>{0} was changed or replaced by another program after it was opened. Overwriting it loses those changes. You can save your document under another name instead.</value>
+  </data>
+  <data name="ChangedOverwrite" xml:space="preserve">
+    <value>Overwrite</value>
+  </data>
+  <data name="SaveErrorTitle" xml:space="preserve">
+    <value>The document was not saved</value>
+  </data>
+  <data name="SaveErrorKept" xml:space="preserve">
+    <value>The document is still open with your changes. The file on disk was not replaced.</value>
+  </data>
+  <data name="RecoveryTitle" xml:space="preserve">
+    <value>Restore unsaved work?</value>
+  </data>
+  <data name="RecoveryBodyFormat" xml:space="preserve">
+    <value>{0} found documents that were not saved when it last closed. Do you want to restore them?</value>
+  </data>
+  <data name="RecoveryRestore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="RecoveryDiscard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="RecoveryLater" xml:space="preserve">
+    <value>Decide later</value>
+  </data>
+  <data name="RecoveryMoreFormat" xml:space="preserve">
+    <value>… and {0} more</value>
+  </data>
+  <data name="RecoveryEntryFormat" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="UntitledName" xml:space="preserve">
+    <value>Untitled</value>
+  </data>
+  <data name="UntitledNumberedFormat" xml:space="preserve">
+    <value>Untitled {0}</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>Save as</value>
+  </data>
 </root>

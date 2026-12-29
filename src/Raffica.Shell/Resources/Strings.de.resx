@@ -441,4 +441,61 @@
   <data name="CrashOpenFolder" xml:space="preserve">
     <value>Ordner öffnen</value>
   </data>
+  <data name="UnsavedTitle" xml:space="preserve">
+    <value>Änderungen speichern?</value>
+  </data>
+  <data name="UnsavedMessageFormat" xml:space="preserve">
+    <value>{0} hat nicht gespeicherte Änderungen. Möchten Sie sie vor dem Schließen speichern?</value>
+  </data>
+  <data name="UnsavedDontSave" xml:space="preserve">
+    <value>Nicht speichern</value>
+  </data>
+  <data name="ChangedTitle" xml:space="preserve">
+    <value>Die Datei wurde geändert</value>
+  </data>
+  <data name="ChangedMessageFormat" xml:space="preserve">
+    <value>{0} wurde nach dem Öffnen von einem anderen Programm geändert oder ersetzt. Beim Überschreiben gehen diese Änderungen verloren. Sie können Ihr Dokument stattdessen unter einem anderen Namen speichern.</value>
+  </data>
+  <data name="ChangedOverwrite" xml:space="preserve">
+    <value>Überschreiben</value>
+  </data>
+  <data name="SaveErrorTitle" xml:space="preserve">
+    <value>Das Dokument wurde nicht gespeichert</value>
+  </data>
+  <data name="SaveErrorKept" xml:space="preserve">
+    <value>Das Dokument ist mit Ihren Änderungen weiterhin geöffnet. Die Datei auf dem Datenträger wurde nicht ersetzt.</value>
+  </data>
+  <data name="RecoveryTitle" xml:space="preserve">
+    <value>Nicht gespeicherte Arbeit wiederherstellen?</value>
+  </data>
+  <data name="RecoveryBodyFormat" xml:space="preserve">
+    <value>{0} hat Dokumente gefunden, die beim letzten Beenden nicht gespeichert waren. Möchten Sie sie wiederherstellen?</value>
+  </data>
+  <data name="RecoveryRestore" xml:space="preserve">
+    <value>Wiederherstellen</value>
+  </data>
+  <data name="RecoveryDiscard" xml:space="preserve">
+    <value>Verwerfen</value>
+  </data>
+  <data name="RecoveryLater" xml:space="preserve">
+    <value>Später entscheiden</value>
+  </data>
+  <data name="RecoveryMoreFormat" xml:space="preserve">
+    <value>… und {0} weitere</value>
+  </data>
+  <data name="RecoveryEntryFormat" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="UntitledName" xml:space="preserve">
+    <value>Unbenannt</value>
+  </data>
+  <data name="UntitledNumberedFormat" xml:space="preserve">
+    <value>Unbenannt {0}</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>Speichern unter</value>
+  </data>
 </root>

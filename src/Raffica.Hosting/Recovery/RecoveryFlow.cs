@@ -1,4 +1,4 @@
-namespace Raffica.Write.Recovery;
+namespace Raffica.Hosting.Recovery;
 
 /// <summary>What the user answered to the recovery card.</summary>
 internal enum RecoveryChoice
@@ -14,23 +14,25 @@ internal enum RecoveryChoice
 }
 
 /// <summary>What the offer needs from the window: the card, one tab opened from a copy, and the note for a copy that cannot be opened.</summary>
-internal interface IRecoveryUi
+internal interface IRecoveryUi<TTab>
+    where TTab : class
 {
     /// <summary>Shows the one card for all offered copies and returns the answer.</summary>
     Task<RecoveryChoice> AskAsync(IReadOnlyList<RecoveryEntry> entries);
 
     /// <summary>Opens a copy as a dirty tab bound to no path; null when it cannot be opened (the copy stays).</summary>
-    Task<Documents.WriteTab?> OpenRecoveredAsync(RecoveryEntry entry);
+    Task<TTab?> OpenRecoveredAsync(RecoveryEntry entry);
 
     /// <summary>Tells the user that a copy could not be opened (the normal open-error wording); the copy is kept.</summary>
     void ShowOpenError(RecoveryEntry entry);
 }
 
 /// <summary>
-/// The offer after a crash: lists the copies of the recovery folder, leaves out those of another running Write process (they are neither offered nor touched), asks once and
+/// The offer after a crash: lists the copies of the recovery folder, leaves out those of another running process of the app (they are neither offered nor touched), asks once and
 /// then restores, discards or keeps. Discard deletes exactly the copies that were offered; a copy that cannot be opened is reported and kept, and does not stop the others.
 /// </summary>
-internal sealed class RecoveryFlow(RecoveryStore store, IProcessProbe probe, IRecoveryUi ui, int selfProcessId)
+internal sealed class RecoveryFlow<TTab>(RecoveryStore store, IProcessProbe probe, IRecoveryUi<TTab> ui, int selfProcessId)
+    where TTab : class
 {
     /// <summary>Runs the offer. Reads the folder on a pool thread (the first moment anything of it is read).</summary>
     public async Task RunAsync(CancellationToken token)
@@ -74,7 +76,7 @@ internal sealed class RecoveryFlow(RecoveryStore store, IProcessProbe probe, IRe
 
     private async Task RestoreOneAsync(RecoveryEntry entry)
     {
-        Documents.WriteTab? tab;
+        TTab? tab;
         try
         {
             tab = await ui.OpenRecoveredAsync(entry);

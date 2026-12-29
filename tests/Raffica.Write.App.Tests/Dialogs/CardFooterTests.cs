@@ -2,7 +2,10 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Raffica.Core.Saving;
+using Raffica.Hosting.Cards;
+using Raffica.Hosting.Saving;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Localization;
 using Raffica.Write.Commands;
 using Raffica.Write.Dialogs;
 using Raffica.Write.Documents;
@@ -21,9 +24,9 @@ public sealed class CardFooterTests
     internal static IEnumerable<(string Key, Func<Dialog> Make)> Entries()
     {
         yield return ("ChangedOriginalCard.Create", () => ChangedOriginalCard.Create("a.docx", _ => { }));
-        yield return ("SaveErrorCard.Create", () => SaveErrorCard.Create("a.docx", new SaveProblem(SaveProblemKind.Failure, SaveFailureReason.NotWritable), () => { }));
+        yield return ("SaveErrorCard.Create", () => SaveErrorCard.Create("a.docx", new SaveProblem(SaveProblemKind.Failure, SaveFailureReason.NotWritable).Text, () => { }));
         yield return ("UnsavedChangesCard.Create", () => UnsavedChangesCard.Create("a.docx", _ => { }));
-        yield return ("RecoveryCard.Create", () => RecoveryCard.Create([], _ => { }));
+        yield return ("RecoveryCard.Create", () => RecoveryCard.Create([], "Raffica Write", _ => { }));
         yield return ("NumberPagesCard.Create", () => NumberPagesCard.Create(new NumberPagesContext(new SectionFacts(true, 0, false, 0, 0, SectionReason.None), false), _ => { }));
         yield return ("PageSetupCard.Create", () => PageSetupCard.Create(new PageSetupContext(new SectionPageSetup(11906, 16838, false, 1417, 1417, 1417, 1417, 1, 720, false), ApplyScope.WholeDocument, 1, false, false), _ => { }));
         yield return ("TableInsertCard.Create", () => TableInsertCard.Create(_ => { }));
@@ -83,7 +86,7 @@ public sealed class CardFooterTests
     {
         Assert.Equal(["PART_SaveAs", "PART_Overwrite", "PART_Cancel"], Buttons(ChangedOriginalCard.Create("a.docx", _ => { })).Select(b => b.Name));
         Assert.Equal(["PART_Save", "PART_DontSave", "PART_Cancel"], Buttons(UnsavedChangesCard.Create("a.docx", _ => { })).Select(b => b.Name));
-        var error = Buttons(SaveErrorCard.Create("a.docx", new SaveProblem(SaveProblemKind.Unexpected), () => { }));
+        var error = Buttons(SaveErrorCard.Create("a.docx", new SaveProblem(SaveProblemKind.Unexpected).Text, () => { }));
         var only = Assert.Single(error);
         Assert.True(only.IsDefault && only.IsCancel);
     }
@@ -116,11 +119,11 @@ public sealed class CardFooterTests
     public void TheCardsNameTheFileAndSayWhatHappenedWithoutTheTextOfAnException()
     {
         var unsaved = UnsavedChangesCard.Create("report.docx", _ => { });
-        Assert.Equal(WriteStrings.UnsavedTitle, unsaved.Title);
-        Assert.Equal(WriteStrings.Fill(WriteStrings.UnsavedMessageFormat, "report.docx"), Assert.IsType<TextBlock>(unsaved.Content).Text);
+        Assert.Equal(ShellStrings.UnsavedTitle, unsaved.Title);
+        Assert.Equal(ShellStrings.UnsavedMessage("report.docx"), Assert.IsType<TextBlock>(unsaved.Content).Text);
 
-        var failed = SaveErrorCard.Create("report.docx", new SaveProblem(SaveProblemKind.Check, Check: Raffica.Write.Docx.DocxSaveReason.PartsChanged), () => { });
+        var failed = SaveErrorCard.Create("report.docx", new SaveProblem(SaveProblemKind.Check, Check: Raffica.Write.Docx.DocxSaveReason.PartsChanged).Text, () => { });
         var texts = Assert.IsType<StackPanel>(failed.Content).Children.OfType<TextBlock>().Select(t => t.Text).ToList();
-        Assert.Equal(["report.docx", WriteStrings.ForSaveCheck(Raffica.Write.Docx.DocxSaveReason.PartsChanged), WriteStrings.SaveErrorKept], texts);
+        Assert.Equal(["report.docx", WriteStrings.ForSaveCheck(Raffica.Write.Docx.DocxSaveReason.PartsChanged), ShellStrings.SaveErrorKept], texts);
     }
 }

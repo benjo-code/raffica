@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace Raffica.Write.Recovery;
+namespace Raffica.Hosting.Recovery;
 
 /// <summary>
 /// Reads the start time of a process: <see langword="null"/> when there is no such process, and <see cref="DateTimeOffset.MaxValue"/> (the sentinel)
@@ -46,7 +46,7 @@ internal sealed class SystemProcessProbe : IProcessProbe
     }
 }
 
-/// <summary>Decides whether the owner of a copy is another running Write process, whose copy must be left alone.</summary>
+/// <summary>Decides whether the owner of a copy is another running process of the app, whose copy must be left alone.</summary>
 internal static class RecoveryLiveness
 {
     private static readonly TimeSpan s_tolerance = TimeSpan.FromSeconds(2);

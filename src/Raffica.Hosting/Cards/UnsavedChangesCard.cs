@@ -1,10 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Media;
+using Raffica.Hosting.Saving;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
-using Raffica.Write.Documents;
 
-namespace Raffica.Write.Dialogs;
+namespace Raffica.Hosting.Cards;
 
 /// <summary>The question for a document with unsaved changes: Save (the default), Don't save, Cancel (Esc). Save answers <see cref="CloseChoice.Save"/>.</summary>
 internal static class UnsavedChangesCard
@@ -26,17 +26,17 @@ internal static class UnsavedChangesCard
             chosen(choice);
         }
 
-        var message = new TextBlock { Name = "PART_Message", Text = WriteStrings.UnsavedMessageFormat.Replace("{0}", fileName, StringComparison.Ordinal), TextWrapping = TextWrapping.Wrap };
-        var save = new Button { Name = "PART_Save", Content = WriteStrings.CmdSave };
+        var message = new TextBlock { Name = "PART_Message", Text = ShellStrings.UnsavedMessage(fileName), TextWrapping = TextWrapping.Wrap };
+        var save = new Button { Name = "PART_Save", Content = ShellStrings.Save };
         save.Classes.Add("primary");
-        var dontSave = new Button { Name = "PART_DontSave", Content = WriteStrings.UnsavedDontSave };
+        var dontSave = new Button { Name = "PART_DontSave", Content = ShellStrings.UnsavedDontSave };
         dontSave.Classes.Add("boxed");
         var cancel = new Button { Name = "PART_Cancel", Content = ShellStrings.Cancel };
         cancel.Classes.Add("boxed");
 
         var dialog = new Dialog
         {
-            Title = WriteStrings.UnsavedTitle,
+            Title = ShellStrings.UnsavedTitle,
             Content = message,
             Footer = CardFooter.Build(save, [dontSave], cancel),
         };

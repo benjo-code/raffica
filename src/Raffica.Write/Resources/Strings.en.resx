@@ -384,12 +384,6 @@
   <data name="ReasonSaveAsFaulted" xml:space="preserve">
     <value>This document cannot be saved because of an error.</value>
   </data>
-  <data name="SaveErrorTitle" xml:space="preserve">
-    <value>The document was not saved</value>
-  </data>
-  <data name="SaveErrorKept" xml:space="preserve">
-    <value>The document is still open with your changes. The file on disk was not replaced.</value>
-  </data>
   <data name="SaveFailNotWritable" xml:space="preserve">
     <value>The file is read-only, or you are not allowed to change it or its folder. Choose Save as to keep your work in another place.</value>
   </data>
@@ -422,24 +416,6 @@
   </data>
   <data name="SaveLeftoverNoteFormat" xml:space="preserve">
     <value>The old file {0} could not be deleted. You can remove it yourself.</value>
-  </data>
-  <data name="ChangedTitle" xml:space="preserve">
-    <value>The file has changed</value>
-  </data>
-  <data name="ChangedMessageFormat" xml:space="preserve">
-    <value>{0} was changed or replaced by another program after it was opened. Overwriting it loses those changes. You can save your document under another name instead.</value>
-  </data>
-  <data name="ChangedOverwrite" xml:space="preserve">
-    <value>Overwrite</value>
-  </data>
-  <data name="UnsavedTitle" xml:space="preserve">
-    <value>Save changes?</value>
-  </data>
-  <data name="UnsavedMessageFormat" xml:space="preserve">
-    <value>{0} has unsaved changes. Do you want to save them before closing?</value>
-  </data>
-  <data name="UnsavedDontSave" xml:space="preserve">
-    <value>Don't save</value>
   </data>
   <data name="GroupFont" xml:space="preserve">
     <value>Font</value>
@@ -1052,33 +1028,6 @@
   </data>
   <data name="FormattingSharedNote" xml:space="preserve">
     <value>This style is shared: changing it changes every paragraph that uses it.</value>
-  </data>
-  <data name="UntitledName" xml:space="preserve">
-    <value>Untitled</value>
-  </data>
-  <data name="UntitledNumberedFormat" xml:space="preserve">
-    <value>Untitled {0}</value>
-  </data>
-  <data name="RecoveryTitle" xml:space="preserve">
-    <value>Restore unsaved work?</value>
-  </data>
-  <data name="RecoveryBody" xml:space="preserve">
-    <value>Raffica Write found documents that were not saved when it last closed. Do you want to restore them?</value>
-  </data>
-  <data name="RecoveryRestore" xml:space="preserve">
-    <value>Restore</value>
-  </data>
-  <data name="RecoveryDiscard" xml:space="preserve">
-    <value>Discard</value>
-  </data>
-  <data name="RecoveryLater" xml:space="preserve">
-    <value>Decide later</value>
-  </data>
-  <data name="RecoveryMoreFormat" xml:space="preserve">
-    <value>… and {0} more</value>
-  </data>
-  <data name="RecoveryEntryFormat" xml:space="preserve">
-    <value>{0}, {1}</value>
   </data>
   <data name="GroupLists" xml:space="preserve">
     <value>Lists</value>

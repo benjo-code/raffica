@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Raffica.Hosting.Recovery;
 using Raffica.Write.Docx;
 using Raffica.Write.Model;
 using Raffica.Write.Recovery;
@@ -86,7 +87,7 @@ public sealed class KilledProcessRecoveryTests
                     throw new InvalidOperationException($"The recovery harness is not built ({exe}). Run `dotnet build Raffica.slnx -c Release` first.");
                 }
 
-                Store = new RecoveryStore(Path.Combine(_root, "recovery"));
+                Store = new RecoveryStore(Path.Combine(_root, "recovery"), ".docx");
                 _process = Start(exe, paragraphs);
             }
             catch

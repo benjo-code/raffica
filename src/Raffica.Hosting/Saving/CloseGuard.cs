@@ -1,4 +1,4 @@
-namespace Raffica.Write.Documents;
+namespace Raffica.Hosting.Saving;
 
 /// <summary>What the user chose when asked about a document with unsaved changes.</summary>
 internal enum CloseChoice
@@ -6,6 +6,16 @@ internal enum CloseChoice
     Save,
     DontSave,
     Cancel,
+}
+
+/// <summary>What the guard needs of a tab.</summary>
+internal interface IClosableDocument
+{
+    /// <summary>Whether the document has unsaved changes.</summary>
+    bool IsDirty { get; }
+
+    /// <summary>The revision of the document: it changes with every change.</summary>
+    long Revision { get; }
 }
 
 /// <summary>
@@ -16,15 +26,18 @@ internal enum CloseChoice
 /// </summary>
 /// <remarks>
 /// The PDF app's <c>CloseGuard</c> is a near neighbour (the same three answers, the same order for several tabs) but is written around its own modes (plan, redaction,
-/// recognition) and tab type, so Write has its own small class. What could be shared once a second app needs it: the loop over several tabs and the "ask, then save, then check
-/// that nothing is unsaved again" rule, behind an interface of the tab (<c>IsDirty</c>, <c>Title</c>); the question card and the dialog-queue plumbing of <c>AskAsync</c> are the same too.
+/// recognition) and tab type; Write and Sheets use this one.
 /// </remarks>
-/// <param name="prompt">Asks the question for a tab (the window selects the tab, brings itself to the front and shows <c>UnsavedChangesCard</c> through its dialog queue).</param>
+/// <param name="prompt">Asks the question for a tab (the window selects the tab, brings itself to the front and shows <see cref="Cards.UnsavedChangesCard"/> through its dialog queue).</param>
 /// <param name="save">Saves the tab (with every error shown to the user already) and says whether it worked.</param>
 /// <param name="whenIdle">Completes when no save of the tab runs (null: no save can run).</param>
-internal sealed class CloseGuard(Func<WriteTab, Task<CloseChoice>> prompt, Func<WriteTab, Task<bool>> save, Func<WriteTab, Task>? whenIdle = null)
+/// <param name="isClosed">Says whether the tab is closed already (null: no tab can be); the questions before an update pass such a tab by.</param>
+internal sealed class CloseGuard<TTab>(Func<TTab, Task<CloseChoice>> prompt, Func<TTab, Task<bool>> save, Func<TTab, Task>? whenIdle = null, Func<TTab, bool>? isClosed = null)
+    where TTab : class, IClosableDocument
 {
-    public async Task<bool> CanCloseAsync(WriteTab tab)
+    private bool IsClosed(TTab tab) => isClosed?.Invoke(tab) == true;
+
+    public async Task<bool> CanCloseAsync(TTab tab)
     {
         ArgumentNullException.ThrowIfNull(tab);
         if (whenIdle is not null)
@@ -46,7 +59,7 @@ internal sealed class CloseGuard(Func<WriteTab, Task<CloseChoice>> prompt, Func<
     }
 
     /// <summary>Asks for every tab in turn, in the order given, and stops at the first one that must stay.</summary>
-    public async Task<bool> CanCloseAllAsync(IEnumerable<WriteTab> tabs)
+    public async Task<bool> CanCloseAllAsync(IEnumerable<TTab> tabs)
     {
         ArgumentNullException.ThrowIfNull(tabs);
         foreach (var tab in tabs)
@@ -65,11 +78,11 @@ internal sealed class CloseGuard(Func<WriteTab, Task<CloseChoice>> prompt, Func<
     /// (a running save is waited for), then the saves run. Nothing is closed or released. False on Cancel, on a save that did not work, and when a document changed after it was
     /// answered or after it was found clean (a save can take as long as its picker is open); the update then does not go on.
     /// </summary>
-    public async Task<bool> AskForUpdateAsync(IReadOnlyList<WriteTab> tabs)
+    public async Task<bool> AskForUpdateAsync(IReadOnlyList<TTab> tabs)
     {
         ArgumentNullException.ThrowIfNull(tabs);
-        var saves = new List<WriteTab>();
-        var discarded = new Dictionary<WriteTab, int>();
+        var saves = new List<TTab>();
+        var discarded = new Dictionary<TTab, long>();
         foreach (var tab in tabs)
         {
             if (whenIdle is not null)
@@ -77,7 +90,7 @@ internal sealed class CloseGuard(Func<WriteTab, Task<CloseChoice>> prompt, Func<
                 await whenIdle(tab);
             }
 
-            if (tab.IsDisposed || !tab.IsDirty)
+            if (IsClosed(tab) || !tab.IsDirty)
             {
                 continue;
             }
@@ -88,7 +101,7 @@ internal sealed class CloseGuard(Func<WriteTab, Task<CloseChoice>> prompt, Func<
                     saves.Add(tab);
                     break;
                 case CloseChoice.DontSave:
-                    discarded[tab] = tab.Docx.Model.Edits.Revision;
+                    discarded[tab] = tab.Revision;
                     break;
                 default:
                     return false;
@@ -97,13 +110,13 @@ internal sealed class CloseGuard(Func<WriteTab, Task<CloseChoice>> prompt, Func<
 
         foreach (var tab in saves)
         {
-            if (!tab.IsDisposed && !(await save(tab) && !tab.IsDirty))
+            if (!IsClosed(tab) && !(await save(tab) && !tab.IsDirty))
             {
                 return false;
             }
         }
 
-        return tabs.All(tab => tab.IsDisposed || !tab.IsDirty
-            || (discarded.TryGetValue(tab, out var revision) && revision == tab.Docx.Model.Edits.Revision));
+        return tabs.All(tab => IsClosed(tab) || !tab.IsDirty
+            || (discarded.TryGetValue(tab, out var revision) && revision == tab.Revision));
     }
 }

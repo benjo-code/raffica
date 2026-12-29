@@ -35,6 +35,8 @@ using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
 using Xunit;
+using ChangedOriginalCard = Raffica.Pdf.Dialogs.ChangedOriginalCard;
+using UnsavedChangesCard = Raffica.Pdf.Dialogs.UnsavedChangesCard;
 
 namespace Raffica.Pdf.Tests.Dialogs;
 
@@ -98,6 +100,7 @@ public sealed class CardFooterTests : IDisposable
         yield return ("PasswordCard.Create", () => PasswordCard.Create("a.pdf", incorrect: false, _ => { }));
         yield return ("PrintCard.Create", () => PrintCard.Create(new PrintCardInput(10, 3, "plan.pdf", [new("Office", null, true)], new PrintSettings(), _ => Task.FromResult(false)), _ => { }));
         yield return ("PrintMessageCard.Create", () => PrintMessageCard.Create("Text", () => { }));
+        yield return ("RecoveryCard.Create", () => Raffica.Hosting.Cards.RecoveryCard.Create([], "Raffica Sheets", _ => { }));
         yield return ("RecognizeCard.Create", () => RecognizeCard.Create("scan.pdf", 6, ListOf("eng"), false, _ => { }));
         yield return ("RedactApplyCard.Create", () => RedactApplyCard.Create("a.pdf", RedactionPlan.Empty, empty, [], ApplyTarget.Choose, _ => { }));
         yield return ("RedactApplyCard.Create(rescue)", () => RedactApplyCard.Create("a.pdf", RedactionPlan.Empty, empty, [raster], ApplyTarget.Choose, _ => { }));
@@ -105,6 +108,7 @@ public sealed class CardFooterTests : IDisposable
         yield return ("RedactRefusedCard.Create", () => RedactRefusedCard.Create("a.pdf", "Title", "Intro", ["Reason"], () => { }));
         yield return ("RedactResultCard.Create", () => RedactResultCard.Create("out.pdf", empty, new RedactionCheck([], []), () => { }));
         yield return ("RequiredFieldsCard.Create", () => RequiredFieldsCard.Create(["Name"], _ => { }));
+        yield return ("SaveErrorCard.Create", () => Raffica.Hosting.Cards.SaveErrorCard.Create("a.xlsx", "Reason.", () => { }));
         yield return ("SaveFailedCard.Create", () => SaveFailedCard.Create("a.pdf", SaveFailureReason.DiskFull, () => { }));
         yield return ("SaveFirstCard.Create", () => SaveFirstCard.Create("a.pdf", _ => { }));
         yield return ("SignedFileCard.Create", () => SignedFileCard.Create("a.pdf", SignatureAdvice.WouldInvalidate, false, _ => { }));
@@ -162,6 +166,7 @@ public sealed class CardFooterTests : IDisposable
         ["PasswordCard.Create"] = "PART_Ok",
         ["PrintCard.Create"] = "PART_Print",
         ["PrintMessageCard.Create"] = "PART_Ok",
+        ["RecoveryCard.Create"] = "PART_Restore",
         ["RecognizeCard.Create"] = "PART_Recognize",
         ["RedactApplyCard.Create"] = "PART_SaveAs",
         ["RedactApplyCard.Create(rescue)"] = "PART_SaveAs",
@@ -169,6 +174,7 @@ public sealed class CardFooterTests : IDisposable
         ["RedactRefusedCard.Create"] = "PART_Back",
         ["RedactResultCard.Create"] = "PART_Ok",
         ["RequiredFieldsCard.Create"] = "PART_GoToFirst",
+        ["SaveErrorCard.Create"] = "PART_Ok",
         ["SaveFailedCard.Create"] = "PART_Ok",
         ["SaveFirstCard.Create"] = "PART_SaveFirst",
         ["SignedFileCard.Create"] = "PART_Cancel",

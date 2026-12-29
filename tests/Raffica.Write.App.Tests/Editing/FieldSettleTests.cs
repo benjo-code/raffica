@@ -1,4 +1,6 @@
 using Avalonia.Headless.XUnit;
+using Raffica.Hosting.Cards;
+using Raffica.Hosting.Saving;
 using Raffica.Write.Dialogs;
 using Raffica.Write.Documents;
 using Raffica.Write.Docx;

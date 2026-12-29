@@ -2,6 +2,8 @@ using System.Globalization;
 using Avalonia.Headless.XUnit;
 using Raffica.Core.Settings;
 using Raffica.Hosting;
+using Raffica.Hosting.Saving;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
@@ -33,6 +35,7 @@ public sealed class UntitledTabTests
     public async Task TitlesAreTheSmallestFreeNumber()
     {
         var saved = WriteStrings.Culture;
+        var savedShell = ShellStrings.Culture;
         try
         {
             using var fixture = new WindowFixture();
@@ -49,6 +52,7 @@ public sealed class UntitledTabTests
             Assert.Equal("Untitled 2", again.Title);
 
             WriteStrings.Culture = CultureInfo.GetCultureInfo("de");
+            ShellStrings.Culture = CultureInfo.GetCultureInfo("de");
             // Titles are fixed when a tab is made: a German tab beside the English ones takes the first free German number.
             var german = await NewAsync(window);
             Assert.Equal("Unbenannt", german.Title);
@@ -58,6 +62,7 @@ public sealed class UntitledTabTests
         finally
         {
             WriteStrings.Culture = saved;
+            ShellStrings.Culture = savedShell;
         }
     }
 

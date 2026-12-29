@@ -1,8 +1,8 @@
-using Raffica.Hosting;
-using Raffica.Write.Recovery;
+using Raffica.Hosting.Recovery;
+using Raffica.TestSupport;
 using Xunit;
 
-namespace Raffica.WriteApp.Tests.Recovery;
+namespace Raffica.Hosting.Tests.Recovery;
 
 public sealed class RecoveryStoreTests : IDisposable
 {
@@ -11,7 +11,7 @@ public sealed class RecoveryStoreTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private RecoveryStore Store => new(Path.Combine(_root, "recovery"));
+    private RecoveryStore Store => new(Path.Combine(_root, "recovery"), ".docx");
 
     private RecoveryEntry EntryOf(string id, string title = "Untitled", int pid = 1234) =>
         new(id, title, null, _started.AddMinutes(5), 10, pid, _started);
@@ -30,12 +30,51 @@ public sealed class RecoveryStoreTests : IDisposable
         public DateTimeOffset? StartTimeOf(int processId) => start;
     }
 
+    private sealed class OfferUi : IRecoveryUi<object>
+    {
+        public List<IReadOnlyList<RecoveryEntry>> Asked { get; } = [];
+
+        public Task<RecoveryChoice> AskAsync(IReadOnlyList<RecoveryEntry> entries)
+        {
+            Asked.Add(entries);
+            return Task.FromResult(RecoveryChoice.Later);
+        }
+
+        public Task<object?> OpenRecoveredAsync(RecoveryEntry entry) => throw new InvalidOperationException("Later opens nothing.");
+
+        public void ShowOpenError(RecoveryEntry entry) => throw new InvalidOperationException("Later opens nothing.");
+    }
+
+    // The pair was written by the code of the tag v0.3.0: a copy that an installed version left behind must still be offered.
+    [Fact]
+    public async Task ACopyOfAnEarlierVersionIsOffered()
+    {
+        const string id = "49de92e36ca441a8b1083fddc31fd3c8";
+        var folder = AppFiles.Write.RecoveryFolderFor(Path.Combine(_root, "settings.json"));
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { id + ".docx", id + ".json" })
+        {
+            File.Copy(Path.Combine(TestData.Root, "tests", "Raffica.Hosting.Tests", "Recovery", "Data", name), Path.Combine(folder, name));
+        }
+
+        var store = new RecoveryStore(folder, AppFiles.Write.RecoveryExtension);
+        var ui = new OfferUi();
+        await new RecoveryFlow<object>(store, new FakeProbe(null), ui, Environment.ProcessId).RunAsync(TestContext.Current.CancellationToken);
+
+        var entry = Assert.Single(Assert.Single(ui.Asked));
+        Assert.Equal(id, entry.Id);
+        Assert.Equal("Untitled", entry.Title);
+        Assert.Null(entry.OriginalPath);
+        Assert.Equal(new FileInfo(store.DocxPathOf(id)).Length, entry.Bytes);
+        Assert.Empty(store.List().Problems);
+    }
+
     [Fact]
     public void FolderFollowsTheSettingsFile()
     {
         var settings = Path.Combine(_root, "cfg", "settings.json");
-        Assert.Equal(Path.Combine(Path.GetFullPath(Path.Combine(_root, "cfg")), "recovery"), RecoveryStore.FolderFor(settings));
-        Assert.Equal(Path.Combine(AppFiles.ConfigDirectoryFor(null), "recovery"), RecoveryStore.FolderFor(null));
+        Assert.Equal(Path.Combine(Path.GetFullPath(Path.Combine(_root, "cfg")), "recovery"), AppFiles.Write.RecoveryFolderFor(settings));
+        Assert.Equal(Path.Combine(AppFiles.ConfigDirectoryFor(null), "recovery"), AppFiles.Write.RecoveryFolderFor(null));
         Assert.False(Directory.Exists(Path.Combine(_root, "cfg")));
     }
 
@@ -124,6 +163,53 @@ public sealed class RecoveryStoreTests : IDisposable
         store.Delete("..\\..\\evil");
         store.Delete(RecoveryStore.NewId());
         Assert.Throws<ArgumentException>(() => store.DocxPathOf("..\\x"));
+    }
+
+    [Fact]
+    public async Task TwoStoresInOneConfigFolderNeverSeeEachOthersCopies()
+    {
+        var settings = Path.Combine(_root, "settings.json");
+        var write = new RecoveryStore(AppFiles.Write.RecoveryFolderFor(settings), AppFiles.Write.RecoveryExtension);
+        var sheets = new RecoveryStore(AppFiles.Sheets.RecoveryFolderFor(settings), AppFiles.Sheets.RecoveryExtension);
+        Assert.Equal(Path.Combine(_root, "recovery"), write.Folder);
+        Assert.Equal(Path.Combine(_root, "sheets-recovery"), sheets.Folder);
+
+        var document = await AddPairAsync(write);
+        var workbook = await AddPairAsync(sheets);
+        Assert.True(File.Exists(Path.Combine(write.Folder, document + ".docx")));
+        Assert.True(File.Exists(Path.Combine(sheets.Folder, workbook + ".xlsx")));
+
+        // List: each store sees its own copy only.
+        Assert.Equal(document, Assert.Single(write.List().Entries).Id);
+        Assert.Equal(workbook, Assert.Single(sheets.List().Entries).Id);
+
+        // Delete: the id of the other store's copy takes nothing away.
+        write.Delete(workbook);
+        sheets.Delete(document);
+        Assert.Single(write.List().Entries);
+        Assert.Single(sheets.List().Entries);
+
+        // Sweep: each store deletes the aged orphan of its own extension in its own folder, never the other's and never a file of the other extension.
+        var now = DateTimeOffset.UtcNow.AddDays(3);
+        var clock = new ManualRecoveryClock { Now = now };
+        var documentOrphan = write.DocxPathOf(RecoveryStore.NewId());
+        var workbookOrphan = sheets.DocxPathOf(RecoveryStore.NewId());
+        var strayWorkbook = Path.Combine(write.Folder, RecoveryStore.NewId() + ".xlsx");
+        var strayDocument = Path.Combine(sheets.Folder, RecoveryStore.NewId() + ".docx");
+        foreach (var path in new[] { documentOrphan, workbookOrphan, strayWorkbook, strayDocument })
+        {
+            await File.WriteAllBytesAsync(path, [1], TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(1, write.SweepOrphans(TimeSpan.FromHours(24), clock));
+        Assert.False(File.Exists(documentOrphan));
+        Assert.True(File.Exists(workbookOrphan));
+        Assert.Equal(1, sheets.SweepOrphans(TimeSpan.FromHours(24), clock));
+        Assert.False(File.Exists(workbookOrphan));
+        Assert.True(File.Exists(strayWorkbook));
+        Assert.True(File.Exists(strayDocument));
+        Assert.Single(write.List().Entries);
+        Assert.Single(sheets.List().Entries);
     }
 
     [Fact]

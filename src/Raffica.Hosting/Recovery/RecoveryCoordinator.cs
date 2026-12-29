@@ -1,4 +1,4 @@
-namespace Raffica.Write.Recovery;
+namespace Raffica.Hosting.Recovery;
 
 /// <summary>One per process: the first window that asks runs the offer, every later ask (a second window, a second call) does nothing.</summary>
 internal sealed class RecoveryCoordinator

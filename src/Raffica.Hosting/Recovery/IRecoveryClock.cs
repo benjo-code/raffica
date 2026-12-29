@@ -1,6 +1,6 @@
 using Avalonia.Threading;
 
-namespace Raffica.Write.Recovery;
+namespace Raffica.Hosting.Recovery;
 
 /// <summary>The beat of the autosave: calls <c>tick</c> every interval until the result is disposed (a seam: the tests tick by hand).</summary>
 internal interface IRecoveryClock

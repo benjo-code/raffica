@@ -1,5 +1,7 @@
+using Raffica.Core.Distribution;
 using Raffica.Hosting;
-using Raffica.Write.Dialogs;
+using Raffica.Hosting.Cards;
+using Raffica.Hosting.Recovery;
 using Raffica.Write.Documents;
 using Raffica.Write.Recovery;
 
@@ -21,7 +23,9 @@ internal sealed partial class WriteWindow
     internal Func<IRecoveryClock> RecoveryClockFactory { get; set; } = static () => new DispatcherRecoveryClock();
 
     /// <summary>The folder of the copies of this window: next to the settings file, never the folder of the user when the command line says otherwise.</summary>
-    internal string RecoveryFolder => RecoveryStore.FolderFor(_options.SettingsFile);
+    internal string RecoveryFolder => AppFiles.Write.RecoveryFolderFor(_options.SettingsFile);
+
+    private RecoveryStore NewRecoveryStore() => new(RecoveryFolder, AppFiles.Write.RecoveryExtension);
 
     private void AttachRecovery() => Deactivated += (_, _) => _autosave?.TickNow();
 
@@ -54,7 +58,7 @@ internal sealed partial class WriteWindow
     }
 
     private AutosaveScheduler EnsureAutosave() =>
-        _autosave ??= new AutosaveScheduler(new RecoveryStore(RecoveryFolder), RecoveryClockFactory(), () => Settings.Shell.Autosave);
+        _autosave ??= new AutosaveScheduler(NewRecoveryStore(), RecoveryClockFactory(), () => Settings.Shell.Autosave);
 
     /// <summary>How many times the wiring of the autosave threw (and was ignored).</summary>
     internal int RecoveryWiringFailures { get; private set; }
@@ -127,7 +131,7 @@ internal sealed partial class WriteWindow
         try
         {
             var clock = RecoveryClockFactory();
-            var store = new RecoveryStore(RecoveryFolder);
+            var store = NewRecoveryStore();
             var age = RecoverySweepAge;
             RecoverySweepTask = Task.Run(() => RecoverySwept = store.SweepOrphans(age, clock));
         }
@@ -151,7 +155,7 @@ internal sealed partial class WriteWindow
         RecoveryOfferTask = coordinator.OfferOnce(() =>
         {
             var ui = new WindowRecoveryUi(this);
-            var flow = new RecoveryFlow(new RecoveryStore(RecoveryFolder), RecoveryProbe, ui, SelfProcessId);
+            var flow = new RecoveryFlow<WriteTab>(NewRecoveryStore(), RecoveryProbe, ui, SelfProcessId);
             return GuardAsync(async () =>
             {
                 try
@@ -184,7 +188,7 @@ internal sealed partial class WriteWindow
             throw new OperationCanceledException(_closeToken);
         }
 
-        var tab = await Flow.OpenRecoveredAsync(new RecoveryStore(RecoveryFolder).DocxPathOf(entry.Id), entry.OriginalPath, _closeToken);
+        var tab = await Flow.OpenRecoveredAsync(NewRecoveryStore().DocxPathOf(entry.Id), entry.OriginalPath, _closeToken);
 
         if (tab is null)
         {
@@ -209,10 +213,10 @@ internal sealed partial class WriteWindow
         return tab;
     }
 
-    private sealed class WindowRecoveryUi(WriteWindow window) : IRecoveryUi
+    private sealed class WindowRecoveryUi(WriteWindow window) : IRecoveryUi<WriteTab>
     {
         public Task<RecoveryChoice> AskAsync(IReadOnlyList<RecoveryEntry> entries) =>
-            window.Dialogs.ShowAsync<RecoveryChoice>(done => RecoveryCard.Create(entries, done));
+            window.Dialogs.ShowAsync<RecoveryChoice>(done => RecoveryCard.Create(entries, SuiteApp.Write.ProductName, done));
 
         public Task<WriteTab?> OpenRecoveredAsync(RecoveryEntry entry) => window.OpenRecoveredAsync(entry);
 

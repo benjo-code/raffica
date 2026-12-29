@@ -1,6 +1,6 @@
-using Raffica.Write.Recovery;
+using Raffica.Hosting.Recovery;
 
-namespace Raffica.WriteApp.Tests.Recovery;
+namespace Raffica.TestSupport;
 
 /// <summary>A clock the test ticks by hand.</summary>
 internal sealed class ManualRecoveryClock : IRecoveryClock

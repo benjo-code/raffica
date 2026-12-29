@@ -1,4 +1,4 @@
-namespace Raffica.Write.Recovery;
+namespace Raffica.Hosting.Recovery;
 
 /// <summary>
 /// The autosave of one window: every <see cref="Interval"/> after the first dirty tab, and on <see cref="TickNow"/> (the window was deactivated), it writes a recovery copy
@@ -96,7 +96,7 @@ internal sealed class AutosaveScheduler(RecoveryStore store, IRecoveryClock cloc
         }
 
         entry.Released = true;
-        if (!RecoverySnapshot.IsRunning(subject.Docx))
+        if (!RecoverySnapshot.IsRunning(subject.File))
         {
             store.Delete(entry.Id);
             entry.CopyExists = false;
@@ -236,7 +236,7 @@ internal sealed class AutosaveScheduler(RecoveryStore store, IRecoveryClock cloc
 
     private void DeleteIfClean(IRecoverySubject subject, Entry entry)
     {
-        if (subject.IsDirty || !entry.CopyExists || entry.Adopted || RecoverySnapshot.IsRunning(subject.Docx))
+        if (subject.IsDirty || !entry.CopyExists || entry.Adopted || RecoverySnapshot.IsRunning(subject.File))
         {
             return;
         }
@@ -250,7 +250,7 @@ internal sealed class AutosaveScheduler(RecoveryStore store, IRecoveryClock cloc
     {
         public string Id { get; } = id;
 
-        public int? LastRevision { get; set; }
+        public long? LastRevision { get; set; }
 
         public bool CopyExists { get; set; }
 

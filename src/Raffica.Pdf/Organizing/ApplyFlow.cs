@@ -6,6 +6,8 @@ using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
 using Raffica.Pdf.Documents;
 using Raffica.Shell.Controls;
+using ChangedChoice = Raffica.Pdf.Dialogs.ChangedChoice;
+using ChangedOriginalCard = Raffica.Pdf.Dialogs.ChangedOriginalCard;
 
 namespace Raffica.Pdf.Organizing;
 

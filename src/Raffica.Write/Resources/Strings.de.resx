@@ -384,12 +384,6 @@
   <data name="ReasonSaveAsFaulted" xml:space="preserve">
     <value>Dieses Dokument kann wegen eines Fehlers nicht gespeichert werden.</value>
   </data>
-  <data name="SaveErrorTitle" xml:space="preserve">
-    <value>Das Dokument wurde nicht gespeichert</value>
-  </data>
-  <data name="SaveErrorKept" xml:space="preserve">
-    <value>Das Dokument ist mit Ihren Änderungen weiterhin geöffnet. Die Datei auf dem Datenträger wurde nicht ersetzt.</value>
-  </data>
   <data name="SaveFailNotWritable" xml:space="preserve">
     <value>Die Datei ist schreibgeschützt, oder Sie dürfen sie oder ihren Ordner nicht ändern. Wählen Sie „Speichern unter“, um Ihre Arbeit an einem anderen Ort zu behalten.</value>
   </data>
@@ -422,24 +416,6 @@
   </data>
   <data name="SaveLeftoverNoteFormat" xml:space="preserve">
     <value>Die alte Datei {0} konnte nicht gelöscht werden. Sie können sie selbst entfernen.</value>
-  </data>
-  <data name="ChangedTitle" xml:space="preserve">
-    <value>Die Datei wurde geändert</value>
-  </data>
-  <data name="ChangedMessageFormat" xml:space="preserve">
-    <value>{0} wurde nach dem Öffnen von einem anderen Programm geändert oder ersetzt. Beim Überschreiben gehen diese Änderungen verloren. Sie können Ihr Dokument stattdessen unter einem anderen Namen speichern.</value>
-  </data>
-  <data name="ChangedOverwrite" xml:space="preserve">
-    <value>Überschreiben</value>
-  </data>
-  <data name="UnsavedTitle" xml:space="preserve">
-    <value>Änderungen speichern?</value>
-  </data>
-  <data name="UnsavedMessageFormat" xml:space="preserve">
-    <value>{0} hat nicht gespeicherte Änderungen. Möchten Sie sie vor dem Schließen speichern?</value>
-  </data>
-  <data name="UnsavedDontSave" xml:space="preserve">
-    <value>Nicht speichern</value>
   </data>
   <data name="GroupFont" xml:space="preserve">
     <value>Schrift</value>
@@ -1052,33 +1028,6 @@
   </data>
   <data name="FormattingSharedNote" xml:space="preserve">
     <value>Diese Formatvorlage wird gemeinsam genutzt: Wenn Sie sie ändern, ändern sich alle Absätze, die sie verwenden.</value>
-  </data>
-  <data name="UntitledName" xml:space="preserve">
-    <value>Unbenannt</value>
-  </data>
-  <data name="UntitledNumberedFormat" xml:space="preserve">
-    <value>Unbenannt {0}</value>
-  </data>
-  <data name="RecoveryTitle" xml:space="preserve">
-    <value>Nicht gespeicherte Arbeit wiederherstellen?</value>
-  </data>
-  <data name="RecoveryBody" xml:space="preserve">
-    <value>Raffica Write hat Dokumente gefunden, die beim letzten Beenden nicht gespeichert waren. Möchten Sie sie wiederherstellen?</value>
-  </data>
-  <data name="RecoveryRestore" xml:space="preserve">
-    <value>Wiederherstellen</value>
-  </data>
-  <data name="RecoveryDiscard" xml:space="preserve">
-    <value>Verwerfen</value>
-  </data>
-  <data name="RecoveryLater" xml:space="preserve">
-    <value>Später entscheiden</value>
-  </data>
-  <data name="RecoveryMoreFormat" xml:space="preserve">
-    <value>… und {0} weitere</value>
-  </data>
-  <data name="RecoveryEntryFormat" xml:space="preserve">
-    <value>{0}, {1}</value>
   </data>
   <data name="GroupLists" xml:space="preserve">
     <value>Listen</value>

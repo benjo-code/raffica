@@ -15,5 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
+    <Compile Include="..\Shared\ManualRecoveryClock.cs" Link="Shared\ManualRecoveryClock.cs" />
   </ItemGroup>
 </Project>

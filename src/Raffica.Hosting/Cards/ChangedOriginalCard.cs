@@ -3,7 +3,7 @@ using Avalonia.Media;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Localization;
 
-namespace Raffica.Write.Dialogs;
+namespace Raffica.Hosting.Cards;
 
 /// <summary>What the user chose when another file stands where the opened one was.</summary>
 internal enum ChangedChoice
@@ -41,17 +41,17 @@ internal static class ChangedOriginalCard
             done(choice);
         }
 
-        var message = new TextBlock { Name = "PART_Message", Text = WriteStrings.ChangedMessageFormat.Replace("{0}", fileName, StringComparison.Ordinal), TextWrapping = TextWrapping.Wrap };
-        var saveAs = new Button { Name = "PART_SaveAs", Content = WriteStrings.CmdSaveAs };
+        var message = new TextBlock { Name = "PART_Message", Text = ShellStrings.ChangedMessage(fileName), TextWrapping = TextWrapping.Wrap };
+        var saveAs = new Button { Name = "PART_SaveAs", Content = ShellStrings.SaveAs };
         saveAs.Classes.Add("primary");
-        var overwrite = new Button { Name = "PART_Overwrite", Content = WriteStrings.ChangedOverwrite };
+        var overwrite = new Button { Name = "PART_Overwrite", Content = ShellStrings.ChangedOverwrite };
         overwrite.Classes.Add("boxed");
         var cancel = new Button { Name = "PART_Cancel", Content = ShellStrings.Cancel };
         cancel.Classes.Add("boxed");
 
         var dialog = new Dialog
         {
-            Title = WriteStrings.ChangedTitle,
+            Title = ShellStrings.ChangedTitle,
             Content = message,
             Footer = CardFooter.Build(saveAs, [overwrite], cancel),
         };

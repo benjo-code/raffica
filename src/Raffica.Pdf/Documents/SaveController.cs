@@ -7,6 +7,8 @@ using Raffica.Core.Saving;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
 using Raffica.Pdf.Dialogs;
+using ChangedChoice = Raffica.Pdf.Dialogs.ChangedChoice;
+using ChangedOriginalCard = Raffica.Pdf.Dialogs.ChangedOriginalCard;
 
 namespace Raffica.Pdf.Documents;
 

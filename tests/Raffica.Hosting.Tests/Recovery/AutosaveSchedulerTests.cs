@@ -1,18 +1,15 @@
 using Avalonia.Headless.XUnit;
-using Raffica.Write.Documents;
-using Raffica.Write.Docx;
-using Raffica.Write.Model;
-using Raffica.Write.Recovery;
-using Raffica.WriteApp.Tests.Documents;
+using Avalonia.Threading;
+using Raffica.Hosting.Recovery;
+using Raffica.TestSupport;
 using Xunit;
 
-namespace Raffica.WriteApp.Tests.Recovery;
+namespace Raffica.Hosting.Tests.Recovery;
 
 /// <summary>The scheduler of the recovery copies (Task 6 of milestone 4.3c) with a clock the test ticks and tabs that are small stand-ins over real files.</summary>
 public sealed class AutosaveSchedulerTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("raffica-autosave-").FullName;
-    private readonly List<DocxFile> _files = [];
     private readonly ManualRecoveryClock _clock = new();
     private readonly List<AutosaveScheduler> _schedulers = [];
     private int _concurrent;
@@ -25,15 +22,10 @@ public sealed class AutosaveSchedulerTests : IDisposable
             scheduler.Dispose();
         }
 
-        foreach (var file in _files)
-        {
-            file.Dispose();
-        }
-
         Directory.Delete(_root, recursive: true);
     }
 
-    private RecoveryStore Store => new(Path.Combine(_root, "recovery"));
+    private RecoveryStore Store => new(Path.Combine(_root, "recovery"), ".docx");
 
     private AutosaveScheduler NewScheduler(RecoveryStore? store = null, Func<bool>? enabled = null)
     {
@@ -42,31 +34,47 @@ public sealed class AutosaveSchedulerTests : IDisposable
         return scheduler;
     }
 
-    private Subject NewSubject()
-    {
-        var origin = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".docx");
-        File.Copy(WindowFixture.Poi, origin, overwrite: true);
-        var docx = DocxFile.Open(origin);
-        _files.Add(docx);
-        return new Subject(docx, this);
-    }
+    private Subject NewSubject() => new(this);
 
     private static async Task IdleAsync(AutosaveScheduler scheduler)
     {
         var task = scheduler.WhenIdleAsync();
-        await SaveHarness.AwaitAsync(task);
+        await WaitAsync(() => task.IsCompleted);
+        await task;
     }
 
-    private static void Edit(Subject subject)
+    private static async Task WaitAsync(Func<bool> condition)
     {
-        var text = subject.Docx.Model.Body.Blocks.OfType<Paragraph>().SelectMany(p => p.Inlines.OfType<Run>()).SelectMany(r => r.Content).OfType<TextContent>().First();
-        text.Text += "x";
-        subject.Docx.Model.Edits.Raise();
+        for (var i = 0; i < 3000 && !condition(); i++)
+        {
+            await Task.Delay(10);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.True(condition(), "the condition was not met in time");
     }
 
-    private sealed class Subject(DocxFile docx, AutosaveSchedulerTests owner) : IRecoverySubject
+    private static void Edit(Subject subject) => subject.Edits.Raise();
+
+    /// <summary>The revision and the saved revision of a document, as the stand-in needs them.</summary>
+    private sealed class FakeEdits
+    {
+        public long Revision { get; private set; }
+
+        public long SavedRevision { get; private set; }
+
+        public void Raise() => Revision++;
+
+        public void MarkSaved() => SavedRevision = Revision;
+
+        public void Restore(long revision) => Revision = revision;
+    }
+
+    private sealed class Subject(AutosaveSchedulerTests owner) : IRecoverySubject
     {
         private readonly object _gate = new();
+
+        public FakeEdits Edits { get; } = new();
 
         public string Id { get; } = RecoveryStore.NewId();
 
@@ -74,41 +82,40 @@ public sealed class AutosaveSchedulerTests : IDisposable
 
         public string? OriginalPath => null;
 
-        public DocxFile Docx { get; } = docx;
+        public object File { get; } = new();
 
-        public int Revision => Docx.Model.Edits.Revision;
+        public long Revision => Edits.Revision;
 
-        public bool IsDirty => Docx.Model.Edits.IsDirty;
+        public bool IsDirty => Edits.Revision != Edits.SavedRevision;
 
         public SnapshotSkip? CannotSnapshotNow { get; set; }
 
         public int Taken { get; private set; }
 
-        public IDisposable TakeModelLease()
+        public async Task<SnapshotWrite> WriteAsync(string path, CancellationToken token)
         {
-            Monitor.Enter(_gate);
-            Taken++;
-            var now = Interlocked.Increment(ref owner._concurrent);
-            int seen;
-            while (now > (seen = Volatile.Read(ref owner._maxConcurrent)) && Interlocked.CompareExchange(ref owner._maxConcurrent, now, seen) != seen)
-            {
-            }
-
-            // Long enough that a second snapshot started at the same time would overlap this one.
-            Thread.Sleep(60);
-            return new Release(this);
+            var revision = await Task.Run(() => Write(path), token);
+            return new SnapshotWrite(revision, TimeSpan.Zero);
         }
 
-        private sealed class Release(Subject subject) : IDisposable
+        private long Write(string path)
         {
-            public void Dispose()
+            lock (_gate)
             {
-                Interlocked.Decrement(ref subject.Owner._concurrent);
-                Monitor.Exit(subject._gate);
+                Taken++;
+                var now = Interlocked.Increment(ref owner._concurrent);
+                int seen;
+                while (now > (seen = Volatile.Read(ref owner._maxConcurrent)) && Interlocked.CompareExchange(ref owner._maxConcurrent, now, seen) != seen)
+                {
+                }
+
+                // Long enough that a second snapshot started at the same time would overlap this one.
+                Thread.Sleep(60);
+                System.IO.File.WriteAllBytes(path, [1]);
+                Interlocked.Decrement(ref owner._concurrent);
+                return Edits.Revision;
             }
         }
-
-        private AutosaveSchedulerTests Owner => owner;
     }
 
     [AvaloniaFact]
@@ -167,7 +174,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
     {
         foreach (var reason in new[] { SnapshotSkip.Prefix, SnapshotSkip.Faulted, SnapshotSkip.Saving, SnapshotSkip.Disposed })
         {
-            var scheduler = NewScheduler(new RecoveryStore(Path.Combine(_root, "recovery-" + reason)));
+            var scheduler = NewScheduler(new RecoveryStore(Path.Combine(_root, "recovery-" + reason), ".docx"));
             var subject = NewSubject();
             Edit(subject);
             subject.CannotSnapshotNow = reason;
@@ -177,7 +184,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
             await IdleAsync(scheduler);
 
             Assert.Equal(0, subject.Taken);
-            Assert.Empty(new RecoveryStore(Path.Combine(_root, "recovery-" + reason)).List().Entries);
+            Assert.Empty(new RecoveryStore(Path.Combine(_root, "recovery-" + reason), ".docx").List().Entries);
             Assert.Equal(0, scheduler.FailureCount);
         }
     }
@@ -257,7 +264,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
         _clock.Fire();
 
         // The pass has copied a and is on b (its lease is slow); a changes and a deactivation asks for a copy.
-        await WindowFixture.WaitAsync(() => b.Taken == 1);
+        await WaitAsync(() => b.Taken == 1);
         Edit(a);
         scheduler.TickNow();
         await IdleAsync(scheduler);
@@ -309,7 +316,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
         // The folder cannot be made: a file stands where it should be.
         var blocked = Path.Combine(_root, "blocked");
         File.WriteAllText(blocked, "not a folder");
-        var scheduler = NewScheduler(new RecoveryStore(blocked));
+        var scheduler = NewScheduler(new RecoveryStore(blocked, ".docx"));
         var subject = NewSubject();
         Edit(subject);
         scheduler.Track(subject);
@@ -325,7 +332,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
 
         Assert.Equal(1, scheduler.FailureCount);
         Assert.Equal(1, subject.Taken);
-        Assert.Single(new RecoveryStore(blocked).List().Entries);
+        Assert.Single(new RecoveryStore(blocked, ".docx").List().Entries);
     }
 
     [AvaloniaFact]
@@ -333,7 +340,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
     {
         var scheduler = NewScheduler();
         var subject = NewSubject();
-        var edits = subject.Docx.Model.Edits;
+        var edits = subject.Edits;
         Edit(subject);
         scheduler.Track(subject);
         _clock.Fire();
@@ -395,7 +402,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
         _clock.Fire();
 
         // The snapshot is running (the lease is slow): Release now, then let it end.
-        Assert.True(RecoverySnapshot.IsRunning(subject.Docx));
+        Assert.True(RecoverySnapshot.IsRunning(subject.File));
         scheduler.Release(subject);
         await IdleAsync(scheduler);
 
@@ -425,7 +432,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
     public async Task TheFolderIsTheStoresAndNeverTheUsers()
     {
         var folder = Path.Combine(_root, "somewhere", "recovery");
-        var scheduler = NewScheduler(new RecoveryStore(folder));
+        var scheduler = NewScheduler(new RecoveryStore(folder, ".docx"));
         var subject = NewSubject();
         Edit(subject);
         scheduler.Track(subject);
@@ -451,7 +458,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
         Assert.Single(Store.List().Entries);
 
         // The restored tab is adopted while it is clean (for any reason): the only copy stays.
-        var edits = subject.Docx.Model.Edits;
+        var edits = subject.Edits;
         edits.MarkSaved();
         var second = new AutosaveScheduler(Store, new ManualRecoveryClock(), () => true);
         _schedulers.Add(second);

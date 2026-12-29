@@ -1,3 +1,5 @@
+using Raffica.Hosting.Recovery;
+using Raffica.Hosting.Saving;
 using Raffica.Write.Docx;
 
 namespace Raffica.Write.Documents;
@@ -114,7 +116,7 @@ internal sealed class OpenFlow(WriteWorkspace workspace, OpenWork work, Action<s
     }
 
     /// <summary>
-    /// Opens a recovery copy (the DOCX of <see cref="Recovery.RecoveryStore"/>) as a tab that belongs to no file: its title is the name of <paramref name="originalPath"/>, or the next
+    /// Opens a recovery copy (the DOCX of <see cref="RecoveryStore"/>) as a tab that belongs to no file: its title is the name of <paramref name="originalPath"/>, or the next
     /// "Untitled N" when there is none, and <see cref="WriteTab.SuggestedSavePath"/> is that path. The bytes are read at once (the tab holds no handle on the copy, which the
     /// autosave replaces). Null when the copy cannot be read or opened, or the window is closing; nothing is left behind and the copy is not touched.
     /// </summary>
@@ -162,7 +164,7 @@ internal sealed class OpenFlow(WriteWorkspace workspace, OpenWork work, Action<s
         try
         {
             var name = originalPath is null ? string.Empty : System.IO.Path.GetFileName(originalPath);
-            var tab = new WriteTab(document, name.Length > 0 ? name : UntitledNames.Next(workspace.Tabs)) { SuggestedSavePath = originalPath };
+            var tab = new WriteTab(document, name.Length > 0 ? name : UntitledNames.Next(workspace.Tabs.Where(tab => tab.IsUntitled).Select(tab => tab.Title))) { SuggestedSavePath = originalPath };
             if (!workspace.TryAdd(tab))
             {
                 tab.Dispose();

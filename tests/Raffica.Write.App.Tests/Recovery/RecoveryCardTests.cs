@@ -2,7 +2,10 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Raffica.Hosting.Cards;
+using Raffica.Hosting.Recovery;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Dialogs;
 using Raffica.Write.Recovery;
@@ -22,10 +25,10 @@ public sealed class RecoveryCardTests
     [AvaloniaFact]
     public void TheFooterIsRestoreDiscardAndDecideLater()
     {
-        var buttons = Buttons(RecoveryCard.Create(Entries(2), _ => { }));
+        var buttons = Buttons(RecoveryCard.Create(Entries(2), "Raffica Write", _ => { }));
 
         Assert.Equal(["PART_Restore", "PART_Discard", "PART_Cancel"], buttons.Select(b => b.Name));
-        Assert.Equal([WriteStrings.RecoveryRestore, WriteStrings.RecoveryDiscard, WriteStrings.RecoveryLater], buttons.Select(b => b.Content));
+        Assert.Equal([ShellStrings.RecoveryRestore, ShellStrings.RecoveryDiscard, ShellStrings.RecoveryLater], buttons.Select(b => b.Content));
         Assert.Equal("PART_Restore", Assert.Single(buttons, b => b.IsDefault).Name);
         Assert.Equal("PART_Cancel", Assert.Single(buttons, b => b.IsCancel).Name);
     }
@@ -36,7 +39,7 @@ public sealed class RecoveryCardTests
         foreach (var (button, expected) in new[] { ("PART_Restore", RecoveryChoice.Restore), ("PART_Discard", RecoveryChoice.Discard), ("PART_Cancel", RecoveryChoice.Later) })
         {
             var answers = new List<RecoveryChoice>();
-            var dialog = RecoveryCard.Create(Entries(1), answers.Add);
+            var dialog = RecoveryCard.Create(Entries(1), "Raffica Write", answers.Add);
             Buttons(dialog).Single(b => b.Name == button).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Buttons(dialog).Single(b => b.Name == "PART_Restore").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal([expected], answers);
@@ -46,12 +49,12 @@ public sealed class RecoveryCardTests
     [AvaloniaFact]
     public void ThreeEntriesAreAllNamedWithoutAMoreLine()
     {
-        var dialog = RecoveryCard.Create(Entries(3), _ => { });
+        var dialog = RecoveryCard.Create(Entries(3), "Raffica Write", _ => { });
         var list = Assert.IsType<StackPanel>(Assert.IsType<StackPanel>(dialog.Content).Children[1]);
 
         Assert.Equal(3, list.Children.Count);
         Assert.DoesNotContain(list.Children.OfType<TextBlock>(), t => t.Name == "PART_More");
-        Assert.Equal(WriteStrings.RecoveryTitle, dialog.Title);
+        Assert.Equal(ShellStrings.RecoveryTitle, dialog.Title);
     }
 
     [AvaloniaFact]
@@ -59,7 +62,7 @@ public sealed class RecoveryCardTests
     {
         var entries = Entries(50);
         var watch = Stopwatch.StartNew();
-        var dialog = RecoveryCard.Create(entries, _ => { });
+        var dialog = RecoveryCard.Create(entries, "Raffica Write", _ => { });
         watch.Stop();
 
         var list = Assert.IsType<StackPanel>(Assert.IsType<StackPanel>(dialog.Content).Children[1]);

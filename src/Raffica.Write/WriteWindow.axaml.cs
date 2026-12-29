@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Raffica.Core.Hosting;
 using Raffica.Hosting;
+using Raffica.Hosting.Saving;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;
@@ -49,7 +50,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IHandoverTarg
     private int _closeRuns;
     private readonly CloseSignal _closing = new();
     private readonly WriteSaveFlow _saves;
-    private readonly CloseGuard _closeGuard;
+    private readonly CloseGuard<WriteTab> _closeGuard;
     private readonly Dictionary<WriteTab, Task> _closingTabs = [];
 
     /// <summary>Ends when the window starts to close: every open of this window watches it (a file that finishes late adds no tab).</summary>
@@ -78,7 +79,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IHandoverTarg
         Title = WriteStrings.WindowTitle;
         Workspace = new WriteWorkspace();
         _saves = new WriteSaveFlow(this);
-        _closeGuard = new CloseGuard(AskCloseAsync, SaveForCloseAsync, _saves.WhenIdleAsync);
+        _closeGuard = new CloseGuard<WriteTab>(AskCloseAsync, SaveForCloseAsync, _saves.WhenIdleAsync, static tab => tab.IsDisposed);
 
         Frame = new AppFrame();
         Bar = new TitleBar();
@@ -231,7 +232,7 @@ internal sealed partial class WriteWindow : Window, IHostedWindow, IHandoverTarg
             var tab = await Flow.NewDocumentAsync((paper ?? PaperSource)(), BlankLanguages.For(WriteStrings.Culture), _closeToken);
             if (tab is null)
             {
-                ShowOpenError(WriteStrings.UntitledName, OpenError.Other);
+                ShowOpenError(ShellStrings.UntitledName, OpenError.Other);
             }
 
             return tab;
