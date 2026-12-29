@@ -71,6 +71,9 @@ public sealed class Workbook : IChangeOwner
         }
     }
 
+    /// <summary>Whether a file is made or was read that a save starts from. Whatever changes then has to count as a change, or the save leaves it out.</summary>
+    internal bool HasFile { get; set; }
+
     /// <summary>What the model does not understand of the workbook part.</summary>
     public UnknownContent Unknown { get; }
 

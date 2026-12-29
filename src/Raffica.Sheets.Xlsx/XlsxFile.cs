@@ -29,11 +29,11 @@ public sealed partial class XlsxFile : IDisposable
     private readonly Dictionary<int, bool> _selection = [];
     private bool _isDisposed;
 
-    // Made and not opened, so the package a save starts from is none the user has.
+    // Made and not saved yet, so the package a save starts from is none the user has. The first save makes its target the file that is open.
     private bool _isNew;
 
     // The workbook was there before that package, which has nothing of its sheets and styles.
-    private readonly bool _isConverted;
+    private bool _isConverted;
 
     private XlsxFile(string? path, FileStamp? stamp, FileImage image, PackageIndex package, XlsxLimits limits)
     {
@@ -84,6 +84,7 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
+        Workbook.HasFile = true;
         Workbook.MarkClean();
     }
 
@@ -106,11 +107,15 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _strings = new SharedStrings(package, workbook.Strings, limits);
+        workbook.HasFile = true;
     }
 
     public Workbook Workbook { get; } = new();
 
-    /// <summary>Where the opened file is, null for a new one and one that was opened from memory. Only a save over another hard link of the file changes it.</summary>
+    /// <summary>
+    /// Where the opened file is, null for one that was opened from memory and for a new one before its first save. After that only a save over another hard link of the
+    /// file changes it.
+    /// </summary>
     public string? Path { get; private set; }
 
     /// <summary>Whether everything was read: every worksheet and every shared string. A chart sheet has no cells to read and does not count.</summary>
@@ -138,8 +143,7 @@ public sealed partial class XlsxFile : IDisposable
     public static XlsxFile Open(ReadOnlyMemory<byte> file, XlsxLimits? limits = null) => Open(null, null, new FileImage(file), limits ?? XlsxLimits.Default);
 
     /// <summary>
-    /// A new workbook with one empty sheet, its page A4 or <paramref name="letter"/>. It has no file until it is saved, and never takes the place of one that is no
-    /// workbook package (<see cref="XlsxSaveProblem.TargetIsNoWorkbook"/>).
+    /// A new workbook with one empty sheet, its page A4 or <paramref name="letter"/>. It has no file until its first save, whose target is the opened file from then on.
     /// </summary>
     /// <exception cref="ArgumentException">Excel does not take the name.</exception>
     public static XlsxFile New(string sheetName, bool letter = false)
@@ -153,8 +157,8 @@ public sealed partial class XlsxFile : IDisposable
 
     /// <summary>
     /// Makes a file of a workbook that was read from something else, a text file mostly, so that it can be saved. The workbook itself becomes the one of the file and is
-    /// used on; its cells, styles and results stay as they are. It cannot be saved before all of its sheets are loaded, and as little as a new one takes it the place of
-    /// a file that is no workbook package: the text file it came from stays (<see cref="XlsxSaveProblem.TargetIsNoWorkbook"/>).
+    /// used on; its cells, styles and results stay as they are. It cannot be saved before all of its sheets are loaded. The target of its first save is the opened file
+    /// from then on; that cannot be the text file it came from, which no save replaces (<see cref="XlsxSaveProblem.TargetIsNoWorkbook"/>).
     /// </summary>
     /// <exception cref="ArgumentException">
     /// The workbook belongs to a file already, has no visible sheet or one that holds no cells, or Excel does not take the name of a sheet. The workbook is as it was.

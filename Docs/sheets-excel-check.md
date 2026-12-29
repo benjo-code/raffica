@@ -553,6 +553,8 @@ Not asked yet, because an Excel of the user was open. Until it is, Sheets does w
 
 - **Compatibility version:** 2, as in a workbook Excel made: `testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx` (Excel 16.0 build 20625, read from the file, 2026-12-23). `ANewWorkbookHasTheCompatibilityVersionOfExcel` compares the two. What the version does is under "Compatibility version" above.
 - **Paper:** `paperSize` 9 is A4 and 1 is Letter.
+- **Font, a deliberate difference:** a new workbook has Calibri 11 and the theme of Office 2013 to 2022. Today's Excel gives a new one Aptos Narrow 11 (known from its use, not asked here). Raffica draws Calibri with Carlito, which has the same widths, on every system; for Aptos Narrow it has no such font.
+- **A column entry without a width, not asked:** that Excel hides such a column stands in comments of the editing library (`Worksheet.PutColumnStyle`, `EditorTests`) since 2026-12-28, but no probe and no record is behind it, and no file of the corpus has such an entry. Sheets writes a width with every entry it makes, for the date columns of a text file too (9.140625, the usual 64 pixels), so nothing depends on the answer.
 - **Not opened in Excel yet,** because an Excel of the user was open on 2026-12-29. Until then only the schema was checked: the validator of the Open XML SDK 3.5.1 (`Microsoft365`) finds nothing in the nine files. Open are whether Excel takes them without repair (new workbooks, a text file with every type, one that was edited and saved again, one with hidden sheets, and a file that got its first styles), the small theme of a new workbook, and whether Excel counts the emoji of `new-version.xlsx` as one character:
 
 ```

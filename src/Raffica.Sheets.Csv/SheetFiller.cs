@@ -9,7 +9,7 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
     // More parts than threads, because columns are not equally much work.
     private const int PartsPerThread = 4;
 
-    /// <summary>The width a column has without an entry of its own, 64 pixels. An entry without a width would hide the column in Excel.</summary>
+    /// <summary>The width a column has without an entry of its own, 64 pixels. What Excel does with an entry that has none is not known, see Docs/sheets-excel-check.md.</summary>
     public const double UsualWidth = 9.140625;
 
     private const string DefaultCellFormat = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>";

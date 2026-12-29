@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Xml;
+using Raffica.Core.Saving;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Formats;
@@ -196,7 +197,7 @@ public sealed class NewWorkbookTests : IDisposable
         Assert.Equal(("2026-03-14", "14.03.2026"), (Shown(again.Workbook, 1, 3), Shown(again.Workbook, 1, 4)));
         Assert.Equal(2, again.Workbook.CompatibilityVersion);
 
-        // Excel hides a column whose entry has no width.
+        // Every entry says its width: what Excel does without one is not known.
         Assert.Equal([(3, 9.140625), (4, 9.140625)], again.Workbook.Sheets[0].Columns.Select(c => (c.Min, c.Width!.Value)));
         Assert.Equal(["cellStyleXfs", "cellXfs", "cellStyles"], saved.Children(StylesPart).Where(n => n.StartsWith("cell", StringComparison.Ordinal)));
     }
@@ -299,6 +300,160 @@ public sealed class NewWorkbookTests : IDisposable
         // Under another name the same workbook is saved.
         await file.SaveAsync(PathOf("other.xlsx"), token: Token);
         new SavedPackage(await File.ReadAllBytesAsync(PathOf("other.xlsx"), Token)).AssertHolds(file.Workbook);
+    }
+
+    private XlsxFile Made(bool isConverted) => isConverted ? XlsxFile.From(_files.ReadText(Records).Workbook) : XlsxFile.New("Sheet1");
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task TheFirstSaveMakesTheTargetTheOpenedFile(bool isConverted, bool isGone)
+    {
+        using var file = Made(isConverted);
+        var (workbook, path) = (file.Workbook, PathOf("book.xlsx"));
+        workbook.Sheets[0].SetValue(default, CellValue.Num(5));
+
+        await file.SaveAsync(path, token: Token);
+
+        Assert.Same(workbook, file.Workbook);
+        Assert.Equal((path, FileStamp.Of(path)), (file.Path, file.Stamp));
+        Assert.False(workbook.IsDirty || workbook.Styles.IsDirty || workbook.Sheets[0].IsDirty || workbook.ChangedCells);
+
+        // Another program changes or removes it.
+        var other = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><v>77</v></c></row>").Build();
+        File.Delete(path);
+        if (!isGone)
+        {
+            await File.WriteAllBytesAsync(path, other, Token);
+        }
+
+        workbook.Sheets[0].SetValue(default, CellValue.Num(6));
+        var failure = await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(path, token: Token));
+
+        Assert.Equal(SaveFailureReason.OriginalChanged, failure.Reason);
+        Assert.Equal(isGone ? [] : [path], Directory.GetFileSystemEntries(_folder.Path));
+        Assert.True(isGone || (await File.ReadAllBytesAsync(path, Token)).AsSpan().SequenceEqual(other));
+        Assert.True(workbook.Sheets[0].IsDirty);
+
+        await file.SaveAsync(path, new XlsxSaveOptions(OverwriteChangedOriginal: true), Token);
+        new SavedPackage(await File.ReadAllBytesAsync(path, Token)).AssertHolds(workbook);
+        Assert.Equal((false, FileStamp.Of(path)), (workbook.Sheets[0].IsDirty, file.Stamp));
+    }
+
+    [Fact]
+    public async Task TheSavesAfterTheFirstWriteOnlyWhatChanged()
+    {
+        var workbook = new Workbook();
+        workbook.AddSheet("One").SetValue(default, CellValue.Num(1));
+        workbook.AddSheet("Two").SetValue(default, CellValue.Str("two"));
+        workbook.Sheets[1].Hyperlinks.Add(new Hyperlink(Range("A1"), "https://example.com/", null, null, null));
+        using var file = XlsxFile.From(workbook);
+        var book = new EditBook(workbook);
+        var path = PathOf("book.xlsx");
+        await file.SaveAsync(path, token: Token);
+        var first = await File.ReadAllBytesAsync(path, Token);
+
+        Done(book.Editor.Enter(0, new CellRef(1, 0), "2", CultureInfo.InvariantCulture));
+        var report = await file.SaveAsync(path, token: Token);
+
+        var saved = new SavedPackage(await File.ReadAllBytesAsync(path, Token));
+        Assert.Equal([SheetPart], report.Rewritten);
+        Assert.Equal([SheetPart], saved.ChangedSince(first));
+        saved.AssertHolds(workbook);
+        Assert.Empty((await file.SaveAsync(path, token: Token)).Rewritten);
+
+        // Undone behind the save, it is a change again. The first style and a second link come in the same way.
+        Done(book.Editor.Undo());
+        Done(book.Editor.Enter(1, new CellRef(1, 0), "50%", CultureInfo.InvariantCulture));
+        workbook.Sheets[1].Hyperlinks.Add(new Hyperlink(Range("A2"), "https://example.com/2", null, null, null));
+        await file.SaveAsync(path, token: Token);
+        saved = new SavedPackage(await File.ReadAllBytesAsync(path, Token));
+        saved.AssertHolds(workbook);
+        using var again = saved.Open();
+        Assert.Equal(["https://example.com/", "https://example.com/2"], again.Workbook.Sheets[1].Hyperlinks.Select(h => h.Target));
+
+        // And what is written then is checked as every save is.
+        var before = await File.ReadAllBytesAsync(path, Token);
+        workbook.Sheets[0].SetValue(default, CellValue.Num(1234));
+        file.WrapPartWrite = (name, stream) => name != SheetPart ? stream : new Rewriting(stream, bytes =>
+            Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("1234", "1235", StringComparison.Ordinal)));
+        Assert.Equal(XlsxSaveProblem.ModelNotReadable, (await Assert.ThrowsAsync<XlsxSaveException>(() => file.SaveAsync(path, token: Token))).Problem);
+        Assert.Equal(before, await File.ReadAllBytesAsync(path, Token));
+        Assert.True(workbook.Sheets[0].IsDirty);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFirstSaveThatFailsLeavesTheWorkbookWithoutAFile(bool isConverted)
+    {
+        using var file = Made(isConverted);
+        file.Workbook.Sheets[0].SetValue(default, CellValue.Num(5));
+        file.BeforeReplace = _ => throw new IOException("disk");
+
+        await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(PathOf("one.xlsx"), token: Token));
+
+        Assert.Equal((null, null, true), (file.Path, file.Stamp, file.Workbook.Sheets[0].IsDirty));
+        file.BeforeReplace = null;
+        await file.SaveAsync(PathOf("two.xlsx"), token: Token);
+        Assert.Equal(PathOf("two.xlsx"), file.Path);
+        new SavedPackage(await File.ReadAllBytesAsync(PathOf("two.xlsx"), Token)).AssertHolds(file.Workbook);
+
+        // Any other place is one to save a copy to, as for an opened file.
+        await file.SaveAsync(PathOf("one.xlsx"), token: Token);
+        Assert.Equal(PathOf("two.xlsx"), file.Path);
+    }
+
+    // Neither the saved workbook nor the same one opened again knows that it came from the text file.
+    [Fact]
+    public async Task TheTextFileIsLeftAfterTheWorkbookWasSavedElsewhereToo()
+    {
+        var (csv, book, alias) = (PathOf("data.csv"), PathOf("book.xlsx"), PathOf("alias.xlsx"));
+        await File.WriteAllTextAsync(csv, Records, Token);
+        FileLinks.LinkFile(alias, csv);
+        var before = await File.ReadAllBytesAsync(csv, Token);
+        using var file = XlsxFile.From(CsvFixture.Read(csv).Workbook);
+        await file.SaveAsync(book, token: Token);
+        using var opened = XlsxFile.Open(book);
+        using var inMemory = XlsxFile.Open(await File.ReadAllBytesAsync(book, Token));
+
+        foreach (var each in new[] { file, opened, inMemory })
+        {
+            foreach (var path in new[] { csv, alias })
+            {
+                var failure = await Assert.ThrowsAsync<XlsxSaveException>(() => each.SaveAsync(path, new XlsxSaveOptions(OverwriteChangedOriginal: true), Token));
+                Assert.Equal(XlsxSaveProblem.TargetIsNoWorkbook, failure.Problem);
+                Assert.Equal(before, await File.ReadAllBytesAsync(path, Token));
+            }
+        }
+
+        Assert.Equal((book, book), (file.Path, opened.Path));
+        await file.SaveAsync(book, token: Token);
+    }
+
+    // An import changes the types of its columns without a mark, which nobody would miss as long as every save writes everything.
+    [Fact]
+    public async Task ATypeOfAColumnThatIsChangedAfterTheSaveIsSaved()
+    {
+        var import = _files.ReadText("n,d,\n1.5,2026-03-14,\n2,2026-03-15,\n");
+        using var file = XlsxFile.From(import.Workbook);
+        var path = PathOf("book.xlsx");
+        await file.SaveAsync(path, token: Token);
+
+        import = ColumnTypes.Set(import, 0, ColumnType.Text, Token).Import;
+        Assert.True(file.Workbook.Sheets[0].IsDirty);
+        await file.SaveAsync(path, token: Token);
+        using (var again = new SavedPackage(await File.ReadAllBytesAsync(path, Token)).Open())
+        {
+            Assert.Equal(CellValue.Str("1.5"), again.Workbook.Sheets[0].Cells.Get(1, 0));
+        }
+
+        // A column without a cell has only its style.
+        ColumnTypes.Set(import, 2, ColumnType.Date, Token);
+        await file.SaveAsync(path, token: Token);
+        new SavedPackage(await File.ReadAllBytesAsync(path, Token)).AssertHolds(file.Workbook);
     }
 
     [Fact]

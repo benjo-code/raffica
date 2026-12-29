@@ -58,7 +58,7 @@ internal static class NewWorkbook
     /// <summary>The package for a workbook that was made without one. Its sheets are empty here and it has no styles: the first save writes both.</summary>
     public static byte[] For(Workbook workbook)
     {
-        if (workbook.Unknown.Elements.Count > 0 || workbook.Unknown.RootAttributes.Count > 0)
+        if (workbook.HasFile)
         {
             throw new ArgumentException("The workbook belongs to a file already.", nameof(workbook));
         }
@@ -92,7 +92,7 @@ internal static class NewWorkbook
     }
 
     /// <summary>
-    /// Whether a file is there that holds something and is no package. A new workbook never takes its place: it can be the only copy of the text file the workbook was
+    /// Whether a file is there that holds something and is no package. A workbook never takes its place: it can be the only copy of the text file the workbook was once
     /// read from, whatever its name is. An empty file is nothing to lose, and some file dialogs make one.
     /// </summary>
     public static bool IsOtherFile(string path)

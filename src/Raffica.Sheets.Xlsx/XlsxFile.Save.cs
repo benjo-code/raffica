@@ -60,7 +60,8 @@ public sealed partial class XlsxFile
     /// Saves the workbook. Only the parts that changed are written from the model, everything else is copied from the opened file as it is. The file is written next to
     /// the target and then takes its place, so the target is the old file or the new one and never a part of it.
     /// A save over the opened file, by whatever name, makes it the file that is open; after a save to another place the workbook is still changed against the opened one.
-    /// A new workbook has no opened file, so it stays changed after every save.
+    /// The first save of a new workbook makes its target the opened file, wherever it is.
+    /// Another file than the opened one is replaced only when it is empty or a zip package, see <see cref="XlsxSaveProblem.TargetIsNoWorkbook"/>.
     /// Before that the written file is compared with the opened one and with the workbook, see <see cref="XlsxSaveException"/>.
     /// The file and its workbook must not be used until the task is done.
     /// </summary>
@@ -70,7 +71,7 @@ public sealed partial class XlsxFile
     /// </exception>
     /// <exception cref="NotSupportedException">A sheet or table was added.</exception>
     /// <exception cref="XlsxSaveException">
-    /// The workbook holds something Excel refuses a file for, the written file failed its check, or a new workbook would replace a file that is no workbook package. The
+    /// The workbook holds something Excel refuses a file for, the written file failed its check, or another file that is no workbook package would be replaced. The
     /// target is as it was.
     /// </exception>
     /// <exception cref="InvalidOperationException">The workbook holds only a part of its source (<see cref="Workbook.IsTruncated"/>), or was not read to its end yet.</exception>
@@ -100,8 +101,8 @@ public sealed partial class XlsxFile
 
         // The file can have other names (a linked folder, a \\?\ or 8.3 form, a hard link). One the system cannot judge counts as the opened file: a needless question
         // costs less than the changes of another program.
-        var isOrigin = _fullPath is not null
-            && (PathRules.AreEqual(AtomicFile.ResolveLink(_fullPath), resolved) || FileIdentity.AreSameFile(_fullPath, resolved) != false);
+        var isSame = _fullPath is null ? false : PathRules.AreEqual(AtomicFile.ResolveLink(_fullPath), resolved) ? true : FileIdentity.AreSameFile(_fullPath, resolved);
+        var isOrigin = isSame != false;
         CheckOriginal();
         var calc = Workbook.Calc;
         var temporary = AtomicFile.NewTemporaryPath(target);
@@ -136,7 +137,13 @@ public sealed partial class XlsxFile
             CheckTarget();
             AtomicFile.MoveIntoPlace(temporary, resolved);
             metadata.AfterReplace(resolved);
-            if (isOrigin)
+            if (_isNew)
+            {
+                Take(next, stamp, plan.Selection);
+                next = null;
+                (Path, _fullPath, _isNew, _isConverted) = (target, target, false, false);
+            }
+            else if (isOrigin)
             {
                 Take(next, stamp, plan.Selection);
                 next = null;
@@ -167,7 +174,8 @@ public sealed partial class XlsxFile
 
         void CheckTarget()
         {
-            if (_isNew && NewWorkbook.IsOtherFile(resolved))
+            // One the system cannot judge is looked at too: the opened file is a package anyway.
+            if (isSame != true && NewWorkbook.IsOtherFile(resolved))
             {
                 throw new XlsxSaveException(XlsxSaveProblem.TargetIsNoWorkbook);
             }

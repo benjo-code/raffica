@@ -123,8 +123,8 @@ public enum XlsxSaveProblem
     CellsMoved,
 
     /// <summary>
-    /// A workbook that was made and not opened would take the place of a file that is no workbook package. That can be the text file it was read from, whose content would
-    /// be gone. It can be saved under another name.
+    /// The workbook would take the place of another file, one with content that is no zip package. That can be the text file the workbook was once read from, whose
+    /// content would be gone; a workbook with a password or in the format of Excel 97 is refused as well. It can be saved under another name.
     /// </summary>
     TargetIsNoWorkbook,
 }
