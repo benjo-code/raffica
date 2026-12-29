@@ -30,15 +30,17 @@ public sealed partial class CellStore
     /// <param name="emptied">
     /// Ranges that are emptied before the patches are applied: the value and the style of each of their cells count, whether they are the same now or not.
     /// </param>
-    internal List<CellPatch> PatchesTo(CellSnapshot before, Func<CellRef, int, int, bool> isSame, IReadOnlyList<CellRange> emptied)
+    /// <param name="restyled">Rows and columns: the style of each cell that is there, or was, counts, whether it is the same now or not.</param>
+    internal List<CellPatch> PatchesTo(CellSnapshot before, Func<CellRef, int, int, bool> isSame, IReadOnlyList<CellRange> emptied, RestyledLines? restyled)
     {
         var patches = new List<CellPatch>();
-        var maker = new PatchMaker(isSame);
+        var maker = new PatchMaker(isSame, restyled);
         for (var col = 0; col < ColumnCount; col++)
         {
             var old = before.ColumnAt(col);
             maker.Emptied = [.. emptied.Where(range => range.First.Col <= col && range.Last.Col >= col)];
-            if (old == _columns[col] && maker.Emptied.Count == 0)
+            var isRestyled = restyled?.MayMeet(col) == true;
+            if (old == _columns[col] && maker.Emptied.Count == 0 && !isRestyled)
             {
                 continue;
             }
@@ -46,7 +48,7 @@ public sealed partial class CellStore
             for (var i = 0; i < Math.Max(old?.Blocks.Length ?? 0, _columns[col]?.Blocks.Length ?? 0); i++)
             {
                 var (was, now) = (old?.BlockAt(i), _columns[col]?.BlockAt(i));
-                if (was == now && !maker.IsEmptiedIn(i << CellBlock.Shift))
+                if (was == now && !isRestyled && !maker.IsEmptiedIn(i << CellBlock.Shift))
                 {
                     continue;
                 }
@@ -122,7 +124,7 @@ public sealed partial class CellStore
     }
 
     /// <summary>Compares blocks, with the same memory for all of them.</summary>
-    private sealed class PatchMaker(Func<CellRef, int, int, bool> isSame)
+    private sealed class PatchMaker(Func<CellRef, int, int, bool> isSame, RestyledLines? restyled)
     {
         private readonly ushort[] _rows = new ushort[CellBlock.Rows];
         private readonly byte[] _kinds = new byte[CellBlock.Rows];
@@ -150,7 +152,12 @@ public sealed partial class CellStore
 
             var values = count == 0 ? null : new PatchRows<byte>(_rows.AsSpan(0, count), _kinds.AsSpan(0, count));
             var numbers = count == 0 ? null : new PatchRows<long>(_rows.AsSpan(0, count), _bits.AsSpan(0, count));
-            var styles = CompareIds(was?.Styles, now?.Styles, hasEmptied ? i => now?.Kinds[i] > 0 && Emptied.Exists(range => range.First.Row <= top + i && range.Last.Row >= top + i) : null);
+            var isRestyled = restyled?.MayMeet(col) == true;
+            var styles = CompareIds(
+                was?.Styles,
+                now?.Styles,
+                !hasEmptied && !isRestyled ? null : i => (hasEmptied && now?.Kinds[i] > 0 && Emptied.Exists(range => range.First.Row <= top + i && range.Last.Row >= top + i))
+                    || (isRestyled && (was?.IsUsed(i) == true || now?.IsUsed(i) == true) && restyled!.Contains(top + i, col)));
             var formulas = CompareIds(was?.Formulas, now?.Formulas, null);
             return values is null && styles is null && formulas is null ? null : new CellPatch(col, top, values, numbers, styles, formulas);
         }
@@ -166,9 +173,9 @@ public sealed partial class CellStore
         };
 
         // A cell that is emptied goes on to show its style, with one of its own where its row has another. So the style of such a cell counts even if it is the same now.
-        private PatchRows<int>? CompareIds(int[]? was, int[]? now, Func<int, bool>? isEmptied)
+        private PatchRows<int>? CompareIds(int[]? was, int[]? now, Func<int, bool>? counts)
         {
-            if (was == now && isEmptied is null)
+            if (was == now && counts is null)
             {
                 return null;
             }
@@ -176,7 +183,7 @@ public sealed partial class CellStore
             var count = 0;
             for (var i = 0; i < CellBlock.Rows; i++)
             {
-                if ((was?[i] ?? 0) != (now?[i] ?? 0) || isEmptied?.Invoke(i) == true)
+                if ((was?[i] ?? 0) != (now?[i] ?? 0) || counts?.Invoke(i) == true)
                 {
                     (_rows[count], _ids[count++]) = ((ushort)i, was?[i] ?? 0);
                 }

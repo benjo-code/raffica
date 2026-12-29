@@ -36,6 +36,9 @@ internal sealed class SheetState
     /// <summary>The view before and after the edit, null when it is the same one. What the user did with the view since then is not taken back.</summary>
     public (SheetView Before, SheetView After)? View { get; private set; }
 
+    /// <summary>The rows and columns that had another style of their own, null for none.</summary>
+    public RestyledLines? Restyled { get; private set; }
+
     /// <summary>Whether cells went to other places, and the normal formulas with them, which know where they are.</summary>
     public bool HasMoved { get; private set; }
 
@@ -93,7 +96,8 @@ internal sealed class SheetState
         }
 
         View = _sheet.View == Marks.View ? null : (Marks.View, _sheet.View);
-        Cells = _sheet.Cells.PatchesTo(Marks.Cells.Snapshot, HasSameText, emptied);
+        Restyled = _sheet.RestyledSince(Lists.Select(list => list.Items).OfType<ColumnInfo[]>().SingleOrDefault(), _rows);
+        Cells = _sheet.Cells.PatchesTo(Marks.Cells.Snapshot, HasSameText, emptied, Restyled);
         IsReadByFormulas = HasContents || _arrays.Count > 0 || Lists.Any(list => list.IsReadByFormulas)
             || _rows.Any(row => row.Value is { Hidden: true } != _sheet.RowInfos.GetValueOrDefault(row.Key) is { Hidden: true });
 
@@ -107,7 +111,7 @@ internal sealed class SheetState
 
         Bytes = 512 + Cells.Sum(patch => patch.Bytes) + Lists.Sum(list => list.Bytes) + (_arrays.Count * 64L)
             + _rows.Values.Sum(row => 64 + (row is null || kept.Contains(row) ? 0 : SizeOf(row))) + _extras.Values.Sum(extra => 64 + (extra is null || kept.Contains(extra) ? 0 : SizeOf(extra)))
-            + (View is { } view ? 256 + SizeOf(view.Before.Xml) + SizeOf(view.After.Xml) : 0);
+            + (Restyled?.Bytes ?? 0) + (View is { } view ? 256 + SizeOf(view.Before.Xml) + SizeOf(view.After.Xml) : 0);
     }
 
     /// <summary>Takes the edit back at once, as if it had not been made: revisions too. Nothing else may have changed the sheet since <see cref="Worksheet.Capture"/>.</summary>
@@ -210,6 +214,17 @@ internal sealed class SheetState
     };
 }
 
+/// <summary>Rows and columns.</summary>
+internal sealed record RestyledLines(IReadOnlySet<int> Rows, IReadOnlySet<int> Columns)
+{
+    public long Bytes => 128 + (40L * (Rows.Count + Columns.Count));
+
+    public bool Contains(int row, int col) => Columns.Contains(col) || Rows.Contains(row);
+
+    /// <summary>Whether a block of cells may have some of them.</summary>
+    public bool MayMeet(int col) => Rows.Count > 0 || Columns.Contains(col);
+}
+
 /// <summary>What a sheet and its workbook said of themselves before an edit.</summary>
 internal sealed record SheetMarks(CellMarks Cells, int Formulas, SheetView View, long Revision, bool ResultsChanged, bool ChangedCells, bool ChangedInputs);
 
@@ -220,6 +235,9 @@ internal sealed record CellMarks(CellSnapshot Snapshot, int RowCount, long Revis
 internal abstract class ListState
 {
     public long Bytes { get; protected init; }
+
+    /// <summary>The items, an array of their type.</summary>
+    public abstract object Items { get; }
 
     public abstract bool IsReadByFormulas { get; }
 

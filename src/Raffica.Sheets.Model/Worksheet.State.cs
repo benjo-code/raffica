@@ -101,6 +101,7 @@ public sealed partial class Worksheet
             freed.Add(range);
         }
 
+        var results = CellsOfResults(state);
         foreach (var patch in state.Cells)
         {
             Cells.Apply(patch);
@@ -140,9 +141,47 @@ public sealed partial class Worksheet
             list.Restore();
         }
 
+        foreach (var cell in results)
+        {
+            var columnStyle = ColumnStyle(cell.Col);
+            ShowStyle(cell, StyleAround(cell, columnStyle), columnStyle);
+        }
+
         Revision++;
         _workbook.ChangedCells |= state.HasContents;
         return freed;
+    }
+
+    /// <summary>The rows and columns that have another style of their own than before.</summary>
+    /// <param name="columns">The columns before, null when they are the same.</param>
+    /// <param name="rows">The rows before that are others now.</param>
+    internal RestyledLines? RestyledSince(IReadOnlyList<ColumnInfo>? columns, IReadOnlyDictionary<int, RowInfo?> rows)
+    {
+        var restyledRows = rows.Where(row => row.Value?.Style != _rows.GetValueOrDefault(row.Key)?.Style).Select(row => row.Key).ToHashSet();
+        var restyledColumns = new HashSet<int>();
+        if (columns is not null)
+        {
+            var (before, now) = (ColumnStyles(columns), ColumnStyles());
+            restyledColumns.UnionWith(Enumerable.Range(0, before.Length).Where(col => before[col] != now[col]));
+        }
+
+        return restyledRows.Count + restyledColumns.Count == 0 ? null : new RestyledLines(restyledRows, restyledColumns);
+    }
+
+    /// <summary>
+    /// The cells that a calculation has made since the edit, in the rows and columns whose style goes back. A result that spills into a cell that was not there gives it the
+    /// style of its row or column, which the edit knows nothing of: such a cell goes on to look as its row or column does. The edit knows the style of all other cells there.
+    /// </summary>
+    private List<CellRef> CellsOfResults(SheetState state)
+    {
+        if (state.Restyled is not { } restyled)
+        {
+            return [];
+        }
+
+        var known = state.Cells.Where(patch => patch.Styles is not null).ToDictionary(patch => (patch.Col, patch.Top), patch => patch.Styles!);
+        return StoredCells(s_all, (block, index, cell) => restyled.Contains(cell.Row, cell.Col) && block.IsUsed(index)
+            && !(known.TryGetValue((cell.Col, cell.Row - index), out var styles) && styles.IndexOf(index) >= 0));
     }
 
     private CellRange RangeOf(int formula) => Formulas.At(formula) is { More.Range: { } range } ? range : new CellRange(Formulas.At(formula).Anchor, Formulas.At(formula).Anchor);

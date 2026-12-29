@@ -39,8 +39,18 @@
   Excel ends itself when a script moves a formula that fills other cells to another sheet: those edits are not asked and have no line.
   ExcelCopyTests compares Raffica Sheets with that file. testdata/sheets-copies/README.md says more.
 
+  -Compare does the edits in Excel that Raffica Sheets has done to the same workbooks, and compares both after each edit. The folder -Files has
+  the workbooks and beside each, as a list, the edits with all values, formulas and merged ranges of Sheets after each of them. ExcelEditFilesTests
+  writes both when the environment variable RAFFICA_EXCEL_CHECK_DIR names the folder. The lines of a list are
+  "cell<TAB>sheet<TAB>row<TAB>column<TAB>kind<TAB>value<TAB>formula" for each cell that is not empty (the kinds are n, t, b, e, x for a formula
+  that gives nothing, and ? for one that Sheets does not calculate, whose value is not compared), "merge<TAB>sheet<TAB>range", "end" behind each
+  state, and "edit<TAB>kind<TAB>sheet<TAB>cells<TAB>other sheet<TAB>target<TAB>text" before the next. The output has the place and the kind of each
+  difference, never what is in a cell. A workbook ends at its first edit with a difference, because the edits after it begin with other cells.
+  Workbooks with "clipboard" in their names need the clipboard: they are left out, and named, when there is something in it.
+
   Excel runs hidden in an instance of the script's own; the script refuses to run while another Excel is open. The output holds counts, nothing
-  else. The exit code is 0, or 101 for bad arguments, an Excel that cannot be used or any other failure; the output file is written only when
+  else, and with -Compare the places of the differences. The exit code is 0, with -Compare the number of workbooks with a difference or left
+  out (at most 100), or 101 for bad arguments, an Excel that cannot be used or any other failure; the output file is written only when
   it is 0.
 
 .EXAMPLE
@@ -53,6 +63,10 @@
   pwsh tools/excel-edit-probe.ps1 -Series
 .EXAMPLE
   pwsh tools/excel-edit-probe.ps1 -Copies
+.EXAMPLE
+  $env:RAFFICA_EXCEL_CHECK_DIR = "$PWD/artifacts/excel-edits"; New-Item -ItemType Directory -Force $env:RAFFICA_EXCEL_CHECK_DIR
+  dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ExcelEditFilesTests"
+  pwsh tools/excel-edit-probe.ps1 -Compare -Files artifacts/excel-edits
 #>
 param(
     [switch]$Entry,
@@ -60,6 +74,8 @@ param(
     [switch]$Structure,
     [switch]$Series,
     [switch]$Copies,
+    [switch]$Compare,
+    [string]$Files = (Join-Path $PSScriptRoot '../artifacts/excel-edits'),
     [string]$Cases = (Join-Path $PSScriptRoot $(if ($Series) { '../testdata/sheets-series/cases.tsv' } else { '../testdata/sheets-entry/inputs.tsv' })),
     [string]$Shifts = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure' } elseif ($Copies) { '../testdata/sheets-copies' } else { '../testdata/sheets-shifts' })),
     [string]$Out = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure/excel.tsv' } elseif ($References) { '../testdata/sheets-shifts/excel.tsv' } elseif ($Series) { '../testdata/sheets-series/excel.tsv' } elseif ($Copies) { '../testdata/sheets-copies/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
@@ -90,6 +106,13 @@ function Set-ComProperty {
 function Get-EnglishProperty {
     param($Object, [string]$Name)
     [System.__ComObject].InvokeMember($Name, [Reflection.BindingFlags]::GetProperty, $null, $Object, $null, $english)
+}
+
+function Get-EnglishArray {
+    <# As Get-EnglishProperty, but the array of two dimensions that a range gives stays one. #>
+    param($Object, [string]$Name)
+    $value = [System.__ComObject].InvokeMember($Name, [Reflection.BindingFlags]::GetProperty, $null, $Object, $null, $english)
+    Write-Output -InputObject $value -NoEnumerate
 }
 
 function Enter-Text {
@@ -580,7 +603,185 @@ function Read-Series {
     finally { $workbook.Close($false) }
 }
 
-if (@($Entry, $References, $Structure, $Series, $Copies | Where-Object { $_ }).Count -ne 1) { Stop-WithUsage 'say what to ask: -Entry, -References, -Structure, -Series or -Copies' }
+function Read-States {
+    <# The list of a workbook: for each state the edit that led to it (none for the first), the cells by "sheet,row,column" and the merged ranges. #>
+    param([string]$Path)
+    $state = $null
+    $edit = $null
+    foreach ($line in [IO.File]::ReadAllLines($Path)) {
+        if ($null -eq $state) { $state = @{ Edit = $edit; Cells = [Collections.Generic.Dictionary[string, string[]]]::new(); Merges = [Collections.Generic.HashSet[string]]::new() } }
+        $cut = $line.Split("`t")
+        switch -CaseSensitive ($cut[0]) {
+            'cell' { if ($cut.Count -ne 7) { throw 'a line of a list is no cell' }; $state.Cells.Add("$($cut[1]),$($cut[2]),$($cut[3])", $cut[4..6]) }
+            'merge' { [void]$state.Merges.Add("$($cut[1]),$($cut[2])") }
+            'end' { [pscustomobject]$state; $state = $null }
+            'edit' { if ($cut.Count -ne 7) { throw 'a line of a list is no edit' }; $edit = $cut[1..6]; $state.Edit = $edit }
+            default { throw 'a line of a list has no kind' }
+        }
+    }
+    if ($null -ne $state) { throw 'a list has no end' }
+}
+
+function Get-KindAndValue {
+    <# What Range.Value2 gives for a cell, in the words of a list. #>
+    param($Value)
+    if ($null -eq $Value) { return 'x', '' }
+    if ($Value -is [double]) { return 'n', $Value.ToString('R', $invariant) }
+    if ($Value -is [string]) { return 't', $Value }
+    if ($Value -is [bool]) { return 'b', $(if ($Value) { 'TRUE' } else { 'FALSE' }) }
+    if ($Value -is [int]) { return 'e', $(if ($errorNames.ContainsKey($Value)) { $errorNames[$Value] } else { "$Value" }) }
+    throw 'a value of Excel has no kind'
+}
+
+function Compare-Cells {
+    <# The places where a sheet of Excel is not as Sheets says. The arrays have the cells from a first row and column on; what is seen goes to $Seen. #>
+    param([int]$Sheet, [int]$Row, [int]$Column, $Values, $Formulas, $Cells, $Seen)
+    $v, $f = $Values, $Formulas
+    if ($v -isnot [array]) { $v = [object[, ]]::new(1, 1); $v[0, 0] = $Values; $f = [object[, ]]::new(1, 1); $f[0, 0] = $Formulas }
+    $firstRow, $firstColumn = $v.GetLowerBound(0), $v.GetLowerBound(1)
+    for ($i = $firstRow; $i -le $v.GetUpperBound(0); $i++) {
+        for ($j = $firstColumn; $j -le $v.GetUpperBound(1); $j++) {
+            $kind, $value = Get-KindAndValue $v[$i, $j]
+            $formula = [string]$f[$i, $j]
+            $formula = $(if ($formula.StartsWith('=')) { $formula.Substring(1) } else { '' })
+            $place = "$Sheet,$($Row + $i - $firstRow),$($Column + $j - $firstColumn)"
+            $expected = $null
+            if (-not $Cells.TryGetValue($place, [ref]$expected)) {
+                if ($kind -cne 'x' -or $formula) { "${place}: only in Excel" }
+                continue
+            }
+            [void]$Seen.Add($place)
+            if ($expected[2] -creplace '_xlfn\.(_xlws\.)?', '' -cne $formula) { "${place}: formula" }
+            elseif ($expected[0] -ceq '?') { }
+            elseif ($expected[0] -cne $kind) { "${place}: kind of value" }
+            elseif ($expected[1] -cne $value) { "${place}: value" }
+        }
+    }
+}
+
+function Get-Merges {
+    <# The merged ranges that begin in a range, found by cutting it in halves: Excel says of a range only whether all, none or some of its cells are merged. #>
+    param($Range, [Collections.Generic.HashSet[string]]$Found)
+    $merged = Get-ComProperty $Range 'MergeCells'
+    if ($merged -is [bool] -and -not $merged) { return }
+    $rows, $columns = $Range.Rows.Count, $Range.Columns.Count
+    if ($rows * $columns -eq 1) { [void]$Found.Add($Range.MergeArea.Address($false, $false)); return }
+    $sheet = $Range.Worksheet
+    $top, $left = $Range.Row, $Range.Column
+    $halfRows = $(if ($rows -ge $columns) { $rows -shr 1 } else { $rows })
+    $halfColumns = $(if ($rows -ge $columns) { $columns } else { $columns -shr 1 })
+    Get-Merges $sheet.Range($sheet.Cells.Item($top, $left), $sheet.Cells.Item($top + $halfRows - 1, $left + $halfColumns - 1)) $Found
+    $nextTop = $(if ($halfRows -lt $rows) { $top + $halfRows } else { $top })
+    $nextLeft = $(if ($halfColumns -lt $columns) { $left + $halfColumns } else { $left })
+    Get-Merges $sheet.Range($sheet.Cells.Item($nextTop, $nextLeft), $sheet.Cells.Item($top + $rows - 1, $left + $columns - 1)) $Found
+}
+
+function Compare-State {
+    <# The places where a workbook of Excel is not as Sheets says. #>
+    param($App, $Workbook, $State)
+    if (-not (Wait-Calculated $App)) { throw 'Excel did not end its calculation' }
+    $seen = [Collections.Generic.HashSet[string]]::new()
+    $merges = [Collections.Generic.HashSet[string]]::new()
+    foreach ($number in 1..$Workbook.Worksheets.Count) {
+        $sheet = $Workbook.Worksheets.Item($number)
+        $used = $sheet.UsedRange
+        Compare-Cells $number $used.Row $used.Column (Get-ComProperty $used 'Value2') (Get-EnglishArray $used 'Formula') $State.Cells $seen
+        $found = [Collections.Generic.HashSet[string]]::new()
+        Get-Merges $sheet.Range('A1', $used) $found
+        foreach ($area in $found) { [void]$merges.Add("$number,$area") }
+    }
+    foreach ($place in $State.Cells.Keys) { if (-not $seen.Contains($place)) { "${place}: only in Sheets" } }
+    foreach ($area in $merges) { if (-not $State.Merges.Contains($area)) { "${area}: merged only in Excel" } }
+    foreach ($area in $State.Merges) { if (-not $merges.Contains($area)) { "${area}: merged only in Sheets" } }
+}
+
+function Invoke-ComparedEdit {
+    <# Does what a line of a list says. #>
+    param($App, $Workbook, [string[]]$Edit)
+    $kind, $number, $cells, $other, $to, $text = $Edit
+    $sheet = $Workbook.Worksheets.Item([int]$number)
+    $area = $sheet.Range($cells)
+    $target = $null   # not "$(if ...)", which would take the range apart into its cells
+    if ($to) { $target = $Workbook.Worksheets.Item([int]$other).Range($to) }
+    switch -CaseSensitive ($kind) {
+        { $_ -cin 'Enter', 'RenameHeader' } { Set-ComProperty $area 'Formula' $text }
+        'Clear' { [void]$area.ClearContents() }
+        'HideRows' { $area.EntireRow.Hidden = $true }
+        'ShowRows' { $area.EntireRow.Hidden = $false }
+        'HideColumns' { $area.EntireColumn.Hidden = $true }
+        'MoveToOther' { Invoke-Edit $App 'Move' $area $target }
+        'PasteText' {
+            [Windows.Forms.Clipboard]::SetText($text.Replace('|', "`r`n").Replace(';', "`t"))
+            try { [void]$sheet.Paste($area) } finally { [Windows.Forms.Clipboard]::Clear() }
+        }
+        { $_ -cmatch '^(Insert|Delete)' } { Invoke-Shift $Workbook $kind $area '' '' }
+        default { Invoke-Edit $App $kind $area $target }
+    }
+}
+
+function Compare-Workbook {
+    <# Does the edits of a list in Excel. Gives how many were compared and the places of the differences after the first edit that has some. #>
+    param($App, [string]$List)
+    $states = @(Read-States $List)
+    $workbook = $App.Workbooks.Open([IO.Path]::ChangeExtension($List, '.xlsx'))
+    try {
+        for ($i = 0; $i -lt $states.Count; $i++) {
+            $what = 'as opened'
+            if ($i -gt 0) {
+                $what = "edit $i ($($states[$i].Edit[0]))"
+                try { Invoke-ComparedEdit $App $workbook $states[$i].Edit }
+                catch {
+                    $cause = $_.Exception
+                    while ($null -ne $cause.InnerException) { $cause = $cause.InnerException }
+                    if ($cause.HResult -ne $CannotEnter) { throw }
+                    return [pscustomobject]@{ Compared = $i; Edits = $states.Count - 1; What = $what; Places = @('refused by Excel') }
+                }
+            }
+            $places = @(Compare-State $App $workbook $states[$i])
+            if ($places.Count -gt 0) { return [pscustomobject]@{ Compared = $i; Edits = $states.Count - 1; What = $what; Places = $places } }
+        }
+        [pscustomobject]@{ Compared = $states.Count - 1; Edits = $states.Count - 1; What = ''; Places = @() }
+    }
+    finally { $workbook.Close($false) }
+}
+
+function Test-ClipboardIsEmpty {
+    $held = [Windows.Forms.Clipboard]::GetDataObject()
+    $null -eq $held -or $held.GetFormats().Count -eq 0
+}
+
+if (@($Entry, $References, $Structure, $Series, $Copies, $Compare | Where-Object { $_ }).Count -ne 1) { Stop-WithUsage 'say what to ask: -Entry, -References, -Structure, -Series, -Copies or -Compare' }
+if ($Compare) {
+    if (-not (Test-Path -LiteralPath $Files -PathType Container)) { Stop-WithUsage 'the folder of the workbooks does not exist' }
+    $lists = @(Get-ChildItem -LiteralPath $Files -Filter 'edit-*.tsv' | Sort-Object Name)
+    if ($lists.Count -eq 0) { Stop-WithUsage 'the folder has no lists of edits' }
+    Add-Type -AssemblyName System.Windows.Forms
+    try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
+    $different, $leftOut, $compared, $edits = 0, 0, 0, 0
+    try {
+        'Excel {0}, {1}' -f (Get-ExcelVersionText $instance.App), [Globalization.CultureInfo]::CurrentCulture.Name
+        foreach ($list in $lists) {
+            if ($list.BaseName.Contains('clipboard') -and -not (Test-ClipboardIsEmpty)) {
+                $leftOut++
+                "$($list.BaseName): left out, the clipboard is not empty"
+                continue
+            }
+            $answer = Compare-Workbook $instance.App $list.FullName
+            [GC]::Collect()   # lets go of the objects of Excel
+            $compared += $answer.Compared
+            $edits += $answer.Edits
+            if ($answer.Places.Count -eq 0) { continue }
+            $different++
+            "$($list.BaseName), $($answer.What): $($answer.Places.Count) differences"
+            $answer.Places | Select-Object -First 10 | ForEach-Object { "  $_" }
+        }
+    }
+    catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
+    finally { Stop-ExcelInstance $instance }
+    "workbooks: $($lists.Count), with a difference: $different, left out: $leftOut"
+    "edits the same in Excel and in Sheets: $compared of $edits"
+    exit [Math]::Min(100, $different + $leftOut)
+}
 if ($Series) {
     if (-not (Test-Path -LiteralPath $Cases -PathType Leaf)) { Stop-WithUsage 'the case file does not exist' }
     $list = @(foreach ($line in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Cases).Path)) {

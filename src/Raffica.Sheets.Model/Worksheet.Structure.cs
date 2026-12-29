@@ -246,12 +246,14 @@ public sealed partial class Worksheet
     }
 
     /// <summary>The style of each column of the sheet.</summary>
-    internal int[] ColumnStyles()
+    internal int[] ColumnStyles() => ColumnStyles(Columns);
+
+    private static int[] ColumnStyles(IEnumerable<ColumnInfo> columns)
     {
         var styles = new int[CellRef.MaxColumns];
 
         // The first one that has a column counts.
-        foreach (var column in Columns.Reverse())
+        foreach (var column in columns.Reverse())
         {
             styles.AsSpan(column.Min, column.Max - column.Min + 1).Fill(column.Style);
         }

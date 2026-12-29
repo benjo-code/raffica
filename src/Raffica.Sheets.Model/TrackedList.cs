@@ -125,6 +125,8 @@ public sealed class TrackedList<T> : Collection<T>, ICapturedList
             Bytes = 64 + ((long)Unsafe.SizeOf<T>() * items.Length) + (typeof(T).IsValueType ? 0 : items.Where(item => !kept.Contains(item!)).Sum(item => SheetState.SizeOf(item)));
         }
 
+        public override object Items => _items;
+
         public override bool IsReadByFormulas => _list._owner is InputOwner;
 
         public override void Restore() => _list.Replace(_items);

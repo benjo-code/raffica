@@ -602,3 +602,20 @@ pwsh tools/excel-open-check.ps1 $G $O/*.xlsx
 ```
 
 Then look at them beside `$G`: in `list-insert-3-4.xlsx` the note of `B4` stands at `B6`, the picture at `H5`, the filter covers `A1:C15`, and both charts show two gaps. `threads-insert-3-4.xlsx` has a thread of two comments at `B6`. In `notes-all-deleted.xlsx` and `threads-all-deleted.xlsx` every note, box and thread is gone and the parts are there with empty lists: that Excel opens those without repair is not known.
+
+## Editing (5.3b)
+
+**Not run yet.** The same edits are to be made in Excel and in Sheets, and all values, formulas and merged ranges compared after each. An Excel of the user was open on 2026-12-29, so `tools/excel-edit-probe.ps1 -Compare` was never run, on no workbook. Only its functions that need no Excel (reading the lists, comparing cells) were tried, with made-up data. How many differences there are is not known.
+
+- **The workbooks:** `ExcelEditFilesTests` makes 24 of them, always the same: two sheets with numbers, texts, formulas and merged cells that read each other, one with a table, and two names. Each gets 30 edits in Sheets, 720 in all, of 24 kinds: typed values and formulas, clearing, the four ways to insert and to delete, hidden and shown rows, hidden columns, fills down, to the right and with the handle, copies, moves on a sheet and to another one, a renamed table header, and through the clipboard values, formulas, turned cells and text.
+- **What is compared:** each cell with its formula and its value, numbers with all their digits, and the merged ranges. A value that Sheets does not calculate (circles, `Sales[Amount]`) is not compared, its formula is. A workbook ends at its first edit with a difference.
+- **The clipboard** belongs to the user, so the edits that need it are in six workbooks of their own. The script leaves these out, says so and does not end with 0 when there is something in it.
+- **Not in the lists:** edits that Sheets refuses (66 choices, all but one because they change nothing or cut merged cells), formats, undo, filters, formulas that fill several cells, and cells beside the table. For what Excel does with most of them see `testdata/sheets-copies` and `testdata/sheets-structure`; the undo is checked in CI (`EditOracleTests`).
+
+```
+RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ExcelEditFilesTests"
+pwsh tools/excel-edit-probe.ps1 -Compare -Files <folder>
+pwsh tools/excel-open-check.ps1 <folder>/*-after.xlsx
+```
+
+Every difference is to be explained here or fixed. The deliberate ones that are known are in the tables of `testdata/sheets-copies/README.md`, `sheets-structure`, `sheets-shifts` and `sheets-series`.

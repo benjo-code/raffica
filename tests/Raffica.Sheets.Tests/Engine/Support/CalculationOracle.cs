@@ -202,6 +202,13 @@ internal static class CalculationOracle
         Compare(new Side(full.Workbook, full.Calculator), new Side(incremental, calculator), label, tally);
     }
 
+    /// <summary>
+    /// Compares the results of a workbook with those of another one of the same content that got a full calculation, as <see cref="AssertEqualToFull"/> does: every value
+    /// by its bits, every state and every range of an array formula.
+    /// </summary>
+    public static void AssertSameResults(Workbook full, Calculator fullCalculator, Workbook incremental, Calculator calculator, string label, OracleTally tally) =>
+        Compare(new Side(full, fullCalculator), new Side(incremental, calculator), label, tally);
+
     // Not where one is stale: who is so with it depends on the order as well.
     private static bool HaveSamePlaces(Workbook one, Calculator calculator, Workbook other, Calculator otherCalculator) =>
         one.Sheets.All(sheet => PlacesOf(sheet, calculator) is var places && places.SetEquals(PlacesOf(other.Sheets[sheet.Index], otherCalculator))

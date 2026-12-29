@@ -1,0 +1,275 @@
+using System.Globalization;
+using Raffica.Sheets.Editing;
+using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Tests.Support;
+using Raffica.Sheets.Xlsx;
+using Xunit;
+
+namespace Raffica.Sheets.Tests.Editing;
+
+/// <summary>
+/// Edits of made-up workbooks, for a comparison with what Excel makes of the same edits. With the environment variable RAFFICA_EXCEL_CHECK_DIR the test writes each
+/// workbook as it is before the edits and beside it, as a list, the edits with all formulas, values and merged ranges after each of them;
+/// <c>pwsh tools/excel-edit-probe.ps1 -Compare -Files &lt;folder&gt;</c> then does the edits in Excel and compares. Docs/sheets-excel-check.md, "Editing (5.3b)".
+/// </summary>
+public sealed class ExcelEditFilesTests
+{
+    private const int Edits = 30;
+
+    // Those of Excel's own names in the script.
+    private static readonly string[] s_direct =
+    [
+        "Enter", "Enter", "Enter", "Enter", "Clear", "InsertRows", "InsertColumns", "InsertCellsDown", "InsertCellsRight", "DeleteRows", "DeleteColumns", "DeleteCellsUp",
+        "DeleteCellsLeft", "HideRows", "ShowRows", "HideColumns", "FillDown", "FillRight", "Fill", "Copy", "Copy", "Move", "Move", "MoveToOther", "RenameHeader",
+    ];
+
+    // Excel does these through the clipboard only, which belongs to the user, so they have workbooks of their own.
+    private static readonly string[] s_clipboard = ["Values", "Formulas", "Transposed", "PasteText"];
+
+    private static readonly string[] s_typed = ["12", "-3", "0.5", "abc", "Item 9", "TRUE", "7"];
+
+    [Fact]
+    public void TheSameEditsForExcel()
+    {
+        var folder = Environment.GetEnvironmentVariable("RAFFICA_EXCEL_CHECK_DIR");
+        var made = new List<string>();
+        var refused = new List<string>();
+        for (var number = 1; number <= 24; number++)
+        {
+            var isClipboard = number > 18;
+            using var file = XlsxFile.Open(Workbook(new Random(number)).AsMemory());
+            file.ReadAll(TestContext.Current.CancellationToken);
+            var book = new EditBook(file.Workbook);
+            book.Calculator.MarkAll();
+            book.Run();
+            var name = $"edit-{number:00}{(isClipboard ? "-clipboard" : string.Empty)}";
+            Save(file, folder, name);
+
+            var random = new Random(1000 + number);
+            var lines = new List<string>();
+            Write(book, lines);
+            for (var done = 0; done < Edits;)
+            {
+                var kind = One(random, isClipboard && random.Next(2) == 0 ? s_clipboard : s_direct);
+                if (Next(book, kind, random) is not { } edit)
+                {
+                    continue;
+                }
+
+                var outcome = edit.Make(book.Editor);
+                if (!outcome.IsDone)
+                {
+                    refused.Add(kind + " " + outcome.Refusal);
+                    continue;
+                }
+
+                book.Run();
+                made.Add(kind);
+                lines.Add(edit.Line);
+                Write(book, lines);
+                done++;
+            }
+
+            Assert.Equal(0, book.Editor.Failures);
+            if (folder is { Length: > 0 })
+            {
+                File.WriteAllText(Path.Combine(folder, name + ".tsv"), string.Concat(lines.Select(line => line + "\n")));
+                Save(file, folder, name + "-after");
+            }
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine("made: " + string.Join(", ", made.CountBy(each => each).OrderBy(each => each.Key, StringComparer.Ordinal).Select(each => $"{each.Key} {each.Value}")));
+        TestContext.Current.TestOutputHelper?.WriteLine("refused: " + string.Join(", ", refused.CountBy(each => each).OrderBy(each => each.Key, StringComparer.Ordinal).Select(each => $"{each.Key} {each.Value}")));
+
+        // What Sheets refuses is not in the lists. It is little, and testdata/sheets-copies and testdata/sheets-structure say what Excel does there.
+        Assert.True(refused.Count < made.Count / 5, "Most edits were refused.");
+        Assert.All(s_direct.Concat(s_clipboard).Distinct(), kind => Assert.True(made.Count(each => each == kind) >= 5, kind + " was hardly made."));
+    }
+
+    private static void Save(XlsxFile file, string? folder, string name)
+    {
+        if (folder is { Length: > 0 })
+        {
+            // No calculation has changed anything but values, which Excel calculates anew.
+            file.SaveAsync(Path.Combine(folder, name + ".xlsx"), new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent)).GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>
+    /// Every cell that has a value or a formula: "cell, sheet, row, column, kind, value, formula", all from 1. The kind is "?" for a formula that Sheets does not calculate.
+    /// Then the merged ranges, and "end".
+    /// </summary>
+    private static void Write(EditBook book, List<string> lines)
+    {
+        foreach (var sheet in book.Workbook.Sheets)
+        {
+            foreach (var at in sheet.Cells.CellsInRowOrder())
+            {
+                var (value, formula) = (sheet.Cells.Get(at.Row, at.Col), sheet.FormulaText(at));
+                if (value.Kind == CellKind.Empty && formula is null)
+                {
+                    continue;
+                }
+
+                var (kind, text) = value.Kind switch
+                {
+                    _ when book.Calculator.StateOf(sheet.Index, at) != CellState.Current => ("?", string.Empty),
+                    CellKind.Number => ("n", value.Number.ToString("R", CultureInfo.InvariantCulture)),
+                    CellKind.Text => ("t", value.Text!),
+                    CellKind.Bool => ("b", value.Number != 0 ? "TRUE" : "FALSE"),
+                    CellKind.Error => ("e", ErrorText(value.Error)),
+                    _ => ("x", string.Empty),
+                };
+                Assert.DoesNotContain('\t', text);
+                lines.Add(string.Create(CultureInfo.InvariantCulture, $"cell\t{sheet.Index + 1}\t{at.Row + 1}\t{at.Col + 1}\t{kind}\t{text}\t{formula}"));
+            }
+
+            lines.AddRange(sheet.Merges.Select(merge => string.Create(CultureInfo.InvariantCulture, $"merge\t{sheet.Index + 1}\t{merge}")));
+        }
+
+        lines.Add("end");
+    }
+
+    /// <summary>
+    /// An edit with its line: "edit, kind, sheet, cells, other sheet, target, text"; null when there is nothing to show again, or when a part of merged cells would get a
+    /// content, which nobody can select in Excel. There are no filters, no formulas that fill several cells and no edits beside the table: testdata/sheets-copies and
+    /// testdata/sheets-structure ask Excel about these.
+    /// </summary>
+    private static (string Line, Func<WorkbookEditor, EditOutcome> Make)? Next(EditBook book, string kind, Random random)
+    {
+        var sheet = random.Next(4) == 0 ? 1 : 0;
+        var (area, to) = (Area(random), new CellRef(random.Next(22), random.Next(12)));
+        var line = new CellRange(area.First, new CellRef(area.First.Row + random.Next(2), area.First.Col + random.Next(2)));
+        if (kind is "Enter" or "Clear"
+            && book.Workbook.Sheets[sheet].Merges.Any(merge => merge.Overlaps(area) && !(area.Contains(merge.First) && (kind == "Enter" ? merge.First == area.First : area.Contains(merge.Last)))))
+        {
+            return null;
+        }
+
+        if (kind == "ShowRows")
+        {
+            var hidden = book.Workbook.Sheets[sheet].RowInfos.Where(row => row.Value.Hidden).Select(row => row.Key).Order().ToList();
+            if (hidden.Count == 0)
+            {
+                return null;
+            }
+
+            line = line with { First = line.First with { Row = hidden[0] }, Last = line.Last with { Row = hidden[0] + 1 } };
+        }
+
+        switch (kind)
+        {
+            case "Enter":
+                var typed = random.Next(2) == 0 ? One(random, s_typed) : "=" + Formula(random, sheet);
+                return (Line(area.First.ToString(), 0, string.Empty, typed), editor => editor.Enter(sheet, area.First, typed, CultureInfo.InvariantCulture));
+            case "RenameHeader":
+                var (header, name) = (new CellRef(0, random.Next(3)), "Column " + random.Next(100).ToString(CultureInfo.InvariantCulture));
+                sheet = 2;
+                return (Line(header.ToString(), 0, string.Empty, name), editor => editor.Enter(2, header, name, CultureInfo.InvariantCulture));
+            case "Clear":
+                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.Clear(sheet, area, ClearWhat.Contents));
+            case "HideRows" or "ShowRows":
+                return (Line($"{line}", 0, string.Empty, string.Empty), editor => editor.SetHidden(sheet, line.First.Row, line.Rows, rows: true, kind == "HideRows"));
+            case "HideColumns":
+                return (Line($"{line}", 0, string.Empty, string.Empty), editor => editor.SetHidden(sheet, line.First.Col, line.Columns, rows: false, hidden: true));
+            case "FillDown":
+                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.FillDown(sheet, area));
+            case "FillRight":
+                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.FillRight(sheet, area));
+            case "Fill":
+                var target = random.Next(2) == 0 ? line with { Last = line.Last with { Row = line.Last.Row + 3 } } : line with { Last = line.Last with { Col = line.Last.Col + 3 } };
+                return (Line($"{line}", sheet, $"{target}", string.Empty), editor => editor.Fill(sheet, line, target, CultureInfo.InvariantCulture));
+            case "Move" or "MoveToOther":
+                var other = kind == "Move" ? sheet : 1 - sheet;
+                return (Line($"{area}", other, to.ToString(), string.Empty), editor => editor.Move(sheet, area, other, to));
+            case "Copy" or "Values" or "Formulas" or "Transposed":
+                var (onto, what) = (random.Next(2), kind == "Copy" ? PasteWhat.All : Enum.Parse<PasteWhat>(kind));
+                return (Line($"{area}", onto, to.ToString(), string.Empty), editor => editor.Copy(sheet, area, onto, new CellRange(to, to), what));
+            case "PasteText":
+                var text = string.Join("|", Enumerable.Range(0, 2).Select(_ => string.Join(";", Enumerable.Range(0, 2).Select(_ => One(random, s_typed[..^1].Where(each => each != "0.5").ToArray())))));
+                return (Line(to.ToString(), 0, string.Empty, text), editor => editor.PasteText(sheet, to, text.Replace('|', '\n').Replace(';', '\t'), CultureInfo.InvariantCulture));
+            default:
+                var shift = Enum.Parse<ShiftKind>(kind);
+                return (Line($"{line}", 0, string.Empty, string.Empty), editor => kind.StartsWith("Insert", StringComparison.Ordinal) ? editor.Insert(sheet, line, shift) : editor.Delete(sheet, line, shift));
+        }
+
+        string Line(string cells, int other, string target, string text) => string.Create(CultureInfo.InvariantCulture, $"edit\t{kind}\t{sheet + 1}\t{cells}\t{other + 1}\t{target}\t{text}");
+    }
+
+    private static string ErrorText(CellError error) => error switch
+    {
+        CellError.Null => "#NULL!",
+        CellError.Div0 => "#DIV/0!",
+        CellError.Value => "#VALUE!",
+        CellError.Ref => "#REF!",
+        CellError.Name => "#NAME?",
+        CellError.Num => "#NUM!",
+        CellError.NA => "#N/A",
+        _ => throw new ArgumentOutOfRangeException(nameof(error)),
+    };
+
+    private static string One(Random random, string[] of) => of[random.Next(of.Length)];
+
+    private static CellRange Area(Random random)
+    {
+        var first = new CellRef(random.Next(20), random.Next(10));
+        return new CellRange(first, new CellRef(first.Row + random.Next(4), first.Col + random.Next(3)));
+    }
+
+    // Written as Excel writes them, so that the texts can be compared.
+    private static string Formula(Random random, int home)
+    {
+        var (a, b, area) = (new CellRef(random.Next(20), random.Next(10)), new CellRef(random.Next(20), random.Next(6)), Area(random));
+        var other = home == 0 ? "Other!" : "Data!";
+        return random.Next(12) switch
+        {
+            0 => $"{a}+{b}",
+            1 => $"SUM({area.First}:{area.Last})",
+            2 => $"SUM({other}{area.First}:{area.Last})-{other}{b}",
+            3 => $"IF({a}>{b},{a},\"x\")",
+            4 => $"SUBTOTAL(109,{area.First}:{area.Last})",
+            5 => $"Rate*{b}",
+            6 => $"SUM(Block)+${"ABCDEF"[b.Col]}{b.Row + 1}",
+            7 => $"COUNTIF({area.First}:{area.Last},\">2\")",
+            8 => $"{"ABCDEF"[a.Col % 6]}${a.Row + 1}&\"-\"&{b}",
+            9 => $"IFERROR({a}/{b},0)",
+            10 => $"MAX(List!$B$2:$B$6)+COUNTA({area.First}:{area.Last})",
+            _ => $"SUM(${"ABC"[b.Col % 3]}$2:{"DEF"[b.Col % 3]}{12 + (b.Row % 5)})",
+        };
+    }
+
+    /// <summary>Two sheets with numbers, texts, formulas and merged cells that read each other, a third with a table, and two names.</summary>
+    private static byte[] Workbook(Random random)
+    {
+        const string Table = $"<table xmlns=\"{XlsxBuilder.Main}\" id=\"1\" name=\"Sales\" displayName=\"Sales\" ref=\"A1:C6\" totalsRowShown=\"0\"><autoFilter ref=\"A1:C6\"/><tableColumns count=\"3\"><tableColumn id=\"1\" name=\"Name\"/><tableColumn id=\"2\" name=\"Amount\"/><tableColumn id=\"3\" name=\"Tax\"/></tableColumns></table>";
+        var list = Row(0, ["Name", "Amount", "Tax", null, null]) + string.Concat(Enumerable.Range(1, 5).Select(row => Row(row, ["Item " + row, 10 * row, row / 4.0, null, row == 1 ? "=SUM(Sales[Amount])" : null])));
+        return new XlsxBuilder()
+            .Sheet(Cells(0), after: "<mergeCells count=\"2\"><mergeCell ref=\"K2:L3\"/><mergeCell ref=\"H15:H17\"/></mergeCells>", name: "Data")
+            .Sheet(Cells(1), after: "<mergeCells count=\"1\"><mergeCell ref=\"I4:J4\"/></mergeCells>", name: "Other")
+            .Sheet(list, after: "<tableParts count=\"1\"><tablePart r:id=\"rId1\"/></tableParts>", name: "List")
+            .Workbook(after: "<definedNames><definedName name=\"Block\">Data!$A$1:$C$10</definedName><definedName name=\"Rate\">Data!$B$2</definedName></definedNames>")
+            .Part("xl/tables/table1.xml", Table, "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml", "xl/worksheets/sheet3.xml", XlsxBuilder.Rel + "/table")
+            .Styles($"<styleSheet xmlns=\"{XlsxBuilder.Main}\"><fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill></fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/></cellXfs></styleSheet>")
+            .Build();
+
+        // Numbers and texts in A to F, formulas in G to J, and something in the merged cells.
+        string Cells(int sheet) => string.Concat(Enumerable.Range(0, 18).Select(row => Row(row, [.. Enumerable.Range(0, 11).Select(col => Cell(sheet, row, col))])));
+
+        object? Cell(int sheet, int row, int col) => (sheet, row, col) switch
+        {
+            (0, 1, 10) or (1, 3, 8) or (0, 14, 7) => "merged",
+            (_, _, 10) or (1, 3, 9) or (0, 15 or 16, 7) => null,
+            (_, _, < 6) => random.Next(8) switch { 0 => null, 1 => "text " + random.Next(9), 2 => random.Next(-50, 50) / 4.0, _ => (double)random.Next(-3, 13) },
+            _ => random.Next(3) == 0 ? null : "=" + Formula(random, sheet),
+        };
+
+        static string Row(int row, object?[] cells) => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{row + 1}\">{string.Concat(cells.Select((cell, col) => (cell, new CellRef(row, col)) switch
+        {
+            (null, _) => string.Empty,
+            (string text, var at) when text.StartsWith('=') => $"<c r=\"{at}\"><f>{System.Security.SecurityElement.Escape(text[1..])}</f></c>",
+            (string text, var at) => $"<c r=\"{at}\" t=\"inlineStr\"><is><t>{text}</t></is></c>",
+            var (number, at) => string.Create(CultureInfo.InvariantCulture, $"<c r=\"{at}\"><v>{number}</v></c>"),
+        }))}</row>");
+    }
+}
