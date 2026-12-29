@@ -546,15 +546,12 @@ public sealed class WriterTests
         var path = Path.Combine(folder.Path, "new.xlsx");
         using var withSheet = OpenAll(new XlsxBuilder().Sheet().Build());
         withSheet.Workbook.AddSheet("More");
-        using var withStyle = OpenAll(new XlsxBuilder().Sheet().Build());
-        withStyle.Workbook.Styles.AddFont("<font/>");
         using var withTable = OpenAll(new XlsxBuilder().Sheet().Build());
         withTable.Workbook.Sheets[0].Tables.Add(new SheetTable(1, "T", Range("A1:B2"), true, false, ["a", "b"], null, "<table/>"));
         using var truncated = OpenAll(new XlsxBuilder().Sheet().Build());
         truncated.Workbook.IsTruncated = true;
 
         await Assert.ThrowsAsync<NotSupportedException>(() => withSheet.SaveAsync(path, token: Token));
-        await Assert.ThrowsAsync<NotSupportedException>(() => withStyle.SaveAsync(path, token: Token));
         await Assert.ThrowsAsync<NotSupportedException>(() => withTable.SaveAsync(path, token: Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => truncated.SaveAsync(path, token: Token));
         Assert.Empty(Directory.GetFileSystemEntries(folder.Path));

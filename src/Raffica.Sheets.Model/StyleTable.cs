@@ -6,6 +6,9 @@ public sealed record CellFormat(int NumberFormatId, int FontId, int FillId, int 
 /// <summary>A font, fill, border or differential format as XML.</summary>
 public sealed record StyleEntry(string Xml);
 
+/// <summary>How far the lists of a <see cref="StyleTable"/> went at some time.</summary>
+internal readonly record struct StyleMarks(int CellFormats, int Fonts, int Fills, int Borders, int NumberFormats, int NextNumberFormat, long Revision);
+
 /// <summary>The formats of a workbook. Entries are only added: an index once given never changes its meaning.</summary>
 public sealed class StyleTable : IChangeOwner
 {
@@ -20,6 +23,9 @@ public sealed class StyleTable : IChangeOwner
     private readonly Dictionary<int, string> _numberFormats = [];
     private readonly Dictionary<int, IReadOnlyList<RawAttr>> _numberFormatAttributes = [];
     private readonly Dictionary<string, int> _numberFormatIds = new(StringComparer.Ordinal);
+
+    /// <summary>The ids that <see cref="AddNumberFormat"/> has given, in their order.</summary>
+    private readonly List<int> _addedNumberFormats = [];
     private int _nextNumberFormat = FirstCustomNumberFormat;
     private long _cleanRevision;
 
@@ -68,9 +74,13 @@ public sealed class StyleTable : IChangeOwner
         }
 
         FillNumberFormat(_nextNumberFormat, code);
+        _addedNumberFormats.Add(_nextNumberFormat);
         Revision++;
         return _nextNumberFormat;
     }
+
+    /// <summary>The id of a format code of the table, null when it has none.</summary>
+    internal int? NumberFormatIdOf(string code) => _numberFormatIds.TryGetValue(code, out var id) ? id : null;
 
     /// <summary>Adds a cell format and gives its style index.</summary>
     public int AddCellFormat(CellFormat format)
@@ -88,6 +98,28 @@ public sealed class StyleTable : IChangeOwner
     public int AddBorder(string xml) => AddEntry(_borders, xml);
 
     public int AddDifferential(string xml) => AddEntry(_differentials, xml);
+
+    internal StyleMarks Mark() => new(_cellFormats.Count, _fonts.Count, _fills.Count, _borders.Count, _addedNumberFormats.Count, _nextNumberFormat, Revision);
+
+    /// <summary>
+    /// Takes everything out that an edit has added before it was refused, as if it had never been there: cell formats with their parts, and number formats. Nothing may use
+    /// one of them.
+    /// </summary>
+    internal void Revert(StyleMarks marks)
+    {
+        _cellFormats.RemoveRange(marks.CellFormats, _cellFormats.Count - marks.CellFormats);
+        _fonts.RemoveRange(marks.Fonts, _fonts.Count - marks.Fonts);
+        _fills.RemoveRange(marks.Fills, _fills.Count - marks.Fills);
+        _borders.RemoveRange(marks.Borders, _borders.Count - marks.Borders);
+        foreach (var id in _addedNumberFormats.Skip(marks.NumberFormats))
+        {
+            _numberFormatIds.Remove(_numberFormats[id]);
+            _numberFormats.Remove(id);
+        }
+
+        _addedNumberFormats.RemoveRange(marks.NumberFormats, _addedNumberFormats.Count - marks.NumberFormats);
+        (_nextNumberFormat, Revision) = (marks.NextNumberFormat, marks.Revision);
+    }
 
     void IChangeOwner.CheckCanChange()
     {

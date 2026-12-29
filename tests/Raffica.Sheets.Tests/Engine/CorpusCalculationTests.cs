@@ -22,6 +22,9 @@ public sealed class CorpusCalculationTests
 {
     private const int EditsPerFile = 30;
 
+    /// <summary>One edit in that many types a formula that spills.</summary>
+    private const int EditsPerSpill = 5;
+
     /// <summary>A workbook with that many cells is compared after every tenth edit only.</summary>
     private const long CellsOfALargeFile = 100_000;
 
@@ -37,6 +40,20 @@ public sealed class CorpusCalculationTests
 
         // The others hold something that is not current after a full calculation, so the saved file asks for one.
         Assert.InRange(files.Count(file => file is { HasFormulas: true, AsksForCalculation: false }), 15, files.Count);
+    }
+
+    // Not the guard of every way a blocked spill gets room: when it is not asked after another spill became smaller, one edit of one file shows it. The unit tests in
+    // SpillTests and BlockedSpillTests are the guard of that.
+    [Fact]
+    public void TheOracleTypesSpills()
+    {
+        var files = RunCorpus("spills", fromStoredValues: false);
+
+        Assert.All(files.Where(file => file.HasFormulas), file => Assert.Contains(file.Edits, edit => edit.Kind == EditKind.Spill));
+
+        // Some have no room, and some get it by a later edit.
+        Assert.InRange(files.Count(file => file.Tally.Blocked > 0), 15, files.Count);
+        Assert.InRange(files.Sum(file => file.Unblocked), 5, int.MaxValue);
     }
 
     private static List<PlayedFile> RunCorpus(string run, bool fromStoredValues)
@@ -66,7 +83,8 @@ public sealed class CorpusCalculationTests
         Assert.InRange(tally.Spills, 100, long.MaxValue);
         Assert.InRange(tally.SaidCurrent, tally.Comparisons / 2, tally.Comparisons);
 
-        // What was left out stays the exception.
+        // What was left out stays the exception, and so are the files whose edits had to be calculated one by one.
+        Assert.InRange(tally.OneByOne, 0, tally.Comparisons / 10);
         Assert.InRange(tally.KeptValues + tally.KeptInCircles, 0, tally.Formulas.Values.Sum() / 1000);
         return files;
     }
@@ -92,20 +110,23 @@ public sealed class CorpusCalculationTests
             file.HasFormulas = maker.HasFormulas;
             file.AsksForCalculation = workbook.Calc.FullCalcOnLoad;
             file.IsLarge = workbook.Sheets.Sum(sheet => sheet.Cells.CellsInRowOrder().LongCount()) >= CellsOfALargeFile;
+            var full = new FullCalculations(() => Open(content), startsCalculated: !fromStoredValues);
             while (file.Edits.Count < EditsPerFile)
             {
-                var edit = maker.Next();
+                var edit = file.Edits.Count % EditsPerSpill == 0 ? maker.NextSpill() : maker.Next();
                 if (!edit.TryApply(workbook, calculator))
                 {
                     file.Refused++;
                     continue;
                 }
 
+                var blocked = CalculationOracle.BlockedSpills(workbook, calculator);
                 file.Edits.Add(edit);
                 CalculationOracle.Run(calculator);
+                file.Unblocked += blocked.Count(cell => cell != (edit.Sheet, edit.At) && calculator.SpillOf(cell.Sheet, cell.At) is { } range && range.First != range.Last);
                 if (!file.IsLarge || file.Edits.Count % 10 == 0)
                 {
-                    CalculationOracle.AssertEqualToFull(workbook, calculator, () => Open(content), file.Edits, file.Label, file.Tally);
+                    CalculationOracle.AssertEqualToFull(workbook, calculator, full, file.Edits, file.Label, file.Tally);
                 }
             }
         }
@@ -166,6 +187,9 @@ public sealed class CorpusCalculationTests
 
         /// <summary>The edits that the model refused, because the cell belongs to an array formula.</summary>
         public int Refused { get; set; }
+
+        /// <summary>How often a formula without room for its result got it by an edit of another cell.</summary>
+        public int Unblocked { get; set; }
 
         public bool HasFormulas { get; set; }
 

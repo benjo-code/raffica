@@ -1,6 +1,6 @@
 namespace Raffica.Sheets.Model;
 
-/// <summary>The formulas of a sheet; a cell holds the id of one. Ids count up from 0 and never change, a formula no cell refers to any more stays.</summary>
+/// <summary>The formulas of a sheet; a cell holds the id of one. Ids count up from 0 and never change, a formula no cell refers to any more stays; only those of an edit that is taken back are given again.</summary>
 public sealed class FormulaTable
 {
     private const int Shift = 10;
@@ -67,6 +67,17 @@ public sealed class FormulaTable
         return id;
     }
 
+    /// <summary>Says where the cell of a normal formula is now. Its text is the one that this cell reads.</summary>
+    internal void SetAnchor(int id, CellRef anchor)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)id, (uint)Count, nameof(id));
+        ref var entry = ref _chunks[id >> Shift][id & (ChunkSize - 1)];
+        if ((entry.More?.Kind ?? FormulaKind.Normal) == FormulaKind.Normal)
+        {
+            entry = entry with { Anchor = anchor };
+        }
+    }
+
     /// <summary>Gives an array or data table formula another range.</summary>
     internal void SetRange(int id, CellRange range)
     {
@@ -88,6 +99,21 @@ public sealed class FormulaTable
             ref var entry = ref _chunks[_dropped >> Shift][_dropped & (ChunkSize - 1)];
             entry = entry.More is null ? default : entry;
         }
+    }
+
+    /// <summary>Lets go of the formulas from an id on. Nothing may refer to one of them.</summary>
+    internal void TrimTo(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)count, (uint)Count, nameof(count));
+        var chunks = (count + ChunkSize - 1) >> Shift;
+        _chunks.RemoveRange(chunks, _chunks.Count - chunks);
+        if ((count & (ChunkSize - 1)) is not 0 and var used)
+        {
+            Array.Clear(_chunks[^1], used, ChunkSize - used);
+        }
+
+        _ranged.RemoveAll(id => id >= count);
+        (Count, _dropped) = (count, Math.Min(_dropped, count));
     }
 
     /// <summary>A formula as it is stored, for reading many without an object for each.</summary>

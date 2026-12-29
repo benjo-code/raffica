@@ -28,6 +28,7 @@ internal static partial class Program
           sheets-corpus generate --out <dir> [--large]   (the files generated-* of the corpus; with --large instead of them a CSV file and a workbook of 1,000,000 rows, and a workbook of 510,225 formulas)
           sheets-corpus edit --in <xlsx> --out <xlsx> --set <sheet>!<cell>=<number>   (the sheets count from 0: 0!B7=12.5)
           sheets-corpus edit --in <xlsx> --out <xlsx> --clear-formula <sheet>!<cell> [--keep-calc-chain]   (puts the result in the place of the formula; with --keep-calc-chain the file is damaged on purpose)
+          sheets-corpus edit --in <xlsx> --out <xlsx> --insert-rows|--delete-rows <sheet>!<first>:<last>   (the rows count from 1: 0!3:4)
           sheets-corpus edit ... --calculate   (calculates what the change reaches before the save)
           sheets-corpus calculate --in <xlsx> --expect <xlsx>   (calculates everything and compares the cells with those of the other file, without the volatile ones)
           sheets-corpus functions --out <md> [--cases <tsv>]   (the functions of the engine; --cases is testdata/sheets-functions/cases.tsv by default)

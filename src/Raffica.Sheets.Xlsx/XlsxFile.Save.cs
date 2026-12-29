@@ -60,6 +60,8 @@ public sealed partial class XlsxFile
     /// Saves the workbook. Only the parts that changed are written from the model, everything else is copied from the opened file as it is. The file is written next to
     /// the target and then takes its place, so the target is the old file or the new one and never a part of it.
     /// A save over the opened file, by whatever name, makes it the file that is open; after a save to another place the workbook is still changed against the opened one.
+    /// The first save of a new workbook makes its target the opened file, wherever it is.
+    /// Another file than the opened one is replaced only when it is empty or a zip package, see <see cref="XlsxSaveProblem.TargetIsNoWorkbook"/>.
     /// Before that the written file is compared with the opened one and with the workbook, see <see cref="XlsxSaveException"/>.
     /// The file and its workbook must not be used until the task is done.
     /// </summary>
@@ -67,9 +69,12 @@ public sealed partial class XlsxFile
     /// The file could not be written, the opened one could not be read, or (<see cref="SaveFailureReason.OriginalChanged"/>) the opened file was changed or removed by another program and
     /// <see cref="XlsxSaveOptions.OverwriteChangedOriginal"/> is not set. The target is as it was.
     /// </exception>
-    /// <exception cref="NotSupportedException">A sheet or table was added, or a format to a file without styles.</exception>
-    /// <exception cref="XlsxSaveException">The workbook holds something Excel refuses a file for, or the written file failed its check. The target is as it was.</exception>
-    /// <exception cref="InvalidOperationException">The workbook holds only a part of its source (<see cref="Workbook.IsTruncated"/>).</exception>
+    /// <exception cref="NotSupportedException">A sheet or table was added.</exception>
+    /// <exception cref="XlsxSaveException">
+    /// The workbook holds something Excel refuses a file for, the written file failed its check, or another file that is no workbook package would be replaced. The
+    /// target is as it was.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The workbook holds only a part of its source (<see cref="Workbook.IsTruncated"/>), or was not read to its end yet.</exception>
     /// <exception cref="XlsxLimitException">A text or formula is longer than a cell can hold.</exception>
     public Task<XlsxSaveReport> SaveAsync(string path, XlsxSaveOptions? options = null, CancellationToken token = default)
     {
@@ -78,6 +83,12 @@ public sealed partial class XlsxFile
         if (Workbook.IsTruncated)
         {
             throw new InvalidOperationException("A workbook that holds only a part of its source cannot be saved.");
+        }
+
+        // The package behind it has an empty sheet for one that is not loaded.
+        if (_isConverted && Workbook.Sheets.Any(s => !s.IsLoaded))
+        {
+            throw new InvalidOperationException("A workbook that was not read to its end cannot be saved.");
         }
 
         var target = System.IO.Path.GetFullPath(path);
@@ -90,21 +101,23 @@ public sealed partial class XlsxFile
 
         // The file can have other names (a linked folder, a \\?\ or 8.3 form, a hard link). One the system cannot judge counts as the opened file: a needless question
         // costs less than the changes of another program.
-        var isOrigin = _fullPath is not null
-            && (PathRules.AreEqual(AtomicFile.ResolveLink(_fullPath), resolved) || FileIdentity.AreSameFile(_fullPath, resolved) != false);
+        var isSame = _fullPath is null ? false : PathRules.AreEqual(AtomicFile.ResolveLink(_fullPath), resolved) ? true : FileIdentity.AreSameFile(_fullPath, resolved);
+        var isOrigin = isSame != false;
         CheckOriginal();
         var calc = Workbook.Calc;
         var temporary = AtomicFile.NewTemporaryPath(target);
         SaveSource? next = null;
+        options = options with { RewriteAll = options.RewriteAll || _isConverted };
         try
         {
+            CheckTarget();
             if (options.RewriteAll)
             {
                 ReadAll(token);
             }
 
             var metadata = AtomicFile.TargetMetadata.Read(resolved);
-            var plan = new SavePlan(_source, Workbook, TablePartsOf, _knownStyles, _selection, options, KeepCalcChain, token);
+            var plan = new SavePlan(_source, Workbook, TablePartsOf, _knownStyles, _selection, _moving, _shifted, options, KeepCalcChain, token);
 
             // From here on every entry is in the form of the file, whatever becomes of the save.
             _knownStyles = StyleCounts.Of(Workbook.Styles);
@@ -121,11 +134,18 @@ public sealed partial class XlsxFile
 
             // Again: writing and checking a large workbook takes long enough for another program to save the file.
             CheckOriginal();
+            CheckTarget();
             AtomicFile.MoveIntoPlace(temporary, resolved);
             metadata.AfterReplace(resolved);
-            if (isOrigin)
+            if (_isNew)
             {
-                Take(next, stamp, plan.Selection);
+                Take(next, stamp, plan);
+                next = null;
+                (Path, _fullPath, _isNew, _isConverted) = (target, target, false, false);
+            }
+            else if (isOrigin)
+            {
+                Take(next, stamp, plan);
                 next = null;
                 if (!PathRules.AreEqual(AtomicFile.ResolveLink(_fullPath!), resolved) && FileIdentity.AreSameFile(_fullPath!, resolved) == false)
                 {
@@ -150,6 +170,15 @@ public sealed partial class XlsxFile
         {
             next?.Package.Dispose();
             DeleteQuietly(temporary);
+        }
+
+        void CheckTarget()
+        {
+            // One the system cannot judge is looked at too: the opened file is a package anyway.
+            if (isSame != true && NewWorkbook.IsOtherFile(resolved))
+            {
+                throw new XlsxSaveException(XlsxSaveProblem.TargetIsNoWorkbook);
+            }
         }
 
         void CheckOriginal()
@@ -203,7 +232,7 @@ public sealed partial class XlsxFile
     /// Makes the file just written the opened one. What was not read yet still comes from the package the file was opened with: a save changes no sheet that is not read
     /// and never the shared strings.
     /// </summary>
-    private void Take(SaveSource next, FileStamp? stamp, Dictionary<int, bool> selection)
+    private void Take(SaveSource next, FileStamp? stamp, SavePlan plan)
     {
         if (!ReferenceEquals(_source.Package, _package))
         {
@@ -216,12 +245,13 @@ public sealed partial class XlsxFile
             _package = next.Package;
         }
 
-        foreach (var (sheet, isSelected) in selection)
+        foreach (var (sheet, isSelected) in plan.Selection)
         {
             _selection[sheet] = isSelected;
         }
 
         _source = next;
+        _shifted = plan.Shifted;
         Stamp = stamp;
         Workbook.MarkClean();
     }

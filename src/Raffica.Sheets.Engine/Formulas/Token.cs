@@ -59,6 +59,12 @@ internal readonly record struct Token
 
     public NotSupported Unsupported { get; init; }
 
+    /// <summary>
+    /// How many characters from <see cref="Start"/> on are a sheet that has no quotes though it holds other signs than a name may ("x–y!A1"). Excel writes some such
+    /// sheets without quotes; not all of them can be read so.
+    /// </summary>
+    public int BareSheet { get; init; }
+
     /// <summary>"#REF!A1": a file of Excel may hold it, nobody can type it.</summary>
     public bool IsFileOnly { get; init; }
 

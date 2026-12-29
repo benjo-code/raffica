@@ -27,6 +27,7 @@ internal static class Generator
         Workbook("generated-extensions", LayoutBooks.Extensions),
         Workbook("generated-sheets", LayoutBooks.Sheets),
         Workbook("generated-objects", ObjectBooks.Objects),
+        Workbook("generated-notes-chart-filter", ObjectBooks.OnFilteredRows),
         Workbook("generated-pivot", ObjectBooks.Pivot),
         Workbook("generated-rules", () => RuleBooks.WithFormulas(WorkbookRows)),
         Csv("generated-csv-rules", () => DelimitedText.Bytes(new UTF8Encoding(false), RuleBooks.Records(CsvRows), ',')),

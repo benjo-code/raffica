@@ -19,6 +19,8 @@ internal static class Names
     /// <summary>The namespace of a relationship part, which differs from that of the ids pointing into it.</summary>
     public const string PackageRelationships = "http://schemas.openxmlformats.org/package/2006/relationships";
 
+    public const string ContentTypes = "http://schemas.openxmlformats.org/package/2006/content-types";
+
     public const string OfficeDocumentType = Relationships + "/officeDocument";
     public const string StrictOfficeDocumentType = "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument";
     public const string WorksheetType = Relationships + "/worksheet";
@@ -34,5 +36,6 @@ internal static class Names
     public const string TableType = Relationships + "/table";
     public const string CalcChainType = Relationships + "/calcChain";
 
+    public const string StylesContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml";
     public const string CalcChainContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml";
 }

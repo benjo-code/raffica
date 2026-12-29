@@ -1,7 +1,6 @@
 using System.Buffers;
-using Raffica.Sheets.Model;
 
-namespace Raffica.Sheets.Xlsx.Reading;
+namespace Raffica.Sheets.Model;
 
 /// <summary>
 /// The ranges of a file as Excel reads them (probed 2026-12-23): besides "A1:B2" also whole columns ("A:B"), whole rows ("1:2") and dollar signs, in either order of

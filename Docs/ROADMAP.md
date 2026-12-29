@@ -66,8 +66,9 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.2.2 | Sheets as a fast viewer: the app (5.2b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-24-milestone-05-2b-sheets-app.md) | 2026-12-25 |
 | 5.2.3 | Sheets: speed and memory budgets (5.2c) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-25-milestone-05-2c-sheets-budgets.md) | 2026-12-27 |
 | 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
-| 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) | – |
 | 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.4 | Sheets: managing sheets | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.6 | Sheets: cell formatting and number formats | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -175,6 +176,8 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 - **2026-12-25 (Milestone 5.2.3):** The milestone also reworks how the texts of a workbook are stored (large shared buffers instead of one string each, one compaction after a large read), before editing is built in 5.3, so that the memory limit does not record the current weak point (owner).
 - **2026-12-27 (Milestone 5.2.3):** The compaction after a large read runs for text files only. It saves 197 MiB on the CSV of 1,000,000 rows at a pause of about 80 ms, but only 13 MiB on the workbook of 1,000,000 formulas (Windows PC), below the 50 MiB that the plan asks for. Decision "Raffica Sheets: speed and memory budgets (M5.2c)" in `Docs/DECISIONS.md`.
 - **2026-12-27 (Milestone 5.3):** Milestone 5.3 is split into three, as section 7 of the Sheets spec allows and as 5.2 was: 5.3.1 the formula engine, 5.3.2 the editing library with undo and the missing parts of a save, 5.3.3 editing in the app with save and recovery. Each gets its own plan, written when the one before it is done; its tasks and criteria are distributed, none is dropped. The backlog item about the comparer test for sheets that are not loaded is a task of 5.3.2.
+- **2026-12-28 (Milestone 5.3.2):** 5.3.2 is planned and may be built before 5.3.1 is closed: its only open criterion is the measurement on the Linux laptop, which the owner cannot reach for now.
+- **2026-12-28 (Milestone 5.3.4):** New milestone 5.3.4, managing sheets (add, rename, delete, reorder): neither the spec nor the roadmap had it in any milestone.
 
 ---
 
@@ -1196,21 +1199,35 @@ Goal: The formulas of a workbook are calculated as Excel does, only those an edi
 - [x] A save that leaves a formula Sheets cannot recalculate sets `fullCalcOnLoad`, and Excel shows the recalculated value (script, recorded) – `SaveOfResultsTests`; Excel script, `Docs/sheets-excel-check.md`, section The engine (5.3a)
 
 ## Milestone 5.3.2 – Sheets: the editing library (5.3b)
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.1
+**Status:** 🔵 in progress · **Plan:** [2026-12-28-milestone-05-3b-sheets-editing.md](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) · **Prerequisites:** M5.3.1
 
 Goal: Every edit of 5.3 is an operation on the model that can be undone and saved.
 
 **Tasks**
-- [ ] Entry rules for typed values and formulas, fill, clear, move and copy ranges
-- [ ] Insert and delete rows, columns and cells with one reference-shift pass; hide and unhide
-- [ ] Undo and redo with the budget of the spec, and the question before an edit that does not fit it
-- [ ] The clipboard formats: tab-separated text and Sheets' own format with its limits
-- [ ] What a save cannot write yet: a new workbook, a CSV as XLSX, a first styles part, a renamed table header; before that a comparer test for sheets loaded in neither workbook
+- [x] Entry rules for typed values and formulas, fill, clear, move and copy ranges
+- [x] Insert and delete rows, columns and cells with one reference-shift pass; hide and unhide
+- [x] Undo and redo with the budget of the spec, and the question before an edit that does not fit it
+- [x] The clipboard formats: tab-separated text and Sheets' own format with its limits
+- [x] What a save cannot write yet: a new workbook, a CSV as XLSX, a first styles part, a renamed table header; before that a comparer test for sheets loaded in neither workbook
 
 **Acceptance criteria**
 - [ ] Insert, then delete the same rows or columns gives the original workbook on every corpus file (test), and an insert or delete equals Excel's result (script, recorded)
-- [ ] Undoing seeded operations gives the original workbook, and redoing them the edited one (test)
+- [x] Undoing seeded operations gives the original workbook, and redoing them the edited one (test) – `EditOracleTests.SeededOperationsUndoToTheOriginalAndRedoToTheEdited` (every kind of edit on every corpus file, seeds 1 and 2) and `HistoryTests.SeededEditsOfTheCorpusUndoToTheOriginal`, green in the full test run of the solution on the Windows PC (2026-12-29, 18,570 tests, 0 failed, 224 skipped). After an undo, styles that an edit added stay in the style tables.
 - [ ] An edited workbook, a new one and a CSV saved as XLSX open in Excel without repair (script, recorded)
+
+**Open: the checks with Excel (2026-12-29)**
+The code of all five tasks is done; two criteria are not ticked, because an Excel was open on the PC and no script ran. With no Excel running, on the Windows PC:
+
+**Criterion 1 (insert and delete):** the test half is green (`StructureCorpusTests.InsertThenDeleteGivesTheOriginalWorkbook`; where a file refuses a shift there is nothing to compare). Excel's answers to 55 shifts on 36 sheets and to 14,273 references are recorded and compared (`ExcelStructureTests`, `ReferenceRewriteTests`), with the differences on purpose in `testdata/sheets-structure/README.md` and `testdata/sheets-shifts/README.md`. Open is the same series of edits in Excel and in Sheets on 24 workbooks; its script was never run:
+- `pwsh tools/excel-edit-probe.ps1 -Compare -Files artifacts/excel-edits` with an empty clipboard (the files are made by `RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ExcelEditFilesTests"`). Every difference is to be explained in `Docs/sheets-excel-check.md`, "Editing (5.3b)", or fixed.
+
+**Criterion 3 (opens without repair):** 224 files saved after shifts, moves, copies and fills opened without repair on 2026-12-28; new workbooks, text files saved as workbooks and files with moved notes, pictures and charts were never opened in Excel (the schema validator finds nothing in them):
+- `pwsh tools/excel-open-check.ps1 artifacts/excel-check/new-workbooks/*.xlsx` and `pwsh tools/excel-open-check.ps1 artifacts/excel-check/new-workbooks/new-version.xlsx -Expect 'Sheet1!A1=1'`
+- `pwsh tools/excel-open-check.ps1 testdata/sheets-corpus/generated-notes-chart-filter/generated-notes-chart-filter.xlsx artifacts/excel-check-9/*.xlsx`
+- `pwsh tools/excel-open-check.ps1 artifacts/excel-edits/*-after.xlsx`
+- `pasted-from-another-workbook.xlsx` of `ClipboardTests`, and 21 `shifted-moves10-poi-*` files of `StructureOracleTests`
+
+The files under `artifacts` are not in the repository; how each is made, and the smaller questions to Excel, are in `Docs/sheets-excel-check.md`, the sections marked (5.3b).
 
 ## Milestone 5.3.3 – Sheets: editing in the app (5.3c)
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.2
@@ -1230,8 +1247,32 @@ Goal: A workbook can be edited, calculated and saved in the app, with undo and r
 - [ ] A file the app saved after editing opens in Excel without repair (recorded)
 - [ ] The Write tests stay green after the recovery store has moved
 
-## Milestone 5.4 – Sheets: sort, filter and colour rules
+**Carried from the final review of 5.3b (2026-12-29)**
+Follow-ups for the app and the library it uses:
+
+- The formula table is not compacted: every shift that rewrites formulas leaves the old texts in memory for good (about 83 MiB per row inserted at the top of `formulas-50k.xlsx`).
+- Any `ext` element on a sheet refuses every shift, and files of Excel for Mac carry one.
+- `CannotMove` is too coarse for a message, and an I/O failure also reads as `CannotMove`.
+- Finish the calculation before `TabText.Write`, and use `Copy`, not `Paste`, within one workbook.
+- Slow operations (shifts, `Prepare` and `Run` after them, large pastes, saves) run off the UI thread.
+- After a shift, formulas Sheets cannot calculate (unsupported function, external link, structured table reference) stay `Stale` and `CachedValuesAreCurrent` stays false; the app has to show this. In a file with tables one inserted row flags every table formula for the session.
+
+## Milestone 5.3.4 – Sheets: managing sheets
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.3
+
+Goal: Sheets of a workbook can be added, renamed, deleted and reordered, with undo, and saved.
+
+**Tasks**
+- [ ] Add, rename, delete and reorder sheets in the editing library; references follow a new name, and a deleted sheet gives `#REF!` as in Excel
+- [ ] Save the changed sheet list, with new and removed parts
+- [ ] The commands of the sheet tabs in the app
+
+**Acceptance criteria**
+- [ ] A workbook with added, renamed, deleted and reordered sheets opens in Excel without repair and shows the values Sheets shows
+- [ ] Undo after each sheet operation gives the workbook back (test)
+
+## Milestone 5.4 – Sheets: sort, filter and colour rules
+**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.4
 
 Goal: The owner's everyday work (CSV, colour rules, sort, filter, save as XLSX) can be done in Sheets.
 

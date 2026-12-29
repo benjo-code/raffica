@@ -44,9 +44,9 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     // The cells to calculate. A cell that reads a waiting one waits too, but for the readers of _unfilled, which are found by the next Run.
     private CellBits _waiting = new();
-    private readonly CellBits _unfilled = new();
-    private readonly CellBits _stale = new();
-    private readonly CellBits _cycles = new();
+    private CellBits _unfilled = new();
+    private CellBits _stale = new();
+    private CellBits _cycles = new();
 
     // The formulas that every change reaches: those that are calculated, and those that cannot be, which are reached once and are stale from then on.
     private readonly CellBits _volatile = new();
@@ -61,9 +61,12 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     // that, the arrays that have such a cell or another range, by their first cell, and the formulas without a result, whose values count unless something they read is
     // among these.
     private CellBits? _edited;
-    private readonly CellBits _moved = new();
-    private readonly CellBits _movedArrays = new();
-    private readonly CellBits _undecided = new();
+    private CellBits _moved = new();
+    private CellBits _movedArrays = new();
+    private CellBits _undecided = new();
+
+    // The ranges of the array formulas of all sheets while the formulas are not read, for the state of the cells they fill. Null when no one has asked.
+    private RangeIndex? _unreadArrays;
 
     // Where Prepare is, and what it does at its end.
     private readonly List<(int Sheet, CellRange Range)> _changes = [];
@@ -88,17 +91,22 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     private bool _hasUnread;
     private bool _lacksSheet;
     private readonly HashSet<(int Sheet, CellRange Range)> _missedRanges = [];
-    private readonly CellBits _missedResults = new();
-    private readonly CellBits _lacking = new();
+    private CellBits _missedResults = new();
+    private CellBits _lacking = new();
 
     private readonly Stack<(int Sheet, CellRange Range)> _spread = new();
     private readonly List<FormulaCells> _found = [];
     private readonly List<FormulaCells> _added = [];
 
-    /// <summary>Whether the formulas have been read. Before that only what waits from before is known.</summary>
+    /// <summary>
+    /// Whether the formulas have been read. Before that it is not known which of them a change has reached, so after one <see cref="StateOf"/> says of all that they wait.
+    /// </summary>
     public bool IsPrepared { get; private set; }
 
-    /// <summary>The number of formulas the next <see cref="Run"/> calculates, without the volatile ones and what reads these.</summary>
+    /// <summary>
+    /// The number of formulas the next <see cref="Run"/> calculates, without the volatile ones and what reads these. Before <see cref="Prepare"/> only those that are
+    /// known.
+    /// </summary>
     public long WaitingCells => _waiting.Count - _filledWaiting.Count;
 
     /// <summary>The number of cells whose value is not the one Excel would show: stale ones and those of a circular reference.</summary>
@@ -157,6 +165,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
 
         IsPrepared = true;
+        _unreadArrays = null;
         foreach (var (sheet, range) in _changes)
         {
             SpreadLostArrays(sheet, range);
@@ -260,6 +269,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         _marksAll |= _lacksSheet && _edited is not null;
         (_hasUnread, _lacksSheet) = (false, false);
         IsPrepared = false;
+        _unreadArrays = null;
     }
 
     /// <summary>
@@ -279,11 +289,15 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
     }
 
-    /// <summary>What the value of a cell is worth; <see cref="CellState.Current"/> for one without a formula.</summary>
+    /// <summary>
+    /// What the value of a cell is worth; <see cref="CellState.Current"/> for one without a formula. After a change every formula waits until <see cref="Prepare"/> has
+    /// found the ones that the change reaches.
+    /// </summary>
     public CellState StateOf(int sheet, CellRef at) =>
         _waiting.Contains(sheet, at) ? CellState.Waiting
         : _cycles.Contains(sheet, at) ? CellState.Cycle
         : HasStale(sheet, OneCell(at)) ? CellState.Stale
+        : !IsPrepared && _hasChanged && IsResult(sheet, at) ? CellState.Waiting
         : ReasonOf(sheet, at) != NotSupported.None ? CellState.NotSupported
         : CellState.Current;
 
@@ -308,6 +322,32 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     /// </summary>
     public CellValue[,] Evaluate(int sheet, CellRef at, string formula, bool isArray) => _evaluator.Evaluate(sheet, at, formula, isArray);
 
+    // Whether a cell has a formula or is filled by one, while these are not read yet: from the sheet itself.
+    private bool IsResult(int sheet, CellRef at)
+    {
+        if (workbook.Sheets[sheet].Cells.Formula(at.Row, at.Col) >= 0)
+        {
+            return true;
+        }
+
+        if (_unreadArrays is null)
+        {
+            _unreadArrays = new RangeIndex();
+            foreach (var each in workbook.Sheets)
+            {
+                foreach (var (id, range) in each.ArrayRanges())
+                {
+                    if (range.First != range.Last)
+                    {
+                        _unreadArrays.Set(each.Index, each.Formulas.At(id).Anchor, range);
+                    }
+                }
+            }
+        }
+
+        return _unreadArrays.Keys(sheet, OneCell(at)).Count > 0;
+    }
+
     private static CellRange RangeOf(FormulaCells cells) => new(new CellRef(cells.FirstRow, cells.Col), new CellRef(cells.LastRow, cells.Col));
 
     private void Change()
@@ -315,6 +355,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         // What waits already is not marked again, so a formula in doubt would not hear of it.
         _asksDoubts |= _isRunning;
         (_hasChanged, _isDue, _used) = (true, true, null);
+        _unreadArrays = null;
         Stop();
     }
 

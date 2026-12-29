@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Xml;
 using Raffica.Sheets.Model;
@@ -33,24 +34,33 @@ internal sealed class SavePlan
     /// <param name="tableParts">The table parts of a sheet.</param>
     /// <param name="knownStyles">The entries of the styles that need no look.</param>
     /// <param name="selection">Which sheets are selected in the file, for those whose view in the model may say something else. Corrected here.</param>
+    /// <param name="moving">Knows the parts that go with the cells.</param>
+    /// <param name="shifted">What earlier saves made of the parts that go with the cells.</param>
     /// <param name="options">What the caller wants.</param>
     /// <param name="keepCalcChain">See <see cref="XlsxFile.KeepCalcChain"/>.</param>
     /// <param name="token">Asked while a sheet is written.</param>
-    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
+    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, MovingParts moving, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
     {
         (_source, _workbook, _token) = (source, workbook, token);
         _names = new EntryNames(source.Bytes);
         var package = source.Package;
-        if (workbook.Sheets.Count != package.Sheets.Count || (workbook.Styles.IsDirty && package.Styles is null))
+        if (workbook.Sheets.Count != package.Sheets.Count)
         {
-            throw new NotSupportedException("A sheet or a styles part cannot be added to a file yet.");
+            throw new NotSupportedException("A sheet cannot be added to a file yet.");
         }
 
+        Moved = moving.Plan(source, _names, workbook, shifted, out shifted, token).ToDictionary(part => part.Name, StringComparer.Ordinal);
+        Shifted = shifted;
         var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || s.ResultsChanged || options.RewriteAll)).ToList();
         Sheets = sheets;
         var tables = sheets.ConvertAll(sheet => MatchTables(sheet, tableParts(sheet)));
 
         sheets.ForEach(CheckTableHeaders);
+        foreach (var part in Moved.Values)
+        {
+            Replace[part.Name] = part.Write;
+        }
+
         SelectSheets(sheets, selection);
 
         // Before the sheets are brought into form, which can give a cell a formula of its own that means the same. A formula the reader lost is gone from the file with
@@ -73,15 +83,21 @@ internal sealed class SavePlan
         {
             Replace[_names.Of(styles)] = new StylesWriter(workbook.Styles, knownStyles, styles.OriginalString, source.Limits).Write;
         }
+        else if (package.Styles is null && (workbook.Styles.IsDirty || (options.RewriteAll && workbook.Styles.CellFormats.Count > 0)))
+        {
+            FirstStyles = FreeStylesName();
+            StylesWriter.Complete(workbook.Styles, FirstStyles, source.Limits);
+            Replace[FirstStyles] = new StylesWriter(workbook.Styles, knownStyles, FirstStyles, source.Limits).Write;
+        }
 
         if (workbook.IsDirty || options.RewriteAll)
         {
             Replace[_names.Of(package.Workbook)] = new WorkbookWriter(workbook, package.Workbook.OriginalString, source.Limits).Write;
         }
 
-        if (chain is not null)
+        if (chain is not null || FirstStyles is not null)
         {
-            RemoveChain(chain);
+            ReplaceLists(chain);
         }
     }
 
@@ -92,6 +108,9 @@ internal sealed class SavePlan
 
     public bool FullCalcOnLoad { get; }
 
+    /// <summary>The entry of the styles, for a file that had none.</summary>
+    public string? FirstStyles { get; }
+
     /// <summary>The sheets whose parts are written from the model.</summary>
     public IReadOnlyList<Worksheet> Sheets { get; }
 
@@ -100,6 +119,12 @@ internal sealed class SavePlan
 
     /// <summary>The parts of sheets in which only the selection changes, by the names of their entries.</summary>
     public Dictionary<string, SelectedCopy> Selected { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The notes, pictures and charts that go with cells, by the names of their entries.</summary>
+    public Dictionary<string, MovedPart> Moved { get; }
+
+    /// <summary>What the next save has to know of them when this one is done.</summary>
+    public ShiftedParts Shifted { get; }
 
     /// <summary>Whether each sheet is selected in the new file, for the sheets this save was about; the others are as they were.</summary>
     public Dictionary<int, bool> Selection { get; } = [];
@@ -268,18 +293,53 @@ internal sealed class SavePlan
         return ids;
     }
 
-    private void RemoveChain(Uri chain)
+    /// <summary>A name for the styles beside the workbook part. A file may have an entry of the usual name that nothing leads to.</summary>
+    private string FreeStylesName()
+    {
+        var workbook = _names.Of(_source.Package.Workbook);
+        var folder = workbook[..(workbook.LastIndexOf('/') + 1)];
+        var name = folder + "styles.xml";
+        for (var number = 1; _names.Find(name) is not null; number++)
+        {
+            name = string.Create(CultureInfo.InvariantCulture, $"{folder}styles{number}.xml");
+        }
+
+        return name;
+    }
+
+    /// <summary>Takes the calculation chain out of what the package lists, and puts the first styles in.</summary>
+    private void ReplaceLists(Uri? chain)
     {
         var workbook = _source.Package.Workbook;
-        Remove.Add(_names.Of(chain));
-        ReplaceRelationships(workbook, relationship => _source.Package.IsChain(relationship, chain), []);
+        List<NewRelationship> added = [];
+        if (chain is not null)
+        {
+            Remove.Add(_names.Of(chain));
+        }
+
+        if (FirstStyles is not null)
+        {
+            var known = _source.Package.Relationships(workbook);
+            var number = 1;
+            while (known.ContainsKey(Id()))
+            {
+                number++;
+            }
+
+            added.Add(new NewRelationship(Id(), Names.StylesType, FirstStyles[(FirstStyles.LastIndexOf('/') + 1)..], IsExternal: false));
+            string Id() => string.Create(CultureInfo.InvariantCulture, $"rId{number}");
+        }
+
+        ReplaceRelationships(workbook, relationship => chain is not null && _source.Package.IsChain(relationship, chain), added);
         if (_names.Find(EntryNames.ContentTypes) is { } types)
         {
+            var styles = FirstStyles is null ? null : "/" + FirstStyles;
+            string[] removed = [.. new[] { chain?.OriginalString, styles }.OfType<string>()];
             Replace[types] = stream =>
             {
                 using var zip = PackageWriter.OpenRead(_source.Bytes);
                 using var reader = LimitedReader.CreateReader(zip.GetEntry(types)!.Open(), types, new NameTable(), _source.Limits, keepsComments: true);
-                PackageXml.WriteContentTypes(stream, reader, chain);
+                PackageXml.WriteContentTypes(stream, reader, removed, styles);
             };
         }
     }

@@ -84,11 +84,13 @@ public static class FormulaText
         return Apply(fileText, edits);
     }
 
-    /// <summary>A typed formula, with or without "=", as a file holds it: upper-case names of functions and references, Excel's prefixes.</summary>
+    /// <summary>
+    /// A typed formula, with or without "=", as a file holds it: upper-case names of functions and references, Excel's prefixes. A LAMBDA and a call of a name of LET
+    /// are refused: a file marks each parameter, and Sheets does not read them.
+    /// </summary>
     /// <remarks>
-    /// The text must not be saved blindly. A function that <see cref="TypedFormula.UnknownFunction"/> names has lost the prefix its file had (STDEV.S is
-    /// "_xlfn.STDEV.S" there, and without it Excel does not know it), and a structured reference such as "Table1[@Qty]" comes back as typed with no hint,
-    /// although a file holds another form of it.
+    /// The text must not be saved blindly. A structured reference such as "Table1[@Qty]" comes back as typed with no hint, although a file holds another form of it,
+    /// and so does one to another workbook, which a file names by the number of its link. The editor refuses those that a file cannot hold.
     /// </remarks>
     public static TypedFormula Read(string typed)
     {
@@ -100,15 +102,71 @@ public static class FormulaText
             return new TypedFormula(null, FormulaProblem.TooLong, skipped + FormulaLimits.TypedLength, null);
         }
 
+        if (LoneSurrogateIn(text) is >= 0 and var half)
+        {
+            return new TypedFormula(null, FormulaProblem.Syntax, skipped + half, null);
+        }
+
         try
         {
-            var (edits, unknown) = Parser.Check(text, Lexer.Read(text));
-            return new TypedFormula(Apply(text, edits), FormulaProblem.None, 0, unknown);
+            var tokens = Lexer.Read(text);
+            var (edits, unknown) = Parser.Check(text, tokens, isTyped: true);
+            var fileText = Apply(text, edits);
+            var bare = tokens.Count(token => token.BareSheet > 0);
+            return text.Length + (2 * bare) > FormulaLimits.TypedLength ? new TypedFormula(null, FormulaProblem.TooLong, skipped, null)
+                : new TypedFormula(bare > 0 ? WithQuotes(fileText) : fileText, FormulaProblem.None, 0, unknown);
         }
         catch (FormulaException problem)
         {
             return new TypedFormula(null, problem.Problem, skipped + problem.Position, null);
         }
+    }
+
+    /// <summary>What keeps Excel from reading a formula in its file form, without "=". What it cannot calculate only is no problem here.</summary>
+    public static FormulaProblem Check(string fileText)
+    {
+        ArgumentNullException.ThrowIfNull(fileText);
+        if (fileText.Length > FormulaLimits.Length && Shown(fileText).Length > FormulaLimits.Length)
+        {
+            return FormulaProblem.TooLong;
+        }
+
+        if (LoneSurrogateIn(fileText) >= 0)
+        {
+            return FormulaProblem.Syntax;
+        }
+
+        try
+        {
+            Parser.Check(fileText, Lexer.Read(fileText), isTyped: false);
+            return FormulaProblem.None;
+        }
+        catch (FormulaException problem)
+        {
+            return problem.Problem;
+        }
+    }
+
+    // Excel reads "x–y!A1" and not "€!A1"; with quotes it reads both.
+    private static string WithQuotes(string fileText) => Apply(fileText, [.. Lexer.Read(fileText).Where(token => token.BareSheet > 0)
+        .SelectMany(token => new[] { new TextEdit(token.Start, 0, "'"), new TextEdit(token.Start + token.BareSheet, 0, "'") })]);
+
+    /// <summary>The place of a half of a character that has two, -1 for none: no file can hold it as it is.</summary>
+    private static int LoneSurrogateIn(string text)
+    {
+        for (var i = text.AsSpan().IndexOfAnyInRange('\uD800', '\uDFFF'); i >= 0 && i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                i++;
+            }
+            else if (char.IsSurrogate(text[i]))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static string Apply(string text, List<TextEdit> edits)

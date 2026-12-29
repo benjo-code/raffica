@@ -1,0 +1,1320 @@
+down	8	n:1	n:1|n:1|n:1|n:1|n:1|n:1|n:1|n:1
+up	8	n:1	n:1|n:1|n:1|n:1|n:1|n:1|n:1|n:1
+right	8	n:1	n:1|n:1|n:1|n:1|n:1|n:1|n:1|n:1
+left	8	n:1	n:1|n:1|n:1|n:1|n:1|n:1|n:1|n:1
+down	8	n:1|n:2	n:3|n:4|n:5|n:6|n:7|n:8|n:9|n:10
+up	8	n:1|n:2	n:0|n:-1|n:-2|n:-3|n:-4|n:-5|n:-6|n:-7
+right	8	n:1|n:2	n:3|n:4|n:5|n:6|n:7|n:8|n:9|n:10
+left	8	n:1|n:2	n:0|n:-1|n:-2|n:-3|n:-4|n:-5|n:-6|n:-7
+down	8	n:1|n:3	n:5|n:7|n:9|n:11|n:13|n:15|n:17|n:19
+up	8	n:1|n:3	n:-1|n:-3|n:-5|n:-7|n:-9|n:-11|n:-13|n:-15
+down	8	n:2|n:1	n:0|n:-1|n:-2|n:-3|n:-4|n:-5|n:-6|n:-7
+up	8	n:2|n:1	n:3|n:4|n:5|n:6|n:7|n:8|n:9|n:10
+down	8	n:5.5	n:5.5|n:5.5|n:5.5|n:5.5|n:5.5|n:5.5|n:5.5|n:5.5
+down	8	n:0	n:0|n:0|n:0|n:0|n:0|n:0|n:0|n:0
+down	8	n:-3	n:-3|n:-3|n:-3|n:-3|n:-3|n:-3|n:-3|n:-3
+down	8	n:1|n:2|n:4	n:5.33333333333333|n:6.83333333333333|n:8.33333333333333|n:9.83333333333333|n:11.3333333333333|n:12.8333333333333|n:14.3333333333333|n:15.8333333333333
+up	8	n:1|n:2|n:4	n:-0.666666666666666|n:-2.16666666666667|n:-3.66666666666667|n:-5.16666666666667|n:-6.66666666666667|n:-8.16666666666667|n:-9.66666666666667|n:-11.1666666666667
+down	8	n:1|n:2|n:3|n:10	n:11|n:13.8|n:16.6|n:19.4|n:22.2|n:25|n:27.8|n:30.6
+up	8	n:1|n:2|n:3|n:10	n:-3|n:-5.8|n:-8.6|n:-11.4|n:-14.2|n:-17|n:-19.8|n:-22.6
+down	8	n:1|n:1	n:1|n:1|n:1|n:1|n:1|n:1|n:1|n:1
+up	8	n:1|n:1	n:1|n:1|n:1|n:1|n:1|n:1|n:1|n:1
+down	8	n:10|n:20|n:30	n:40|n:50|n:60|n:70|n:80|n:90|n:100|n:110
+up	8	n:10|n:20|n:30	n:0|n:-10|n:-20|n:-30|n:-40|n:-50|n:-60|n:-70
+down	8	n:0.1|n:0.2	n:0.3|n:0.4|n:0.5|n:0.6|n:0.7|n:0.8|n:0.9|n:1
+up	8	n:0.1|n:0.2	n:0|n:-0.1|n:-0.2|n:-0.3|n:-0.4|n:-0.5|n:-0.6|n:-0.7
+down	8	n:0.1|n:0.3|n:0.7	n:0.966666666666667|n:1.26666666666667|n:1.56666666666667|n:1.86666666666667|n:2.16666666666667|n:2.46666666666667|n:2.76666666666667|n:3.06666666666667
+up	8	n:0.1|n:0.3|n:0.7	n:-0.233333333333333|n:-0.533333333333333|n:-0.833333333333333|n:-1.13333333333333|n:-1.43333333333333|n:-1.73333333333333|n:-2.03333333333333|n:-2.33333333333333
+down	8	n:0.1|n:0.2|n:0.3	n:0.4|n:0.5|n:0.6|n:0.7|n:0.8|n:0.9|n:1|n:1.1
+up	8	n:0.1|n:0.2|n:0.3	n:0|n:-0.1|n:-0.2|n:-0.3|n:-0.4|n:-0.5|n:-0.6|n:-0.7
+down	8	n:-1|n:-2	n:-3|n:-4|n:-5|n:-6|n:-7|n:-8|n:-9|n:-10
+up	8	n:-1|n:-2	n:0|n:1|n:2|n:3|n:4|n:5|n:6|n:7
+down	8	n:100|n:50|n:25	n:-16.6666666666667|n:-54.1666666666667|n:-91.6666666666667|n:-129.166666666667|n:-166.666666666667|n:-204.166666666667|n:-241.666666666667|n:-279.166666666667
+up	8	n:100|n:50|n:25	n:133.333333333333|n:170.833333333333|n:208.333333333333|n:245.833333333333|n:283.333333333333|n:320.833333333333|n:358.333333333333|n:395.833333333333
+down	8	n:0.00001|n:0.00002	n:3E-05|n:4E-05|n:5E-05|n:6E-05|n:7E-05|n:8E-05|n:9E-05|n:0.0001
+up	8	n:0.00001|n:0.00002	n:0|n:-1E-05|n:-2E-05|n:-3E-05|n:-4E-05|n:-5E-05|n:-6E-05|n:-7E-05
+down	8	n:1.1|n:2.2	n:3.3|n:4.4|n:5.5|n:6.6|n:7.7|n:8.8|n:9.9|n:11
+up	8	n:1.1|n:2.2	n:0|n:-1.1|n:-2.2|n:-3.3|n:-4.4|n:-5.5|n:-6.6|n:-7.7
+down	8	n:0.3333333333333333|n:0.6666666666666666	n:1|n:1.33333333333333|n:1.66666666666666|n:2|n:2.33333333333333|n:2.66666666666666|n:3|n:3.33333333333333
+up	8	n:0.3333333333333333|n:0.6666666666666666	n:3.33066907387547E-16|n:-0.333333333333334|n:-0.666666666666667|n:-0.999999999999997|n:-1.33333333333334|n:-1.66666666666667|n:-2|n:-2.33333333333334
+down	8	n:1|n:5|n:2	n:3.66666666666667|n:4.16666666666667|n:4.66666666666667|n:5.16666666666667|n:5.66666666666667|n:6.16666666666667|n:6.66666666666667|n:7.16666666666667
+up	8	n:1|n:5|n:2	n:1.66666666666667|n:1.16666666666667|n:0.666666666666666|n:0.166666666666666|n:-0.333333333333334|n:-0.833333333333334|n:-1.33333333333333|n:-1.83333333333333
+down	8	n:3|n:3|n:4	n:4.33333333333333|n:4.83333333333333|n:5.33333333333333|n:5.83333333333333|n:6.33333333333333|n:6.83333333333333|n:7.33333333333333|n:7.83333333333333
+up	8	n:3|n:3|n:4	n:2.33333333333333|n:1.83333333333333|n:1.33333333333333|n:0.833333333333333|n:0.333333333333333|n:-0.166666666666667|n:-0.666666666666667|n:-1.16666666666667
+down	8	n:7|n:7.5	n:8|n:8.5|n:9|n:9.5|n:10|n:10.5|n:11|n:11.5
+up	8	n:7|n:7.5	n:6.5|n:6|n:5.5|n:5|n:4.5|n:4|n:3.5|n:3
+down	8	n:1E+15|n:2E+15	n:3000000000000000|n:4000000000000000|n:5000000000000000|n:6000000000000000|n:7000000000000000|n:8000000000000000|n:9000000000000000|n:10000000000000000
+up	8	n:1E+15|n:2E+15	n:0|n:-1000000000000000|n:-2000000000000000|n:-3000000000000000|n:-4000000000000000|n:-5000000000000000|n:-6000000000000000|n:-7000000000000000
+down	8	n:1|n:1|n:2|n:2	n:2.5|n:2.9|n:3.3|n:3.7|n:4.1|n:4.5|n:4.9|n:5.3
+up	8	n:1|n:1|n:2|n:2	n:0.5|n:0.0999999999999999|n:-0.3|n:-0.7|n:-1.1|n:-1.5|n:-1.9|n:-2.3
+down	8	n:1E+300|n:1E+308	n:1E+300|n:1E+300|n:1E+300|n:1E+300|n:1E+300|n:1E+300|n:1E+300|n:1E+300
+up	8	n:1E+300|n:1E+308	n:-9.9999998E+307|n:1E+300|n:1E+300|n:1E+300|n:1E+300|n:1E+300|n:1E+300|n:1E+300
+down	8	n:5|n:4|n:3	n:2|n:1|n:0|n:-1|n:-2|n:-3|n:-4|n:-5
+up	8	n:5|n:4|n:3	n:6|n:7|n:8|n:9|n:10|n:11|n:12|n:13
+down	8	n:2|n:4|n:6|n:8	n:10|n:12|n:14|n:16|n:18|n:20|n:22|n:24
+up	8	n:2|n:4|n:6|n:8	n:0|n:-2|n:-4|n:-6|n:-8|n:-10|n:-12|n:-14
+down	8	n:1|n:2|n:3|n:4|n:5|n:6	n:7|n:8|n:9|n:10|n:11|n:12|n:13|n:14
+up	8	n:1|n:2|n:3|n:4|n:5|n:6	n:0|n:-1|n:-2|n:-3|n:-4|n:-5|n:-6|n:-7
+down	8	n:1|e:	n:2|e:|n:3|e:|n:4|e:|n:5|e:
+down	8	n:1|e:|n:2	n:3|e:|n:4|n:5|e:|n:6|n:7|e:
+up	8	n:1|e:|n:2	n:0|e:|n:-1|n:-2|e:|n:-3|n:-4|e:
+down	8	n:1|e:|n:3|e:	n:5|e:|n:7|e:|n:9|e:|n:11|e:
+up	8	n:1|e:|n:3|e:	e:|n:-1|e:|n:-3|e:|n:-5|e:|n:-7
+down	8	e:|n:1|n:2	e:|n:3|n:4|e:|n:5|n:6|e:|n:7
+up	8	e:|n:1|n:2	n:0|n:-1|e:|n:-2|n:-3|e:|n:-4|n:-5
+down	8	n:1|n:2|e:|e:	n:3|n:4|e:|e:|n:5|n:6|e:|e:
+down	8	e:	e:|e:|e:|e:|e:|e:|e:|e:
+down	8	n:1|e:|n:3|n:5	n:6|n:7.28571428571429|n:8.57142857142858|n:9.85714285714286|n:11.1428571428572|n:12.4285714285715|n:13.7142857142858|n:15
+down	8	e:|n:5	e:|n:6|e:|n:7|e:|n:8|e:|n:9
+down	8	n:1|e:|e:|n:2	n:3|e:|e:|n:4|n:5|e:|e:|n:6
+down	8	n:1|t:a	n:2|t:a|n:3|t:a|n:4|t:a|n:5|t:a
+up	8	n:1|t:a	t:a|n:0|t:a|n:-1|t:a|n:-2|t:a|n:-3
+down	8	n:1|n:2|t:a	n:3|n:4|t:a|n:5|n:6|t:a|n:7|n:8
+up	8	n:1|n:2|t:a	t:a|n:0|n:-1|t:a|n:-2|n:-3|t:a|n:-4
+down	8	n:1|t:a|n:3|t:a	n:2|t:a|n:4|t:a|n:3|t:a|n:5|t:a
+up	8	n:1|t:a|n:3|t:a	t:a|n:2|t:a|n:0|t:a|n:1|t:a|n:-1
+down	8	n:1|t:a|n:3|t:b	n:2|t:a|n:4|t:b|n:3|t:a|n:5|t:b
+down	8	n:1|n:2|t:a|n:5|n:7	n:3|n:4|t:a|n:9|n:11|n:5|n:6|t:a
+down	8	t:a|n:1	t:a|n:2|t:a|n:3|t:a|n:4|t:a|n:5
+down	8	t:a|n:1|n:2|n:4	t:a|n:5.33333333333333|n:6.83333333333333|n:8.33333333333333|t:a|n:9.83333333333333|n:11.3333333333333|n:12.8333333333333
+down	8	n:1|t:a|n:3|t:a|n:4	n:2|t:a|n:4|t:a|n:5|n:3|t:a|n:5
+down	8	n:1|b:TRUE	n:2|b:TRUE|n:3|b:TRUE|n:4|b:TRUE|n:5|b:TRUE
+down	8	b:TRUE	b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE
+down	8	b:TRUE|b:FALSE	b:TRUE|b:FALSE|b:TRUE|b:FALSE|b:TRUE|b:FALSE|b:TRUE|b:FALSE
+down	8	n:1|n:2|b:TRUE|n:3|n:4	n:3|n:4|b:TRUE|n:5|n:6|n:5|n:6|b:TRUE
+down	8	n:0.1@0%	n:0.1@0%|n:0.1@0%|n:0.1@0%|n:0.1@0%|n:0.1@0%|n:0.1@0%|n:0.1@0%|n:0.1@0%
+down	8	n:0.1@0%|n:0.2@0%	n:0.3@0%|n:0.4@0%|n:0.5@0%|n:0.6@0%|n:0.7@0%|n:0.8@0%|n:0.9@0%|n:1@0%
+down	8	n:1@0.00|n:2	n:3@0.00|n:4|n:5@0.00|n:6|n:7@0.00|n:8|n:9@0.00|n:10
+down	8	n:5@@	n:5@@|n:5@@|n:5@@|n:5@@|n:5@@|n:5@@|n:5@@|n:5@@
+down	8	n:1@0 "d"	n:1@0 "d"|n:1@0 "d"|n:1@0 "d"|n:1@0 "d"|n:1@0 "d"|n:1@0 "d"|n:1@0 "d"|n:1@0 "d"
+down	8	n:5@#,##0.00 "€"	n:5@#,##0.00 "€"|n:5@#,##0.00 "€"|n:5@#,##0.00 "€"|n:5@#,##0.00 "€"|n:5@#,##0.00 "€"|n:5@#,##0.00 "€"|n:5@#,##0.00 "€"|n:5@#,##0.00 "€"
+down	14	n:46380@yyyy-mm-dd	n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46385@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46389@yyyy-mm-dd|n:46390@yyyy-mm-dd|n:46391@yyyy-mm-dd|n:46392@yyyy-mm-dd|n:46393@yyyy-mm-dd|n:46394@yyyy-mm-dd
+up	14	n:46380@yyyy-mm-dd	n:46379@yyyy-mm-dd|n:46378@yyyy-mm-dd|n:46377@yyyy-mm-dd|n:46376@yyyy-mm-dd|n:46375@yyyy-mm-dd|n:46374@yyyy-mm-dd|n:46373@yyyy-mm-dd|n:46372@yyyy-mm-dd|n:46371@yyyy-mm-dd|n:46370@yyyy-mm-dd|n:46369@yyyy-mm-dd|n:46368@yyyy-mm-dd|n:46367@yyyy-mm-dd|n:46366@yyyy-mm-dd
+right	14	n:46380@yyyy-mm-dd	n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46385@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46389@yyyy-mm-dd|n:46390@yyyy-mm-dd|n:46391@yyyy-mm-dd|n:46392@yyyy-mm-dd|n:46393@yyyy-mm-dd|n:46394@yyyy-mm-dd
+left	14	n:46380@yyyy-mm-dd	n:46379@yyyy-mm-dd|n:46378@yyyy-mm-dd|n:46377@yyyy-mm-dd|n:46376@yyyy-mm-dd|n:46375@yyyy-mm-dd|n:46374@yyyy-mm-dd|n:46373@yyyy-mm-dd|n:46372@yyyy-mm-dd|n:46371@yyyy-mm-dd|n:46370@yyyy-mm-dd|n:46369@yyyy-mm-dd|n:46368@yyyy-mm-dd|n:46367@yyyy-mm-dd|n:46366@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd	n:46382@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46385@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46389@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd	n:46379@yyyy-mm-dd|n:46378@yyyy-mm-dd|n:46377@yyyy-mm-dd|n:46376@yyyy-mm-dd|n:46375@yyyy-mm-dd|n:46374@yyyy-mm-dd|n:46373@yyyy-mm-dd|n:46372@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46387@yyyy-mm-dd	n:46394@yyyy-mm-dd|n:46401@yyyy-mm-dd|n:46408@yyyy-mm-dd|n:46415@yyyy-mm-dd|n:46422@yyyy-mm-dd|n:46429@yyyy-mm-dd|n:46436@yyyy-mm-dd|n:46443@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46387@yyyy-mm-dd	n:46373@yyyy-mm-dd|n:46366@yyyy-mm-dd|n:46359@yyyy-mm-dd|n:46352@yyyy-mm-dd|n:46345@yyyy-mm-dd|n:46338@yyyy-mm-dd|n:46331@yyyy-mm-dd|n:46324@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46384@yyyy-mm-dd	n:46386@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46390@yyyy-mm-dd|n:46392@yyyy-mm-dd|n:46394@yyyy-mm-dd|n:46396@yyyy-mm-dd|n:46398@yyyy-mm-dd|n:46400@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46384@yyyy-mm-dd	n:46378@yyyy-mm-dd|n:46376@yyyy-mm-dd|n:46374@yyyy-mm-dd|n:46372@yyyy-mm-dd|n:46370@yyyy-mm-dd|n:46368@yyyy-mm-dd|n:46366@yyyy-mm-dd|n:46364@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46384@yyyy-mm-dd	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46384@yyyy-mm-dd	n:46384@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46380@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46380@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46381@yyyy-mm-dd
+down	8	n:46381@yyyy-mm-dd|n:46380@yyyy-mm-dd	n:46379@yyyy-mm-dd|n:46378@yyyy-mm-dd|n:46377@yyyy-mm-dd|n:46376@yyyy-mm-dd|n:46375@yyyy-mm-dd|n:46374@yyyy-mm-dd|n:46373@yyyy-mm-dd|n:46372@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46234@yyyy-mm-dd|n:46265@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46507@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46022@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45900@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45657@yyyy-mm-dd|n:45626@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46234@yyyy-mm-dd|n:46265@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46538@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd	n:46022@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45900@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45657@yyyy-mm-dd|n:45626@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd	n:46082@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46143@yyyy-mm-dd|n:46174@yyyy-mm-dd|n:46204@yyyy-mm-dd|n:46235@yyyy-mm-dd|n:46266@yyyy-mm-dd|n:46296@yyyy-mm-dd|n:46327@yyyy-mm-dd|n:46357@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46419@yyyy-mm-dd|n:46447@yyyy-mm-dd|n:46478@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd	n:45992@yyyy-mm-dd|n:45962@yyyy-mm-dd|n:45931@yyyy-mm-dd|n:45901@yyyy-mm-dd|n:45870@yyyy-mm-dd|n:45839@yyyy-mm-dd|n:45809@yyyy-mm-dd|n:45778@yyyy-mm-dd|n:45748@yyyy-mm-dd|n:45717@yyyy-mm-dd|n:45689@yyyy-mm-dd|n:45658@yyyy-mm-dd|n:45627@yyyy-mm-dd|n:45597@yyyy-mm-dd
+down	14	n:46037@yyyy-mm-dd|n:46096@yyyy-mm-dd	n:46157@yyyy-mm-dd|n:46218@yyyy-mm-dd|n:46280@yyyy-mm-dd|n:46341@yyyy-mm-dd|n:46402@yyyy-mm-dd|n:46461@yyyy-mm-dd|n:46522@yyyy-mm-dd|n:46583@yyyy-mm-dd|n:46645@yyyy-mm-dd|n:46706@yyyy-mm-dd|n:46767@yyyy-mm-dd|n:46827@yyyy-mm-dd|n:46888@yyyy-mm-dd|n:46949@yyyy-mm-dd
+up	14	n:46037@yyyy-mm-dd|n:46096@yyyy-mm-dd	n:45976@yyyy-mm-dd|n:45915@yyyy-mm-dd|n:45853@yyyy-mm-dd|n:45792@yyyy-mm-dd|n:45731@yyyy-mm-dd|n:45672@yyyy-mm-dd|n:45611@yyyy-mm-dd|n:45550@yyyy-mm-dd|n:45488@yyyy-mm-dd|n:45427@yyyy-mm-dd|n:45366@yyyy-mm-dd|n:45306@yyyy-mm-dd|n:45245@yyyy-mm-dd|n:45184@yyyy-mm-dd
+down	14	n:45672@yyyy-mm-dd|n:46037@yyyy-mm-dd	n:46402@yyyy-mm-dd|n:46767@yyyy-mm-dd|n:47133@yyyy-mm-dd|n:47498@yyyy-mm-dd|n:47863@yyyy-mm-dd|n:48228@yyyy-mm-dd|n:48594@yyyy-mm-dd|n:48959@yyyy-mm-dd|n:49324@yyyy-mm-dd|n:49689@yyyy-mm-dd|n:50055@yyyy-mm-dd|n:50420@yyyy-mm-dd|n:50785@yyyy-mm-dd|n:51150@yyyy-mm-dd
+up	14	n:45672@yyyy-mm-dd|n:46037@yyyy-mm-dd	n:45306@yyyy-mm-dd|n:44941@yyyy-mm-dd|n:44576@yyyy-mm-dd|n:44211@yyyy-mm-dd|n:43845@yyyy-mm-dd|n:43480@yyyy-mm-dd|n:43115@yyyy-mm-dd|n:42750@yyyy-mm-dd|n:42384@yyyy-mm-dd|n:42019@yyyy-mm-dd|n:41654@yyyy-mm-dd|n:41289@yyyy-mm-dd|n:40923@yyyy-mm-dd|n:40558@yyyy-mm-dd
+down	14	n:45351@yyyy-mm-dd|n:45716@yyyy-mm-dd	n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46812@yyyy-mm-dd|n:47177@yyyy-mm-dd|n:47542@yyyy-mm-dd|n:47907@yyyy-mm-dd|n:48273@yyyy-mm-dd|n:48638@yyyy-mm-dd|n:49003@yyyy-mm-dd|n:49368@yyyy-mm-dd|n:49734@yyyy-mm-dd|n:50099@yyyy-mm-dd|n:50464@yyyy-mm-dd|n:50829@yyyy-mm-dd
+up	14	n:45351@yyyy-mm-dd|n:45716@yyyy-mm-dd	n:44985@yyyy-mm-dd|n:44620@yyyy-mm-dd|n:44255@yyyy-mm-dd|n:43890@yyyy-mm-dd|n:43524@yyyy-mm-dd|n:43159@yyyy-mm-dd|n:42794@yyyy-mm-dd|n:42429@yyyy-mm-dd|n:42063@yyyy-mm-dd|n:41698@yyyy-mm-dd|n:41333@yyyy-mm-dd|n:40968@yyyy-mm-dd|n:40602@yyyy-mm-dd|n:40237@yyyy-mm-dd
+down	14	n:45351@yyyy-mm-dd|n:46812@yyyy-mm-dd	n:48273@yyyy-mm-dd|n:49734@yyyy-mm-dd|n:51195@yyyy-mm-dd|n:52656@yyyy-mm-dd|n:54117@yyyy-mm-dd|n:55578@yyyy-mm-dd|n:57039@yyyy-mm-dd|n:58500@yyyy-mm-dd|n:59961@yyyy-mm-dd|n:61422@yyyy-mm-dd|n:62883@yyyy-mm-dd|n:64344@yyyy-mm-dd|n:65805@yyyy-mm-dd|n:67266@yyyy-mm-dd
+up	14	n:45351@yyyy-mm-dd|n:46812@yyyy-mm-dd	n:43890@yyyy-mm-dd|n:42429@yyyy-mm-dd|n:40968@yyyy-mm-dd|n:39507@yyyy-mm-dd|n:38046@yyyy-mm-dd|n:36585@yyyy-mm-dd|n:35124@yyyy-mm-dd|n:33663@yyyy-mm-dd|n:32202@yyyy-mm-dd|n:30741@yyyy-mm-dd|n:29280@yyyy-mm-dd|n:27819@yyyy-mm-dd|n:26358@yyyy-mm-dd|n:24897@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46055@yyyy-mm-dd	n:46087@yyyy-mm-dd|n:46119@yyyy-mm-dd|n:46151@yyyy-mm-dd|n:46183@yyyy-mm-dd|n:46215@yyyy-mm-dd|n:46247@yyyy-mm-dd|n:46279@yyyy-mm-dd|n:46311@yyyy-mm-dd|n:46343@yyyy-mm-dd|n:46375@yyyy-mm-dd|n:46407@yyyy-mm-dd|n:46439@yyyy-mm-dd|n:46471@yyyy-mm-dd|n:46503@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46055@yyyy-mm-dd	n:45991@yyyy-mm-dd|n:45959@yyyy-mm-dd|n:45927@yyyy-mm-dd|n:45895@yyyy-mm-dd|n:45863@yyyy-mm-dd|n:45831@yyyy-mm-dd|n:45799@yyyy-mm-dd|n:45767@yyyy-mm-dd|n:45735@yyyy-mm-dd|n:45703@yyyy-mm-dd|n:45671@yyyy-mm-dd|n:45639@yyyy-mm-dd|n:45607@yyyy-mm-dd|n:45575@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46083@yyyy-mm-dd	n:46083@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46083@yyyy-mm-dd|n:46054@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46113@yyyy-mm-dd	n:46113@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46113@yyyy-mm-dd|n:46054@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46082@yyyy-mm-dd	n:46113@yyyy-mm-dd|n:46143@yyyy-mm-dd|n:46174@yyyy-mm-dd|n:46204@yyyy-mm-dd|n:46235@yyyy-mm-dd|n:46266@yyyy-mm-dd|n:46296@yyyy-mm-dd|n:46327@yyyy-mm-dd|n:46357@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46419@yyyy-mm-dd|n:46447@yyyy-mm-dd|n:46478@yyyy-mm-dd|n:46508@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46082@yyyy-mm-dd	n:45992@yyyy-mm-dd|n:45962@yyyy-mm-dd|n:45931@yyyy-mm-dd|n:45901@yyyy-mm-dd|n:45870@yyyy-mm-dd|n:45839@yyyy-mm-dd|n:45809@yyyy-mm-dd|n:45778@yyyy-mm-dd|n:45748@yyyy-mm-dd|n:45717@yyyy-mm-dd|n:45689@yyyy-mm-dd|n:45658@yyyy-mm-dd|n:45627@yyyy-mm-dd|n:45597@yyyy-mm-dd
+down	14	n:46082@yyyy-mm-dd|n:46054@yyyy-mm-dd	n:46023@yyyy-mm-dd|n:45992@yyyy-mm-dd|n:45962@yyyy-mm-dd|n:45931@yyyy-mm-dd|n:45901@yyyy-mm-dd|n:45870@yyyy-mm-dd|n:45839@yyyy-mm-dd|n:45809@yyyy-mm-dd|n:45778@yyyy-mm-dd|n:45748@yyyy-mm-dd|n:45717@yyyy-mm-dd|n:45689@yyyy-mm-dd|n:45658@yyyy-mm-dd|n:45627@yyyy-mm-dd
+up	14	n:46082@yyyy-mm-dd|n:46054@yyyy-mm-dd	n:46113@yyyy-mm-dd|n:46143@yyyy-mm-dd|n:46174@yyyy-mm-dd|n:46204@yyyy-mm-dd|n:46235@yyyy-mm-dd|n:46266@yyyy-mm-dd|n:46296@yyyy-mm-dd|n:46327@yyyy-mm-dd|n:46357@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46419@yyyy-mm-dd|n:46447@yyyy-mm-dd|n:46478@yyyy-mm-dd|n:46508@yyyy-mm-dd
+down	14	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46053@yyyy-mm-dd|n:46022@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45900@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45657@yyyy-mm-dd
+up	14	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46234@yyyy-mm-dd|n:46265@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46538@yyyy-mm-dd
+down	14	n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46110@yyyy-mm-dd|n:46139@yyyy-mm-dd|n:46168@yyyy-mm-dd|n:46197@yyyy-mm-dd|n:46226@yyyy-mm-dd|n:46255@yyyy-mm-dd|n:46284@yyyy-mm-dd|n:46313@yyyy-mm-dd|n:46342@yyyy-mm-dd|n:46371@yyyy-mm-dd|n:46400@yyyy-mm-dd|n:46429@yyyy-mm-dd|n:46458@yyyy-mm-dd|n:46487@yyyy-mm-dd
+up	14	n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46023@yyyy-mm-dd|n:45994@yyyy-mm-dd|n:45965@yyyy-mm-dd|n:45936@yyyy-mm-dd|n:45907@yyyy-mm-dd|n:45878@yyyy-mm-dd|n:45849@yyyy-mm-dd|n:45820@yyyy-mm-dd|n:45791@yyyy-mm-dd|n:45762@yyyy-mm-dd|n:45733@yyyy-mm-dd|n:45704@yyyy-mm-dd|n:45675@yyyy-mm-dd|n:45646@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd	n:46173@yyyy-mm-dd|n:46234@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46538@yyyy-mm-dd|n:46599@yyyy-mm-dd|n:46660@yyyy-mm-dd|n:46721@yyyy-mm-dd|n:46783@yyyy-mm-dd|n:46843@yyyy-mm-dd|n:46904@yyyy-mm-dd|n:46965@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd	n:45991@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45626@yyyy-mm-dd|n:45565@yyyy-mm-dd|n:45504@yyyy-mm-dd|n:45443@yyyy-mm-dd|n:45382@yyyy-mm-dd|n:45322@yyyy-mm-dd|n:45260@yyyy-mm-dd|n:45199@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46173@yyyy-mm-dd	n:46234@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46538@yyyy-mm-dd|n:46599@yyyy-mm-dd|n:46660@yyyy-mm-dd|n:46721@yyyy-mm-dd|n:46783@yyyy-mm-dd|n:46843@yyyy-mm-dd|n:46904@yyyy-mm-dd|n:46965@yyyy-mm-dd|n:47026@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46173@yyyy-mm-dd	n:45991@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45626@yyyy-mm-dd|n:45565@yyyy-mm-dd|n:45504@yyyy-mm-dd|n:45443@yyyy-mm-dd|n:45382@yyyy-mm-dd|n:45322@yyyy-mm-dd|n:45260@yyyy-mm-dd|n:45199@yyyy-mm-dd
+down	14	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd	n:46203@yyyy-mm-dd|n:46234@yyyy-mm-dd|n:46265@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46538@yyyy-mm-dd|n:46568@yyyy-mm-dd|n:46599@yyyy-mm-dd
+up	14	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46022@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45900@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45716@yyyy-mm-dd
+down	14	n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd	n:46203@yyyy-mm-dd|n:46233@yyyy-mm-dd|n:46264@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46325@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46417@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46476@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46537@yyyy-mm-dd|n:46568@yyyy-mm-dd|n:46598@yyyy-mm-dd
+up	14	n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd	n:46111@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46021@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45960@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45899@yyyy-mm-dd|n:45868@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45807@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45746@yyyy-mm-dd|n:45716@yyyy-mm-dd
+down	14	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46234@yyyy-mm-dd|n:46265@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46538@yyyy-mm-dd
+up	14	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd	n:46053@yyyy-mm-dd|n:46022@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45900@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45657@yyyy-mm-dd
+down	14	n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd	n:46140@yyyy-mm-dd|n:46170@yyyy-mm-dd|n:46201@yyyy-mm-dd|n:46231@yyyy-mm-dd|n:46262@yyyy-mm-dd|n:46293@yyyy-mm-dd|n:46323@yyyy-mm-dd|n:46354@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46415@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46474@yyyy-mm-dd|n:46505@yyyy-mm-dd|n:46535@yyyy-mm-dd
+up	14	n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd	n:46050@yyyy-mm-dd|n:46019@yyyy-mm-dd|n:45989@yyyy-mm-dd|n:45958@yyyy-mm-dd|n:45928@yyyy-mm-dd|n:45897@yyyy-mm-dd|n:45866@yyyy-mm-dd|n:45836@yyyy-mm-dd|n:45805@yyyy-mm-dd|n:45775@yyyy-mm-dd|n:45744@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45685@yyyy-mm-dd|n:45654@yyyy-mm-dd
+down	14	n:45292@yyyy-mm-dd|n:46023@yyyy-mm-dd	n:46753@yyyy-mm-dd|n:47484@yyyy-mm-dd|n:48214@yyyy-mm-dd|n:48945@yyyy-mm-dd|n:49675@yyyy-mm-dd|n:50406@yyyy-mm-dd|n:51136@yyyy-mm-dd|n:51867@yyyy-mm-dd|n:52597@yyyy-mm-dd|n:53328@yyyy-mm-dd|n:54058@yyyy-mm-dd|n:54789@yyyy-mm-dd|n:55519@yyyy-mm-dd|n:56250@yyyy-mm-dd
+up	14	n:45292@yyyy-mm-dd|n:46023@yyyy-mm-dd	n:44562@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:43101@yyyy-mm-dd|n:42370@yyyy-mm-dd|n:41640@yyyy-mm-dd|n:40909@yyyy-mm-dd|n:40179@yyyy-mm-dd|n:39448@yyyy-mm-dd|n:38718@yyyy-mm-dd|n:37987@yyyy-mm-dd|n:37257@yyyy-mm-dd|n:36526@yyyy-mm-dd|n:35796@yyyy-mm-dd|n:35065@yyyy-mm-dd
+down	14	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd	n:45382@yyyy-mm-dd|n:45412@yyyy-mm-dd|n:45443@yyyy-mm-dd|n:45473@yyyy-mm-dd|n:45504@yyyy-mm-dd|n:45535@yyyy-mm-dd|n:45565@yyyy-mm-dd|n:45596@yyyy-mm-dd|n:45626@yyyy-mm-dd|n:45657@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45777@yyyy-mm-dd
+up	14	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd	n:45291@yyyy-mm-dd|n:45260@yyyy-mm-dd|n:45230@yyyy-mm-dd|n:45199@yyyy-mm-dd|n:45169@yyyy-mm-dd|n:45138@yyyy-mm-dd|n:45107@yyyy-mm-dd|n:45077@yyyy-mm-dd|n:45046@yyyy-mm-dd|n:45016@yyyy-mm-dd|n:44985@yyyy-mm-dd|n:44957@yyyy-mm-dd|n:44926@yyyy-mm-dd|n:44895@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46142@yyyy-mm-dd	n:46234@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46599@yyyy-mm-dd|n:46691@yyyy-mm-dd|n:46783@yyyy-mm-dd|n:46873@yyyy-mm-dd|n:46965@yyyy-mm-dd|n:47057@yyyy-mm-dd|n:47149@yyyy-mm-dd|n:47238@yyyy-mm-dd|n:47330@yyyy-mm-dd|n:47422@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46142@yyyy-mm-dd	n:45961@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45596@yyyy-mm-dd|n:45504@yyyy-mm-dd|n:45412@yyyy-mm-dd|n:45322@yyyy-mm-dd|n:45230@yyyy-mm-dd|n:45138@yyyy-mm-dd|n:45046@yyyy-mm-dd|n:44957@yyyy-mm-dd|n:44865@yyyy-mm-dd|n:44773@yyyy-mm-dd
+down	14	n:46203@yyyy-mm-dd|n:46387@yyyy-mm-dd	n:46568@yyyy-mm-dd|n:46752@yyyy-mm-dd|n:46934@yyyy-mm-dd|n:47118@yyyy-mm-dd|n:47299@yyyy-mm-dd|n:47483@yyyy-mm-dd|n:47664@yyyy-mm-dd|n:47848@yyyy-mm-dd|n:48029@yyyy-mm-dd|n:48213@yyyy-mm-dd|n:48395@yyyy-mm-dd|n:48579@yyyy-mm-dd|n:48760@yyyy-mm-dd|n:48944@yyyy-mm-dd
+up	14	n:46203@yyyy-mm-dd|n:46387@yyyy-mm-dd	n:46022@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45657@yyyy-mm-dd|n:45473@yyyy-mm-dd|n:45291@yyyy-mm-dd|n:45107@yyyy-mm-dd|n:44926@yyyy-mm-dd|n:44742@yyyy-mm-dd|n:44561@yyyy-mm-dd|n:44377@yyyy-mm-dd|n:44196@yyyy-mm-dd|n:44012@yyyy-mm-dd|n:43830@yyyy-mm-dd|n:43646@yyyy-mm-dd
+down	14	n:46022@yyyy-mm-dd|n:46387@yyyy-mm-dd	n:46752@yyyy-mm-dd|n:47118@yyyy-mm-dd|n:47483@yyyy-mm-dd|n:47848@yyyy-mm-dd|n:48213@yyyy-mm-dd|n:48579@yyyy-mm-dd|n:48944@yyyy-mm-dd|n:49309@yyyy-mm-dd|n:49674@yyyy-mm-dd|n:50040@yyyy-mm-dd|n:50405@yyyy-mm-dd|n:50770@yyyy-mm-dd|n:51135@yyyy-mm-dd|n:51501@yyyy-mm-dd
+up	14	n:46022@yyyy-mm-dd|n:46387@yyyy-mm-dd	n:45657@yyyy-mm-dd|n:45291@yyyy-mm-dd|n:44926@yyyy-mm-dd|n:44561@yyyy-mm-dd|n:44196@yyyy-mm-dd|n:43830@yyyy-mm-dd|n:43465@yyyy-mm-dd|n:43100@yyyy-mm-dd|n:42735@yyyy-mm-dd|n:42369@yyyy-mm-dd|n:42004@yyyy-mm-dd|n:41639@yyyy-mm-dd|n:41274@yyyy-mm-dd|n:40908@yyyy-mm-dd
+down	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44562@yyyy-mm-dd	n:44927@yyyy-mm-dd|n:45292@yyyy-mm-dd|n:45658@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46753@yyyy-mm-dd|n:47119@yyyy-mm-dd|n:47484@yyyy-mm-dd|n:47849@yyyy-mm-dd|n:48214@yyyy-mm-dd|n:48580@yyyy-mm-dd|n:48945@yyyy-mm-dd|n:49310@yyyy-mm-dd|n:49675@yyyy-mm-dd
+up	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44562@yyyy-mm-dd	n:43466@yyyy-mm-dd|n:43101@yyyy-mm-dd|n:42736@yyyy-mm-dd|n:42370@yyyy-mm-dd|n:42005@yyyy-mm-dd|n:41640@yyyy-mm-dd|n:41275@yyyy-mm-dd|n:40909@yyyy-mm-dd|n:40544@yyyy-mm-dd|n:40179@yyyy-mm-dd|n:39814@yyyy-mm-dd|n:39448@yyyy-mm-dd|n:39083@yyyy-mm-dd|n:38718@yyyy-mm-dd
+down	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd
+up	14	n:43831@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:44927@yyyy-mm-dd	n:44927@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:44197@yyyy-mm-dd|n:43831@yyyy-mm-dd|n:44927@yyyy-mm-dd|n:44197@yyyy-mm-dd
+down	14	n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd	n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd
+up	14	n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd	n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd|n:46023@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46109@yyyy-mm-dd	n:46109@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46109@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd	n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd	n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46053@yyyy-mm-dd
+down	14	n:46051@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46111@yyyy-mm-dd|n:46141@yyyy-mm-dd|n:46171@yyyy-mm-dd|n:46201@yyyy-mm-dd|n:46231@yyyy-mm-dd|n:46261@yyyy-mm-dd|n:46291@yyyy-mm-dd|n:46321@yyyy-mm-dd|n:46351@yyyy-mm-dd|n:46381@yyyy-mm-dd|n:46411@yyyy-mm-dd|n:46441@yyyy-mm-dd|n:46471@yyyy-mm-dd|n:46501@yyyy-mm-dd
+up	14	n:46051@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46021@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45931@yyyy-mm-dd|n:45901@yyyy-mm-dd|n:45871@yyyy-mm-dd|n:45841@yyyy-mm-dd|n:45811@yyyy-mm-dd|n:45781@yyyy-mm-dd|n:45751@yyyy-mm-dd|n:45721@yyyy-mm-dd|n:45691@yyyy-mm-dd|n:45661@yyyy-mm-dd|n:45631@yyyy-mm-dd
+down	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd	n:46173@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46234@yyyy-mm-dd|n:46265@yyyy-mm-dd|n:46295@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46356@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46418@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46477@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46538@yyyy-mm-dd|n:46568@yyyy-mm-dd
+up	14	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd	n:46022@yyyy-mm-dd|n:45991@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45930@yyyy-mm-dd|n:45900@yyyy-mm-dd|n:45869@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45808@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45747@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45657@yyyy-mm-dd|n:45626@yyyy-mm-dd
+down	5	n:46053@yyyy-mm-dd	n:46054@yyyy-mm-dd|n:46055@yyyy-mm-dd|n:46056@yyyy-mm-dd|n:46057@yyyy-mm-dd|n:46058@yyyy-mm-dd
+down	5	n:46380@mmm yyyy	n:46411@mmm yyyy|n:46442@mmm yyyy|n:46470@mmm yyyy|n:46501@mmm yyyy|n:46531@mmm yyyy
+down	5	n:46357@yyyy	n:46358@yyyy|n:46359@yyyy|n:46360@yyyy|n:46361@yyyy|n:46362@yyyy
+down	5	n:46380@d/m	n:46381@d/m|n:46382@d/m|n:46383@d/m|n:46384@d/m|n:46385@d/m
+down	8	n:46380@dddd	n:46381@dddd|n:46382@dddd|n:46383@dddd|n:46384@dddd|n:46385@dddd|n:46386@dddd|n:46387@dddd|n:46388@dddd
+down	8	n:46380@mmmm	n:46381@mmmm|n:46382@mmmm|n:46383@mmmm|n:46384@mmmm|n:46385@mmmm|n:46386@mmmm|n:46387@mmmm|n:46388@mmmm
+down	8	n:46380.5@yyyy-mm-dd hh:mm	n:46381.5@yyyy-mm-dd hh:mm|n:46382.5@yyyy-mm-dd hh:mm|n:46383.5@yyyy-mm-dd hh:mm|n:46384.5@yyyy-mm-dd hh:mm|n:46385.5@yyyy-mm-dd hh:mm|n:46386.5@yyyy-mm-dd hh:mm|n:46387.5@yyyy-mm-dd hh:mm|n:46388.5@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm	n:46379.5@yyyy-mm-dd hh:mm|n:46378.5@yyyy-mm-dd hh:mm|n:46377.5@yyyy-mm-dd hh:mm|n:46376.5@yyyy-mm-dd hh:mm|n:46375.5@yyyy-mm-dd hh:mm|n:46374.5@yyyy-mm-dd hh:mm|n:46373.5@yyyy-mm-dd hh:mm|n:46372.5@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm	n:46381@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46381.75@yyyy-mm-dd hh:mm|n:46382@yyyy-mm-dd hh:mm|n:46382.25@yyyy-mm-dd hh:mm|n:46382.5@yyyy-mm-dd hh:mm|n:46382.75@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm	n:46380.25@yyyy-mm-dd hh:mm|n:46380@yyyy-mm-dd hh:mm|n:46379.75@yyyy-mm-dd hh:mm|n:46379.5@yyyy-mm-dd hh:mm|n:46379.25@yyyy-mm-dd hh:mm|n:46379@yyyy-mm-dd hh:mm|n:46378.75@yyyy-mm-dd hh:mm|n:46378.5@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.5@yyyy-mm-dd hh:mm	n:46442.5@yyyy-mm-dd hh:mm|n:46470.5@yyyy-mm-dd hh:mm|n:46501.5@yyyy-mm-dd hh:mm|n:46531.5@yyyy-mm-dd hh:mm|n:46562.5@yyyy-mm-dd hh:mm|n:46592.5@yyyy-mm-dd hh:mm|n:46623.5@yyyy-mm-dd hh:mm|n:46654.5@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.5@yyyy-mm-dd hh:mm	n:46350.5@yyyy-mm-dd hh:mm|n:46319.5@yyyy-mm-dd hh:mm|n:46289.5@yyyy-mm-dd hh:mm|n:46258.5@yyyy-mm-dd hh:mm|n:46227.5@yyyy-mm-dd hh:mm|n:46197.5@yyyy-mm-dd hh:mm|n:46166.5@yyyy-mm-dd hh:mm|n:46136.5@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd	n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46385@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46388@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm	n:46443@yyyy-mm-dd hh:mm|n:46471.25@yyyy-mm-dd hh:mm|n:46502.5@yyyy-mm-dd hh:mm|n:46532.75@yyyy-mm-dd hh:mm|n:46564@yyyy-mm-dd hh:mm|n:46594.25@yyyy-mm-dd hh:mm|n:46625.5@yyyy-mm-dd hh:mm|n:46656.75@yyyy-mm-dd hh:mm
+down	14	n:0.5@hh:mm	n:0.541666666666667@hh:mm|n:0.583333333333333@hh:mm|n:0.625@hh:mm|n:0.666666666666667@hh:mm|n:0.708333333333333@hh:mm|n:0.75@hh:mm|n:0.791666666666667@hh:mm|n:0.833333333333333@hh:mm|n:0.875@hh:mm|n:0.916666666666667@hh:mm|n:0.958333333333333@hh:mm|n:1@hh:mm|n:1.04166666666667@hh:mm|n:1.08333333333333@hh:mm
+up	14	n:0.5@hh:mm	n:0.458333333333333@hh:mm|n:0.416666666666667@hh:mm|n:0.375@hh:mm|n:0.333333333333333@hh:mm|n:0.291666666666667@hh:mm|n:0.25@hh:mm|n:0.208333333333333@hh:mm|n:0.166666666666667@hh:mm|n:0.125@hh:mm|n:0.0833333333333333@hh:mm|n:0.0416666666666667@hh:mm|n:0@hh:mm|n:0.958333333333333@hh:mm|n:0.916666666666667@hh:mm
+down	14	n:0.5@h:mm:ss	n:0.541666666666667@h:mm:ss|n:0.583333333333333@h:mm:ss|n:0.625@h:mm:ss|n:0.666666666666667@h:mm:ss|n:0.708333333333333@h:mm:ss|n:0.75@h:mm:ss|n:0.791666666666667@h:mm:ss|n:0.833333333333333@h:mm:ss|n:0.875@h:mm:ss|n:0.916666666666667@h:mm:ss|n:0.958333333333333@h:mm:ss|n:1@h:mm:ss|n:1.04166666666667@h:mm:ss|n:1.08333333333333@h:mm:ss
+up	14	n:0.5@h:mm:ss	n:0.458333333333333@h:mm:ss|n:0.416666666666667@h:mm:ss|n:0.375@h:mm:ss|n:0.333333333333333@h:mm:ss|n:0.291666666666667@h:mm:ss|n:0.25@h:mm:ss|n:0.208333333333333@h:mm:ss|n:0.166666666666667@h:mm:ss|n:0.125@h:mm:ss|n:0.0833333333333333@h:mm:ss|n:0.0416666666666667@h:mm:ss|n:0@h:mm:ss|n:0.958333333333333@h:mm:ss|n:0.916666666666667@h:mm:ss
+down	14	n:0.5@[h]:mm	n:0.541666666666667@[h]:mm|n:0.583333333333333@[h]:mm|n:0.625@[h]:mm|n:0.666666666666667@[h]:mm|n:0.708333333333333@[h]:mm|n:0.75@[h]:mm|n:0.791666666666667@[h]:mm|n:0.833333333333333@[h]:mm|n:0.875@[h]:mm|n:0.916666666666667@[h]:mm|n:0.958333333333333@[h]:mm|n:1@[h]:mm|n:1.04166666666667@[h]:mm|n:1.08333333333333@[h]:mm
+up	14	n:0.5@[h]:mm	n:0.458333333333333@[h]:mm|n:0.416666666666667@[h]:mm|n:0.375@[h]:mm|n:0.333333333333333@[h]:mm|n:0.291666666666667@[h]:mm|n:0.25@[h]:mm|n:0.208333333333333@[h]:mm|n:0.166666666666667@[h]:mm|n:0.125@[h]:mm|n:0.0833333333333333@[h]:mm|n:0.0416666666666667@[h]:mm|n:0@[h]:mm|n:0.958333333333333@[h]:mm|n:0.916666666666667@[h]:mm
+down	14	n:0.5@mm:ss	n:0.541666666666667@mm:ss|n:0.583333333333333@mm:ss|n:0.625@mm:ss|n:0.666666666666667@mm:ss|n:0.708333333333333@mm:ss|n:0.75@mm:ss|n:0.791666666666667@mm:ss|n:0.833333333333333@mm:ss|n:0.875@mm:ss|n:0.916666666666667@mm:ss|n:0.958333333333333@mm:ss|n:1@mm:ss|n:1.04166666666667@mm:ss|n:1.08333333333333@mm:ss
+up	14	n:0.5@mm:ss	n:0.458333333333333@mm:ss|n:0.416666666666667@mm:ss|n:0.375@mm:ss|n:0.333333333333333@mm:ss|n:0.291666666666667@mm:ss|n:0.25@mm:ss|n:0.208333333333333@mm:ss|n:0.166666666666667@mm:ss|n:0.125@mm:ss|n:0.0833333333333333@mm:ss|n:0.0416666666666667@mm:ss|n:0@mm:ss|n:0.958333333333333@mm:ss|n:0.916666666666667@mm:ss
+down	14	n:0.5@h:mm AM/PM	n:0.541666666666667@h:mm AM/PM|n:0.583333333333333@h:mm AM/PM|n:0.625@h:mm AM/PM|n:0.666666666666667@h:mm AM/PM|n:0.708333333333333@h:mm AM/PM|n:0.75@h:mm AM/PM|n:0.791666666666667@h:mm AM/PM|n:0.833333333333333@h:mm AM/PM|n:0.875@h:mm AM/PM|n:0.916666666666667@h:mm AM/PM|n:0.958333333333333@h:mm AM/PM|n:1@h:mm AM/PM|n:1.04166666666667@h:mm AM/PM|n:1.08333333333333@h:mm AM/PM
+up	14	n:0.5@h:mm AM/PM	n:0.458333333333333@h:mm AM/PM|n:0.416666666666667@h:mm AM/PM|n:0.375@h:mm AM/PM|n:0.333333333333333@h:mm AM/PM|n:0.291666666666667@h:mm AM/PM|n:0.25@h:mm AM/PM|n:0.208333333333333@h:mm AM/PM|n:0.166666666666667@h:mm AM/PM|n:0.125@h:mm AM/PM|n:0.0833333333333333@h:mm AM/PM|n:0.0416666666666667@h:mm AM/PM|n:0@h:mm AM/PM|n:0.958333333333333@h:mm AM/PM|n:0.916666666666667@h:mm AM/PM
+down	14	n:0.5@mm:ss.0	n:0.541666666666667@mm:ss.0|n:0.583333333333333@mm:ss.0|n:0.625@mm:ss.0|n:0.666666666666667@mm:ss.0|n:0.708333333333333@mm:ss.0|n:0.75@mm:ss.0|n:0.791666666666667@mm:ss.0|n:0.833333333333333@mm:ss.0|n:0.875@mm:ss.0|n:0.916666666666667@mm:ss.0|n:0.958333333333333@mm:ss.0|n:1@mm:ss.0|n:1.04166666666667@mm:ss.0|n:1.08333333333333@mm:ss.0
+up	14	n:0.5@mm:ss.0	n:0.458333333333333@mm:ss.0|n:0.416666666666667@mm:ss.0|n:0.375@mm:ss.0|n:0.333333333333333@mm:ss.0|n:0.291666666666667@mm:ss.0|n:0.25@mm:ss.0|n:0.208333333333333@mm:ss.0|n:0.166666666666667@mm:ss.0|n:0.125@mm:ss.0|n:0.0833333333333333@mm:ss.0|n:0.0416666666666667@mm:ss.0|n:0@mm:ss.0|n:0.958333333333333@mm:ss.0|n:0.916666666666667@mm:ss.0
+down	14	n:0.5@[mm]	n:0.541666666666667@[mm]|n:0.583333333333333@[mm]|n:0.625@[mm]|n:0.666666666666667@[mm]|n:0.708333333333333@[mm]|n:0.75@[mm]|n:0.791666666666667@[mm]|n:0.833333333333333@[mm]|n:0.875@[mm]|n:0.916666666666667@[mm]|n:0.958333333333333@[mm]|n:1@[mm]|n:1.04166666666667@[mm]|n:1.08333333333333@[mm]
+up	14	n:0.5@[mm]	n:0.458333333333333@[mm]|n:0.416666666666667@[mm]|n:0.375@[mm]|n:0.333333333333333@[mm]|n:0.291666666666667@[mm]|n:0.25@[mm]|n:0.208333333333333@[mm]|n:0.166666666666667@[mm]|n:0.125@[mm]|n:0.0833333333333333@[mm]|n:0.0416666666666667@[mm]|n:0@[mm]|n:0.958333333333333@[mm]|n:0.916666666666667@[mm]
+down	8	n:0.5@hh:mm|n:0.75@hh:mm	n:1@hh:mm|n:1.25@hh:mm|n:1.5@hh:mm|n:1.75@hh:mm|n:2@hh:mm|n:2.25@hh:mm|n:2.5@hh:mm|n:2.75@hh:mm
+up	8	n:0.5@hh:mm|n:0.75@hh:mm	n:0.25@hh:mm|n:0@hh:mm|n:0.75@hh:mm|n:0.5@hh:mm|n:0.25@hh:mm|n:0@hh:mm|n:0.75@hh:mm|n:0.5@hh:mm
+down	8	n:0.375@hh:mm|n:0.3958333333333333@hh:mm	n:0.416666666666667@hh:mm|n:0.4375@hh:mm|n:0.458333333333333@hh:mm|n:0.479166666666667@hh:mm|n:0.5@hh:mm|n:0.520833333333333@hh:mm|n:0.541666666666667@hh:mm|n:0.5625@hh:mm
+up	8	n:0.375@hh:mm|n:0.3958333333333333@hh:mm	n:0.354166666666667@hh:mm|n:0.333333333333333@hh:mm|n:0.3125@hh:mm|n:0.291666666666667@hh:mm|n:0.270833333333333@hh:mm|n:0.25@hh:mm|n:0.229166666666667@hh:mm|n:0.208333333333333@hh:mm
+down	4	n:0.9583333333333334@hh:mm	n:1@hh:mm|n:1.04166666666667@hh:mm|n:1.08333333333333@hh:mm|n:1.125@hh:mm
+up	4	n:0.9583333333333334@hh:mm	n:0.916666666666667@hh:mm|n:0.875@hh:mm|n:0.833333333333333@hh:mm|n:0.791666666666667@hh:mm
+down	4	n:0@hh:mm	n:0.0416666666666667@hh:mm|n:0.0833333333333333@hh:mm|n:0.125@hh:mm|n:0.166666666666667@hh:mm
+up	4	n:0@hh:mm	n:0.958333333333333@hh:mm|n:0.916666666666667@hh:mm|n:0.875@hh:mm|n:0.833333333333333@hh:mm
+down	4	n:1.5@hh:mm	n:1.54166666666667@hh:mm|n:1.58333333333333@hh:mm|n:1.625@hh:mm|n:1.66666666666667@hh:mm
+up	4	n:1.5@hh:mm	n:1.45833333333333@hh:mm|n:1.41666666666667@hh:mm|n:1.375@hh:mm|n:1.33333333333333@hh:mm
+down	8	n:0.5@hh:mm|n:0.5@hh:mm	n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm
+down	4	n:5@hh:mm	n:5.04166666666667@hh:mm|n:5.08333333333333@hh:mm|n:5.125@hh:mm|n:5.16666666666667@hh:mm
+down	8	n:0.25@[h]:mm|n:0.5@[h]:mm|n:1@[h]:mm	n:0.25@[h]:mm|n:0.5@[h]:mm|n:1@[h]:mm|n:0.25@[h]:mm|n:0.5@[h]:mm|n:1@[h]:mm|n:0.25@[h]:mm|n:0.5@[h]:mm
+down	8	n:46380@yyyy-mm-dd|n:5	n:46381@yyyy-mm-dd|n:6|n:46382@yyyy-mm-dd|n:7|n:46383@yyyy-mm-dd|n:8|n:46384@yyyy-mm-dd|n:9
+down	8	n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd	n:46382@yyyy-mm-dd|e:|n:46383@yyyy-mm-dd|n:46384@yyyy-mm-dd|e:|n:46385@yyyy-mm-dd|n:46386@yyyy-mm-dd|e:
+down	8	n:46380@yyyy-mm-dd|t:a	n:46381@yyyy-mm-dd|t:a|n:46382@yyyy-mm-dd|t:a|n:46383@yyyy-mm-dd|t:a|n:46384@yyyy-mm-dd|t:a
+down	8	n:46380@yyyy-mm-dd|t:a|n:46382@yyyy-mm-dd|t:a	n:46381@yyyy-mm-dd|t:a|n:46383@yyyy-mm-dd|t:a|n:46382@yyyy-mm-dd|t:a|n:46384@yyyy-mm-dd|t:a
+down	8	n:5|n:46380@yyyy-mm-dd	n:6|n:46381@yyyy-mm-dd|n:7|n:46382@yyyy-mm-dd|n:8|n:46383@yyyy-mm-dd|n:9|n:46384@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|n:46382@d/m/yyyy	n:46384@yyyy-mm-dd|n:46386@d/m/yyyy|n:46388@yyyy-mm-dd|n:46390@d/m/yyyy|n:46392@yyyy-mm-dd|n:46394@d/m/yyyy|n:46396@yyyy-mm-dd|n:46398@d/m/yyyy
+down	8	n:46380@yyyy-mm-dd|n:0.5@hh:mm	n:46381@yyyy-mm-dd|n:0.541666666666667@hh:mm|n:46382@yyyy-mm-dd|n:0.583333333333333@hh:mm|n:46383@yyyy-mm-dd|n:0.625@hh:mm|n:46384@yyyy-mm-dd|n:0.666666666666667@hh:mm
+down	8	n:46023@yyyy-mm-dd|n:46054	n:46024@yyyy-mm-dd|n:46055|n:46025@yyyy-mm-dd|n:46056|n:46026@yyyy-mm-dd|n:46057|n:46027@yyyy-mm-dd|n:46058
+down	8	n:46023|n:46054@yyyy-mm-dd	n:46024|n:46055@yyyy-mm-dd|n:46025|n:46056@yyyy-mm-dd|n:46026|n:46057@yyyy-mm-dd|n:46027|n:46058@yyyy-mm-dd
+down	4	n:59@yyyy-mm-dd	n:60@yyyy-mm-dd|n:61@yyyy-mm-dd|n:62@yyyy-mm-dd|n:63@yyyy-mm-dd
+up	4	n:61@yyyy-mm-dd	n:60@yyyy-mm-dd|n:59@yyyy-mm-dd|n:58@yyyy-mm-dd|n:57@yyyy-mm-dd
+up	5	n:2@yyyy-mm-dd	n:1@yyyy-mm-dd|n:0@yyyy-mm-dd|n:2@yyyy-mm-dd|n:2@yyyy-mm-dd|n:2@yyyy-mm-dd
+down	5	n:2@yyyy-mm-dd|n:1@yyyy-mm-dd	n:0@yyyy-mm-dd|n:1@yyyy-mm-dd|n:2@yyyy-mm-dd|n:1@yyyy-mm-dd|n:2@yyyy-mm-dd
+down	5	n:2958464@yyyy-mm-dd	n:2958465@yyyy-mm-dd|n:2958464@yyyy-mm-dd|n:2958464@yyyy-mm-dd|n:2958464@yyyy-mm-dd|n:2958464@yyyy-mm-dd
+down	5	n:2958374@yyyy-mm-dd|n:2958405@yyyy-mm-dd	n:2958435@yyyy-mm-dd|n:2958405@yyyy-mm-dd|n:2958374@yyyy-mm-dd|n:2958405@yyyy-mm-dd|n:2958374@yyyy-mm-dd
+down	4	n:75@yyyy-mm-dd|n:47@yyyy-mm-dd	n:19@yyyy-mm-dd|n:47@yyyy-mm-dd|n:75@yyyy-mm-dd|n:47@yyyy-mm-dd
+down	4	n:31@yyyy-mm-dd|n:60@yyyy-mm-dd	n:91@yyyy-mm-dd|n:121@yyyy-mm-dd|n:152@yyyy-mm-dd|n:182@yyyy-mm-dd
+down	3	n:0@yyyy-mm-dd	n:1@yyyy-mm-dd|n:2@yyyy-mm-dd|n:3@yyyy-mm-dd
+down	3	n:-1@yyyy-mm-dd	n:-1@yyyy-mm-dd|n:-1@yyyy-mm-dd|n:-1@yyyy-mm-dd
+down	3	n:2958465.5@yyyy-mm-dd hh:mm	n:2958465.5@yyyy-mm-dd hh:mm|n:2958465.5@yyyy-mm-dd hh:mm|n:2958465.5@yyyy-mm-dd hh:mm
+down	5	n:32@yyyy-mm-dd|n:59@yyyy-mm-dd	n:86@yyyy-mm-dd|n:113@yyyy-mm-dd|n:140@yyyy-mm-dd|n:167@yyyy-mm-dd|n:194@yyyy-mm-dd
+down	14	t:Montag	t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag|t:Montag|t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag|t:Montag
+down	14	t:Mo	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo
+down	8	t:montag	t:dienstag|t:mittwoch|t:donnerstag|t:freitag|t:samstag|t:sonntag|t:montag|t:dienstag
+down	8	t:MONTAG	t:DIENSTAG|t:MITTWOCH|t:DONNERSTAG|t:FREITAG|t:SAMSTAG|t:SONNTAG|t:MONTAG|t:DIENSTAG
+down	8	t:mOntag	t:dienstag|t:mittwoch|t:donnerstag|t:freitag|t:samstag|t:sonntag|t:montag|t:dienstag
+down	8	t:MO	t:DI|t:MI|t:DO|t:FR|t:SA|t:SO|t:MO|t:DI
+down	8	t:mo	t:di|t:mi|t:do|t:fr|t:sa|t:so|t:mo|t:di
+down	8	t:mO	t:di|t:mi|t:do|t:fr|t:sa|t:so|t:mo|t:di
+down	8	t:Sonntag	t:Montag|t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag|t:Montag
+down	8	t:Samstag	t:Sonntag|t:Montag|t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag
+down	14	t:Januar	t:Februar|t:März|t:April|t:Mai|t:Juni|t:Juli|t:August|t:September|t:Oktober|t:November|t:Dezember|t:Januar|t:Februar|t:März
+down	14	t:Jan	t:Feb|t:Mrz|t:Apr|t:Mai|t:Jun|t:Jul|t:Aug|t:Sep|t:Okt|t:Nov|t:Dez|t:Jan|t:Feb|t:Mrz
+down	8	t:JAN	t:FEB|t:MRZ|t:APR|t:MAI|t:JUN|t:JUL|t:AUG|t:SEP
+down	8	t:jan	t:feb|t:mrz|t:apr|t:mai|t:jun|t:jul|t:aug|t:sep
+down	14	t:Mai	t:Juni|t:Juli|t:August|t:September|t:Oktober|t:November|t:Dezember|t:Januar|t:Februar|t:März|t:April|t:Mai|t:Juni|t:Juli
+down	8	t:März	t:April|t:Mai|t:Juni|t:Juli|t:August|t:September|t:Oktober|t:November
+down	8	t:Mrz	t:Apr|t:Mai|t:Jun|t:Jul|t:Aug|t:Sep|t:Okt|t:Nov
+down	8	t:Mär	t:Apr|t:May|t:Jun|t:Jul|t:Aug|t:Sep|t:Oct|t:Nov
+down	8	t:Dezember	t:Januar|t:Februar|t:März|t:April|t:Mai|t:Juni|t:Juli|t:August
+down	8	t:Dez	t:Jan|t:Feb|t:Mrz|t:Apr|t:Mai|t:Jun|t:Jul|t:Aug
+down	8	t:Jänner	t:Jänner|t:Jänner|t:Jänner|t:Jänner|t:Jänner|t:Jänner|t:Jänner|t:Jänner
+down	8	t:Sept	t:Sept|t:Sept|t:Sept|t:Sept|t:Sept|t:Sept|t:Sept|t:Sept
+down	8	t:Mo.	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di
+down	8	t: Mo	t: Di|t: Mi|t: Do|t: Fr|t: Sa|t: So|t: Mo|t: Di
+down	8	t:Mo 	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di
+down	8	t:Montag 1	t:Montag 2|t:Montag 3|t:Montag 4|t:Montag 5|t:Montag 6|t:Montag 7|t:Montag 8|t:Montag 9
+down	8	t:Montag,	t:Montag,|t:Montag,|t:Montag,|t:Montag,|t:Montag,|t:Montag,|t:Montag,|t:Montag,
+down	8	t:Jan 26	t:Jan 27|t:Jan 28|t:Jan 29|t:Jan 30|t:Jan 31|t:Jan 32|t:Jan 33|t:Jan 34
+down	8	t:Jan 2026	t:Jan 2027|t:Jan 2028|t:Jan 2029|t:Jan 2030|t:Jan 2031|t:Jan 2032|t:Jan 2033|t:Jan 2034
+down	8	t:Januar 2026	t:Januar 2027|t:Januar 2028|t:Januar 2029|t:Januar 2030|t:Januar 2031|t:Januar 2032|t:Januar 2033|t:Januar 2034
+down	8	t:1. Januar	t:2. Januar|t:3. Januar|t:4. Januar|t:5. Januar|t:6. Januar|t:7. Januar|t:8. Januar|t:9. Januar
+down	8	t:MÄRZ	t:APRIL|t:MAI|t:JUNI|t:JULI|t:AUGUST|t:SEPTEMBER|t:OKTOBER|t:NOVEMBER
+down	8	t:MäRZ	t:April|t:Mai|t:Juni|t:Juli|t:August|t:September|t:Oktober|t:November
+down	8	t:März 1	t:März 2|t:März 3|t:März 4|t:März 5|t:März 6|t:März 7|t:März 8|t:März 9
+down	8	t:Mon	t:Tue|t:Wed|t:Thu|t:Fri|t:Sat|t:Sun|t:Mon|t:Tue
+down	14	t:Monday	t:Tuesday|t:Wednesday|t:Thursday|t:Friday|t:Saturday|t:Sunday|t:Monday|t:Tuesday|t:Wednesday|t:Thursday|t:Friday|t:Saturday|t:Sunday|t:Monday
+down	8	t:monday	t:tuesday|t:wednesday|t:thursday|t:friday|t:saturday|t:sunday|t:monday|t:tuesday
+down	8	t:MONDAY	t:TUESDAY|t:WEDNESDAY|t:THURSDAY|t:FRIDAY|t:SATURDAY|t:SUNDAY|t:MONDAY|t:TUESDAY
+down	8	t:Sunday	t:Monday|t:Tuesday|t:Wednesday|t:Thursday|t:Friday|t:Saturday|t:Sunday|t:Monday
+down	14	t:January	t:February|t:March|t:April|t:May|t:June|t:July|t:August|t:September|t:October|t:November|t:December|t:January|t:February|t:March
+down	8	t:Mar	t:Apr|t:May|t:Jun|t:Jul|t:Aug|t:Sep|t:Oct|t:Nov
+down	8	t:March	t:April|t:May|t:June|t:July|t:August|t:September|t:October|t:November
+down	8	t:May	t:June|t:July|t:August|t:September|t:October|t:November|t:December|t:January
+down	8	t:Dec	t:Jan|t:Feb|t:Mar|t:Apr|t:May|t:Jun|t:Jul|t:Aug
+down	8	t:Oct	t:Nov|t:Dec|t:Jan|t:Feb|t:Mar|t:Apr|t:May|t:Jun
+down	8	t:JANUARY	t:FEBRUARY|t:MARCH|t:APRIL|t:MAY|t:JUNE|t:JULY|t:AUGUST|t:SEPTEMBER
+down	8	t:Sep	t:Okt|t:Nov|t:Dez|t:Jan|t:Feb|t:Mrz|t:Apr|t:Mai
+up	8	t:Montag	t:Sonntag|t:Samstag|t:Freitag|t:Donnerstag|t:Mittwoch|t:Dienstag|t:Montag|t:Sonntag
+right	8	t:Montag	t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag|t:Montag|t:Dienstag
+left	8	t:Montag	t:Sonntag|t:Samstag|t:Freitag|t:Donnerstag|t:Mittwoch|t:Dienstag|t:Montag|t:Sonntag
+up	14	t:Jan	t:Dez|t:Nov|t:Okt|t:Sep|t:Aug|t:Jul|t:Jun|t:Mai|t:Apr|t:Mrz|t:Feb|t:Jan|t:Dez|t:Nov
+up	14	t:Mai	t:April|t:März|t:Februar|t:Januar|t:Dezember|t:November|t:Oktober|t:September|t:August|t:Juli|t:Juni|t:Mai|t:April|t:März
+down	8	t:Mo|t:Mi	t:Fr|t:So|t:Di|t:Do|t:Sa|t:Mo|t:Mi|t:Fr
+up	8	t:Mo|t:Mi	t:Sa|t:Do|t:Di|t:So|t:Fr|t:Mi|t:Mo|t:Sa
+down	8	t:Montag|t:Dienstag	t:Mittwoch|t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag|t:Montag|t:Dienstag|t:Mittwoch
+up	8	t:Montag|t:Dienstag	t:Sonntag|t:Samstag|t:Freitag|t:Donnerstag|t:Mittwoch|t:Dienstag|t:Montag|t:Sonntag
+down	8	t:Montag|t:Mittwoch	t:Freitag|t:Sonntag|t:Dienstag|t:Donnerstag|t:Samstag|t:Montag|t:Mittwoch|t:Freitag
+up	8	t:Montag|t:Mittwoch	t:Samstag|t:Donnerstag|t:Dienstag|t:Sonntag|t:Freitag|t:Mittwoch|t:Montag|t:Samstag
+down	8	t:Jan|t:Apr	t:Jul|t:Okt|t:Jan|t:Apr|t:Jul|t:Okt|t:Jan|t:Apr
+up	8	t:Jan|t:Apr	t:Okt|t:Jul|t:Apr|t:Jan|t:Okt|t:Jul|t:Apr|t:Jan
+down	8	t:Jan|t:Mrz|t:Mai	t:Jul|t:Sep|t:Nov|t:Jan|t:Mrz|t:Mai|t:Jul|t:Sep
+up	8	t:Jan|t:Mrz|t:Mai	t:Nov|t:Sep|t:Jul|t:Mai|t:Mrz|t:Jan|t:Nov|t:Sep
+down	8	t:Mo|t:Mo	t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo
+up	8	t:Mo|t:Mo	t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo
+down	8	t:Di|t:Mo	t:So|t:Sa|t:Fr|t:Do|t:Mi|t:Di|t:Mo|t:So
+up	8	t:Di|t:Mo	t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di|t:Mi
+down	8	t:Montag|t:Mi	t:Dienstag|t:Do|t:Mittwoch|t:Fr|t:Donnerstag|t:Sa|t:Freitag|t:So
+up	8	t:Montag|t:Mi	t:Di|t:Sonntag|t:Mo|t:Samstag|t:So|t:Freitag|t:Sa|t:Donnerstag
+down	8	t:Mo|t:Jan	t:Di|t:Feb|t:Mi|t:Mrz|t:Do|t:Apr|t:Fr|t:Mai
+up	8	t:Mo|t:Jan	t:Dez|t:So|t:Nov|t:Sa|t:Okt|t:Fr|t:Sep|t:Do
+down	8	t:Jan|t:Feb|t:Apr	t:Jan|t:Feb|t:Apr|t:Jan|t:Feb|t:Apr|t:Jan|t:Feb
+up	8	t:Jan|t:Feb|t:Apr	t:Apr|t:Feb|t:Jan|t:Apr|t:Feb|t:Jan|t:Apr|t:Feb
+down	8	t:Mo|t:Di|t:Fr	t:Mo|t:Di|t:Fr|t:Mo|t:Di|t:Fr|t:Mo|t:Di
+up	8	t:Mo|t:Di|t:Fr	t:Fr|t:Di|t:Mo|t:Fr|t:Di|t:Mo|t:Fr|t:Di
+down	8	t:Januar|t:Februar	t:März|t:April|t:Mai|t:Juni|t:Juli|t:August|t:September|t:Oktober
+up	8	t:Januar|t:Februar	t:Dezember|t:November|t:Oktober|t:September|t:August|t:Juli|t:Juni|t:Mai
+down	8	t:Jan|t:Februar	t:Feb|t:März|t:Mrz|t:April|t:Apr|t:Mai|t:Mai|t:Juni
+up	8	t:Jan|t:Februar	t:Januar|t:Dez|t:Dezember|t:Nov|t:November|t:Okt|t:Oktober|t:Sep
+down	8	t:Mai|t:Juni	t:Juli|t:August|t:September|t:Oktober|t:November|t:Dezember|t:Januar|t:Februar
+up	8	t:Mai|t:Juni	t:April|t:März|t:Februar|t:Januar|t:Dezember|t:November|t:Oktober|t:September
+down	8	t:Mai|t:Jun	t:Jul|t:Aug|t:Sep|t:Okt|t:Nov|t:Dez|t:Jan|t:Feb
+up	8	t:Mai|t:Jun	t:Apr|t:Mrz|t:Feb|t:Jan|t:Dez|t:Nov|t:Okt|t:Sep
+down	8	t:Mai|t:Mai	t:Mai|t:Mai|t:Mai|t:Mai|t:Mai|t:Mai|t:Mai|t:Mai
+up	8	t:Mai|t:Mai	t:Mai|t:Mai|t:Mai|t:Mai|t:Mai|t:Mai|t:Mai|t:Mai
+down	8	t:Jun|t:Mai	t:Apr|t:Mrz|t:Feb|t:Jan|t:Dez|t:Nov|t:Okt|t:Sep
+up	8	t:Jun|t:Mai	t:Jul|t:Aug|t:Sep|t:Okt|t:Nov|t:Dez|t:Jan|t:Feb
+down	8	t:Dez|t:Jan	t:Feb|t:Mrz|t:Apr|t:Mai|t:Jun|t:Jul|t:Aug|t:Sep
+up	8	t:Dez|t:Jan	t:Nov|t:Okt|t:Sep|t:Aug|t:Jul|t:Jun|t:Mai|t:Apr
+down	8	t:Nov|t:Dez|t:Jan	t:Feb|t:Mrz|t:Apr|t:Mai|t:Jun|t:Jul|t:Aug|t:Sep
+up	8	t:Nov|t:Dez|t:Jan	t:Okt|t:Sep|t:Aug|t:Jul|t:Jun|t:Mai|t:Apr|t:Mrz
+down	8	t:So|t:Mo	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di
+up	8	t:So|t:Mo	t:Sa|t:Fr|t:Do|t:Mi|t:Di|t:Mo|t:So|t:Sa
+down	8	t:Jan|t:Jul	t:Jan|t:Jul|t:Jan|t:Jul|t:Jan|t:Jul|t:Jan|t:Jul
+up	8	t:Jan|t:Jul	t:Jul|t:Jan|t:Jul|t:Jan|t:Jul|t:Jan|t:Jul|t:Jan
+down	8	t:Mo|t:Sa	t:Do|t:Di|t:So|t:Fr|t:Mi|t:Mo|t:Sa|t:Do
+up	8	t:Mo|t:Sa	t:Mi|t:Fr|t:So|t:Di|t:Do|t:Sa|t:Mo|t:Mi
+down	8	t:Mo|t:So	t:Sa|t:Fr|t:Do|t:Mi|t:Di|t:Mo|t:So|t:Sa
+up	8	t:Mo|t:So	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di
+down	8	t:Mo|t:Mi|t:Fr	t:So|t:Di|t:Do|t:Sa|t:Mo|t:Mi|t:Fr|t:So
+up	8	t:Mo|t:Mi|t:Fr	t:Sa|t:Do|t:Di|t:So|t:Fr|t:Mi|t:Mo|t:Sa
+down	8	t:mo|t:Di	t:mi|t:do|t:fr|t:sa|t:so|t:mo|t:di|t:mi
+up	8	t:mo|t:Di	t:so|t:sa|t:fr|t:do|t:mi|t:di|t:mo|t:so
+down	8	t:Mo|t:DI	t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di|t:Mi
+up	8	t:Mo|t:DI	t:So|t:Sa|t:Fr|t:Do|t:Mi|t:Di|t:Mo|t:So
+down	8	t:MONTAG|t:dienstag	t:MITTWOCH|t:DONNERSTAG|t:FREITAG|t:SAMSTAG|t:SONNTAG|t:MONTAG|t:DIENSTAG|t:MITTWOCH
+up	8	t:MONTAG|t:dienstag	t:SONNTAG|t:SAMSTAG|t:FREITAG|t:DONNERSTAG|t:MITTWOCH|t:DIENSTAG|t:MONTAG|t:SONNTAG
+down	8	t:Jan|t:Dez	t:Nov|t:Okt|t:Sep|t:Aug|t:Jul|t:Jun|t:Mai|t:Apr
+up	8	t:Jan|t:Dez	t:Feb|t:Mrz|t:Apr|t:Mai|t:Jun|t:Jul|t:Aug|t:Sep
+down	8	t:Jan|t:Feb|t:Mrz|t:Apr	t:Mai|t:Jun|t:Jul|t:Aug|t:Sep|t:Okt|t:Nov|t:Dez
+up	8	t:Jan|t:Feb|t:Mrz|t:Apr	t:Dez|t:Nov|t:Okt|t:Sep|t:Aug|t:Jul|t:Jun|t:Mai
+down	8	t:Mo|t:x	t:Di|t:x|t:Mi|t:x|t:Do|t:x|t:Fr|t:x
+up	8	t:Mo|t:x	t:x|t:So|t:x|t:Sa|t:x|t:Fr|t:x|t:Do
+down	8	t:Mo|e:	t:Di|e:|t:Mi|e:|t:Do|e:|t:Fr|e:
+down	8	t:Mo|n:1	t:Di|n:2|t:Mi|n:3|t:Do|n:4|t:Fr|n:5
+down	8	t:Mo|n:1|n:2	t:Di|n:3|n:4|t:Mi|n:5|n:6|t:Do|n:7
+down	8	t:x|t:Mo|t:Di	t:x|t:Mi|t:Do|t:x|t:Fr|t:Sa|t:x|t:So
+down	8	t:Mo|t:x|t:Di|t:x	t:Di|t:x|t:Mi|t:x|t:Mi|t:x|t:Do|t:x
+down	8	t:Mo|t:x|t:Mi|t:x	t:Di|t:x|t:Do|t:x|t:Mi|t:x|t:Fr|t:x
+down	8	t:Mo|e:|t:Mi	t:Fr|e:|t:So|t:Di|e:|t:Do|t:Sa|e:
+down	8	t:Mon|t:Tue	t:Wed|t:Thu|t:Fri|t:Sat|t:Sun|t:Mon|t:Tue|t:Wed
+down	8	t:Mon|t:Wed	t:Fri|t:Sun|t:Tue|t:Thu|t:Sat|t:Mon|t:Wed|t:Fri
+down	8	t:January|t:March	t:May|t:July|t:September|t:November|t:January|t:March|t:May|t:July
+down	8	t:Januar|n:2026	t:Februar|n:2027|t:März|n:2028|t:April|n:2029|t:Mai|n:2030
+down	8	t:Mo|t:Item 1	t:Di|t:Item 2|t:Mi|t:Item 3|t:Do|t:Item 4|t:Fr|t:Item 5
+down	8	t:Mo|t:Di|t:Item 1|t:Item 2	t:Mi|t:Do|t:Item 3|t:Item 4|t:Fr|t:Sa|t:Item 5|t:Item 6
+down	6	t:Item 1	t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+down	6	t:Item1	t:Item2|t:Item3|t:Item4|t:Item5|t:Item6|t:Item7
+down	6	t:Item 0	t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6
+down	6	t:Item 09	t:Item 10|t:Item 11|t:Item 12|t:Item 13|t:Item 14|t:Item 15
+down	6	t:Item 009	t:Item 010|t:Item 011|t:Item 012|t:Item 013|t:Item 014|t:Item 015
+down	6	t:Item 99	t:Item 100|t:Item 101|t:Item 102|t:Item 103|t:Item 104|t:Item 105
+down	6	t:Item 099	t:Item 100|t:Item 101|t:Item 102|t:Item 103|t:Item 104|t:Item 105
+down	6	t:Item 1.5	t:Item 1.6|t:Item 1.7|t:Item 1.8|t:Item 1.9|t:Item 1.10|t:Item 1.11
+down	6	t:Item 1,5	t:Item 1,6|t:Item 1,7|t:Item 1,8|t:Item 1,9|t:Item 1,10|t:Item 1,11
+down	6	t:Item -1	t:Item -2|t:Item -3|t:Item -4|t:Item -5|t:Item -6|t:Item -7
+down	6	t:Item-1	t:Item-2|t:Item-3|t:Item-4|t:Item-5|t:Item-6|t:Item-7
+down	6	t:Item -5	t:Item -6|t:Item -7|t:Item -8|t:Item -9|t:Item -10|t:Item -11
+down	6	t:Item +1	t:Item +2|t:Item +3|t:Item +4|t:Item +5|t:Item +6|t:Item +7
+down	6	t:Item 1.	t:Item 1.|t:Item 1.|t:Item 1.|t:Item 1.|t:Item 1.|t:Item 1.
+down	6	t:Item 1 	t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+down	6	t:A1	t:A2|t:A3|t:A4|t:A5|t:A6|t:A7
+down	6	t:A1B2	t:A1B3|t:A1B4|t:A1B5|t:A1B6|t:A1B7|t:A1B8
+down	6	t:1 Item	t:2 Item|t:3 Item|t:4 Item|t:5 Item|t:6 Item|t:7 Item
+down	6	t:1Item	t:1Item|t:1Item|t:1Item|t:1Item|t:1Item|t:1Item
+down	6	t:01 Item	t:2 Item|t:3 Item|t:4 Item|t:5 Item|t:6 Item|t:7 Item
+down	6	t:1. Item	t:2. Item|t:3. Item|t:4. Item|t:5. Item|t:6. Item|t:7. Item
+down	6	t:1.Item	t:1.Item|t:1.Item|t:1.Item|t:1.Item|t:1.Item|t:1.Item
+down	6	t:2x	t:2x|t:2x|t:2x|t:2x|t:2x|t:2x
+down	6	t:1st	t:1st|t:1st|t:1st|t:1st|t:1st|t:1st
+down	6	t:2nd	t:2nd|t:2nd|t:2nd|t:2nd|t:2nd|t:2nd
+down	6	t:11th	t:11th|t:11th|t:11th|t:11th|t:11th|t:11th
+down	6	t:1st Item	t:1st Item|t:1st Item|t:1st Item|t:1st Item|t:1st Item|t:1st Item
+down	6	t:21st	t:21st|t:21st|t:21st|t:21st|t:21st|t:21st
+down	6	t:1.	t:2.|t:3.|t:4.|t:5.|t:6.|t:7.
+down	6	t:v1.2	t:v1.3|t:v1.4|t:v1.5|t:v1.6|t:v1.7|t:v1.8
+down	6	t:1.2	t:1.3|t:1.4|t:1.5|t:1.6|t:1.7|t:1.8
+down	6	t:1,2	t:1,3|t:1,4|t:1,5|t:1,6|t:1,7|t:1,8
+down	6	t:1.2.3	t:1.2.4|t:1.2.5|t:1.2.6|t:1.2.7|t:1.2.8|t:1.2.9
+down	6	t:Item 1/2	t:Item 1/3|t:Item 1/4|t:Item 1/5|t:Item 1/6|t:Item 1/7|t:Item 1/8
+down	6	t:1/2	t:1/3|t:1/4|t:1/5|t:1/6|t:1/7|t:1/8
+down	6	t:Item 99999999999	t:Item 99999999999|t:Item 99999999999|t:Item 99999999999|t:Item 99999999999|t:Item 99999999999|t:Item 99999999999
+down	6	t:Item 4294967295	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5
+down	6	t:Item 2147483647	t:Item 2147483648|t:Item 2147483649|t:Item 2147483650|t:Item 2147483651|t:Item 2147483652|t:Item 2147483653
+down	6	t:Item 999999999999999	t:Item 999999999999999|t:Item 999999999999999|t:Item 999999999999999|t:Item 999999999999999|t:Item 999999999999999|t:Item 999999999999999
+down	6	t:Item 9999999999999999	t:Item 9999999999999999|t:Item 9999999999999999|t:Item 9999999999999999|t:Item 9999999999999999|t:Item 9999999999999999|t:Item 9999999999999999
+down	6	t:Item 999999999999999999	t:Item 999999999999999999|t:Item 999999999999999999|t:Item 999999999999999999|t:Item 999999999999999999|t:Item 999999999999999999|t:Item 999999999999999999
+down	6	t:Item 99999999999999999999	t:Item 99999999999999999999|t:Item 99999999999999999999|t:Item 99999999999999999999|t:Item 99999999999999999999|t:Item 99999999999999999999|t:Item 99999999999999999999
+down	6	t:2026-12-24	t:2026-12-25|t:2026-12-26|t:2026-12-27|t:2026-12-28|t:2026-12-29|t:2026-12-30
+down	6	t:24.12.2026	t:24.12.2027|t:24.12.2028|t:24.12.2029|t:24.12.2030|t:24.12.2031|t:24.12.2032
+down	6	t:192.168.1.1	t:192.168.1.2|t:192.168.1.3|t:192.168.1.4|t:192.168.1.5|t:192.168.1.6|t:192.168.1.7
+down	6	t:a1b	t:a1b|t:a1b|t:a1b|t:a1b|t:a1b|t:a1b
+down	6	t:(1)	t:(1)|t:(1)|t:(1)|t:(1)|t:(1)|t:(1)
+down	6	t:Item (1)	t:Item (1)|t:Item (1)|t:Item (1)|t:Item (1)|t:Item (1)|t:Item (1)
+down	6	t:Item #5	t:Item #6|t:Item #7|t:Item #8|t:Item #9|t:Item #10|t:Item #11
+down	6	t:Item 1%	t:Item 1%|t:Item 1%|t:Item 1%|t:Item 1%|t:Item 1%|t:Item 1%
+down	6	t:12	t:13|t:14|t:15|t:16|t:17|t:18
+down	6	t:007	t:008|t:009|t:010|t:011|t:012|t:013
+down	6	t:0	t:1|t:2|t:3|t:4|t:5|t:6
+down	6	t:-5	t:-6|t:-7|t:-8|t:-9|t:-10|t:-11
+down	6	t:Kapitel 1.1	t:Kapitel 1.2|t:Kapitel 1.3|t:Kapitel 1.4|t:Kapitel 1.5|t:Kapitel 1.6|t:Kapitel 1.7
+down	6	t:1 von 3	t:2 von 3|t:3 von 3|t:4 von 3|t:5 von 3|t:6 von 3|t:7 von 3
+down	6	t:Item １	t:Item 65250|t:Item 65251|t:Item 65252|t:Item 65253|t:Item 65254|t:Item 65255
+down	6	t:Item ١	t:Item ٢|t:Item ٣|t:Item ٤|t:Item ٥|t:Item ٦|t:Item ٧
+down	6	t:½	t:½|t:½|t:½|t:½|t:½|t:½
+down	6	t:Q1	t:Q2|t:Q3|t:Q4|t:Q1|t:Q2|t:Q3
+down	6	t:Q4	t:Q1|t:Q2|t:Q3|t:Q4|t:Q1|t:Q2
+down	6	t:Q5	t:Q6|t:Q7|t:Q8|t:Q9|t:Q10|t:Q11
+down	6	t:q1	t:q2|t:q3|t:q4|t:q1|t:q2|t:q3
+down	6	t:Q2	t:Q3|t:Q4|t:Q1|t:Q2|t:Q3|t:Q4
+down	6	t:Q 1	t:Q 2|t:Q 3|t:Q 4|t:Q 1|t:Q 2|t:Q 3
+down	6	t:Q01	t:Q02|t:Q03|t:Q04|t:Q05|t:Q06|t:Q07
+down	6	t:Quartal 1	t:Quartal 2|t:Quartal 3|t:Quartal 4|t:Quartal 1|t:Quartal 2|t:Quartal 3
+down	6	t:Quartal 4	t:Quartal 1|t:Quartal 2|t:Quartal 3|t:Quartal 4|t:Quartal 1|t:Quartal 2
+down	6	t:1. Quartal	t:2. Quartal|t:3. Quartal|t:4. Quartal|t:1. Quartal|t:2. Quartal|t:3. Quartal
+down	6	t:4. Quartal	t:1. Quartal|t:2. Quartal|t:3. Quartal|t:4. Quartal|t:1. Quartal|t:2. Quartal
+down	6	t:5. Quartal	t:6. Quartal|t:7. Quartal|t:8. Quartal|t:9. Quartal|t:10. Quartal|t:11. Quartal
+down	6	t:3. quartal	t:4. quartal|t:1. quartal|t:2. quartal|t:3. quartal|t:4. quartal|t:1. quartal
+down	6	t:1. QUARTAL	t:2. QUARTAL|t:3. QUARTAL|t:4. QUARTAL|t:1. QUARTAL|t:2. QUARTAL|t:3. QUARTAL
+down	6	t:1. Quartal 2026	t:2. Quartal 2026|t:3. Quartal 2026|t:4. Quartal 2026|t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027
+down	6	t:Q1 2026	t:Q1 2027|t:Q1 2028|t:Q1 2029|t:Q1 2030|t:Q1 2031|t:Q1 2032
+down	6	t:Q4 2026	t:Q4 2027|t:Q4 2028|t:Q4 2029|t:Q4 2030|t:Q4 2031|t:Q4 2032
+down	6	t:2026 Q1	t:2027 Q1|t:2028 Q1|t:2029 Q1|t:2030 Q1|t:2031 Q1|t:2032 Q1
+down	6	t:Quarter 1	t:Quarter 2|t:Quarter 3|t:Quarter 4|t:Quarter 5|t:Quarter 6|t:Quarter 7
+down	6	t:Quarter 4	t:Quarter 5|t:Quarter 6|t:Quarter 7|t:Quarter 8|t:Quarter 9|t:Quarter 10
+down	6	t:Qtr 1	t:Qtr 2|t:Qtr 3|t:Qtr 4|t:Qtr 5|t:Qtr 6|t:Qtr 7
+down	6	t:Qtr 4	t:Qtr 5|t:Qtr 6|t:Qtr 7|t:Qtr 8|t:Qtr 9|t:Qtr 10
+down	6	t:Qtr1	t:Qtr2|t:Qtr3|t:Qtr4|t:Qtr5|t:Qtr6|t:Qtr7
+down	6	t:Qrtr 1	t:Qrtr 2|t:Qrtr 3|t:Qrtr 4|t:Qrtr 5|t:Qrtr 6|t:Qrtr 7
+down	6	t:Qtl 1	t:Qtl 2|t:Qtl 3|t:Qtl 4|t:Qtl 5|t:Qtl 6|t:Qtl 7
+down	6	t:Qtl. 4	t:Qtl. 5|t:Qtl. 6|t:Qtl. 7|t:Qtl. 8|t:Qtl. 9|t:Qtl. 10
+down	6	t:Qu 4	t:Qu 5|t:Qu 6|t:Qu 7|t:Qu 8|t:Qu 9|t:Qu 10
+down	6	t:Quart 4	t:Quart 5|t:Quart 6|t:Quart 7|t:Quart 8|t:Quart 9|t:Quart 10
+down	6	t:1 Quartal	t:2 Quartal|t:3 Quartal|t:4 Quartal|t:1 Quartal|t:2 Quartal|t:3 Quartal
+down	6	t:4 Quartal	t:1 Quartal|t:2 Quartal|t:3 Quartal|t:4 Quartal|t:1 Quartal|t:2 Quartal
+down	6	t:4.Quartal	t:4.Quartal|t:4.Quartal|t:4.Quartal|t:4.Quartal|t:4.Quartal|t:4.Quartal
+down	6	t:QUARTAL 4	t:QUARTAL 1|t:QUARTAL 2|t:QUARTAL 3|t:QUARTAL 4|t:QUARTAL 1|t:QUARTAL 2
+down	6	t:Trimester 4	t:Trimester 5|t:Trimester 6|t:Trimester 7|t:Trimester 8|t:Trimester 9|t:Trimester 10
+down	6	t:Q4a	t:Q4a|t:Q4a|t:Q4a|t:Q4a|t:Q4a|t:Q4a
+down	6	t:xQ4	t:xQ5|t:xQ6|t:xQ7|t:xQ8|t:xQ9|t:xQ10
+down	6	t:x Q4	t:x Q5|t:x Q6|t:x Q7|t:x Q8|t:x Q9|t:x Q10
+down	6	t:KW 52	t:KW 53|t:KW 54|t:KW 55|t:KW 56|t:KW 57|t:KW 58
+down	6	t:Woche 52	t:Woche 53|t:Woche 54|t:Woche 55|t:Woche 56|t:Woche 57|t:Woche 58
+down	6	t:Item 1a	t:Item 1a|t:Item 1a|t:Item 1a|t:Item 1a|t:Item 1a|t:Item 1a
+down	6	t:-1	t:-2|t:-3|t:-4|t:-5|t:-6|t:-7
+down	6	t:- 1	t:- 2|t:- 3|t:- 4|t:- 5|t:- 6|t:- 7
+down	6	t:1-1	t:1-2|t:1-3|t:1-4|t:1-5|t:1-6|t:1-7
+down	6	t:1e5	t:1e6|t:1e7|t:1e8|t:1e9|t:1e10|t:1e11
+down	6	t:Item 1e5	t:Item 1e6|t:Item 1e7|t:Item 1e8|t:Item 1e9|t:Item 1e10|t:Item 1e11
+down	6	t:$1	t:$2|t:$3|t:$4|t:$5|t:$6|t:$7
+down	6	t:5 €	t:6 €|t:7 €|t:8 €|t:9 €|t:10 €|t:11 €
+down	6	t:Tag 1 von 3	t:Tag 1 von 4|t:Tag 1 von 5|t:Tag 1 von 6|t:Tag 1 von 7|t:Tag 1 von 8|t:Tag 1 von 9
+down	6	t:it's 1	t:it's 2|t:it's 3|t:it's 4|t:it's 5|t:it's 6|t:it's 7
+down	6	t:10%	t:10%|t:10%|t:10%|t:10%|t:10%|t:10%
+down	6	t:Item 0001	t:Item 0002|t:Item 0003|t:Item 0004|t:Item 0005|t:Item 0006|t:Item 0007
+down	6	t:Item 10	t:Item 11|t:Item 12|t:Item 13|t:Item 14|t:Item 15|t:Item 16
+down	6	t:0 Item	t:1 Item|t:2 Item|t:3 Item|t:4 Item|t:5 Item|t:6 Item
+down	6	t:Item 1 	t:Item 1 |t:Item 1 |t:Item 1 |t:Item 1 |t:Item 1 |t:Item 1 
+down	6	t:1:30	t:1:31|t:1:32|t:1:33|t:1:34|t:1:35|t:1:36
+down	6	t:Item 000	t:Item 001|t:Item 002|t:Item 003|t:Item 004|t:Item 005|t:Item 006
+down	6	t:+1	t:+2|t:+3|t:+4|t:+5|t:+6|t:+7
+down	6	t:Item 1-2	t:Item 1-3|t:Item 1-4|t:Item 1-5|t:Item 1-6|t:Item 1-7|t:Item 1-8
+down	6	t:100 %	t:101 %|t:102 %|t:103 %|t:104 %|t:105 %|t:106 %
+down	6	t:1 2 3	t:2 2 3|t:3 2 3|t:4 2 3|t:5 2 3|t:6 2 3|t:7 2 3
+down	6	t:Item  1	t:Item  2|t:Item  3|t:Item  4|t:Item  5|t:Item  6|t:Item  7
+down	6	t:Item_1	t:Item_2|t:Item_3|t:Item_4|t:Item_5|t:Item_6|t:Item_7
+down	6	t:Item1x	t:Item1x|t:Item1x|t:Item1x|t:Item1x|t:Item1x|t:Item1x
+up	6	t:Item 3	t:Item 2|t:Item 1|t:Item 0|t:Item 1|t:Item 2|t:Item 3
+up	6	t:Item 03	t:Item 02|t:Item 01|t:Item 00|t:Item 01|t:Item 02|t:Item 03
+up	6	t:3 Item	t:2 Item|t:1 Item|t:0 Item|t:1 Item|t:2 Item|t:3 Item
+up	6	t:Q2	t:Q1|t:Q4|t:Q3|t:Q2|t:Q1|t:Q4
+up	6	t:1. Quartal	t:4. Quartal|t:3. Quartal|t:2. Quartal|t:1. Quartal|t:4. Quartal|t:3. Quartal
+up	6	t:Item 0	t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6
+up	6	t:Item -1	t:Item -0|t:Item -1|t:Item -2|t:Item -3|t:Item -4|t:Item -5
+up	6	t:1st	t:1st|t:1st|t:1st|t:1st|t:1st|t:1st
+up	6	t:2. Item	t:1. Item|t:0. Item|t:1. Item|t:2. Item|t:3. Item|t:4. Item
+up	6	t:Item 100	t:Item 99|t:Item 98|t:Item 97|t:Item 96|t:Item 95|t:Item 94
+up	6	t:Item 010	t:Item 009|t:Item 008|t:Item 007|t:Item 006|t:Item 005|t:Item 004
+up	6	t:Item 1.1	t:Item 1.0|t:Item 1.1|t:Item 1.2|t:Item 1.3|t:Item 1.4|t:Item 1.5
+right	8	t:Item 1	t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7|t:Item 8|t:Item 9
+left	8	t:Item 1	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+down	8	t:Item 1|t:Item 3	t:Item 5|t:Item 7|t:Item 9|t:Item 11|t:Item 13|t:Item 15|t:Item 17|t:Item 19
+up	8	t:Item 1|t:Item 3	t:Item 1|t:Item 3|t:Item 5|t:Item 7|t:Item 9|t:Item 11|t:Item 13|t:Item 15
+down	8	t:Item 1|t:Item 2	t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7|t:Item 8|t:Item 9|t:Item 10
+up	8	t:Item 1|t:Item 2	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+down	8	t:Item 1|t:Item 2|t:Item 4	t:Item 1|t:Item 2|t:Item 4|t:Item 1|t:Item 2|t:Item 4|t:Item 1|t:Item 2
+up	8	t:Item 1|t:Item 2|t:Item 4	t:Item 4|t:Item 2|t:Item 1|t:Item 4|t:Item 2|t:Item 1|t:Item 4|t:Item 2
+down	8	t:Item 1|t:Thing 1	t:Item 2|t:Thing 2|t:Item 3|t:Thing 3|t:Item 4|t:Thing 4|t:Item 5|t:Thing 5
+up	8	t:Item 1|t:Thing 1	t:Thing 0|t:Item 0|t:Thing 1|t:Item 1|t:Thing 2|t:Item 2|t:Thing 3|t:Item 3
+down	8	t:Item 1|t:Thing 2|t:Item 3|t:Thing 4	t:Item 2|t:Thing 3|t:Item 4|t:Thing 5|t:Item 3|t:Thing 4|t:Item 5|t:Thing 6
+up	8	t:Item 1|t:Thing 2|t:Item 3|t:Thing 4	t:Thing 3|t:Item 2|t:Thing 1|t:Item 0|t:Thing 2|t:Item 1|t:Thing 0|t:Item 1
+down	8	t:Item 1|t:Thing 2|t:Item 3	t:Item 2|t:Thing 3|t:Item 4|t:Item 3|t:Thing 4|t:Item 5|t:Item 4|t:Thing 5
+up	8	t:Item 1|t:Thing 2|t:Item 3	t:Item 2|t:Thing 1|t:Item 0|t:Item 1|t:Thing 0|t:Item 1|t:Item 0|t:Thing 1
+down	8	t:Item 1|t:item 2	t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7|t:Item 8|t:Item 9|t:Item 10
+up	8	t:Item 1|t:item 2	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+down	8	t:Item 01|t:Item 2	t:Item 03|t:Item 04|t:Item 05|t:Item 06|t:Item 07|t:Item 08|t:Item 09|t:Item 10
+down	8	t:Item 1|t:Item 02	t:Item 03|t:Item 04|t:Item 05|t:Item 06|t:Item 07|t:Item 08|t:Item 09|t:Item 10
+up	8	t:Item 1|t:Item 02	t:Item 00|t:Item 01|t:Item 02|t:Item 03|t:Item 04|t:Item 05|t:Item 06|t:Item 07
+down	8	t:Item 08|t:Item 09	t:Item 10|t:Item 11|t:Item 12|t:Item 13|t:Item 14|t:Item 15|t:Item 16|t:Item 17
+down	8	t:Item 098|t:Item 099	t:Item 100|t:Item 101|t:Item 102|t:Item 103|t:Item 104|t:Item 105|t:Item 106|t:Item 107
+down	8	t:A1|t:B1	t:A2|t:B2|t:A3|t:B3|t:A4|t:B4|t:A5|t:B5
+down	8	t:A1|t:A2	t:A3|t:A4|t:A5|t:A6|t:A7|t:A8|t:A9|t:A10
+down	8	t:1 Item|t:3 Item	t:5 Item|t:7 Item|t:9 Item|t:11 Item|t:13 Item|t:15 Item|t:17 Item|t:19 Item
+down	8	t:1 Item|t:2 Thing	t:2 Item|t:3 Thing|t:3 Item|t:4 Thing|t:4 Item|t:5 Thing|t:5 Item|t:6 Thing
+down	8	t:Item 10|t:Item 8	t:Item 6|t:Item 4|t:Item 2|t:Item 0|t:Item 2|t:Item 4|t:Item 6|t:Item 8
+up	8	t:Item 10|t:Item 8	t:Item 12|t:Item 14|t:Item 16|t:Item 18|t:Item 20|t:Item 22|t:Item 24|t:Item 26
+down	8	t:Item 2|t:Item 1	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+down	8	t:Item 1|t:Item 1	t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1
+up	8	t:Item 1|t:Item 1	t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1|t:Item 1
+down	8	t:Item|t:Item 1	t:Item|t:Item 2|t:Item|t:Item 3|t:Item|t:Item 4|t:Item|t:Item 5
+down	8	t:Item 1|t:Item	t:Item 2|t:Item|t:Item 3|t:Item|t:Item 4|t:Item|t:Item 5|t:Item
+up	8	t:Item 1|t:Item	t:Item|t:Item 0|t:Item|t:Item 1|t:Item|t:Item 2|t:Item|t:Item 3
+down	8	t:1|t:2	t:3|t:4|t:5|t:6|t:7|t:8|t:9|t:10
+down	8	t:007|t:008	t:009|t:010|t:011|t:012|t:013|t:014|t:015|t:016
+down	8	t:Q1|t:Q2	t:Q3|t:Q4|t:Q1|t:Q2|t:Q3|t:Q4|t:Q1|t:Q2
+up	8	t:Q1|t:Q2	t:Q4|t:Q3|t:Q2|t:Q1|t:Q4|t:Q3|t:Q2|t:Q1
+down	8	t:Q1|t:Q3	t:Q1|t:Q3|t:Q1|t:Q3|t:Q1|t:Q3|t:Q1|t:Q3
+up	8	t:Q1|t:Q3	t:Q3|t:Q1|t:Q3|t:Q1|t:Q3|t:Q1|t:Q3|t:Q1
+down	8	t:Q3|t:Q4	t:Q1|t:Q2|t:Q3|t:Q4|t:Q1|t:Q2|t:Q3|t:Q4
+down	8	t:Q2|t:Q1	t:Q4|t:Q3|t:Q2|t:Q1|t:Q4|t:Q3|t:Q2|t:Q1
+down	8	t:Q1|t:Q2|t:Q3|t:Q4	t:Q1|t:Q2|t:Q3|t:Q4|t:Q1|t:Q2|t:Q3|t:Q4
+up	8	t:Q1|t:Q2|t:Q3|t:Q4	t:Q4|t:Q3|t:Q2|t:Q1|t:Q4|t:Q3|t:Q2|t:Q1
+down	8	t:1. Quartal|t:2. Quartal	t:3. Quartal|t:4. Quartal|t:1. Quartal|t:2. Quartal|t:3. Quartal|t:4. Quartal|t:1. Quartal|t:2. Quartal
+up	8	t:1. Quartal|t:2. Quartal	t:4. Quartal|t:3. Quartal|t:2. Quartal|t:1. Quartal|t:4. Quartal|t:3. Quartal|t:2. Quartal|t:1. Quartal
+down	8	t:Q1|t:Q4	t:Q3|t:Q2|t:Q1|t:Q4|t:Q3|t:Q2|t:Q1|t:Q4
+up	8	t:Q1|t:Q4	t:Q2|t:Q3|t:Q4|t:Q1|t:Q2|t:Q3|t:Q4|t:Q1
+down	8	t:1st|t:2nd	t:1st|t:2nd|t:1st|t:2nd|t:1st|t:2nd|t:1st|t:2nd
+down	8	t:1st|t:3rd	t:1st|t:3rd|t:1st|t:3rd|t:1st|t:3rd|t:1st|t:3rd
+down	8	t:Item 1|t:Item 1.5	t:Item 2|t:Item 1.6|t:Item 3|t:Item 1.7|t:Item 4|t:Item 1.8|t:Item 5|t:Item 1.9
+up	8	t:Item 1|t:Item 1.5	t:Item 1.4|t:Item 0|t:Item 1.3|t:Item 1|t:Item 1.2|t:Item 2|t:Item 1.1|t:Item 3
+down	8	t:Item 5|t:Item 5|t:Item 6	t:Item 5|t:Item 5|t:Item 6|t:Item 5|t:Item 5|t:Item 6|t:Item 5|t:Item 5
+down	8	t:Item 1 |t:Item 2 	t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7|t:Item 8|t:Item 9|t:Item 10
+down	8	t:a1|t:a3|t:a5	t:a7|t:a9|t:a11|t:a13|t:a15|t:a17|t:a19|t:a21
+down	8	t:Item 100|t:Item 50	t:Item 0|t:Item 50|t:Item 100|t:Item 150|t:Item 200|t:Item 250|t:Item 300|t:Item 350
+down	8	t:x1|t:1x	t:x2|t:1x|t:x3|t:1x|t:x4|t:1x|t:x5|t:1x
+down	8	t:1.1|t:1.2	t:1.3|t:1.4|t:1.5|t:1.6|t:1.7|t:1.8|t:1.9|t:1.10
+down	8	t:1. Item|t:2. Item	t:3. Item|t:4. Item|t:5. Item|t:6. Item|t:7. Item|t:8. Item|t:9. Item|t:10. Item
+down	8	t:Item 1|t:Item 2|t:Thing 1|t:Thing 2	t:Item 3|t:Item 4|t:Thing 3|t:Thing 4|t:Item 5|t:Item 6|t:Thing 5|t:Thing 6
+up	8	t:Item 1|t:Item 2|t:Thing 1|t:Thing 2	t:Thing 0|t:Thing 1|t:Item 0|t:Item 1|t:Thing 2|t:Thing 3|t:Item 2|t:Item 3
+down	8	t:Item 1|t:Item 5|t:Item 6	t:Item 1|t:Item 5|t:Item 6|t:Item 1|t:Item 5|t:Item 6|t:Item 1|t:Item 5
+up	8	t:Item 1|t:Item 5|t:Item 6	t:Item 6|t:Item 5|t:Item 1|t:Item 6|t:Item 5|t:Item 1|t:Item 6|t:Item 5
+down	8	t:Item 1|e:	t:Item 2|e:|t:Item 3|e:|t:Item 4|e:|t:Item 5|e:
+down	8	t:Item 1|n:1	t:Item 2|n:2|t:Item 3|n:3|t:Item 4|n:4|t:Item 5|n:5
+down	8	t:Item 1|n:1|n:2	t:Item 2|n:3|n:4|t:Item 3|n:5|n:6|t:Item 4|n:7
+down	8	t:Item 1|t:x|t:Item 3|t:x	t:Item 2|t:x|t:Item 4|t:x|t:Item 3|t:x|t:Item 5|t:x
+down	8	t:Item 1|e:|t:Item 2	t:Item 3|e:|t:Item 4|t:Item 5|e:|t:Item 6|t:Item 7|e:
+down	8	n:1|t:Item 1|n:2|t:Item 2	n:2|t:Item 2|n:3|t:Item 3|n:3|t:Item 3|n:4|t:Item 4
+down	4	t:a	t:a|t:a|t:a|t:a
+down	4	t:Hello	t:Hello|t:Hello|t:Hello|t:Hello
+down	4	t:x y	t:x y|t:x y|t:x y|t:x y
+down	4	t:Total	t:Total|t:Total|t:Total|t:Total
+down	4	t:Nord	t:Nord|t:Nord|t:Nord|t:Nord
+down	4	t:Klasse	t:Klasse|t:Klasse|t:Klasse|t:Klasse
+down	8	t:a|t:b	t:a|t:b|t:a|t:b|t:a|t:b|t:a|t:b
+up	8	t:a|t:b|e:	e:|t:b|t:a|e:|t:b|t:a|e:|t:b
+down	8	f:$A$1+1	f:$A$1+1|f:$A$1+1|f:$A$1+1|f:$A$1+1|f:$A$1+1|f:$A$1+1|f:$A$1+1|f:$A$1+1
+down	8	n:1|f:$A$1+1|n:3	n:2|f:$A$1+1|n:4|n:3|f:$A$1+1|n:5|n:4|f:$A$1+1
+down	8	n:1|n:2|f:$A$1+1	n:3|n:4|f:$A$1+1|n:5|n:6|f:$A$1+1|n:7|n:8
+down	8	f:$A$1+1|f:$A$1+2	f:$A$1+1|f:$A$1+2|f:$A$1+1|f:$A$1+2|f:$A$1+1|f:$A$1+2|f:$A$1+1|f:$A$1+2
+up	8	n:1|f:$A$1+1	f:$A$1+1|n:0|f:$A$1+1|n:-1|f:$A$1+1|n:-2|f:$A$1+1|n:-3
+down	8	t:Item 1|f:$A$1+1|t:Item 2	t:Item 2|f:$A$1+1|t:Item 3|t:Item 3|f:$A$1+1|t:Item 4|t:Item 4|f:$A$1+1
+down	8	n:1|e:|n:2|e:|n:3	n:4|e:|n:5|e:|n:6|n:7|e:|n:8
+up	8	n:1|e:|n:2|e:|n:3	n:0|e:|n:-1|e:|n:-2|n:-3|e:|n:-4
+down	8	n:1|n:2|e:|n:4	n:5|n:6|e:|n:8|n:9|n:10|e:|n:12
+up	8	n:1|n:2|e:|n:4	n:0|e:|n:-2|n:-3|n:-4|e:|n:-6|n:-7
+down	8	n:1|e:|n:3|n:5|e:	n:6|n:7.28571428571429|n:8.57142857142858|n:9.85714285714286|e:|n:11.1428571428572|n:12.4285714285715|n:13.7142857142858
+up	8	n:1|e:|n:3|n:5|e:	e:|n:-0.428571428571433|n:-1.71428571428571|n:-3|n:-4.28571428571428|e:|n:-5.57142857142857|n:-6.85714285714286
+down	8	e:|n:1|n:2|n:4	e:|n:5.33333333333333|n:6.83333333333333|n:8.33333333333333|e:|n:9.83333333333333|n:11.3333333333333|n:12.8333333333333
+up	8	e:|n:1|n:2|n:4	n:-0.666666666666666|n:-2.16666666666667|n:-3.66666666666667|e:|n:-5.16666666666667|n:-6.66666666666667|n:-8.16666666666667|e:
+down	8	n:1|e:|n:2|n:3|e:|n:4	n:4.65384615384615|n:5.26923076923077|n:5.88461538461538|n:6.5|n:7.11538461538461|n:7.73076923076923|n:8.34615384615384|n:8.96153846153846
+up	8	n:1|e:|n:2|n:3|e:|n:4	n:0.346153846153847|n:-0.269230769230768|n:-0.884615384615388|n:-1.5|n:-2.11538461538462|n:-2.73076923076923|n:-3.34615384615385|n:-3.96153846153846
+down	8	n:1|n:2|e:|e:|n:3|e:	n:3.53846153846154|n:4|n:4.46153846153846|n:4.92307692307692|n:5.38461538461538|e:|n:5.84615384615384|n:6.30769230769231
+up	8	n:1|n:2|e:|e:|n:3|e:	e:|n:0.76923076923077|n:0.307692307692308|n:-0.153846153846149|n:-0.615384615384619|n:-1.07692307692308|e:|n:-1.53846153846154
+down	8	n:1|e:|e:|n:2|n:3	n:3.23076923076923|n:3.69230769230769|n:4.15384615384615|n:4.61538461538461|n:5.07692307692307|n:5.53846153846154|n:6|n:6.46153846153846
+up	8	n:1|e:|e:|n:2|n:3	n:0.461538461538461|n:0|n:-0.461538461538457|n:-0.923076923076927|n:-1.38461538461539|n:-1.84615384615385|n:-2.30769230769231|n:-2.76923076923077
+down	8	n:1|e:|n:3|n:5|t:a	n:6|n:7.28571428571429|n:8.57142857142858|n:9.85714285714286|t:a|n:11.1428571428572|n:12.4285714285715|n:13.7142857142858
+down	8	t:a|n:1|e:|n:2	t:a|n:3|e:|n:4|t:a|n:5|e:|n:6
+down	8	n:1|e:|n:2|t:a	n:3|e:|n:4|t:a|n:5|e:|n:6|t:a
+down	8	n:1|e:|t:a	n:2|e:|t:a|n:3|e:|t:a|n:4|e:
+down	8	n:1|e:|t:a|n:3	n:2|e:|t:a|n:4|n:3|e:|t:a|n:5
+down	8	t:a|e:|n:1	t:a|e:|n:2|t:a|e:|n:3|t:a|e:
+down	8	n:1|e:|t:Item 1	n:2|e:|t:Item 2|n:3|e:|t:Item 3|n:4|e:
+down	8	n:1|e:|t:Item 1|e:|t:Item 2	n:2|e:|t:Item 3|e:|t:Item 4|n:3|e:|t:Item 5
+down	8	f:$A$1+1|e:	f:$A$1+1|e:|f:$A$1+1|e:|f:$A$1+1|e:|f:$A$1+1|e:
+down	8	n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd	n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd
+up	8	n:46380@yyyy-mm-dd|e:|n:46381@yyyy-mm-dd|n:46382@yyyy-mm-dd	n:46382@yyyy-mm-dd|n:46381@yyyy-mm-dd|e:|n:46380@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46381@yyyy-mm-dd|e:|n:46380@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|e:|n:46382@yyyy-mm-dd|n:46386@yyyy-mm-dd	n:46380@yyyy-mm-dd|e:|n:46382@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46380@yyyy-mm-dd|e:|n:46382@yyyy-mm-dd|n:46386@yyyy-mm-dd
+down	8	n:46380@yyyy-mm-dd|e:|e:|n:46382@yyyy-mm-dd|n:46384@yyyy-mm-dd	n:46380@yyyy-mm-dd|e:|e:|n:46382@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46380@yyyy-mm-dd|e:|e:
+down	8	t:Item 1|e:|t:Item 2|t:Item 3	t:Item 1|e:|t:Item 2|t:Item 3|t:Item 1|e:|t:Item 2|t:Item 3
+up	8	t:Item 1|e:|t:Item 2|t:Item 3	t:Item 3|t:Item 2|e:|t:Item 1|t:Item 3|t:Item 2|e:|t:Item 1
+down	8	t:Item 1|e:|t:Item 3|t:Item 4	t:Item 5|e:|t:Item 7|t:Item 8|t:Item 9|e:|t:Item 11|t:Item 12
+down	8	t:Mo|e:|t:Di|t:Mi	t:Mo|e:|t:Di|t:Mi|t:Mo|e:|t:Di|t:Mi
+up	8	t:Mo|e:|t:Di|t:Mi	t:Mi|t:Di|e:|t:Mo|t:Mi|t:Di|e:|t:Mo
+down	8	t:Mo|e:|t:Mi|t:Do	t:Fr|e:|t:So|t:Mo|t:Di|e:|t:Do|t:Fr
+down	8	t:Item 1|e:|e:|t:Item 2|e:	t:Item 3|e:|e:|t:Item 4|e:|t:Item 5|e:|e:
+down	8	n:46053@mmm yyyy	n:46081@mmm yyyy|n:46112@mmm yyyy|n:46142@mmm yyyy|n:46173@mmm yyyy|n:46203@mmm yyyy|n:46234@mmm yyyy|n:46265@mmm yyyy|n:46295@mmm yyyy
+up	8	n:46053@mmm yyyy	n:46022@mmm yyyy|n:45991@mmm yyyy|n:45961@mmm yyyy|n:45930@mmm yyyy|n:45900@mmm yyyy|n:45869@mmm yyyy|n:45838@mmm yyyy|n:45808@mmm yyyy
+down	8	n:46053@mm/yyyy	n:46054@mm/yyyy|n:46055@mm/yyyy|n:46056@mm/yyyy|n:46057@mm/yyyy|n:46058@mm/yyyy|n:46059@mm/yyyy|n:46060@mm/yyyy|n:46061@mm/yyyy
+down	8	n:46053@mmmm yy	n:46054@mmmm yy|n:46055@mmmm yy|n:46056@mmmm yy|n:46057@mmmm yy|n:46058@mmmm yy|n:46059@mmmm yy|n:46060@mmmm yy|n:46061@mmmm yy
+down	8	n:46053@d mmm yyyy	n:46054@d mmm yyyy|n:46055@d mmm yyyy|n:46056@d mmm yyyy|n:46057@d mmm yyyy|n:46058@d mmm yyyy|n:46059@d mmm yyyy|n:46060@d mmm yyyy|n:46061@d mmm yyyy
+down	8	n:46053@yyyy-mm-dd;@	n:46054@yyyy-mm-dd;@|n:46055@yyyy-mm-dd;@|n:46056@yyyy-mm-dd;@|n:46057@yyyy-mm-dd;@|n:46058@yyyy-mm-dd;@|n:46059@yyyy-mm-dd;@|n:46060@yyyy-mm-dd;@|n:46061@yyyy-mm-dd;@
+down	8	n:46380.5@mmm yyyy	n:46411@mmm yyyy|n:46442@mmm yyyy|n:46470@mmm yyyy|n:46501@mmm yyyy|n:46531@mmm yyyy|n:46562@mmm yyyy|n:46592@mmm yyyy|n:46623@mmm yyyy
+down	8	n:46053@mmm yyyy hh:mm	n:46054@mmm yyyy hh:mm|n:46055@mmm yyyy hh:mm|n:46056@mmm yyyy hh:mm|n:46057@mmm yyyy hh:mm|n:46058@mmm yyyy hh:mm|n:46059@mmm yyyy hh:mm|n:46060@mmm yyyy hh:mm|n:46061@mmm yyyy hh:mm
+down	8	n:46380@ddd yyyy	n:46381@ddd yyyy|n:46382@ddd yyyy|n:46383@ddd yyyy|n:46384@ddd yyyy|n:46385@ddd yyyy|n:46386@ddd yyyy|n:46387@ddd yyyy|n:46388@ddd yyyy
+down	8	n:46380.5@d/m hh:mm	n:46381.5@d/m hh:mm|n:46382.5@d/m hh:mm|n:46383.5@d/m hh:mm|n:46384.5@d/m hh:mm|n:46385.5@d/m hh:mm|n:46386.5@d/m hh:mm|n:46387.5@d/m hh:mm|n:46388.5@d/m hh:mm
+down	8	n:46380.5@yyyy hh	n:46381.5@yyyy hh|n:46382.5@yyyy hh|n:46383.5@yyyy hh|n:46384.5@yyyy hh|n:46385.5@yyyy hh|n:46386.5@yyyy hh|n:46387.5@yyyy hh|n:46388.5@yyyy hh
+down	8	n:46380@mmm yyyy;hh:mm	n:46381@mmm yyyy;hh:mm|n:46382@mmm yyyy;hh:mm|n:46383@mmm yyyy;hh:mm|n:46384@mmm yyyy;hh:mm|n:46385@mmm yyyy;hh:mm|n:46386@mmm yyyy;hh:mm|n:46387@mmm yyyy;hh:mm|n:46388@mmm yyyy;hh:mm
+down	8	n:46380.5@hh:mm;yyyy	n:46381.5@hh:mm;yyyy|n:46382.5@hh:mm;yyyy|n:46383.5@hh:mm;yyyy|n:46384.5@hh:mm;yyyy|n:46385.5@hh:mm;yyyy|n:46386.5@hh:mm;yyyy|n:46387.5@hh:mm;yyyy|n:46388.5@hh:mm;yyyy
+down	8	n:46380@mmm yyyy|n:46387@mmm yyyy	n:46394@mmm yyyy|n:46401@mmm yyyy|n:46408@mmm yyyy|n:46415@mmm yyyy|n:46422@mmm yyyy|n:46429@mmm yyyy|n:46436@mmm yyyy|n:46443@mmm yyyy
+down	8	n:46053@mmm yyyy|n:46081@mmm yyyy	n:46112@mmm yyyy|n:46142@mmm yyyy|n:46173@mmm yyyy|n:46203@mmm yyyy|n:46234@mmm yyyy|n:46265@mmm yyyy|n:46295@mmm yyyy|n:46326@mmm yyyy
+down	14	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd	n:46265@yyyy-mm-dd|n:46326@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46568@yyyy-mm-dd|n:46630@yyyy-mm-dd|n:46691@yyyy-mm-dd|n:46752@yyyy-mm-dd|n:46812@yyyy-mm-dd|n:46873@yyyy-mm-dd|n:46934@yyyy-mm-dd|n:46996@yyyy-mm-dd|n:47057@yyyy-mm-dd
+up	14	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd	n:46081@yyyy-mm-dd|n:46022@yyyy-mm-dd|n:45961@yyyy-mm-dd|n:45900@yyyy-mm-dd|n:45838@yyyy-mm-dd|n:45777@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45657@yyyy-mm-dd|n:45596@yyyy-mm-dd|n:45535@yyyy-mm-dd|n:45473@yyyy-mm-dd|n:45412@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45291@yyyy-mm-dd
+down	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46446@yyyy-mm-dd|n:46812@yyyy-mm-dd|n:47177@yyyy-mm-dd|n:47542@yyyy-mm-dd|n:47907@yyyy-mm-dd|n:48273@yyyy-mm-dd|n:48638@yyyy-mm-dd|n:49003@yyyy-mm-dd
+up	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:45351@yyyy-mm-dd|n:44985@yyyy-mm-dd|n:44620@yyyy-mm-dd|n:44255@yyyy-mm-dd|n:43890@yyyy-mm-dd|n:43524@yyyy-mm-dd|n:43159@yyyy-mm-dd|n:42794@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46812@yyyy-mm-dd	n:47177@yyyy-mm-dd|n:47542@yyyy-mm-dd|n:47907@yyyy-mm-dd|n:48273@yyyy-mm-dd|n:48638@yyyy-mm-dd|n:49003@yyyy-mm-dd|n:49368@yyyy-mm-dd|n:49734@yyyy-mm-dd
+down	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd	n:46812@yyyy-mm-dd|n:47177@yyyy-mm-dd|n:47542@yyyy-mm-dd|n:47907@yyyy-mm-dd|n:48273@yyyy-mm-dd|n:48638@yyyy-mm-dd|n:49003@yyyy-mm-dd|n:49368@yyyy-mm-dd
+up	8	n:45716@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd	n:45351@yyyy-mm-dd|n:44985@yyyy-mm-dd|n:44620@yyyy-mm-dd|n:44255@yyyy-mm-dd|n:43890@yyyy-mm-dd|n:43524@yyyy-mm-dd|n:43159@yyyy-mm-dd|n:42794@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46265@yyyy-mm-dd	n:46326@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46568@yyyy-mm-dd|n:46630@yyyy-mm-dd|n:46691@yyyy-mm-dd|n:46752@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46203@yyyy-mm-dd|n:46264@yyyy-mm-dd	n:46325@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46507@yyyy-mm-dd|n:46568@yyyy-mm-dd|n:46629@yyyy-mm-dd|n:46690@yyyy-mm-dd|n:46751@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46265@yyyy-mm-dd	n:46446@yyyy-mm-dd|n:46630@yyyy-mm-dd|n:46812@yyyy-mm-dd|n:46996@yyyy-mm-dd|n:47177@yyyy-mm-dd|n:47361@yyyy-mm-dd|n:47542@yyyy-mm-dd|n:47726@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46262@yyyy-mm-dd	n:46446@yyyy-mm-dd|n:46627@yyyy-mm-dd|n:46811@yyyy-mm-dd|n:46993@yyyy-mm-dd|n:47177@yyyy-mm-dd|n:47358@yyyy-mm-dd|n:47542@yyyy-mm-dd|n:47723@yyyy-mm-dd
+down	8	n:45350@yyyy-mm-dd|n:45716@yyyy-mm-dd	n:46081@yyyy-mm-dd|n:46446@yyyy-mm-dd|n:46811@yyyy-mm-dd|n:47177@yyyy-mm-dd|n:47542@yyyy-mm-dd|n:47907@yyyy-mm-dd|n:48272@yyyy-mm-dd|n:48638@yyyy-mm-dd
+down	8	n:45350@yyyy-mm-dd|n:45715@yyyy-mm-dd	n:46080@yyyy-mm-dd|n:46445@yyyy-mm-dd|n:46810@yyyy-mm-dd|n:47175@yyyy-mm-dd|n:47540@yyyy-mm-dd|n:47905@yyyy-mm-dd|n:48270@yyyy-mm-dd|n:48635@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46085@yyyy-mm-dd	n:46116@yyyy-mm-dd|n:46147@yyyy-mm-dd|n:46178@yyyy-mm-dd|n:46209@yyyy-mm-dd|n:46240@yyyy-mm-dd|n:46271@yyyy-mm-dd|n:46302@yyyy-mm-dd|n:46333@yyyy-mm-dd
+down	8	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd
+down	8	n:45688@yyyy-mm-dd|n:46053@yyyy-mm-dd	n:46418@yyyy-mm-dd|n:46783@yyyy-mm-dd|n:47149@yyyy-mm-dd|n:47514@yyyy-mm-dd|n:47879@yyyy-mm-dd|n:48244@yyyy-mm-dd|n:48610@yyyy-mm-dd|n:48975@yyyy-mm-dd
+up	8	n:45688@yyyy-mm-dd|n:46053@yyyy-mm-dd	n:45322@yyyy-mm-dd|n:44957@yyyy-mm-dd|n:44592@yyyy-mm-dd|n:44227@yyyy-mm-dd|n:43861@yyyy-mm-dd|n:43496@yyyy-mm-dd|n:43131@yyyy-mm-dd|n:42766@yyyy-mm-dd
+down	8	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45382@yyyy-mm-dd	n:45412@yyyy-mm-dd|n:45443@yyyy-mm-dd|n:45473@yyyy-mm-dd|n:45504@yyyy-mm-dd|n:45535@yyyy-mm-dd|n:45565@yyyy-mm-dd|n:45596@yyyy-mm-dd|n:45626@yyyy-mm-dd
+up	8	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45382@yyyy-mm-dd	n:45291@yyyy-mm-dd|n:45260@yyyy-mm-dd|n:45230@yyyy-mm-dd|n:45199@yyyy-mm-dd|n:45169@yyyy-mm-dd|n:45138@yyyy-mm-dd|n:45107@yyyy-mm-dd|n:45077@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd|n:46381.5@yyyy-mm-dd	n:46382@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46385@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46389@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd|n:46381.25@yyyy-mm-dd	n:46382@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:46385@yyyy-mm-dd|n:46386@yyyy-mm-dd|n:46387@yyyy-mm-dd|n:46388@yyyy-mm-dd|n:46389@yyyy-mm-dd
+up	8	n:46380.5@yyyy-mm-dd|n:46381.25@yyyy-mm-dd	n:46379@yyyy-mm-dd|n:46378@yyyy-mm-dd|n:46377@yyyy-mm-dd|n:46376@yyyy-mm-dd|n:46375@yyyy-mm-dd|n:46374@yyyy-mm-dd|n:46373@yyyy-mm-dd|n:46372@yyyy-mm-dd
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm	n:46381@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46381.75@yyyy-mm-dd hh:mm|n:46382@yyyy-mm-dd hh:mm|n:46382.25@yyyy-mm-dd hh:mm|n:46382.5@yyyy-mm-dd hh:mm|n:46382.75@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46380.8@yyyy-mm-dd hh:mm	n:46380.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46443@yyyy-mm-dd hh:mm	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46443@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46443@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46442.5@yyyy-mm-dd hh:mm	n:46470.5@yyyy-mm-dd hh:mm|n:46501.5@yyyy-mm-dd hh:mm|n:46531.5@yyyy-mm-dd hh:mm|n:46562.5@yyyy-mm-dd hh:mm|n:46592.5@yyyy-mm-dd hh:mm|n:46623.5@yyyy-mm-dd hh:mm|n:46654.5@yyyy-mm-dd hh:mm|n:46684.5@yyyy-mm-dd hh:mm
+down	8	n:0.25@hh:mm|n:0.5@hh:mm|n:0.75@hh:mm	n:1@hh:mm|n:1.25@hh:mm|n:1.5@hh:mm|n:1.75@hh:mm|n:2@hh:mm|n:2.25@hh:mm|n:2.5@hh:mm|n:2.75@hh:mm
+up	8	n:0.25@hh:mm|n:0.5@hh:mm|n:0.75@hh:mm	n:0@hh:mm|n:0.75@hh:mm|n:0.5@hh:mm|n:0.25@hh:mm|n:0@hh:mm|n:0.75@hh:mm|n:0.5@hh:mm|n:0.25@hh:mm
+down	8	n:0.375@hh:mm|n:0.416666666666667@hh:mm|n:0.458333333333333@hh:mm	n:0.500000000000001@hh:mm|n:0.541666666666668@hh:mm|n:0.583333333333335@hh:mm|n:0.625000000000002@hh:mm|n:0.666666666666669@hh:mm|n:0.708333333333336@hh:mm|n:0.750000000000003@hh:mm|n:0.79166666666667@hh:mm
+up	8	n:0.375@hh:mm|n:0.416666666666667@hh:mm|n:0.458333333333333@hh:mm	n:0.333333333333333@hh:mm|n:0.291666666666666@hh:mm|n:0.249999999999999@hh:mm|n:0.208333333333332@hh:mm|n:0.166666666666665@hh:mm|n:0.124999999999998@hh:mm|n:0.083333333333331@hh:mm|n:0.041666666666664@hh:mm
+down	8	n:0.375@hh:mm|n:0.416666@hh:mm|n:0.458333333333333@hh:mm	n:0.499998@hh:mm|n:0.541664@hh:mm|n:0.58333@hh:mm|n:0.624996@hh:mm|n:0.666662@hh:mm|n:0.708328@hh:mm|n:0.749994@hh:mm|n:0.79166@hh:mm
+down	8	n:0.375@hh:mm|n:0.4166@hh:mm|n:0.458333333333333@hh:mm	n:0.375@hh:mm|n:0.4166@hh:mm|n:0.458333333333333@hh:mm|n:0.375@hh:mm|n:0.4166@hh:mm|n:0.458333333333333@hh:mm|n:0.375@hh:mm|n:0.4166@hh:mm
+down	8	n:0.5@hh:mm|n:46380.5@hh:mm	n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm
+down	8	n:0.75@hh:mm|n:0.5@hh:mm	n:0.25@hh:mm|n:0@hh:mm|n:0.75@hh:mm|n:0.5@hh:mm|n:0.25@hh:mm|n:0@hh:mm|n:0.75@hh:mm|n:0.5@hh:mm
+up	8	n:0.75@hh:mm|n:0.5@hh:mm	n:1@hh:mm|n:1.25@hh:mm|n:1.5@hh:mm|n:1.75@hh:mm|n:2@hh:mm|n:2.25@hh:mm|n:2.5@hh:mm|n:2.75@hh:mm
+down	8	n:-0.5@hh:mm	n:-0.5@hh:mm|n:-0.5@hh:mm|n:-0.5@hh:mm|n:-0.5@hh:mm|n:-0.5@hh:mm|n:-0.5@hh:mm|n:-0.5@hh:mm|n:-0.5@hh:mm
+up	30	n:0.5@[h]:mm	n:0.458333333333333@[h]:mm|n:0.416666666666667@[h]:mm|n:0.375@[h]:mm|n:0.333333333333333@[h]:mm|n:0.291666666666667@[h]:mm|n:0.25@[h]:mm|n:0.208333333333333@[h]:mm|n:0.166666666666667@[h]:mm|n:0.125@[h]:mm|n:0.0833333333333333@[h]:mm|n:0.0416666666666667@[h]:mm|n:0@[h]:mm|n:0.958333333333333@[h]:mm|n:0.916666666666667@[h]:mm|n:0.875@[h]:mm|n:0.833333333333333@[h]:mm|n:0.791666666666667@[h]:mm|n:0.75@[h]:mm|n:0.708333333333333@[h]:mm|n:0.666666666666667@[h]:mm|n:0.625@[h]:mm|n:0.583333333333333@[h]:mm|n:0.541666666666667@[h]:mm|n:0.5@[h]:mm|n:0.458333333333333@[h]:mm|n:0.416666666666667@[h]:mm|n:0.375@[h]:mm|n:0.333333333333333@[h]:mm|n:0.291666666666667@[h]:mm|n:0.25@[h]:mm
+down	8	n:2958465.99@hh:mm	n:2958466.03166667@hh:mm|n:2958466.07333333@hh:mm|n:2958466.115@hh:mm|n:2958466.15666667@hh:mm|n:2958466.19833333@hh:mm|n:2958466.24@hh:mm|n:2958466.28166667@hh:mm|n:2958466.32333333@hh:mm
+down	8	n:0.5@hh:mm|e:	n:0.541666666666667@hh:mm|e:|n:0.583333333333333@hh:mm|e:|n:0.625@hh:mm|e:|n:0.666666666666667@hh:mm|e:
+down	8	n:0.5@hh:mm;@	n:0.541666666666667@hh:mm;@|n:0.583333333333333@hh:mm;@|n:0.625@hh:mm;@|n:0.666666666666667@hh:mm;@|n:0.708333333333333@hh:mm;@|n:0.75@hh:mm;@|n:0.791666666666667@hh:mm;@|n:0.833333333333333@hh:mm;@
+up	8	n:0.010416666666666666@hh:mm|n:0.03125@hh:mm	n:0.989583333333333@hh:mm|n:0.96875@hh:mm|n:0.947916666666667@hh:mm|n:0.927083333333333@hh:mm|n:0.90625@hh:mm|n:0.885416666666667@hh:mm|n:0.864583333333334@hh:mm|n:0.84375@hh:mm
+down	8	n:46380@yyyy-mm-dd|n:-5@yyyy-mm-dd	n:46381@yyyy-mm-dd|n:-4@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:-3@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:-2@yyyy-mm-dd|n:46384@yyyy-mm-dd|n:-1@yyyy-mm-dd
+down	8	n:-5@yyyy-mm-dd|n:-4@yyyy-mm-dd	n:-3@yyyy-mm-dd|n:-2@yyyy-mm-dd|n:-1@yyyy-mm-dd|n:0@yyyy-mm-dd|n:1@yyyy-mm-dd|n:2@yyyy-mm-dd|n:3@yyyy-mm-dd|n:4@yyyy-mm-dd
+down	8	n:-5@yyyy-mm-dd|t:a	n:-4@yyyy-mm-dd|t:a|n:-3@yyyy-mm-dd|t:a|n:-2@yyyy-mm-dd|t:a|n:-1@yyyy-mm-dd|t:a
+down	6	n:2958465@yyyy-mm-dd|t:a	n:2958465@yyyy-mm-dd|t:a|n:2958465@yyyy-mm-dd|t:a|n:2958465@yyyy-mm-dd|t:a
+down	6	n:2958464@yyyy-mm-dd|n:2958465@yyyy-mm-dd	n:2958464@yyyy-mm-dd|n:2958465@yyyy-mm-dd|n:2958464@yyyy-mm-dd|n:2958465@yyyy-mm-dd|n:2958464@yyyy-mm-dd|n:2958465@yyyy-mm-dd
+down	7	n:2@yyyy-mm-dd|n:1@yyyy-mm-dd|n:0@yyyy-mm-dd	n:2@yyyy-mm-dd|n:1@yyyy-mm-dd|n:0@yyyy-mm-dd|n:2@yyyy-mm-dd|n:1@yyyy-mm-dd|n:0@yyyy-mm-dd|n:2@yyyy-mm-dd
+up	5	n:61@yyyy-mm-dd|n:92@yyyy-mm-dd	n:32@yyyy-mm-dd|n:1@yyyy-mm-dd|n:92@yyyy-mm-dd|n:61@yyyy-mm-dd|n:92@yyyy-mm-dd
+down	5	n:60@yyyy-mm-dd|n:91@yyyy-mm-dd	n:121@yyyy-mm-dd|n:152@yyyy-mm-dd|n:182@yyyy-mm-dd|n:213@yyyy-mm-dd|n:244@yyyy-mm-dd
+up	5	n:60@yyyy-mm-dd|n:91@yyyy-mm-dd	n:31@yyyy-mm-dd|n:0@yyyy-mm-dd|n:91@yyyy-mm-dd|n:60@yyyy-mm-dd|n:91@yyyy-mm-dd
+down	8	n:5|n:46380@yyyy-mm-dd|n:46381@yyyy-mm-dd	n:6|n:46382@yyyy-mm-dd|n:46383@yyyy-mm-dd|n:7|n:46384@yyyy-mm-dd|n:46385@yyyy-mm-dd|n:8|n:46386@yyyy-mm-dd
+down	8	n:1@@|n:2@@	n:3@@|n:4@@|n:5@@|n:6@@|n:7@@|n:8@@|n:9@@|n:10@@
+down	8	n:1E+308|n:1.5E+308	n:0|n:0|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308
+down	8	n:1E+308|n:0	n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308
+up	8	n:1E+308|n:0	n:0|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308
+down	8	n:-1E+308|n:-1.7E+308	n:0|n:-1E+308|n:-1E+308|n:-1E+308|n:-1E+308|n:-1E+308|n:-1E+308|n:-1E+308
+down	8	n:1E+308|n:1.5E+308|n:5	n:0|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308|n:1E+308
+down	8	n:123456789012345|n:123456789012346	n:123456789012347|n:123456789012348|n:123456789012349|n:123456789012350|n:123456789012351|n:123456789012352|n:123456789012353|n:123456789012354
+down	8	n:0.7|n:0.8|n:0.9	n:1|n:1.1|n:1.2|n:1.3|n:1.4|n:1.5|n:1.6|n:1.7
+down	8	n:1.005|n:1.01	n:1.015|n:1.02|n:1.025|n:1.03|n:1.035|n:1.04|n:1.045|n:1.05
+up	8	n:5|e:	e:|n:4|e:|n:3|e:|n:2|e:|n:1
+down	8	n:1E-300|n:2E-300	n:3E-300|n:4E-300|n:5E-300|n:6E-300|n:7E-300|n:8E-300|n:9E-300|n:1E-299
+down	4	t:Marz	t:April|t:Mai|t:Juni|t:Juli
+down	4	t:Montäg	t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag
+down	4	t:Jän	t:Feb|t:Mrz|t:Apr|t:Mai
+down	4	t:Jan.	t:Feb|t:Mrz|t:Apr|t:Mai
+down	4	t:Montag.	t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag
+down	4	t:Mon.	t:Tue|t:Wed|t:Thu|t:Fri
+down	4	t:Mrz.	t:Apr|t:Mai|t:Jun|t:Jul
+down	4	t:Januar.	t:Februar|t:März|t:April|t:Mai
+down	4	t:Monday.	t:Tuesday|t:Wednesday|t:Thursday|t:Friday
+down	4	t:Mo..	t:Mo..|t:Mo..|t:Mo..|t:Mo..
+down	4	t:  Mo	t:  Di|t:  Mi|t:  Do|t:  Fr
+down	4	t:Mo  	t:Di|t:Mi|t:Do|t:Fr
+down	4	t: Montag	t: Dienstag|t: Mittwoch|t: Donnerstag|t: Freitag
+down	4	t:Apr	t:Mai|t:Jun|t:Jul|t:Aug
+down	4	t:April	t:Mai|t:Juni|t:Juli|t:August
+down	4	t:Nov	t:Dez|t:Jan|t:Feb|t:Mrz
+down	4	t:Jun	t:Jul|t:Aug|t:Sep|t:Okt
+down	4	t:Juli	t:August|t:September|t:Oktober|t:November
+down	4	t:Sat	t:Sun|t:Mon|t:Tue|t:Wed
+down	4	t:Sa	t:So|t:Mo|t:Di|t:Mi
+down	4	t:mAi	t:juni|t:juli|t:august|t:september
+down	4	t:MAi	t:JUNI|t:JULI|t:AUGUST|t:SEPTEMBER
+down	4	t:MaI	t:Juni|t:Juli|t:August|t:September
+down	4	t:JaN	t:Feb|t:Mrz|t:Apr|t:Mai
+down	4	t:Mo 	t:Mo |t:Mo |t:Mo |t:Mo 
+down	4	t:DONNERSTAG	t:FREITAG|t:SAMSTAG|t:SONNTAG|t:MONTAG
+down	4	t:Feb	t:Mrz|t:Apr|t:Mai|t:Jun
+down	4	t:FeB	t:Mrz|t:Apr|t:Mai|t:Jun
+down	4	t:fEB	t:mrz|t:apr|t:mai|t:jun
+down	4	t:Tu	t:Tu|t:Tu|t:Tu|t:Tu
+down	4	t:Thur	t:Thur|t:Thur|t:Thur|t:Thur
+down	4	t:Sonnabend	t:Sonnabend|t:Sonnabend|t:Sonnabend|t:Sonnabend
+down	4	t:Ｍｏ	t:Ｍｏ|t:Ｍｏ|t:Ｍｏ|t:Ｍｏ
+down	4	t:Juní	t:Juli|t:August|t:September|t:Oktober
+down	4	t:okt	t:nov|t:dez|t:jan|t:feb
+down	4	t:Sept.	t:Sept.|t:Sept.|t:Sept.|t:Sept.
+down	4	t:Mittwoch	t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag
+down	4	t:Mi.	t:Do|t:Fr|t:Sa|t:So
+up	13	t:Mär	t:Feb|t:Jan|t:Dec|t:Nov|t:Oct|t:Sep|t:Aug|t:Jul|t:Jun|t:May|t:Apr|t:Mar|t:Feb
+up	13	t:May	t:April|t:March|t:February|t:January|t:December|t:November|t:October|t:September|t:August|t:July|t:June|t:May|t:April
+up	13	t: Mo	t: So|t: Sa|t: Fr|t: Do|t: Mi|t: Di|t: Mo|t: So|t: Sa|t: Fr|t: Do|t: Mi|t: Di
+up	13	t:Mo.	t:So|t:Sa|t:Fr|t:Do|t:Mi|t:Di|t:Mo|t:So|t:Sa|t:Fr|t:Do|t:Mi|t:Di
+up	13	t:Sep	t:Aug|t:Jul|t:Jun|t:Mai|t:Apr|t:Mrz|t:Feb|t:Jan|t:Dez|t:Nov|t:Okt|t:Sep|t:Aug
+up	13	t:Oct	t:Sep|t:Aug|t:Jul|t:Jun|t:May|t:Apr|t:Mar|t:Feb|t:Jan|t:Dec|t:Nov|t:Oct|t:Sep
+down	6	t:Apr|t:Mai	t:Jun|t:Jul|t:Aug|t:Sep|t:Okt|t:Nov
+up	6	t:Apr|t:Mai	t:Mrz|t:Feb|t:Jan|t:Dez|t:Nov|t:Okt
+down	6	t:April|t:Mai	t:Juni|t:Juli|t:August|t:September|t:Oktober|t:November
+up	6	t:April|t:Mai	t:März|t:Februar|t:Januar|t:Dezember|t:November|t:Oktober
+down	6	t:Sep|t:Oct	t:Nov|t:Dec|t:Jan|t:Feb|t:Mar|t:Apr
+up	6	t:Sep|t:Oct	t:Aug|t:Jul|t:Jun|t:May|t:Apr|t:Mar
+down	6	t:Sep|t:Okt	t:Nov|t:Dez|t:Jan|t:Feb|t:Mrz|t:Apr
+up	6	t:Sep|t:Okt	t:Aug|t:Jul|t:Jun|t:Mai|t:Apr|t:Mrz
+down	6	t:Mar|t:Apr	t:May|t:Jun|t:Jul|t:Aug|t:Sep|t:Oct
+up	6	t:Mar|t:Apr	t:Feb|t:Jan|t:Dec|t:Nov|t:Oct|t:Sep
+down	6	t:Mai|t:Jul	t:Sep|t:Nov|t:Jan|t:Mrz|t:Mai|t:Jul
+up	6	t:Mai|t:Jul	t:Mrz|t:Jan|t:Nov|t:Sep|t:Jul|t:Mai
+down	6	t:Mai|t:September	t:Januar|t:Mai|t:September|t:Januar|t:Mai|t:September
+up	6	t:Mai|t:September	t:Januar|t:September|t:Mai|t:Januar|t:September|t:Mai
+down	6	t:Mai|t:Sep	t:Jan|t:Mai|t:Sep|t:Jan|t:Mai|t:Sep
+up	6	t:Mai|t:Sep	t:Jan|t:Sep|t:Mai|t:Jan|t:Sep|t:Mai
+down	6	t:Mai|t:Mai|t:Jun	t:Mai|t:Mai|t:Jun|t:Mai|t:Mai|t:Jun
+up	6	t:Mai|t:Mai|t:Jun	t:Jun|t:Mai|t:Mai|t:Jun|t:Mai|t:Mai
+down	6	t:Mo|t:Tue	t:Di|t:Wed|t:Mi|t:Thu|t:Do|t:Fri
+up	6	t:Mo|t:Tue	t:Mon|t:So|t:Sun|t:Sa|t:Sat|t:Fr
+down	6	t:Mon|t:Di	t:Tue|t:Mi|t:Wed|t:Do|t:Thu|t:Fr
+up	6	t:Mon|t:Di	t:Mo|t:Sun|t:So|t:Sat|t:Sa|t:Fri
+down	6	t: Mo|t:Di	t: Mi|t: Do|t: Fr|t: Sa|t: So|t: Mo
+up	6	t: Mo|t:Di	t: So|t: Sa|t: Fr|t: Do|t: Mi|t: Di
+down	6	t:Mo|t: Di	t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo
+up	6	t:Mo|t: Di	t:So|t:Sa|t:Fr|t:Do|t:Mi|t:Di
+down	6	t:Mo.|t:Di.	t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo
+up	6	t:Mo.|t:Di.	t:So|t:Sa|t:Fr|t:Do|t:Mi|t:Di
+down	6	t:Mo|t:DI|t:mi	t:Do|t:Fr|t:Sa|t:So|t:Mo|t:Di
+up	6	t:Mo|t:DI|t:mi	t:So|t:Sa|t:Fr|t:Do|t:Mi|t:Di
+down	6	t:Mai|t:May	t:Juni|t:June|t:Juli|t:July|t:August|t:August
+up	6	t:Mai|t:May	t:April|t:April|t:March|t:März|t:February|t:Februar
+down	6	t:April|t:Apr	t:Mai|t:Mai|t:Juni|t:Jun|t:Juli|t:Jul
+up	6	t:April|t:Apr	t:Mrz|t:März|t:Feb|t:Februar|t:Jan|t:Januar
+down	6	t:Apr|t:Apr	t:Apr|t:Apr|t:Apr|t:Apr|t:Apr|t:Apr
+up	6	t:Apr|t:Apr	t:Apr|t:Apr|t:Apr|t:Apr|t:Apr|t:Apr
+down	6	t:Apr|t:May	t:Jun|t:Jul|t:Aug|t:Sep|t:Oct|t:Nov
+up	6	t:Apr|t:May	t:Mar|t:Feb|t:Jan|t:Dec|t:Nov|t:Oct
+down	6	t:April|t:May	t:June|t:July|t:August|t:September|t:October|t:November
+up	6	t:April|t:May	t:March|t:February|t:January|t:December|t:November|t:October
+down	6	t:August|t:Aug	t:September|t:Sep|t:Oktober|t:Okt|t:November|t:Nov
+up	6	t:August|t:Aug	t:Jul|t:Juli|t:Jun|t:Juni|t:Mai|t:Mai
+down	6	t:Mo|t:Mo|t:Di	t:Mo|t:Mo|t:Di|t:Mo|t:Mo|t:Di
+up	6	t:Mo|t:Mo|t:Di	t:Di|t:Mo|t:Mo|t:Di|t:Mo|t:Mo
+down	6	t:Jan|t:Februar|t:Mrz	t:Feb|t:März|t:Apr|t:Mrz|t:April|t:Mai
+up	6	t:Jan|t:Februar|t:Mrz	t:Feb|t:Januar|t:Dez|t:Jan|t:Dezember|t:Nov
+down	6	t:MAI|t:JUN	t:JUL|t:AUG|t:SEP|t:OKT|t:NOV|t:DEZ
+up	6	t:MAI|t:JUN	t:APR|t:MRZ|t:FEB|t:JAN|t:DEZ|t:NOV
+down	6	t:Mai|e:|t:Jun	t:Jul|e:|t:Aug|t:Sep|e:|t:Okt
+up	6	t:Mai|e:|t:Jun	t:Apr|e:|t:Mrz|t:Feb|e:|t:Jan
+down	6	t:Mo|t:x|t:Montag	t:Di|t:x|t:Dienstag|t:Mi|t:x|t:Mittwoch
+up	6	t:Mo|t:x|t:Montag	t:Sonntag|t:x|t:So|t:Samstag|t:x|t:Sa
+down	6	t:Item 9999999999	t:Item 9999999999|t:Item 9999999999|t:Item 9999999999|t:Item 9999999999|t:Item 9999999999|t:Item 9999999999
+down	6	t:Item 4294967296	t:Item 4294967296|t:Item 4294967296|t:Item 4294967296|t:Item 4294967296|t:Item 4294967296|t:Item 4294967296
+down	6	t:Item 4294967294	t:Item 4294967295|t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4
+down	6	t:Item 00000000001	t:Item 00000000002|t:Item 00000000003|t:Item 00000000004|t:Item 00000000005|t:Item 00000000006|t:Item 00000000007
+down	6	t:Item 0000000001	t:Item 0000000002|t:Item 0000000003|t:Item 0000000004|t:Item 0000000005|t:Item 0000000006|t:Item 0000000007
+down	6	t:4294967296 x	t:4294967296 x|t:4294967296 x|t:4294967296 x|t:4294967296 x|t:4294967296 x|t:4294967296 x
+down	6	t:4294967295 x	t:4294967295 x|t:4294967295 x|t:4294967295 x|t:4294967295 x|t:4294967295 x|t:4294967295 x
+down	6	t:99999999999 x	t:99999999999 x|t:99999999999 x|t:99999999999 x|t:99999999999 x|t:99999999999 x|t:99999999999 x
+down	6	t:0000000001 x	t:0000000001 x|t:0000000001 x|t:0000000001 x|t:0000000001 x|t:0000000001 x|t:0000000001 x
+down	6	t:00000000001 x	t:00000000001 x|t:00000000001 x|t:00000000001 x|t:00000000001 x|t:00000000001 x|t:00000000001 x
+down	6	t:Item 0099999999999	t:Item 0099999999999|t:Item 0099999999999|t:Item 0099999999999|t:Item 0099999999999|t:Item 0099999999999|t:Item 0099999999999
+down	6	t:Item  	t:Item  |t:Item  |t:Item  |t:Item  |t:Item  |t:Item  
+down	6	t:1 Item	t:1 Item|t:1 Item|t:1 Item|t:1 Item|t:1 Item|t:1 Item
+down	6	t:1 	t:2|t:3|t:4|t:5|t:6|t:7
+down	6	t:1  Item	t:2  Item|t:3  Item|t:4  Item|t:5  Item|t:6  Item|t:7  Item
+down	6	t:1. 	t:2. |t:3. |t:4. |t:5. |t:6. |t:7. 
+down	6	t:01. Item	t:2. Item|t:3. Item|t:4. Item|t:5. Item|t:6. Item|t:7. Item
+down	6	t:1.  Item	t:2.  Item|t:3.  Item|t:4.  Item|t:5.  Item|t:6.  Item|t:7.  Item
+down	6	t:1, Item	t:1, Item|t:1, Item|t:1, Item|t:1, Item|t:1, Item|t:1, Item
+down	6	t:1) Item	t:1) Item|t:1) Item|t:1) Item|t:1) Item|t:1) Item|t:1) Item
+down	6	t:1: Item	t:1: Item|t:1: Item|t:1: Item|t:1: Item|t:1: Item|t:1: Item
+down	6	t:1- Item	t:1- Item|t:1- Item|t:1- Item|t:1- Item|t:1- Item|t:1- Item
+down	6	t:-1 Item	t:-1 Item|t:-1 Item|t:-1 Item|t:-1 Item|t:-1 Item|t:-1 Item
+down	6	t:+1 Item	t:+1 Item|t:+1 Item|t:+1 Item|t:+1 Item|t:+1 Item|t:+1 Item
+down	6	t:(1 Item	t:(1 Item|t:(1 Item|t:(1 Item|t:(1 Item|t:(1 Item|t:(1 Item
+down	6	t:1 1	t:2 1|t:3 1|t:4 1|t:5 1|t:6 1|t:7 1
+down	6	t:1 Item 5	t:2 Item 5|t:3 Item 5|t:4 Item 5|t:5 Item 5|t:6 Item 5|t:7 Item 5
+down	6	t:1. Item 5	t:2. Item 5|t:3. Item 5|t:4. Item 5|t:5. Item 5|t:6. Item 5|t:7. Item 5
+down	6	t:1.5 Item	t:1.5 Item|t:1.5 Item|t:1.5 Item|t:1.5 Item|t:1.5 Item|t:1.5 Item
+down	6	t:1,5 Item	t:1,5 Item|t:1,5 Item|t:1,5 Item|t:1,5 Item|t:1,5 Item|t:1,5 Item
+down	6	t:5€	t:5€|t:5€|t:5€|t:5€|t:5€|t:5€
+down	6	t:5 %	t:6 %|t:7 %|t:8 %|t:9 %|t:10 %|t:11 %
+down	6	t:1/2 Item	t:1/2 Item|t:1/2 Item|t:1/2 Item|t:1/2 Item|t:1/2 Item|t:1/2 Item
+down	6	t:10. Januar 2026	t:11. Januar 2026|t:12. Januar 2026|t:13. Januar 2026|t:14. Januar 2026|t:15. Januar 2026|t:16. Januar 2026
+down	6	t:1. Mo	t:2. Mo|t:3. Mo|t:4. Mo|t:5. Mo|t:6. Mo|t:7. Mo
+down	6	t:Mo 1	t:Mo 2|t:Mo 3|t:Mo 4|t:Mo 5|t:Mo 6|t:Mo 7
+down	6	t:1 Mo	t:2 Mo|t:3 Mo|t:4 Mo|t:5 Mo|t:6 Mo|t:7 Mo
+down	6	t:Item 1.0	t:Item 1.1|t:Item 1.2|t:Item 1.3|t:Item 1.4|t:Item 1.5|t:Item 1.6
+down	6	t:Item 1.00	t:Item 1.01|t:Item 1.02|t:Item 1.03|t:Item 1.04|t:Item 1.05|t:Item 1.06
+down	6	t:Item 1	t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+down	6	t:00	t:01|t:02|t:03|t:04|t:05|t:06
+down	6	t:1 Quartal 2026	t:2 Quartal 2026|t:3 Quartal 2026|t:4 Quartal 2026|t:1 Quartal 2027|t:2 Quartal 2027|t:3 Quartal 2027
+down	6	t:2. Quartal 2026	t:3. Quartal 2026|t:4. Quartal 2026|t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027
+down	6	t:4. Quartal 2026	t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027|t:1. Quartal 2028|t:2. Quartal 2028
+down	6	t:4. Quartal 26	t:1. Quartal 27|t:2. Quartal 27|t:3. Quartal 27|t:4. Quartal 27|t:1. Quartal 28|t:2. Quartal 28
+down	6	t:4. Quartal 0026	t:5. Quartal 0026|t:6. Quartal 0026|t:7. Quartal 0026|t:8. Quartal 0026|t:9. Quartal 0026|t:10. Quartal 0026
+down	6	t:4. Quartal/2026	t:5. Quartal/2026|t:6. Quartal/2026|t:7. Quartal/2026|t:8. Quartal/2026|t:9. Quartal/2026|t:10. Quartal/2026
+down	6	t:4. Quartal, 2026	t:5. Quartal, 2026|t:6. Quartal, 2026|t:7. Quartal, 2026|t:8. Quartal, 2026|t:9. Quartal, 2026|t:10. Quartal, 2026
+down	6	t:4. Quartal  2026	t:1. Quartal  2027|t:2. Quartal  2027|t:3. Quartal  2027|t:4. Quartal  2027|t:1. Quartal  2028|t:2. Quartal  2028
+down	6	t:4. Quartal 2026 x	t:5. Quartal 2026 x|t:6. Quartal 2026 x|t:7. Quartal 2026 x|t:8. Quartal 2026 x|t:9. Quartal 2026 x|t:10. Quartal 2026 x
+down	6	t:4. Quartal x	t:5. Quartal x|t:6. Quartal x|t:7. Quartal x|t:8. Quartal x|t:9. Quartal x|t:10. Quartal x
+down	6	t:4.  Quartal	t:1.  Quartal|t:2.  Quartal|t:3.  Quartal|t:4.  Quartal|t:1.  Quartal|t:2.  Quartal
+down	6	t:Quartal  4	t:Quartal  1|t:Quartal  2|t:Quartal  3|t:Quartal  4|t:Quartal  1|t:Quartal  2
+down	6	t:Quartal4	t:Quartal1|t:Quartal2|t:Quartal3|t:Quartal4|t:Quartal1|t:Quartal2
+down	6	t:Quartal 04	t:Quartal 05|t:Quartal 06|t:Quartal 07|t:Quartal 08|t:Quartal 09|t:Quartal 10
+down	6	t:04. Quartal	t:1. Quartal|t:2. Quartal|t:3. Quartal|t:4. Quartal|t:1. Quartal|t:2. Quartal
+down	6	t:4. Q	t:1. Q|t:2. Q|t:3. Q|t:4. Q|t:1. Q|t:2. Q
+down	6	t:4 Q	t:1 Q|t:2 Q|t:3 Q|t:4 Q|t:1 Q|t:2 Q
+down	6	t:Q  4	t:Q  1|t:Q  2|t:Q  3|t:Q  4|t:Q  1|t:Q  2
+down	6	t:Q.4	t:Q.1|t:Q.2|t:Q.3|t:Q.4|t:Q.1|t:Q.2
+down	6	t:Q-4	t:Q-1|t:Q-2|t:Q-3|t:Q-4|t:Q-1|t:Q-2
+down	6	t:4. quartal 2026	t:1. quartal 2027|t:2. quartal 2027|t:3. quartal 2027|t:4. quartal 2027|t:1. quartal 2028|t:2. quartal 2028
+down	6	t:5. Quartal 2026	t:6. Quartal 2026|t:7. Quartal 2026|t:8. Quartal 2026|t:9. Quartal 2026|t:10. Quartal 2026|t:11. Quartal 2026
+down	6	t:4. Quartal 9999	t:5. Quartal 9999|t:6. Quartal 9999|t:7. Quartal 9999|t:8. Quartal 9999|t:9. Quartal 9999|t:10. Quartal 9999
+down	6	t:4. Quartal 99	t:1. Quartal 00|t:2. Quartal 00|t:3. Quartal 00|t:4. Quartal 00|t:1. Quartal 01|t:2. Quartal 01
+down	6	t:4. Quartal 1	t:5. Quartal 1|t:6. Quartal 1|t:7. Quartal 1|t:8. Quartal 1|t:9. Quartal 1|t:10. Quartal 1
+down	6	t:4. Quartal2026	t:1. Quartal2027|t:2. Quartal2027|t:3. Quartal2027|t:4. Quartal2027|t:1. Quartal2028|t:2. Quartal2028
+down	6	t:4 Quartal 2026	t:1 Quartal 2027|t:2 Quartal 2027|t:3 Quartal 2027|t:4 Quartal 2027|t:1 Quartal 2028|t:2 Quartal 2028
+down	6	t:Quartal 4 2026	t:Quartal 4 2027|t:Quartal 4 2028|t:Quartal 4 2029|t:Quartal 4 2030|t:Quartal 4 2031|t:Quartal 4 2032
+down	6	t:Quartal 4/2026	t:Quartal 4/2027|t:Quartal 4/2028|t:Quartal 4/2029|t:Quartal 4/2030|t:Quartal 4/2031|t:Quartal 4/2032
+down	6	t:Quartal 0	t:Quartal 1|t:Quartal 2|t:Quartal 3|t:Quartal 4|t:Quartal 5|t:Quartal 6
+down	6	t:Q0	t:Q1|t:Q2|t:Q3|t:Q4|t:Q5|t:Q6
+down	6	t:0. Quartal	t:1. Quartal|t:2. Quartal|t:3. Quartal|t:4. Quartal|t:5. Quartal|t:6. Quartal
+down	6	t:x Quartal 4	t:x Quartal 5|t:x Quartal 6|t:x Quartal 7|t:x Quartal 8|t:x Quartal 9|t:x Quartal 10
+down	6	t:4. Quartal 2026 	t:5. Quartal 2026 |t:6. Quartal 2026 |t:7. Quartal 2026 |t:8. Quartal 2026 |t:9. Quartal 2026 |t:10. Quartal 2026 
+down	6	t:Quartale 4	t:Quartale 5|t:Quartale 6|t:Quartale 7|t:Quartale 8|t:Quartale 9|t:Quartale 10
+down	6	t:Quartal -4	t:Quartal -5|t:Quartal -6|t:Quartal -7|t:Quartal -8|t:Quartal -9|t:Quartal -10
+up	6	t:1. Quartal 2026	t:4. Quartal 2025|t:3. Quartal 2025|t:2. Quartal 2025|t:1. Quartal 2025|t:4. Quartal 2024|t:3. Quartal 2024
+up	6	t:3. Quartal 2026	t:2. Quartal 2026|t:1. Quartal 2026|t:4. Quartal 2025|t:3. Quartal 2025|t:2. Quartal 2025|t:1. Quartal 2025
+up	6	t:1. Quartal 0	t:0. Quartal 0|t:1. Quartal 0|t:2. Quartal 0|t:3. Quartal 0|t:4. Quartal 0|t:5. Quartal 0
+up	6	t:Quartal 1	t:Quartal 4|t:Quartal 3|t:Quartal 2|t:Quartal 1|t:Quartal 4|t:Quartal 3
+up	6	t:Q0	t:Q1|t:Q2|t:Q3|t:Q4|t:Q5|t:Q6
+up	6	t:Quartal 5	t:Quartal 4|t:Quartal 3|t:Quartal 2|t:Quartal 1|t:Quartal 0|t:Quartal 1
+up	6	t:5. Quartal	t:4. Quartal|t:3. Quartal|t:2. Quartal|t:1. Quartal|t:0. Quartal|t:1. Quartal
+up	6	t:Item 4294967295	t:Item 4294967294|t:Item 4294967293|t:Item 4294967292|t:Item 4294967291|t:Item 4294967290|t:Item 4294967289
+up	6	t:Item 01	t:Item 00|t:Item 01|t:Item 02|t:Item 03|t:Item 04|t:Item 05
+up	6	t:01 Item	t:0 Item|t:1 Item|t:2 Item|t:3 Item|t:4 Item|t:5 Item
+up	6	t:Item 001	t:Item 000|t:Item 001|t:Item 002|t:Item 003|t:Item 004|t:Item 005
+up	6	t:4. Quartal	t:3. Quartal|t:2. Quartal|t:1. Quartal|t:4. Quartal|t:3. Quartal|t:2. Quartal
+down	6	t:1. Quartal 2026|t:2. Quartal 2026	t:3. Quartal 2026|t:4. Quartal 2026|t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027
+up	6	t:1. Quartal 2026|t:2. Quartal 2026	t:4. Quartal 2025|t:3. Quartal 2025|t:2. Quartal 2025|t:1. Quartal 2025|t:4. Quartal 2024|t:3. Quartal 2024
+down	6	t:4. Quartal 2026|t:1. Quartal 2027	t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027|t:1. Quartal 2028|t:2. Quartal 2028|t:3. Quartal 2028
+up	6	t:4. Quartal 2026|t:1. Quartal 2027	t:3. Quartal 2026|t:2. Quartal 2026|t:1. Quartal 2026|t:4. Quartal 2025|t:3. Quartal 2025|t:2. Quartal 2025
+down	6	t:1. Quartal 2026|t:1. Quartal 2027	t:1. Quartal 2028|t:1. Quartal 2029|t:1. Quartal 2030|t:1. Quartal 2031|t:1. Quartal 2032|t:1. Quartal 2033
+up	6	t:1. Quartal 2026|t:1. Quartal 2027	t:1. Quartal 2025|t:1. Quartal 2024|t:1. Quartal 2023|t:1. Quartal 2022|t:1. Quartal 2021|t:1. Quartal 2020
+down	6	t:1. Quartal 2026|t:3. Quartal 2026	t:1. Quartal 2027|t:3. Quartal 2027|t:1. Quartal 2028|t:3. Quartal 2028|t:1. Quartal 2029|t:3. Quartal 2029
+up	6	t:1. Quartal 2026|t:3. Quartal 2026	t:3. Quartal 2025|t:1. Quartal 2025|t:3. Quartal 2024|t:1. Quartal 2024|t:3. Quartal 2023|t:1. Quartal 2023
+down	6	t:1. Quartal 2026|t:2. Quartal 2027	t:3. Quartal 2028|t:4. Quartal 2029|t:1. Quartal 2031|t:2. Quartal 2032|t:3. Quartal 2033|t:4. Quartal 2034
+up	6	t:1. Quartal 2026|t:2. Quartal 2027	t:4. Quartal 2024|t:3. Quartal 2023|t:2. Quartal 2022|t:1. Quartal 2021|t:4. Quartal 2019|t:3. Quartal 2018
+down	6	t:2. Quartal 2026|t:1. Quartal 2026	t:4. Quartal 2025|t:3. Quartal 2025|t:2. Quartal 2025|t:1. Quartal 2025|t:4. Quartal 2024|t:3. Quartal 2024
+up	6	t:2. Quartal 2026|t:1. Quartal 2026	t:3. Quartal 2026|t:4. Quartal 2026|t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027
+down	6	t:1. Quartal 2026|t:2. Quartal 2026|t:3. Quartal 2026	t:4. Quartal 2026|t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027|t:1. Quartal 2028
+up	6	t:1. Quartal 2026|t:2. Quartal 2026|t:3. Quartal 2026	t:4. Quartal 2025|t:3. Quartal 2025|t:2. Quartal 2025|t:1. Quartal 2025|t:4. Quartal 2024|t:3. Quartal 2024
+down	6	t:1. Quartal 2026|t:2. Quartal 2026|t:4. Quartal 2026	t:1. Quartal 2026|t:2. Quartal 2026|t:4. Quartal 2026|t:1. Quartal 2026|t:2. Quartal 2026|t:4. Quartal 2026
+up	6	t:1. Quartal 2026|t:2. Quartal 2026|t:4. Quartal 2026	t:4. Quartal 2026|t:2. Quartal 2026|t:1. Quartal 2026|t:4. Quartal 2026|t:2. Quartal 2026|t:1. Quartal 2026
+down	6	t:Q1|t:Q5	t:Q9|t:Q13|t:Q17|t:Q21|t:Q25|t:Q29
+up	6	t:Q1|t:Q5	t:Q3|t:Q7|t:Q11|t:Q15|t:Q19|t:Q23
+down	6	t:Q1|t:Q2|t:Q4	t:Q1|t:Q2|t:Q4|t:Q1|t:Q2|t:Q4
+up	6	t:Q1|t:Q2|t:Q4	t:Q4|t:Q2|t:Q1|t:Q4|t:Q2|t:Q1
+down	6	t:Q1|t:Q1	t:Q1|t:Q1|t:Q1|t:Q1|t:Q1|t:Q1
+up	6	t:Q1|t:Q1	t:Q1|t:Q1|t:Q1|t:Q1|t:Q1|t:Q1
+down	6	t:Q4|t:Q5	t:Q6|t:Q7|t:Q8|t:Q9|t:Q10|t:Q11
+up	6	t:Q4|t:Q5	t:Q3|t:Q2|t:Q1|t:Q0|t:Q1|t:Q2
+down	6	t:Q1|t:q2	t:Q3|t:Q4|t:Q1|t:Q2|t:Q3|t:Q4
+up	6	t:Q1|t:q2	t:Q4|t:Q3|t:Q2|t:Q1|t:Q4|t:Q3
+down	6	t:Q1|t:Q 2	t:Q3|t:Q4|t:Q1|t:Q2|t:Q3|t:Q4
+up	6	t:Q1|t:Q 2	t:Q4|t:Q3|t:Q2|t:Q1|t:Q4|t:Q3
+down	6	t:Q1|t:Quartal 2	t:Q2|t:Quartal 3|t:Q3|t:Quartal 4|t:Q4|t:Quartal 1
+up	6	t:Q1|t:Quartal 2	t:Quartal 1|t:Q4|t:Quartal 4|t:Q3|t:Quartal 3|t:Q2
+down	6	t:Quartal 1|t:Quartal 2	t:Quartal 3|t:Quartal 4|t:Quartal 1|t:Quartal 2|t:Quartal 3|t:Quartal 4
+up	6	t:Quartal 1|t:Quartal 2	t:Quartal 4|t:Quartal 3|t:Quartal 2|t:Quartal 1|t:Quartal 4|t:Quartal 3
+down	6	t:Q1|t:Q02	t:Q03|t:Q04|t:Q05|t:Q06|t:Q07|t:Q08
+up	6	t:Q1|t:Q02	t:Q00|t:Q01|t:Q02|t:Q03|t:Q04|t:Q05
+down	6	t:1 Quartal|t:2. Quartal	t:2 Quartal|t:3. Quartal|t:3 Quartal|t:4. Quartal|t:4 Quartal|t:1. Quartal
+up	6	t:1 Quartal|t:2. Quartal	t:1. Quartal|t:4 Quartal|t:4. Quartal|t:3 Quartal|t:3. Quartal|t:2 Quartal
+down	6	t:Q5|t:Q6	t:Q7|t:Q8|t:Q9|t:Q10|t:Q11|t:Q12
+up	6	t:Q5|t:Q6	t:Q4|t:Q3|t:Q2|t:Q1|t:Q0|t:Q1
+down	6	t:1. Quartal|t:5. Quartal	t:9. Quartal|t:13. Quartal|t:17. Quartal|t:21. Quartal|t:25. Quartal|t:29. Quartal
+up	6	t:1. Quartal|t:5. Quartal	t:3. Quartal|t:7. Quartal|t:11. Quartal|t:15. Quartal|t:19. Quartal|t:23. Quartal
+down	6	t:Item 1|t:Item 010	t:Item 019|t:Item 028|t:Item 037|t:Item 046|t:Item 055|t:Item 064
+up	6	t:Item 1|t:Item 010	t:Item 008|t:Item 017|t:Item 026|t:Item 035|t:Item 044|t:Item 053
+down	6	t:Item 01|t:Item 10	t:Item 19|t:Item 28|t:Item 37|t:Item 46|t:Item 55|t:Item 64
+up	6	t:Item 01|t:Item 10	t:Item 08|t:Item 17|t:Item 26|t:Item 35|t:Item 44|t:Item 53
+down	6	t:Item 1|t: Item 2	t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7|t:Item 8
+up	6	t:Item 1|t: Item 2	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5
+down	6	t:Item 1|t:Item 2 	t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7|t:Item 8
+up	6	t:Item 1|t:Item 2 	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5
+down	6	t:Item 1|t:item 3	t:Item 5|t:Item 7|t:Item 9|t:Item 11|t:Item 13|t:Item 15
+up	6	t:Item 1|t:item 3	t:Item 1|t:Item 3|t:Item 5|t:Item 7|t:Item 9|t:Item 11
+down	6	t:ITEM 1|t:Item 3	t:ITEM 5|t:ITEM 7|t:ITEM 9|t:ITEM 11|t:ITEM 13|t:ITEM 15
+up	6	t:ITEM 1|t:Item 3	t:ITEM 1|t:ITEM 3|t:ITEM 5|t:ITEM 7|t:ITEM 9|t:ITEM 11
+down	6	t:Item 0|t:Item 4294967295	t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6|t:Item 7
+up	6	t:Item 0|t:Item 4294967295	t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5|t:Item 6
+down	6	t:Item 4294967290|t:Item 4294967294	t:Item 2|t:Item 6|t:Item 10|t:Item 14|t:Item 18|t:Item 22
+up	6	t:Item 4294967290|t:Item 4294967294	t:Item 4294967286|t:Item 4294967282|t:Item 4294967278|t:Item 4294967274|t:Item 4294967270|t:Item 4294967266
+down	6	t:Item 2147483647|t:Item 2147483649	t:Item 2147483651|t:Item 2147483653|t:Item 2147483655|t:Item 2147483657|t:Item 2147483659|t:Item 2147483661
+up	6	t:Item 2147483647|t:Item 2147483649	t:Item 2147483645|t:Item 2147483643|t:Item 2147483641|t:Item 2147483639|t:Item 2147483637|t:Item 2147483635
+down	6	t:1 Item|t:2 item	t:3 Item|t:4 Item|t:5 Item|t:6 Item|t:7 Item|t:8 Item
+up	6	t:1 Item|t:2 item	t:0 Item|t:1 Item|t:2 Item|t:3 Item|t:4 Item|t:5 Item
+down	6	t:1. Item|t:2 Item	t:2. Item|t:3 Item|t:3. Item|t:4 Item|t:4. Item|t:5 Item
+up	6	t:1. Item|t:2 Item	t:1 Item|t:0. Item|t:0 Item|t:1. Item|t:1 Item|t:2. Item
+down	6	t:1 Item|t:01 Item	t:1 Item|t:1 Item|t:1 Item|t:1 Item|t:1 Item|t:1 Item
+up	6	t:1 Item|t:01 Item	t:1 Item|t:1 Item|t:1 Item|t:1 Item|t:1 Item|t:1 Item
+down	6	t:Item 1|t:2 Item	t:Item 2|t:3 Item|t:Item 3|t:4 Item|t:Item 4|t:5 Item
+up	6	t:Item 1|t:2 Item	t:1 Item|t:Item 0|t:0 Item|t:Item 1|t:1 Item|t:Item 2
+down	6	t:Item 3|t:Item 2|t:Item 1	t:Item 0|t:Item 1|t:Item 2|t:Item 3|t:Item 4|t:Item 5
+up	6	t:Item 3|t:Item 2|t:Item 1	t:Item 4|t:Item 5|t:Item 6|t:Item 7|t:Item 8|t:Item 9
+down	6	t:1|t:Item 2	t:2|t:Item 3|t:3|t:Item 4|t:4|t:Item 5
+up	6	t:1|t:Item 2	t:Item 1|t:0|t:Item 0|t:1|t:Item 1|t:2
+down	6	t:1 Item|t:2 Item|t:4 Item	t:1 Item|t:2 Item|t:4 Item|t:1 Item|t:2 Item|t:4 Item
+up	6	t:1 Item|t:2 Item|t:4 Item	t:4 Item|t:2 Item|t:1 Item|t:4 Item|t:2 Item|t:1 Item
+down	6	t:Mär 1|t:Mar 2	t:Mär 3|t:Mär 4|t:Mär 5|t:Mär 6|t:Mär 7|t:Mär 8
+up	6	t:Mär 1|t:Mar 2	t:Mär 0|t:Mär 1|t:Mär 2|t:Mär 3|t:Mär 4|t:Mär 5
+down	6	t:Ä1|t:ä2	t:Ä3|t:Ä4|t:Ä5|t:Ä6|t:Ä7|t:Ä8
+up	6	t:Ä1|t:ä2	t:Ä0|t:Ä1|t:Ä2|t:Ä3|t:Ä4|t:Ä5
+down	6	t:ß1|t:SS2	t:ß3|t:ß4|t:ß5|t:ß6|t:ß7|t:ß8
+up	6	t:ß1|t:SS2	t:ß0|t:ß1|t:ß2|t:ß3|t:ß4|t:ß5
+down	6	t:Item 1|t:Item 1|t:Item 2|t:Item 2	t:Item 1|t:Item 1|t:Item 2|t:Item 2|t:Item 1|t:Item 1
+up	6	t:Item 1|t:Item 1|t:Item 2|t:Item 2	t:Item 2|t:Item 2|t:Item 1|t:Item 1|t:Item 2|t:Item 2
+down	6	t:Item 100|t:Item 099	t:Item 098|t:Item 097|t:Item 096|t:Item 095|t:Item 094|t:Item 093
+up	6	t:Item 100|t:Item 099	t:Item 101|t:Item 102|t:Item 103|t:Item 104|t:Item 105|t:Item 106
+down	8	t:1|n:2	t:2|n:3|t:3|n:4|t:4|n:5|t:5|n:6
+down	8	n:1|t:2	n:2|t:3|n:3|t:4|n:4|t:5|n:5|t:6
+down	8	b:TRUE|n:1|b:FALSE|n:2	b:TRUE|n:2|b:FALSE|n:3|b:TRUE|n:3|b:FALSE|n:4
+down	8	t:a|e:|t:b	t:a|e:|t:b|t:a|e:|t:b|t:a|e:
+down	3	n:46053@mmm-yy	n:46081@mmm-yy|n:46112@mmm-yy|n:46142@mmm-yy
+down	3	n:46053@mmm yy	n:46054@mmm yy|n:46055@mmm yy|n:46056@mmm yy
+down	3	n:46053@mmmm yyyy	n:46054@mmmm yyyy|n:46055@mmmm yyyy|n:46056@mmmm yyyy
+down	3	n:46053@mmm-yyyy	n:46054@mmm-yyyy|n:46055@mmm-yyyy|n:46056@mmm-yyyy
+down	3	n:46053@mmm/yy	n:46054@mmm/yy|n:46055@mmm/yy|n:46056@mmm/yy
+down	3	n:46053@yyyy mmm	n:46054@yyyy mmm|n:46055@yyyy mmm|n:46056@yyyy mmm
+down	3	n:46053@mmm, yyyy	n:46054@mmm, yyyy|n:46055@mmm, yyyy|n:46056@mmm, yyyy
+down	3	n:46053@mmm	n:46054@mmm|n:46055@mmm|n:46056@mmm
+down	3	n:46053@mmmyy	n:46054@mmmyy|n:46055@mmmyy|n:46056@mmmyy
+down	3	n:46053@mmm yyyy;@	n:46054@mmm yyyy;@|n:46055@mmm yyyy;@|n:46056@mmm yyyy;@
+down	3	n:46053@[$-407]mmm yyyy	n:46054@[$-407]mmm yyyy|n:46055@[$-407]mmm yyyy|n:46056@[$-407]mmm yyyy
+down	3	n:46053@[$-407]mmmm yy;@	n:46054@[$-407]mmmm yy;@|n:46055@[$-407]mmmm yy;@|n:46056@[$-407]mmmm yy;@
+down	3	n:46053@[$-409]mmm-yy;@	n:46054@[$-409]mmm-yy;@|n:46055@[$-409]mmm-yy;@|n:46056@[$-409]mmm-yy;@
+down	3	n:46053@m/yy	n:46054@m/yy|n:46055@m/yy|n:46056@m/yy
+down	3	n:46053@mm/yy	n:46054@mm/yy|n:46055@mm/yy|n:46056@mm/yy
+down	3	n:46053@mmmmm yy	n:46054@mmmmm yy|n:46055@mmmmm yy|n:46056@mmmmm yy
+down	3	n:46053@yy-mmm	n:46054@yy-mmm|n:46055@yy-mmm|n:46056@yy-mmm
+down	3	n:46053@"x"mmm yyyy	n:46054@"x"mmm yyyy|n:46055@"x"mmm yyyy|n:46056@"x"mmm yyyy
+down	3	n:46053@mmm.yy	n:46054@mmm.yy|n:46055@mmm.yy|n:46056@mmm.yy
+down	3	n:46053@[$-409]mmmm yyyy	n:46054@[$-409]mmmm yyyy|n:46055@[$-409]mmmm yyyy|n:46056@[$-409]mmmm yyyy
+down	3	n:46053@[$-407]mmm. yy;@	n:46054@[$-407]mmm. yy;@|n:46055@[$-407]mmm. yy;@|n:46056@[$-407]mmm. yy;@
+down	3	n:46053@mmmm	n:46054@mmmm|n:46055@mmmm|n:46056@mmmm
+down	3	n:46053@yyyy-mm	n:46054@yyyy-mm|n:46055@yyyy-mm|n:46056@yyyy-mm
+down	3	n:46053@mm.yy	n:46054@mm.yy|n:46055@mm.yy|n:46056@mm.yy
+down	8	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46143@yyyy-mm-dd	n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46143@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46143@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46204@yyyy-mm-dd	n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46204@yyyy-mm-dd|n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd|n:46204@yyyy-mm-dd|n:46142@yyyy-mm-dd|n:46173@yyyy-mm-dd
+down	8	n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd	n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46142@yyyy-mm-dd
+down	8	n:46021@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46021@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46021@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46021@yyyy-mm-dd|n:46052@yyyy-mm-dd
+up	8	n:46021@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46081@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46021@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46021@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46052@yyyy-mm-dd
+down	8	n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46110@yyyy-mm-dd	n:46139@yyyy-mm-dd|n:46168@yyyy-mm-dd|n:46197@yyyy-mm-dd|n:46226@yyyy-mm-dd|n:46255@yyyy-mm-dd|n:46284@yyyy-mm-dd|n:46313@yyyy-mm-dd|n:46342@yyyy-mm-dd
+down	8	n:46022@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46084@yyyy-mm-dd	n:46115@yyyy-mm-dd|n:46146@yyyy-mm-dd|n:46177@yyyy-mm-dd|n:46208@yyyy-mm-dd|n:46239@yyyy-mm-dd|n:46270@yyyy-mm-dd|n:46301@yyyy-mm-dd|n:46332@yyyy-mm-dd
+down	8	n:45688@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45744@yyyy-mm-dd|n:45772@yyyy-mm-dd	n:45688@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45744@yyyy-mm-dd|n:45772@yyyy-mm-dd|n:45688@yyyy-mm-dd|n:45716@yyyy-mm-dd|n:45744@yyyy-mm-dd|n:45772@yyyy-mm-dd
+down	8	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd	n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd|n:46053@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46140@yyyy-mm-dd
+down	8	n:46051@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46111@yyyy-mm-dd	n:46141@yyyy-mm-dd|n:46171@yyyy-mm-dd|n:46201@yyyy-mm-dd|n:46231@yyyy-mm-dd|n:46261@yyyy-mm-dd|n:46291@yyyy-mm-dd|n:46321@yyyy-mm-dd|n:46351@yyyy-mm-dd
+down	8	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45380@yyyy-mm-dd	n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45380@yyyy-mm-dd|n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd|n:45380@yyyy-mm-dd|n:45322@yyyy-mm-dd|n:45351@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd|e:|n:46082@yyyy-mm-dd|n:46113@yyyy-mm-dd	n:46143@yyyy-mm-dd|e:|n:46204@yyyy-mm-dd|n:46235@yyyy-mm-dd|n:46266@yyyy-mm-dd|e:|n:46327@yyyy-mm-dd|n:46357@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd|n:46054@yyyy-mm-dd|e:|n:46113@yyyy-mm-dd	n:46143@yyyy-mm-dd|n:46174@yyyy-mm-dd|e:|n:46235@yyyy-mm-dd|n:46266@yyyy-mm-dd|n:46296@yyyy-mm-dd|e:|n:46357@yyyy-mm-dd
+down	8	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46050@yyyy-mm-dd	n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46050@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46050@yyyy-mm-dd|n:46112@yyyy-mm-dd|n:46081@yyyy-mm-dd
+down	8	n:46109@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46053@yyyy-mm-dd	n:46025@yyyy-mm-dd|n:45997@yyyy-mm-dd|n:45969@yyyy-mm-dd|n:45941@yyyy-mm-dd|n:45913@yyyy-mm-dd|n:45885@yyyy-mm-dd|n:45857@yyyy-mm-dd|n:45829@yyyy-mm-dd
+down	8	n:46082@yyyy-mm-dd|n:46054@yyyy-mm-dd|n:46026@yyyy-mm-dd	n:45998@yyyy-mm-dd|n:45970@yyyy-mm-dd|n:45942@yyyy-mm-dd|n:45914@yyyy-mm-dd|n:45886@yyyy-mm-dd|n:45858@yyyy-mm-dd|n:45830@yyyy-mm-dd|n:45802@yyyy-mm-dd
+down	8	n:46022@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd	n:46022@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46022@yyyy-mm-dd|n:46052@yyyy-mm-dd|n:46081@yyyy-mm-dd|n:46022@yyyy-mm-dd|n:46052@yyyy-mm-dd
+down	8	n:46023@yyyy-mm-dd hh:mm|n:46054@yyyy-mm-dd hh:mm	n:46082@yyyy-mm-dd hh:mm|n:46113@yyyy-mm-dd hh:mm|n:46143@yyyy-mm-dd hh:mm|n:46174@yyyy-mm-dd hh:mm|n:46204@yyyy-mm-dd hh:mm|n:46235@yyyy-mm-dd hh:mm|n:46266@yyyy-mm-dd hh:mm|n:46296@yyyy-mm-dd hh:mm
+down	8	n:45322@yyyy-mm-dd|n:45350@yyyy-mm-dd|n:45378@yyyy-mm-dd	n:45406@yyyy-mm-dd|n:45434@yyyy-mm-dd|n:45462@yyyy-mm-dd|n:45490@yyyy-mm-dd|n:45518@yyyy-mm-dd|n:45546@yyyy-mm-dd|n:45574@yyyy-mm-dd|n:45602@yyyy-mm-dd
+down	8	n:45716@yyyy-mm-dd|n:45744@yyyy-mm-dd|n:45772@yyyy-mm-dd	n:45800@yyyy-mm-dd|n:45828@yyyy-mm-dd|n:45856@yyyy-mm-dd|n:45884@yyyy-mm-dd|n:45912@yyyy-mm-dd|n:45940@yyyy-mm-dd|n:45968@yyyy-mm-dd|n:45996@yyyy-mm-dd
+down	8	n:46142@yyyy-mm-dd|n:46172@yyyy-mm-dd|n:46202@yyyy-mm-dd	n:46232@yyyy-mm-dd|n:46262@yyyy-mm-dd|n:46292@yyyy-mm-dd|n:46322@yyyy-mm-dd|n:46352@yyyy-mm-dd|n:46382@yyyy-mm-dd|n:46412@yyyy-mm-dd|n:46442@yyyy-mm-dd
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46411.75@yyyy-mm-dd hh:mm|n:46442.75@yyyy-mm-dd hh:mm	n:46470.5@yyyy-mm-dd hh:mm|n:46501.5@yyyy-mm-dd hh:mm|n:46531.5@yyyy-mm-dd hh:mm|n:46562.5@yyyy-mm-dd hh:mm|n:46592.5@yyyy-mm-dd hh:mm|n:46623.5@yyyy-mm-dd hh:mm|n:46654.5@yyyy-mm-dd hh:mm|n:46684.5@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46382.25@yyyy-mm-dd hh:mm	n:46383.25@yyyy-mm-dd hh:mm|n:46384.25@yyyy-mm-dd hh:mm|n:46385.25@yyyy-mm-dd hh:mm|n:46386.25@yyyy-mm-dd hh:mm|n:46387.25@yyyy-mm-dd hh:mm|n:46388.25@yyyy-mm-dd hh:mm|n:46389.25@yyyy-mm-dd hh:mm|n:46390.25@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46382.75@yyyy-mm-dd hh:mm	n:46384@yyyy-mm-dd hh:mm|n:46385.25@yyyy-mm-dd hh:mm|n:46386.5@yyyy-mm-dd hh:mm|n:46387.75@yyyy-mm-dd hh:mm|n:46389@yyyy-mm-dd hh:mm|n:46390.25@yyyy-mm-dd hh:mm|n:46391.5@yyyy-mm-dd hh:mm|n:46392.75@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46383.25@yyyy-mm-dd hh:mm	n:46380.25@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46383.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46383.25@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm
+down	8	n:46380@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46383@yyyy-mm-dd hh:mm	n:46380@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46383@yyyy-mm-dd hh:mm|n:46380@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46383@yyyy-mm-dd hh:mm|n:46380@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm
+down	8	n:0.25@hh:mm|n:1.25@hh:mm	n:0.25@hh:mm|n:0.25@hh:mm|n:0.25@hh:mm|n:0.25@hh:mm|n:0.25@hh:mm|n:0.25@hh:mm|n:0.25@hh:mm|n:0.25@hh:mm
+down	8	n:0.25@hh:mm|n:2.5@hh:mm	n:0.75@hh:mm|n:1@hh:mm|n:1.25@hh:mm|n:1.5@hh:mm|n:1.75@hh:mm|n:2@hh:mm|n:2.25@hh:mm|n:2.5@hh:mm
+down	8	n:0.25@hh:mm|n:0.5@hh:mm|n:1.25@hh:mm	n:0.25@hh:mm|n:0.5@hh:mm|n:1.25@hh:mm|n:0.25@hh:mm|n:0.5@hh:mm|n:1.25@hh:mm|n:0.25@hh:mm|n:0.5@hh:mm
+down	8	n:0.25@hh:mm|e:|n:0.5@hh:mm|n:0.75@hh:mm	n:0.25@hh:mm|e:|n:0.5@hh:mm|n:0.75@hh:mm|n:0.25@hh:mm|e:|n:0.5@hh:mm|n:0.75@hh:mm
+down	8	n:0.25@[h]:mm|n:1.5@[h]:mm|n:3@[h]:mm	n:0.25@[h]:mm|n:1.5@[h]:mm|n:3@[h]:mm|n:0.25@[h]:mm|n:1.5@[h]:mm|n:3@[h]:mm|n:0.25@[h]:mm|n:1.5@[h]:mm
+down	8	n:0.5@hh:mm|n:46380@hh:mm	n:1.5@hh:mm|n:2@hh:mm|n:2.5@hh:mm|n:3@hh:mm|n:3.5@hh:mm|n:4@hh:mm|n:4.5@hh:mm|n:5@hh:mm
+down	8	n:1@hh:mm|n:2@hh:mm	n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm
+down	8	n:1@hh:mm|n:3@hh:mm	n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm|n:1@hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.7@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm	n:46380.5@yyyy-mm-dd hh:mm|n:46380.7@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46380.7@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46380.5@yyyy-mm-dd hh:mm|n:46380.7@yyyy-mm-dd hh:mm
+down	8	n:1|e:|n:2|n:2.5	n:3|e:|n:4|n:4.5|n:5|e:|n:6|n:6.5
+down	8	n:1|n:2|e:|e:|n:5	n:6|n:7|e:|e:|n:10|n:11|n:12|e:
+down	8	n:0.1|n:0.2|e:|n:0.4	n:0.5|n:0.6|e:|n:0.8|n:0.9|n:1|e:|n:1.2
+down	8	n:1|n:2|e:|n:4|n:7	n:7.7|n:9.1|n:10.5|n:11.9|n:13.3|n:14.7|n:16.1|n:17.5
+down	8	n:1|n:1|e:|n:1	n:1|n:1|e:|n:1|n:1|n:1|e:|n:1
+down	8	n:1|e:|n:1|n:1	n:1|e:|n:1|n:1|n:1|e:|n:1|n:1
+down	8	n:1|n:2|e:|n:4|t:a|n:7	n:5|n:6|e:|n:8|t:a|n:8|n:9|n:10
+down	8	t:Mo|e:|e:|t:Do|t:Fr	t:Sa|e:|e:|t:Di|t:Mi|t:Do|e:|e:
+down	8	t:Q1|e:|t:Q3|t:Q4	t:Q1|e:|t:Q3|t:Q4|t:Q1|e:|t:Q3|t:Q4
+down	8	t:1. Quartal 2026|e:|t:3. Quartal 2026|t:4. Quartal 2026	t:1. Quartal 2027|e:|t:3. Quartal 2027|t:4. Quartal 2027|t:1. Quartal 2028|e:|t:3. Quartal 2028|t:4. Quartal 2028
+down	4	t:999999999 x	t:999999999 x|t:999999999 x|t:999999999 x|t:999999999 x
+down	4	t:000000001 x	t:000000001 x|t:000000001 x|t:000000001 x|t:000000001 x
+down	4	t:1000000000 x	t:1000000000 x|t:1000000000 x|t:1000000000 x|t:1000000000 x
+down	4	t:123456789. x	t:123456789. x|t:123456789. x|t:123456789. x|t:123456789. x
+down	4	t: Item 1	t: Item 2|t: Item 3|t: Item 4|t: Item 5
+down	4	t: 1 Item	t: 2 Item|t: 3 Item|t: 4 Item|t: 5 Item
+down	4	t: Q1	t: Q2|t: Q3|t: Q4|t: Q1
+down	4	t:  1. Item	t:  2. Item|t:  3. Item|t:  4. Item|t:  5. Item
+down	4	t: 1	t: 2|t: 3|t: 4|t: 5
+down	4	t:Q. 4	t:Q. 1|t:Q. 2|t:Q. 3|t:Q. 4
+down	4	t:Q.  4	t:Q.  1|t:Q.  2|t:Q.  3|t:Q.  4
+down	4	t:Q - 4	t:Q - 5|t:Q - 6|t:Q - 7|t:Q - 8
+down	4	t:Q -4	t:Q -5|t:Q -6|t:Q -7|t:Q -8
+down	4	t:Q- 4	t:Q- 1|t:Q- 2|t:Q- 3|t:Q- 4
+down	4	t:Q..4	t:Q..5|t:Q..6|t:Q..7|t:Q..8
+down	4	t:Q 4 	t:Q 1|t:Q 2|t:Q 3|t:Q 4
+down	4	t:Quartal.4	t:Quartal.1|t:Quartal.2|t:Quartal.3|t:Quartal.4
+down	4	t:Quartal_4	t:Quartal_5|t:Quartal_6|t:Quartal_7|t:Quartal_8
+down	4	t:Q/4	t:Q/5|t:Q/6|t:Q/7|t:Q/8
+down	4	t:4. Quartal 	t:1. Quartal |t:2. Quartal |t:3. Quartal |t:4. Quartal 
+down	4	t:4 Quartal 	t:1 Quartal |t:2 Quartal |t:3 Quartal |t:4 Quartal 
+down	4	t: 4. Quartal	t: 1. Quartal|t: 2. Quartal|t: 3. Quartal|t: 4. Quartal
+down	4	t:4.   Q 2026	t:1.   Q 2027|t:2.   Q 2027|t:3.   Q 2027|t:4.   Q 2027
+down	4	t:4. Q 2026	t:1. Q 2027|t:2. Q 2027|t:3. Q 2027|t:4. Q 2027
+down	4	t:4. Quartal 1899	t:5. Quartal 1899|t:6. Quartal 1899|t:7. Quartal 1899|t:8. Quartal 1899
+down	4	t:4. Quartal 1900	t:1. Quartal 1901|t:2. Quartal 1901|t:3. Quartal 1901|t:4. Quartal 1901
+down	4	t:4. Quartal 1000	t:5. Quartal 1000|t:6. Quartal 1000|t:7. Quartal 1000|t:8. Quartal 1000
+down	4	t:4. Quartal 999	t:5. Quartal 999|t:6. Quartal 999|t:7. Quartal 999|t:8. Quartal 999
+down	4	t:4. Quartal 9998	t:5. Quartal 9998|t:6. Quartal 9998|t:7. Quartal 9998|t:8. Quartal 9998
+down	4	t:4. Quartal 02	t:1. Quartal 03|t:2. Quartal 03|t:3. Quartal 03|t:4. Quartal 03
+down	4	t:4. Quartal 00	t:1. Quartal 01|t:2. Quartal 01|t:3. Quartal 01|t:4. Quartal 01
+down	4	t:4. Quartal 2026	t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027
+down	4	t:04. Quartal 2026	t:1. Quartal 2027|t:2. Quartal 2027|t:3. Quartal 2027|t:4. Quartal 2027
+down	4	t:4. Quartal -26	t:5. Quartal -26|t:6. Quartal -26|t:7. Quartal -26|t:8. Quartal -26
+down	4	t:4. Quartal 26	t:1. Quartal 27|t:2. Quartal 27|t:3. Quartal 27|t:4. Quartal 27
+down	4	t:4. Quartal 1904	t:1. Quartal 1905|t:2. Quartal 1905|t:3. Quartal 1905|t:4. Quartal 1905
+down	4	t:4. Quartal 2078	t:1. Quartal 2079|t:2. Quartal 2079|t:3. Quartal 2079|t:4. Quartal 2079
+down	4	t:4. Quartal 2079	t:1. Quartal 2080|t:2. Quartal 2080|t:3. Quartal 2080|t:4. Quartal 2080
+down	4	t:4. Quartal 2099	t:1. Quartal 2100|t:2. Quartal 2100|t:3. Quartal 2100|t:4. Quartal 2100
+down	4	t:4. Quartal 2100	t:5. Quartal 2100|t:6. Quartal 2100|t:7. Quartal 2100|t:8. Quartal 2100
+down	4	t:4. Quartal 3000	t:5. Quartal 3000|t:6. Quartal 3000|t:7. Quartal 3000|t:8. Quartal 3000
+down	4	t:0004 x	t:5 x|t:6 x|t:7 x|t:8 x
+down	4	t:Item 1  	t:Item 2|t:Item 3|t:Item 4|t:Item 5
+down	4	t:Item1 	t:Item2|t:Item3|t:Item4|t:Item5
+down	4	t:Mo-	t:Mo-|t:Mo-|t:Mo-|t:Mo-
+down	4	t:Mo,	t:Mo,|t:Mo,|t:Mo,|t:Mo,
+down	4	t:.Mo	t:.Mo|t:.Mo|t:.Mo|t:.Mo
+down	4	t:Mo .	t:Mo .|t:Mo .|t:Mo .|t:Mo .
+down	4	t:JanuarFebruar	t:JanuarFebruar|t:JanuarFebruar|t:JanuarFebruar|t:JanuarFebruar
+down	4	t:Sep.	t:Okt|t:Nov|t:Dez|t:Jan
+down	4	t:sept	t:sept|t:sept|t:sept|t:sept
+down	4	t:Mar.	t:Apr|t:May|t:Jun|t:Jul
+down	4	t:Item 1.	t:Item 1.|t:Item 1.|t:Item 1.|t:Item 1.
+down	4	t:4. Quartale	t:5. Quartale|t:6. Quartale|t:7. Quartale|t:8. Quartale
+down	4	t:4. Quart	t:5. Quart|t:6. Quart|t:7. Quart|t:8. Quart
+down	4	t:Qu4	t:Qu5|t:Qu6|t:Qu7|t:Qu8
+down	4	t:4. QUARTAL 26	t:1. QUARTAL 27|t:2. QUARTAL 27|t:3. QUARTAL 27|t:4. QUARTAL 27
+down	4	t:Quartal 4.	t:Quartal 4.|t:Quartal 4.|t:Quartal 4.|t:Quartal 4.
+up	9	t:4. Quartal 1900	t:3. Quartal 1900|t:2. Quartal 1900|t:1. Quartal 1900|t:4. Quartal 1899|t:3. Quartal 1899|t:2. Quartal 1899|t:1. Quartal 1899|t:4. Quartal 1898|t:3. Quartal 1898
+up	3	t:1. Quartal 00	t:4. Quartal 99|t:3. Quartal 99|t:2. Quartal 99
+up	6	t:1. Quartal 01	t:4. Quartal 00|t:3. Quartal 00|t:2. Quartal 00|t:1. Quartal 00|t:4. Quartal 99|t:3. Quartal 99
+down	3	t:Item 999999998	t:Item 999999999|t:Item 1000000000|t:Item 1000000001
+down	3	t:999999998 x	t:999999998 x|t:999999998 x|t:999999998 x
+down	4	t:Item  1|t:Item 2	t:Item  3|t:Item  4|t:Item  5|t:Item  6
+down	4	t:Item 1|t:Item 2	t:Item 2|t:Item 3|t:Item 3|t:Item 4
+down	4	t:Item-1|t:Item 2	t:Item-3|t:Item-4|t:Item-5|t:Item-6
+down	4	t:1 Item|t:2  Item	t:3 Item|t:4 Item|t:5 Item|t:6 Item
+down	4	t:1. Quartal 26|t:2. Quartal 26	t:3. Quartal 26|t:4. Quartal 26|t:1. Quartal 27|t:2. Quartal 27
+down	4	t:4. Quartal 99|t:1. Quartal 00	t:2. Quartal 00|t:3. Quartal 00|t:4. Quartal 00|t:1. Quartal 01
+down	4	t:1. Quartal 26|t:2. Quartal 2026	t:3. Quartal 4026|t:4. Quartal 6026|t:1. Quartal 8027|t:2. Quartal 1002
+down	4	t:1. Quartal|t:2. Quartal 2026	t:2. Quartal|t:3. Quartal 2026|t:3. Quartal|t:4. Quartal 2026
+down	4	t:Q1|t:Q-2	t:Q3|t:Q4|t:Q1|t:Q2
+down	4	t:Q1|t:Q2 	t:Q3|t:Q4|t:Q1|t:Q2
+down	4	t: Q1|t:Q2	t: Q3|t: Q4|t: Q1|t: Q2
+down	4	t:Q5|t:Q 6	t:Q7|t:Q8|t:Q9|t:Q10
+down	4	t:1. Quartal 2026|t:2. Quartal  2026	t:3. Quartal 2026|t:4. Quartal 2026|t:1. Quartal 2027|t:2. Quartal 2027
+down	4	t:4. Quartal 2026|t:2. Quartal 2026	t:4. Quartal 2025|t:2. Quartal 2025|t:4. Quartal 2024|t:2. Quartal 2024
+down	4	t:Item 1|t:Item 2|e:|e:	t:Item 3|t:Item 4|e:|e:
+down	4	t:Item 2|t:Item 4|t:Item 6	t:Item 8|t:Item 10|t:Item 12|t:Item 14
+down	4	t:a1|t:á2	t:a3|t:a4|t:a5|t:a6
+down	4	t:a 1|t:a2	t:a 3|t:a 4|t:a 5|t:a 6
+down	4	t:x-1|t:x 2	t:x-3|t:x-4|t:x-5|t:x-6
+down	3	t:99999998 x	t:99999998 x|t:99999998 x|t:99999998 x
+down	3	t:9999998 x	t:9999998 x|t:9999998 x|t:9999998 x
+down	3	t:999998 x	t:999998 x|t:999998 x|t:999998 x
+down	3	t:99998 x	t:99998 x|t:99998 x|t:99998 x
+down	3	t:9998 x	t:9999 x|t:10000 x|t:10001 x
+down	3	t:32767 x	t:32768 x|t:32769 x|t:32770 x
+down	3	t:65535 x	t:0 x|t:1 x|t:2 x
+down	3	t:65534 x	t:65535 x|t:0 x|t:1 x
+down	3	t:00000001 x	t:00000001 x|t:00000001 x|t:00000001 x
+down	3	t:99999999. Quartal	t:99999999. Quartal|t:99999999. Quartal|t:99999999. Quartal
+down	4	t:a-b 1|t:ab 2	t:a-b 2|t:ab 3|t:a-b 3|t:ab 4
+down	4	t:it's 1|t:its 2	t:it's 2|t:its 3|t:it's 3|t:its 4
+down	4	t:a b 1|t:ab 2	t:a b 2|t:ab 3|t:a b 3|t:ab 4
+down	4	t:a  b 1|t:a b 2	t:a  b 2|t:a b 3|t:a  b 3|t:a b 4
+down	4	t:Item_1|t:Item 2	t:Item_2|t:Item 3|t:Item_3|t:Item 4
+down	4	t:Item.1|t:Item 2	t:Item.3|t:Item.4|t:Item.5|t:Item.6
+down	4	t:Item. 1|t:Item 2	t:Item. 3|t:Item. 4|t:Item. 5|t:Item. 6
+down	4	t:1 a-b|t:2 ab	t:2 a-b|t:3 ab|t:3 a-b|t:4 ab
+down	4	t:1 a b|t:2 ab	t:2 a b|t:3 ab|t:3 a b|t:4 ab
+down	4	t:1 Item|t:2 Item 	t:3 Item|t:4 Item|t:5 Item|t:6 Item
+down	4	t:1 Item|t:2. Item	t:2 Item|t:3. Item|t:3 Item|t:4. Item
+down	4	t:1. Item|t:2.  Item	t:3. Item|t:4. Item|t:5. Item|t:6. Item
+down	4	t:Item- 1|t:Item -2	t:Item- 2|t:Item -3|t:Item- 3|t:Item -4
+down	4	t:-1|t:2	t:-3|t:-4|t:-5|t:-6
+down	4	t:- 1|t:2	refused
+down	4	t:Item #1|t:Item 2	t:Item #2|t:Item 3|t:Item #3|t:Item 4
+down	4	t:Item (1|t:Item 2	t:Item (2|t:Item 3|t:Item (3|t:Item 4
+down	4	t:1 Item|t:2 Item.	t:3 Item|t:4 Item|t:5 Item|t:6 Item
+down	4	t:Item­1|t:Item 2	t:Item­3|t:Item­4|t:Item­5|t:Item­6
+down	4	t:Straße 1|t:Strasse 2	t:Straße 3|t:Straße 4|t:Straße 5|t:Straße 6
+down	4	t:Æ1|t:ae2	t:Æ3|t:Æ4|t:Æ5|t:Æ6
+down	4	t:ı1|t:i2	t:ı3|t:ı4|t:ı5|t:ı6
+down	4	t:Q1|t:Q.2	t:Q3|t:Q4|t:Q1|t:Q2
+down	4	t:Œ1|t:OE2	t:Œ3|t:Œ4|t:Œ5|t:Œ6
+down	4	t:ﬁ1|t:fi2	t:ﬁ3|t:ﬁ4|t:ﬁ5|t:ﬁ6
+down	4	t:Item+1|t:Item 2	t:Item+2|t:Item 3|t:Item+3|t:Item 4
+down	4	t:Item/1|t:Item 2	t:Item/2|t:Item 3|t:Item/3|t:Item 4
+down	8	n:0.5@hh:mm|n:1.25@hh:mm	n:2@hh:mm|n:2.75@hh:mm|n:3.5@hh:mm|n:4.25@hh:mm|n:5@hh:mm|n:5.75@hh:mm|n:6.5@hh:mm|n:7.25@hh:mm
+down	8	n:0.5@hh:mm|n:0@hh:mm	n:0.5@hh:mm|n:0@hh:mm|n:0.5@hh:mm|n:0@hh:mm|n:0.5@hh:mm|n:0@hh:mm|n:0.5@hh:mm|n:0@hh:mm
+down	8	n:0.5@hh:mm|n:1@hh:mm	n:1.5@hh:mm|n:2@hh:mm|n:2.5@hh:mm|n:3@hh:mm|n:3.5@hh:mm|n:4@hh:mm|n:4.5@hh:mm|n:5@hh:mm
+down	8	n:0.75@hh:mm|n:1.25@hh:mm	n:1.75@hh:mm|n:2.25@hh:mm|n:2.75@hh:mm|n:3.25@hh:mm|n:3.75@hh:mm|n:4.25@hh:mm|n:4.75@hh:mm|n:5.25@hh:mm
+down	8	n:0.75@hh:mm|n:1@hh:mm|n:1.25@hh:mm	n:1.5@hh:mm|n:1.75@hh:mm|n:2@hh:mm|n:2.25@hh:mm|n:2.5@hh:mm|n:2.75@hh:mm|n:3@hh:mm|n:3.25@hh:mm
+down	8	n:0.75@hh:mm|n:0@hh:mm|n:0.25@hh:mm	n:0.5@hh:mm|n:0.75@hh:mm|n:0@hh:mm|n:0.25@hh:mm|n:0.5@hh:mm|n:0.75@hh:mm|n:0@hh:mm|n:0.25@hh:mm
+down	8	n:1.25@hh:mm|n:0.5@hh:mm	n:0.75@hh:mm|n:0@hh:mm|n:0.25@hh:mm|n:0.5@hh:mm|n:0.75@hh:mm|n:0@hh:mm|n:0.25@hh:mm|n:0.5@hh:mm
+down	8	n:0.75@[h]:mm|n:1.25@[h]:mm	n:1.75@[h]:mm|n:2.25@[h]:mm|n:2.75@[h]:mm|n:3.25@[h]:mm|n:3.75@[h]:mm|n:4.25@[h]:mm|n:4.75@[h]:mm|n:5.25@[h]:mm
+down	8	n:1@[h]:mm|n:1.5@[h]:mm|n:2@[h]:mm	n:2.5@[h]:mm|n:3@[h]:mm|n:3.5@[h]:mm|n:4@[h]:mm|n:4.5@[h]:mm|n:5@[h]:mm|n:5.5@[h]:mm|n:6@[h]:mm
+down	8	n:24@[h]:mm|n:36@[h]:mm	n:24@[h]:mm|n:24@[h]:mm|n:24@[h]:mm|n:24@[h]:mm|n:24@[h]:mm|n:24@[h]:mm|n:24@[h]:mm|n:24@[h]:mm
+down	8	n:46380.75@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm	n:46381.75@yyyy-mm-dd hh:mm|n:46382.25@yyyy-mm-dd hh:mm|n:46382.75@yyyy-mm-dd hh:mm|n:46383.25@yyyy-mm-dd hh:mm|n:46383.75@yyyy-mm-dd hh:mm|n:46384.25@yyyy-mm-dd hh:mm|n:46384.75@yyyy-mm-dd hh:mm|n:46385.25@yyyy-mm-dd hh:mm
+down	8	n:46380.75@yyyy-mm-dd hh:mm|n:46381@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm	n:46380.75@yyyy-mm-dd hh:mm|n:46381@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm|n:46381@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm|n:46381@yyyy-mm-dd hh:mm
+down	8	n:46380.75@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46381.75@yyyy-mm-dd hh:mm	n:46380.75@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46381.75@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46381.75@yyyy-mm-dd hh:mm|n:46380.75@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm
+up	8	n:46380.9@yyyy-mm-dd hh:mm|n:46381.1@yyyy-mm-dd hh:mm	n:46380.70000005787@yyyy-mm-dd hh:mm|n:46380.50000011574@yyyy-mm-dd hh:mm|n:46380.300000173615@yyyy-mm-dd hh:mm|n:46380.10000023148@yyyy-mm-dd hh:mm|n:46379.90000028935@yyyy-mm-dd hh:mm|n:46379.70000034722@yyyy-mm-dd hh:mm|n:46379.500000405096@yyyy-mm-dd hh:mm|n:46379.300000462965@yyyy-mm-dd hh:mm
+down	8	n:46380.25@yyyy-mm-dd hh:mm|n:46387.25@yyyy-mm-dd hh:mm|n:46394.25@yyyy-mm-dd hh:mm	n:46401.25@yyyy-mm-dd hh:mm|n:46408.25@yyyy-mm-dd hh:mm|n:46415.25@yyyy-mm-dd hh:mm|n:46422.25@yyyy-mm-dd hh:mm|n:46429.25@yyyy-mm-dd hh:mm|n:46436.25@yyyy-mm-dd hh:mm|n:46443.25@yyyy-mm-dd hh:mm|n:46450.25@yyyy-mm-dd hh:mm
+down	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm	n:46380@yyyy-mm-dd hh:mm|n:46379.75@yyyy-mm-dd hh:mm|n:46379.5@yyyy-mm-dd hh:mm|n:46379.25@yyyy-mm-dd hh:mm|n:46379@yyyy-mm-dd hh:mm|n:46378.75@yyyy-mm-dd hh:mm|n:46378.5@yyyy-mm-dd hh:mm|n:46378.25@yyyy-mm-dd hh:mm
+up	8	n:46380.5@yyyy-mm-dd hh:mm|n:46380.25@yyyy-mm-dd hh:mm	n:46380.75@yyyy-mm-dd hh:mm|n:46381@yyyy-mm-dd hh:mm|n:46381.25@yyyy-mm-dd hh:mm|n:46381.5@yyyy-mm-dd hh:mm|n:46381.75@yyyy-mm-dd hh:mm|n:46382@yyyy-mm-dd hh:mm|n:46382.25@yyyy-mm-dd hh:mm|n:46382.5@yyyy-mm-dd hh:mm
+down	8	n:1.23456789012345|n:2.34567890123456	n:3.45678991234567|n:4.56790092345678|n:5.67901193456789|n:6.790122945679|n:7.90123395679011|n:9.01234496790122|n:10.1234559790123|n:11.2345669901234
+down	8	n:1E+15|n:1	n:-1000000000000000|n:-2000000000000000|n:-3000000000000000|n:-4000000000000000|n:-4999999999999990|n:-5999999999999990|n:-6999999999999990|n:-7999999999999990
+down	8	n:0.1|n:0.35|n:0.7|n:1.3	n:1.6|n:1.995|n:2.39|n:2.785|n:3.18|n:3.575|n:3.97|n:4.365
+up	8	n:0.1|n:0.35|n:0.7|n:1.3	n:-0.375|n:-0.77|n:-1.165|n:-1.56|n:-1.955|n:-2.35|n:-2.745|n:-3.14
+down	6	n:1||e:	n:2|n:3|n:4|n:5|n:6|n:7||e:|e:|e:|e:|e:|e:
+down	6	e:||n:1	e:|e:|e:|e:|e:|e:||n:2|n:3|n:4|n:5|n:6|n:7
+down	6	n:1||n:2	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2
+down	6	n:1||n:1	n:1|n:1|n:1|n:1|n:1|n:1||n:1|n:1|n:1|n:1|n:1|n:1
+down	6	n:0.5||n:0.7	n:0.5|n:0.5|n:0.5|n:0.5|n:0.5|n:0.5||n:0.7|n:0.7|n:0.7|n:0.7|n:0.7|n:0.7
+down	6	n:1||t:x	n:2|n:3|n:4|n:5|n:6|n:7||t:x|t:x|t:x|t:x|t:x|t:x
+down	6	t:x||n:1	t:x|t:x|t:x|t:x|t:x|t:x||n:2|n:3|n:4|n:5|n:6|n:7
+down	6	n:1||t:x||n:2	n:2|n:3|n:4|n:5|n:6|n:7||t:x|t:x|t:x|t:x|t:x|t:x||n:3|n:4|n:5|n:6|n:7|n:8
+down	6	n:1||t:h1	n:2|n:3|n:4|n:5|n:6|n:7||t:h2|t:h3|t:h4|t:h5|t:h6|t:h7
+down	6	n:1||t:h1||n:2	n:2|n:3|n:4|n:5|n:6|n:7||t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||n:3|n:4|n:5|n:6|n:7|n:8
+down	6	n:1||e:||n:2	n:1|n:1|n:1|n:1|n:1|n:1||e:|e:|e:|e:|e:|e:||n:2|n:2|n:2|n:2|n:2|n:2
+down	6	n:1||n:2||e:	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2||e:|e:|e:|e:|e:|e:
+down	6	n:1||n:2||t:x	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2||t:x|t:x|t:x|t:x|t:x|t:x
+down	6	n:1||n:5||t:h1	n:1|n:1|n:1|n:1|n:1|n:1||n:5|n:5|n:5|n:5|n:5|n:5||t:h2|t:h3|t:h4|t:h5|t:h6|t:h7
+down	6	n:1||f:5+1	n:2|n:3|n:4|n:5|n:6|n:7||f:5+1|f:5+1|f:5+1|f:5+1|f:5+1|f:5+1
+down	6	f:5+1||n:1	f:5+1|f:5+1|f:5+1|f:5+1|f:5+1|f:5+1||n:2|n:3|n:4|n:5|n:6|n:7
+down	6	n:1||f:5+1||n:2	n:2|n:3|n:4|n:5|n:6|n:7||f:5+1|f:5+1|f:5+1|f:5+1|f:5+1|f:5+1||n:3|n:4|n:5|n:6|n:7|n:8
+down	6	n:1||b:TRUE	n:2|n:3|n:4|n:5|n:6|n:7||b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE
+down	6	n:1||b:TRUE||n:2	n:2|n:3|n:4|n:5|n:6|n:7||b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE|b:TRUE||n:3|n:4|n:5|n:6|n:7|n:8
+down	6	n:1||e:||e:	n:2|n:3|n:4|n:5|n:6|n:7||e:|e:|e:|e:|e:|e:||e:|e:|e:|e:|e:|e:
+down	6	t:h1||e:	t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||e:|e:|e:|e:|e:|e:
+down	6	t:h1||t:h2	t:h1|t:h1|t:h1|t:h1|t:h1|t:h1||t:h2|t:h2|t:h2|t:h2|t:h2|t:h2
+down	6	t:h1||t:h1||e:	t:h1|t:h1|t:h1|t:h1|t:h1|t:h1||t:h1|t:h1|t:h1|t:h1|t:h1|t:h1||e:|e:|e:|e:|e:|e:
+down	6	t:h1||t:h5||t:h2	t:h1|t:h1|t:h1|t:h1|t:h1|t:h1||t:h5|t:h5|t:h5|t:h5|t:h5|t:h5||t:h2|t:h2|t:h2|t:h2|t:h2|t:h2
+down	6	t:h1||t:h5||t:h6	t:h1|t:h1|t:h1|t:h1|t:h1|t:h1||t:h5|t:h5|t:h5|t:h5|t:h5|t:h5||t:h6|t:h6|t:h6|t:h6|t:h6|t:h6
+down	6	t:h1||t:x||t:h2	t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||t:x|t:x|t:x|t:x|t:x|t:x||t:h3|t:h4|t:h5|t:h6|t:h7|t:h8
+down	6	t:h1||t:g1	t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||t:g2|t:g3|t:g4|t:g5|t:g6|t:g7
+down	6	t:h1||t:g1||t:h2	t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||t:g2|t:g3|t:g4|t:g5|t:g6|t:g7||t:h3|t:h4|t:h5|t:h6|t:h7|t:h8
+down	6	t:h1||n:5	t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||n:6|n:7|n:8|n:9|n:10|n:11
+down	6	t:h1||f:5	t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||f:5|f:5|f:5|f:5|f:5|f:5
+down	6	t:h1||f:5||t:h2	t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||f:5|f:5|f:5|f:5|f:5|f:5||t:h3|t:h4|t:h5|t:h6|t:h7|t:h8
+down	6	t:h||t:h1	t:h|t:h|t:h|t:h|t:h|t:h||t:h2|t:h3|t:h4|t:h5|t:h6|t:h7
+down	6	t:h01||t:h2	t:h01|t:h01|t:h01|t:h01|t:h01|t:h01||t:h2|t:h2|t:h2|t:h2|t:h2|t:h2
+down	6	t:Q1||t:Q2	t:Q1|t:Q1|t:Q1|t:Q1|t:Q1|t:Q1||t:Q2|t:Q2|t:Q2|t:Q2|t:Q2|t:Q2
+down	6	t:Q1||e:	t:Q2|t:Q3|t:Q4|t:Q1|t:Q2|t:Q3||e:|e:|e:|e:|e:|e:
+down	6	t:Mo||e:	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So||e:|e:|e:|e:|e:|e:
+down	6	t:Mo||t:Di	t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo||t:Di|t:Di|t:Di|t:Di|t:Di|t:Di
+down	6	t:Mo||t:Mi||t:Sa	t:Mo|t:Mo|t:Mo|t:Mo|t:Mo|t:Mo||t:Mi|t:Mi|t:Mi|t:Mi|t:Mi|t:Mi||t:Sa|t:Sa|t:Sa|t:Sa|t:Sa|t:Sa
+down	6	t:Mo||t:Jan	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So||t:Feb|t:Mrz|t:Apr|t:Mai|t:Jun|t:Jul
+down	6	t:Mo||t:Montag	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So||t:Dienstag|t:Mittwoch|t:Donnerstag|t:Freitag|t:Samstag|t:Sonntag
+down	6	t:Mo||t:h1||t:Di	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So||t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||t:Mi|t:Do|t:Fr|t:Sa|t:So|t:Mo
+down	6	t:Mo||n:1	t:Di|t:Mi|t:Do|t:Fr|t:Sa|t:So||n:2|n:3|n:4|n:5|n:6|n:7
+down	6	t:Jan||t:Feb||e:	t:Jan|t:Jan|t:Jan|t:Jan|t:Jan|t:Jan||t:Feb|t:Feb|t:Feb|t:Feb|t:Feb|t:Feb||e:|e:|e:|e:|e:|e:
+down	6	t:Januar||t:März	t:Januar|t:Januar|t:Januar|t:Januar|t:Januar|t:Januar||t:März|t:März|t:März|t:März|t:März|t:März
+down	6	t:1||e:	t:2|t:3|t:4|t:5|t:6|t:7||e:|e:|e:|e:|e:|e:
+down	6	t:1||t:2	t:1|t:1|t:1|t:1|t:1|t:1||t:2|t:2|t:2|t:2|t:2|t:2
+down	6	n:1||t:1	n:2|n:3|n:4|n:5|n:6|n:7||t:2|t:3|t:4|t:5|t:6|t:7
+down	6	n:46000@yyyy-mm-dd||e:	n:46001@yyyy-mm-dd|n:46002@yyyy-mm-dd|n:46003@yyyy-mm-dd|n:46004@yyyy-mm-dd|n:46005@yyyy-mm-dd|n:46006@yyyy-mm-dd||e:|e:|e:|e:|e:|e:
+down	6	n:46000@yyyy-mm-dd||n:46001@yyyy-mm-dd	n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd||n:46001@yyyy-mm-dd|n:46001@yyyy-mm-dd|n:46001@yyyy-mm-dd|n:46001@yyyy-mm-dd|n:46001@yyyy-mm-dd|n:46001@yyyy-mm-dd
+down	6	n:46000@yyyy-mm-dd||n:46031@yyyy-mm-dd||n:46100@yyyy-mm-dd	n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd|n:46000@yyyy-mm-dd||n:46031@yyyy-mm-dd|n:46031@yyyy-mm-dd|n:46031@yyyy-mm-dd|n:46031@yyyy-mm-dd|n:46031@yyyy-mm-dd|n:46031@yyyy-mm-dd||n:46100@yyyy-mm-dd|n:46100@yyyy-mm-dd|n:46100@yyyy-mm-dd|n:46100@yyyy-mm-dd|n:46100@yyyy-mm-dd|n:46100@yyyy-mm-dd
+down	6	n:46000@yyyy-mm-dd||n:1	n:46001@yyyy-mm-dd|n:46002@yyyy-mm-dd|n:46003@yyyy-mm-dd|n:46004@yyyy-mm-dd|n:46005@yyyy-mm-dd|n:46006@yyyy-mm-dd||n:2|n:3|n:4|n:5|n:6|n:7
+down	6	n:46000@yyyy-mm-dd||n:1||n:46001@yyyy-mm-dd	n:46001@yyyy-mm-dd|n:46002@yyyy-mm-dd|n:46003@yyyy-mm-dd|n:46004@yyyy-mm-dd|n:46005@yyyy-mm-dd|n:46006@yyyy-mm-dd||n:2|n:3|n:4|n:5|n:6|n:7||n:46002@yyyy-mm-dd|n:46003@yyyy-mm-dd|n:46004@yyyy-mm-dd|n:46005@yyyy-mm-dd|n:46006@yyyy-mm-dd|n:46007@yyyy-mm-dd
+down	6	n:0.5@hh:mm||e:	n:0.541666666666667@hh:mm|n:0.583333333333333@hh:mm|n:0.625@hh:mm|n:0.666666666666667@hh:mm|n:0.708333333333333@hh:mm|n:0.75@hh:mm||e:|e:|e:|e:|e:|e:
+down	6	n:0.5@hh:mm||n:0.6@hh:mm	n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm|n:0.5@hh:mm||n:0.6@hh:mm|n:0.6@hh:mm|n:0.6@hh:mm|n:0.6@hh:mm|n:0.6@hh:mm|n:0.6@hh:mm
+down	6	n:0.5@hh:mm||n:46000@yyyy-mm-dd	n:0.541666666666667@hh:mm|n:0.583333333333333@hh:mm|n:0.625@hh:mm|n:0.666666666666667@hh:mm|n:0.708333333333333@hh:mm|n:0.75@hh:mm||n:46001@yyyy-mm-dd|n:46002@yyyy-mm-dd|n:46003@yyyy-mm-dd|n:46004@yyyy-mm-dd|n:46005@yyyy-mm-dd|n:46006@yyyy-mm-dd
+down	6	n:0.5@hh:mm||n:3	n:0.541666666666667@hh:mm|n:0.583333333333333@hh:mm|n:0.625@hh:mm|n:0.666666666666667@hh:mm|n:0.708333333333333@hh:mm|n:0.75@hh:mm||n:4|n:5|n:6|n:7|n:8|n:9
+down	6	n:1|e:||e:|e:	n:2|e:|n:3|e:|n:4|e:||e:|e:|e:|e:|e:|e:
+down	6	n:1|n:2||e:|e:	n:3|n:4|n:5|n:6|n:7|n:8||e:|e:|e:|e:|e:|e:
+down	6	n:1|e:||e:|n:3	n:2|e:|n:3|e:|n:4|e:||e:|n:4|e:|n:5|e:|n:6
+down	6	n:1|t:x||e:|e:	n:2|t:x|n:3|t:x|n:4|t:x||e:|e:|e:|e:|e:|e:
+down	6	n:1|n:3||n:2|n:4	n:5|n:7|n:9|n:11|n:13|n:15||n:6|n:8|n:10|n:12|n:14|n:16
+down	6	n:1|n:3||n:2|e:	n:5|n:7|n:9|n:11|n:13|n:15||n:2|e:|n:2|e:|n:2|e:
+down	6	n:1|e:||n:2|n:4	n:1|e:|n:1|e:|n:1|e:||n:6|n:8|n:10|n:12|n:14|n:16
+down	6	e:|n:1||n:2|n:4	e:|n:1|e:|n:1|e:|n:1||n:6|n:8|n:10|n:12|n:14|n:16
+down	6	n:1|t:x||n:2|n:4	n:1|t:x|n:1|t:x|n:1|t:x||n:6|n:8|n:10|n:12|n:14|n:16
+down	6	n:1|t:x|n:3||n:2|t:y|n:4	n:1|t:x|n:3|n:1|t:x|n:3||n:2|t:y|n:4|n:2|t:y|n:4
+down	6	n:1|n:3|t:x||n:2|n:4|t:y	n:5|n:7|t:x|n:9|n:11|t:x||n:6|n:8|t:y|n:10|n:12|t:y
+down	6	n:1|n:2|t:x||e:|n:3|e:	n:3|n:4|t:x|n:5|n:6|t:x||e:|n:3|e:|e:|n:3|e:
+down	6	t:h1|n:60||t:h2|n:61	t:h1|n:60|t:h1|n:60|t:h1|n:60||t:h2|n:61|t:h2|n:61|t:h2|n:61
+down	6	t:h1|n:60||e:|e:	t:h2|n:61|t:h3|n:62|t:h4|n:63||e:|e:|e:|e:|e:|e:
+down	6	t:h1|n:60||t:h2|n:61||e:|e:	t:h1|n:60|t:h1|n:60|t:h1|n:60||t:h2|n:61|t:h2|n:61|t:h2|n:61||e:|e:|e:|e:|e:|e:
+down	6	t:h1|t:x||t:h2|t:h4	t:h1|t:x|t:h1|t:x|t:h1|t:x||t:h6|t:h8|t:h10|t:h12|t:h14|t:h16
+down	6	t:h1|t:x||t:h2|t:x	t:h1|t:x|t:h1|t:x|t:h1|t:x||t:h2|t:x|t:h2|t:x|t:h2|t:x
+down	6	t:h1|n:60|n:70||t:h2|n:61|n:71	t:h1|n:80|n:90|t:h1|n:100|n:110||t:h2|n:81|n:91|t:h2|n:101|n:111
+down	6	t:Jan|e:||n:1|n:2	t:Feb|e:|t:Mrz|e:|t:Apr|e:||n:3|n:4|n:5|n:6|n:7|n:8
+down	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:	n:1|t:x|n:3|t:y|n:1|t:x||n:5|t:z|e:|e:|n:5|t:z
+up	6	n:1||e:	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||e:|e:|e:|e:|e:|e:
+up	6	e:||n:1	e:|e:|e:|e:|e:|e:||n:0|n:-1|n:-2|n:-3|n:-4|n:-5
+up	6	n:1||n:2	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2
+up	6	n:1||n:1	n:1|n:1|n:1|n:1|n:1|n:1||n:1|n:1|n:1|n:1|n:1|n:1
+up	6	n:0.5||n:0.7	n:0.5|n:0.5|n:0.5|n:0.5|n:0.5|n:0.5||n:0.7|n:0.7|n:0.7|n:0.7|n:0.7|n:0.7
+up	6	n:1||t:x	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:x|t:x|t:x|t:x|t:x|t:x
+up	6	t:x||n:1	t:x|t:x|t:x|t:x|t:x|t:x||n:0|n:-1|n:-2|n:-3|n:-4|n:-5
+up	6	n:1||t:x||n:2	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:x|t:x|t:x|t:x|t:x|t:x||n:1|n:0|n:-1|n:-2|n:-3|n:-4
+up	6	n:1||t:h1	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:h0|t:h1|t:h2|t:h3|t:h4|t:h5
+up	6	n:1||t:h1||n:2	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:h0|t:h1|t:h2|t:h3|t:h4|t:h5||n:1|n:0|n:-1|n:-2|n:-3|n:-4
+up	6	n:1||e:||n:2	n:1|n:1|n:1|n:1|n:1|n:1||e:|e:|e:|e:|e:|e:||n:2|n:2|n:2|n:2|n:2|n:2
+up	6	n:1||n:2||e:	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2||e:|e:|e:|e:|e:|e:
+up	6	n:1|e:||e:|e:	e:|n:0|e:|n:-1|e:|n:-2||e:|e:|e:|e:|e:|e:
+up	6	n:1|n:2||e:|e:	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||e:|e:|e:|e:|e:|e:
+up	6	n:1|e:||e:|n:3	e:|n:0|e:|n:-1|e:|n:-2||n:2|e:|n:1|e:|n:0|e:
+up	6	n:1|t:x||e:|e:	t:x|n:0|t:x|n:-1|t:x|n:-2||e:|e:|e:|e:|e:|e:
+up	6	n:1|n:3||n:2|n:4	n:-1|n:-3|n:-5|n:-7|n:-9|n:-11||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+up	6	n:1|n:3||n:2|e:	n:-1|n:-3|n:-5|n:-7|n:-9|n:-11||e:|n:2|e:|n:2|e:|n:2
+up	6	n:1|e:||n:2|n:4	e:|n:1|e:|n:1|e:|n:1||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+up	6	e:|n:1||n:2|n:4	n:1|e:|n:1|e:|n:1|e:||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+up	6	n:1|t:x||n:2|n:4	t:x|n:1|t:x|n:1|t:x|n:1||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+up	6	n:1|t:x|n:3||n:2|t:y|n:4	n:3|t:x|n:1|n:3|t:x|n:1||n:4|t:y|n:2|n:4|t:y|n:2
+up	6	t:h1|n:60||t:h2|n:61||e:|e:	n:60|t:h1|n:60|t:h1|n:60|t:h1||n:61|t:h2|n:61|t:h2|n:61|t:h2||e:|e:|e:|e:|e:|e:
+up	6	t:h1|t:x||t:h2|t:h4	t:x|t:h1|t:x|t:h1|t:x|t:h1||t:h0|t:h2|t:h4|t:h6|t:h8|t:h10
+up	6	t:h1|t:x||t:h2|t:x	t:x|t:h1|t:x|t:h1|t:x|t:h1||t:x|t:h2|t:x|t:h2|t:x|t:h2
+up	6	t:h1|n:60|n:70||t:h2|n:61|n:71	n:50|n:40|t:h1|n:30|n:20|t:h1||n:51|n:41|t:h2|n:31|n:21|t:h2
+up	6	t:Jan|e:||n:1|n:2	e:|t:Dez|e:|t:Nov|e:|t:Okt||n:0|n:-1|n:-2|n:-3|n:-4|n:-5
+up	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:	t:y|n:1|t:x|n:1|t:y|n:0||e:|e:|t:z|n:5|e:|e:
+right	6	n:1||e:	n:2|n:3|n:4|n:5|n:6|n:7||e:|e:|e:|e:|e:|e:
+right	6	e:||n:1	e:|e:|e:|e:|e:|e:||n:2|n:3|n:4|n:5|n:6|n:7
+right	6	n:1||n:2	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2
+right	6	n:1||n:1	n:1|n:1|n:1|n:1|n:1|n:1||n:1|n:1|n:1|n:1|n:1|n:1
+right	6	n:0.5||n:0.7	n:0.5|n:0.5|n:0.5|n:0.5|n:0.5|n:0.5||n:0.7|n:0.7|n:0.7|n:0.7|n:0.7|n:0.7
+right	6	n:1||t:x	n:2|n:3|n:4|n:5|n:6|n:7||t:x|t:x|t:x|t:x|t:x|t:x
+right	6	t:x||n:1	t:x|t:x|t:x|t:x|t:x|t:x||n:2|n:3|n:4|n:5|n:6|n:7
+right	6	n:1||t:x||n:2	n:2|n:3|n:4|n:5|n:6|n:7||t:x|t:x|t:x|t:x|t:x|t:x||n:3|n:4|n:5|n:6|n:7|n:8
+right	6	n:1||t:h1	n:2|n:3|n:4|n:5|n:6|n:7||t:h2|t:h3|t:h4|t:h5|t:h6|t:h7
+right	6	n:1||t:h1||n:2	n:2|n:3|n:4|n:5|n:6|n:7||t:h2|t:h3|t:h4|t:h5|t:h6|t:h7||n:3|n:4|n:5|n:6|n:7|n:8
+right	6	n:1||e:||n:2	n:1|n:1|n:1|n:1|n:1|n:1||e:|e:|e:|e:|e:|e:||n:2|n:2|n:2|n:2|n:2|n:2
+right	6	n:1||n:2||e:	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2||e:|e:|e:|e:|e:|e:
+right	6	n:1|e:||e:|e:	n:2|e:|n:3|e:|n:4|e:||e:|e:|e:|e:|e:|e:
+right	6	n:1|n:2||e:|e:	n:3|n:4|n:5|n:6|n:7|n:8||e:|e:|e:|e:|e:|e:
+right	6	n:1|e:||e:|n:3	n:2|e:|n:3|e:|n:4|e:||e:|n:4|e:|n:5|e:|n:6
+right	6	n:1|t:x||e:|e:	n:2|t:x|n:3|t:x|n:4|t:x||e:|e:|e:|e:|e:|e:
+right	6	n:1|n:3||n:2|n:4	n:5|n:7|n:9|n:11|n:13|n:15||n:6|n:8|n:10|n:12|n:14|n:16
+right	6	n:1|n:3||n:2|e:	n:5|n:7|n:9|n:11|n:13|n:15||n:2|e:|n:2|e:|n:2|e:
+right	6	n:1|e:||n:2|n:4	n:1|e:|n:1|e:|n:1|e:||n:6|n:8|n:10|n:12|n:14|n:16
+right	6	e:|n:1||n:2|n:4	e:|n:1|e:|n:1|e:|n:1||n:6|n:8|n:10|n:12|n:14|n:16
+right	6	n:1|t:x||n:2|n:4	n:1|t:x|n:1|t:x|n:1|t:x||n:6|n:8|n:10|n:12|n:14|n:16
+right	6	n:1|t:x|n:3||n:2|t:y|n:4	n:1|t:x|n:3|n:1|t:x|n:3||n:2|t:y|n:4|n:2|t:y|n:4
+right	6	t:h1|n:60||t:h2|n:61||e:|e:	t:h1|n:60|t:h1|n:60|t:h1|n:60||t:h2|n:61|t:h2|n:61|t:h2|n:61||e:|e:|e:|e:|e:|e:
+right	6	t:h1|t:x||t:h2|t:h4	t:h1|t:x|t:h1|t:x|t:h1|t:x||t:h6|t:h8|t:h10|t:h12|t:h14|t:h16
+right	6	t:h1|t:x||t:h2|t:x	t:h1|t:x|t:h1|t:x|t:h1|t:x||t:h2|t:x|t:h2|t:x|t:h2|t:x
+right	6	t:h1|n:60|n:70||t:h2|n:61|n:71	t:h1|n:80|n:90|t:h1|n:100|n:110||t:h2|n:81|n:91|t:h2|n:101|n:111
+right	6	t:Jan|e:||n:1|n:2	t:Feb|e:|t:Mrz|e:|t:Apr|e:||n:3|n:4|n:5|n:6|n:7|n:8
+right	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:	n:1|t:x|n:3|t:y|n:1|t:x||n:5|t:z|e:|e:|n:5|t:z
+left	6	n:1||e:	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||e:|e:|e:|e:|e:|e:
+left	6	e:||n:1	e:|e:|e:|e:|e:|e:||n:0|n:-1|n:-2|n:-3|n:-4|n:-5
+left	6	n:1||n:2	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2
+left	6	n:1||n:1	n:1|n:1|n:1|n:1|n:1|n:1||n:1|n:1|n:1|n:1|n:1|n:1
+left	6	n:0.5||n:0.7	n:0.5|n:0.5|n:0.5|n:0.5|n:0.5|n:0.5||n:0.7|n:0.7|n:0.7|n:0.7|n:0.7|n:0.7
+left	6	n:1||t:x	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:x|t:x|t:x|t:x|t:x|t:x
+left	6	t:x||n:1	t:x|t:x|t:x|t:x|t:x|t:x||n:0|n:-1|n:-2|n:-3|n:-4|n:-5
+left	6	n:1||t:x||n:2	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:x|t:x|t:x|t:x|t:x|t:x||n:1|n:0|n:-1|n:-2|n:-3|n:-4
+left	6	n:1||t:h1	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:h0|t:h1|t:h2|t:h3|t:h4|t:h5
+left	6	n:1||t:h1||n:2	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||t:h0|t:h1|t:h2|t:h3|t:h4|t:h5||n:1|n:0|n:-1|n:-2|n:-3|n:-4
+left	6	n:1||e:||n:2	n:1|n:1|n:1|n:1|n:1|n:1||e:|e:|e:|e:|e:|e:||n:2|n:2|n:2|n:2|n:2|n:2
+left	6	n:1||n:2||e:	n:1|n:1|n:1|n:1|n:1|n:1||n:2|n:2|n:2|n:2|n:2|n:2||e:|e:|e:|e:|e:|e:
+left	6	n:1|e:||e:|e:	e:|n:0|e:|n:-1|e:|n:-2||e:|e:|e:|e:|e:|e:
+left	6	n:1|n:2||e:|e:	n:0|n:-1|n:-2|n:-3|n:-4|n:-5||e:|e:|e:|e:|e:|e:
+left	6	n:1|e:||e:|n:3	e:|n:0|e:|n:-1|e:|n:-2||n:2|e:|n:1|e:|n:0|e:
+left	6	n:1|t:x||e:|e:	t:x|n:0|t:x|n:-1|t:x|n:-2||e:|e:|e:|e:|e:|e:
+left	6	n:1|n:3||n:2|n:4	n:-1|n:-3|n:-5|n:-7|n:-9|n:-11||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+left	6	n:1|n:3||n:2|e:	n:-1|n:-3|n:-5|n:-7|n:-9|n:-11||e:|n:2|e:|n:2|e:|n:2
+left	6	n:1|e:||n:2|n:4	e:|n:1|e:|n:1|e:|n:1||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+left	6	e:|n:1||n:2|n:4	n:1|e:|n:1|e:|n:1|e:||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+left	6	n:1|t:x||n:2|n:4	t:x|n:1|t:x|n:1|t:x|n:1||n:0|n:-2|n:-4|n:-6|n:-8|n:-10
+left	6	n:1|t:x|n:3||n:2|t:y|n:4	n:3|t:x|n:1|n:3|t:x|n:1||n:4|t:y|n:2|n:4|t:y|n:2
+left	6	t:h1|n:60||t:h2|n:61||e:|e:	n:60|t:h1|n:60|t:h1|n:60|t:h1||n:61|t:h2|n:61|t:h2|n:61|t:h2||e:|e:|e:|e:|e:|e:
+left	6	t:h1|t:x||t:h2|t:h4	t:x|t:h1|t:x|t:h1|t:x|t:h1||t:h0|t:h2|t:h4|t:h6|t:h8|t:h10
+left	6	t:h1|t:x||t:h2|t:x	t:x|t:h1|t:x|t:h1|t:x|t:h1||t:x|t:h2|t:x|t:h2|t:x|t:h2
+left	6	t:h1|n:60|n:70||t:h2|n:61|n:71	n:50|n:40|t:h1|n:30|n:20|t:h1||n:51|n:41|t:h2|n:31|n:21|t:h2
+left	6	t:Jan|e:||n:1|n:2	e:|t:Dez|e:|t:Nov|e:|t:Okt||n:0|n:-1|n:-2|n:-3|n:-4|n:-5
+left	6	n:1|t:x|n:2|t:y||n:5|t:z|e:|e:	t:y|n:1|t:x|n:1|t:y|n:0||e:|e:|t:z|n:5|e:|e:

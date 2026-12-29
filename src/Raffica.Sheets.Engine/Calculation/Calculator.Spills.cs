@@ -9,6 +9,7 @@ namespace Raffica.Sheets.Engine.Calculation;
 // cells wait, which nothing has said before, so parts of the sheets may be calculated more than once in a run. Whether a formula has room can depend on another one
 // whose range is not known, because that one is stale. Then its own place is in doubt: it is stale too, and so are the cells it wants.
 // Known limit: a stale one may also be larger than it is here. The cells beside it that it would have then, and what has spilled there, are not marked.
+// Known limit: two in each other's way that keep each other in doubt go on to be stale after an edit that ends the doubt, until all formulas are asked for (MarkAll).
 public sealed partial class Calculator
 {
     /// <summary>How often a range may change, or get into doubt and out of it, in one calculation. Excel stops earlier, with values that do not belong to each other.</summary>
@@ -21,7 +22,7 @@ public sealed partial class Calculator
     private const int CellsPerCheck = 16_384;
 
     // The cells that wait with the array formula that fills them.
-    private readonly CellBits _filledWaiting = new();
+    private CellBits _filledWaiting = new();
 
     // The ranges with more than one cell, and those that a formula with #SPILL! wants.
     private RangeIndex _filled = new();
@@ -31,17 +32,17 @@ public sealed partial class Calculator
     // Those of these that are wanted by a formula whose place is in doubt, how many such formulas there are, and those that Reset has lost sight of with their cells.
     private RangeIndex _doubted = new();
     private int _doubts;
-    private readonly List<(Cell Cell, CellRange Range)> _lostDoubts = [];
+    private List<(Cell Cell, CellRange Range)> _lostDoubts = [];
 
     // Whether the next calculation asks all that are in doubt again.
     private bool _asksDoubts;
 
     // The arrays that were calculated since it was asked last whose place is in doubt.
-    private readonly HashSet<Cell> _placed = [];
+    private HashSet<Cell> _placed = [];
 
     // The arrays that are stale and too large for a bit per cell, with their ranges. The cells that are there have one all the same.
-    private readonly HashSet<Cell> _largeStale = [];
-    private readonly RangeIndex _largeStaleRanges = new();
+    private HashSet<Cell> _largeStale = [];
+    private RangeIndex _largeStaleRanges = new();
 
     // The arrays whose range has changed since the calculation began, and those to calculate again after one has changed.
     private readonly List<ArrayCells> _changedArrays = [];
@@ -405,8 +406,6 @@ public sealed partial class Calculator
             return Settled.NoRoom;
         }
 
-        var used = _used;
-
         foreach (var other in inTheWay)
         {
             _spread.Push((sheet, other.Range));
@@ -433,8 +432,7 @@ public sealed partial class Calculator
 
         if (range.First != range.Last)
         {
-            // With the cells that the new range takes and the old one has given up.
-            _used = used;
+            CountFilled(workbook.Sheets[sheet], range);
         }
 
         _crowded.Remove(array.Cell);
@@ -485,6 +483,8 @@ public sealed partial class Calculator
     // change had reached it.
     private void WaitAgain(ArrayCells array)
     {
+        // It counts whole, and only a part of it is there.
+        _used = null;
         WaitWith(array);
         if (_edited is not null)
         {
@@ -587,7 +587,6 @@ public sealed partial class Calculator
         AddMoved(array);
         _tracked += AreaOf(range) - AreaOf(old);
         _hasFreed |= !range.Contains(old.Last);
-        _used = null;
         var hasMoved = _edited?.Contains(sheet, at) == false;
         foreach (var lost in Beyond(old, range))
         {
@@ -608,7 +607,7 @@ public sealed partial class Calculator
 
         Miss(sheet, old);
         Miss(sheet, range);
-        workbook.Sheets[sheet].SetArrayRange(at, range);
+        MoveRange(workbook.Sheets[sheet], at, old, range);
         array.Range = range;
         if (range.First == range.Last)
         {
@@ -951,6 +950,7 @@ public sealed partial class Calculator
         _changedArrays.Clear();
         _toMark.Clear();
         _crowdedRounds = 0;
+        _held.Clear();
     }
 
     private enum Settled

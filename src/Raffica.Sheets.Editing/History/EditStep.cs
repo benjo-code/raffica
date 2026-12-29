@@ -1,0 +1,46 @@
+using Raffica.Sheets.Model;
+
+namespace Raffica.Sheets.Editing.History;
+
+/// <summary>Cells that went to other places.</summary>
+/// <param name="Done">What was done.</param>
+/// <param name="Back">What takes it back.</param>
+/// <param name="Told">The ranges outside of the moved cells that the calculator has to know of, one way and the other.</param>
+internal sealed record MovedCells(RecordedShift Done, RecordedShift Back, IReadOnlyList<(int Sheet, CellRange Range)> Told)
+{
+    public MovedCells Inverse => new(Back, Done, Told);
+}
+
+/// <summary>What one edit has replaced, in every sheet it changed and in the names, and the ranges the user edited.</summary>
+internal sealed class EditStep
+{
+    private readonly List<SheetState> _states;
+
+    /// <param name="changed">The ranges the user edited.</param>
+    /// <param name="states">The states of the sheets, shrunk.</param>
+    /// <param name="names">The state of the names, shrunk; null when the edit does not touch them.</param>
+    /// <param name="moved">Where cells went, null when they stayed.</param>
+    public EditStep(IReadOnlyList<(int Sheet, CellRange Range)> changed, IEnumerable<SheetState> states, WorkbookState? names, MovedCells? moved)
+    {
+        Changed = changed;
+        _states = [.. states.Where(state => !state.IsEmpty)];
+        Names = names is { IsEmpty: false } ? names : null;
+        Moved = moved;
+        Bytes = 128 + (changed.Count * 24L) + _states.Sum(state => state.Bytes) + (Names?.Bytes ?? 0) + (moved is null ? 0 : 512 + (moved.Told.Count * 24L));
+    }
+
+    public IReadOnlyList<(int Sheet, CellRange Range)> Changed { get; }
+
+    public IReadOnlyList<SheetState> States => _states;
+
+    /// <summary>The names that were replaced, null for none.</summary>
+    public WorkbookState? Names { get; }
+
+    public MovedCells? Moved { get; }
+
+    /// <summary>About the memory this takes.</summary>
+    public long Bytes { get; }
+
+    /// <summary>Whether nothing was changed. Cells without anything in them that moved are a change: a picture can stand there.</summary>
+    public bool IsEmpty => _states.Count == 0 && Names is null && Moved is null;
+}

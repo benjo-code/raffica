@@ -2,8 +2,8 @@ using System.Xml;
 
 namespace Raffica.Sheets.Xlsx.Writing;
 
-/// <summary>A relationship a save adds, to an address outside the package.</summary>
-internal readonly record struct NewRelationship(string Id, string Type, string Target);
+/// <summary>A relationship a save adds: to an address outside the package or, for the first styles, to a part.</summary>
+internal readonly record struct NewRelationship(string Id, string Type, string Target, bool IsExternal = true);
 
 /// <summary>Copies the two kinds of parts that hold the package together, with single children left out or added and everything else as it was.</summary>
 internal static class PackageXml
@@ -30,17 +30,30 @@ internal static class PackageXml
                 writer.WriteAttributeString("Id", relationship.Id);
                 writer.WriteAttributeString("Type", relationship.Type);
                 writer.WriteAttributeString("Target", relationship.Target);
-                writer.WriteAttributeString("TargetMode", "External");
+                if (relationship.IsExternal)
+                {
+                    writer.WriteAttributeString("TargetMode", "External");
+                }
+
                 writer.WriteEndElement();
             }
         }
     }
 
-    /// <summary>Copies the content types without the one given to <paramref name="removed"/>.</summary>
-    public static void WriteContentTypes(Stream part, XmlReader old, Uri removed)
+    /// <summary>Copies the content types without those given to the parts of <paramref name="removed"/>, and with that of the styles for <paramref name="styles"/>.</summary>
+    public static void WriteContentTypes(Stream part, XmlReader old, IReadOnlyList<string> removed, string? styles)
     {
         using var writer = XmlWriter.Create(part, PartWriter.Settings);
-        Copy(old, writer, reader => reader.LocalName == "Override" && EntryNames.AreSame(reader.GetAttribute("PartName") ?? string.Empty, removed.OriginalString), () => { });
+        Copy(old, writer, reader => reader.LocalName == "Override" && reader.GetAttribute("PartName") is { } name && removed.Any(each => EntryNames.AreSame(name, each)), () =>
+        {
+            if (styles is not null)
+            {
+                writer.WriteStartElement("Override", Names.ContentTypes);
+                writer.WriteAttributeString("PartName", styles);
+                writer.WriteAttributeString("ContentType", Names.StylesContentType);
+                writer.WriteEndElement();
+            }
+        });
     }
 
     private static void Copy(XmlReader reader, XmlWriter writer, Func<XmlReader, bool> isLeftOut, Action append)

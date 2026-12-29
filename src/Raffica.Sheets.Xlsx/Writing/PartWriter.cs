@@ -30,6 +30,15 @@ internal sealed class PartWriter : IDisposable
 
     public XmlWriter Xml { get; }
 
+    /// <summary>Gives a part that is new the attribute this writes at its root anyway, so that a reader finds the same.</summary>
+    public static void FillRoot(UnknownContent content)
+    {
+        if (content.RootAttributes.Count == 0)
+        {
+            content.RootAttributes.Fill(new RawAttr(string.Empty, "xmlns", Names.Xmlns, Names.Main));
+        }
+    }
+
     /// <summary>Ends the root element.</summary>
     public void Finish()
     {

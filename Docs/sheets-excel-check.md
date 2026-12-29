@@ -9,7 +9,7 @@ What CI cannot answer for milestone 5.1: whether **Microsoft Excel opens a workb
 - `sheets-corpus calculate --in <file> --expect <copy>` calculates the file with the engine and compares every cell with the copy, numbers bit by bit. Volatile cells and what reads them are left out; a cell that has no result of the engine (its formula is refused, or it reads such a cell) is compared as it is, counted and marked, and a sheet with a formula that cannot be read is named. "0 differences" says something only about the others.
 - `tools/excel-make-specimens.ps1` makes the corpus files `excel-formulas`, `excel-formats` and `excel-arrays`.
 - `sheets-corpus run --keep <dir>` leaves both saved forms of every workbook of the corpus: `plain/` (nothing changed, so nothing is written anew) and `rewritten/` (every sheet, the styles and the workbook part written from the model, `RewriteAll`).
-- `sheets-corpus edit` makes one change through the library; its sheets count from 0. With `--calculate` the engine calculates what the change reaches before the save.
+- `sheets-corpus edit` makes one change through the library; its sheets count from 0. `--insert-rows` and `--delete-rows` move everything that belongs to the rows. With `--calculate` the engine calculates what the change reaches before the save.
 
 `$corpus` below stands for `dotnet run --project bench/sheets-corpus -c Release --`.
 
@@ -446,3 +446,176 @@ Asked on 2026-12-27 (Excel 16, German) with `tools/excel-function-probe.ps1`; th
 - **`#SPILL!` and `#CALC!` in a file:** Excel does not open a file whose cell has one of them as its error value (`t="e"`, with and without a formula of an array, tried without repair). It writes `#VALUE!` itself, with value metadata (`vm`) and a record in `xl/richData`. Raffica Sheets writes `#VALUE!` without the record and asks for a full calculation; Excel shows `#SPILL!` and `#CALC!` then, and Raffica Sheets calculates everything too when it opens a file that asks for it. Excel's own files without that flag keep the stored `#VALUE!` until a change reaches the cell, because the rich value records are not read. Files saved after a spill had grown, shrunk to one cell, been blocked, and with an older array with repeated values and `#N/A` were opened by `tools/excel-open-check.ps1` with no repair and the expected values, and so were two files of Excel with blocked spills after a full calculation in Raffica Sheets.
 - **`SUBTOTAL`** leaves out every cell whose formula holds `SUBTOTAL` or `AGGREGATE` anywhere, and with 101 to 111 hidden rows.
 - **`INDEX`, `OFFSET`, `SEQUENCE`:** `INDEX` cuts numbers as `LEFT` does; `OFFSET` cuts towards zero; `SEQUENCE` of more than 1,048,576 rows or columns is `#VALUE!`, of 0 `#CALC!`, and empty cells sort last in either direction.
+
+## What a typed text becomes (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Entry`; the 618 cases and answers are in `testdata/sheets-entry`, the differences in its README. English (en-US) forms are inferred from them.
+
+- **Excel converts much more than it shows again:** 395 of the 618 entries become numbers there, 215 of them in Sheets, always with the same value; the others stay the text that was typed. `12.2026` is the number 122,026 in German Excel, `12.34` December 1934, `1.2` the first of February, `12:60` 13:00 and `Mai 5` May 2005.
+- **More than 15 digits:** Excel makes a number of them all, `1234567890123450` too, which it shows as `1,23457E+15`. Sheets keeps them as text, whatever the last digits are.
+- **`1,1%` is 0.011,** the nearest number, typed and as a text in a formula (`"1,1%"+0`, `VALUE`). `=1.1%` and `=1.1/100` are 0.011000000000000001.
+- **Formats that Excel sets:** none for a plain number, `#,##0` or `#,##0.00` with group separators, `0%` or `0.00%`, the red currency formats 6 and 8 (only for the currency behind the number, `€5` gets none), 14 for every date of three numbers, `h:mm`, `h:mm:ss`, from 24 hours on `[h]:mm:ss`, `mm:ss.0`, `0.00E+00`, `# ?/?` and `# ??/??`. A cell with a format of its own keeps it, only a date typed into `0%` replaces it.
+- **Not dates, not numbers:** a day before 1900 (1904 in a workbook with that date system), a day that is none (`31.04.2026`), `2026-12`, `1:30PM`, `-1:30`, English month names, `1E308`, `5 EUR`, `1 234`, `2026-12-24T12:30:45`.
+- **Apostrophe:** the first one goes and the rest is a text, also in a cell with `@`; `'` alone is an empty text. `=` alone is a text. A number, a word or a formula typed over a text with an apostrophe has none any more, but Excel leaves `quotePrefix="1"` in the style it saves. Sheets takes it out for a value that is no text.
+- **What Sheets writes was read by Excel:** the 447 entries that a General cell takes were saved through the editor, and Excel opened the file with no repair and shows them as they were typed, except numbers of more than 11 characters (the formula bar has them), words in its own language and formulas. A cell with the built-in formats 20 and 21 shows `09:05` for `9:05` in German Excel, so an entry never gets those two but a code of its own.
+
+### References and names in a formula of a file
+
+Asked the same day with files whose formula was changed by hand:
+
+- **`Table1[@Qty]`** opens and is `#REF!`: the form of a file is `Table1[[#This Row],[Qty]]`. The same goes for `[@Qty]` and for a table that is not there. Sheets refuses to enter these, and a column that the table does not have.
+- **`[1]Sheet1!A1`** without a first link: Excel does not open the file. `[Other.xlsx]Sheet1!A1` opens and is `#REF!`. Sheets takes only the number of a link that the workbook has.
+- **`Missing!A1`** opens and is `#REF!`, in Sheets too.
+- **Newer functions:** of 527 functions 167 have `_xlfn.` in a file (`FILTER` and `SORT` `_xlfn._xlws.`). `STDEV.S(B2:B3)` without it is `#NAME?`. Sheets writes the prefix for all of them, also for those it does not calculate.
+- **`LAMBDA` and names of `LET`:** a file marks every parameter and every use of it (`_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x+1),_xlpm.f(1))`). Sheets does not read the parameters yet and refuses a typed `LAMBDA` and the call of a name of `LET`. One of a file stays as it is.
+- **The word of a function with `(` behind it is always the function,** whatever name is written like it: `LET(sum,5,SUM(1,2)+sum)` is 8, and `MEDIAN(4)` stays 4 beside a defined name MEDIAN with a `LAMBDA`. Excel refuses `DAYS(4)` and `LET(days,LAMBDA(x,x),days(1))`, because DAYS takes two arguments.
+
+## What a shift makes of references (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -References`; the 14,273 answers and the differences are in `testdata/sheets-shifts`. The rules below were found with 86,634 more answers, most of them to random shifts and ranges, which are not in the repository. Sheets gives Excel's answer or refuses the shift, but for the differences listed there.
+
+- **Inserting:** a range changes only when the inserted cells cover it across the direction in which cells move. A start at or behind the first inserted line moves, an end too, but never past the last line of the sheet. What is pushed out of the sheet is `#REF!`. A range from the first to the last line (`B:B`, `B1:B1048576`) never changes. One exception has no rule that was found: cells inserted beside a part of a range that begins at or behind them and whose end would leave the sheet change 58 of 248 such ranges (`B5:D1048576` becomes `B6:D1048576` when a cell comes in at `B3`). Sheets refuses these insertions.
+- **Deleting:** the start or end inside the deleted lines goes to the nearest line that is left; all of it gone is `#REF!`. A range that goes to the last line of the sheet still does afterwards, a single cell there moves. Deleting cells beside a part of a range cuts off that part when they cover the whole length of the range at one of its edges: `C3:G6` becomes `F3:G6` when `A3:E7` goes.
+- **Moving:** a range that is moved as a whole goes along, also to another sheet. A range that is covered as a whole is `#REF!`; whole rows or columns covered at its edge are cut off. When only a part of a range moves, along its rows or its columns and over its full width, the end that moves takes the range with it, but the range never loses lines that stayed. A move along both axes changes such a range only where it covers a whole edge of it.
+- **A part that moves to another sheet** is cut off the range of a formula that stays. **A formula that moves too** keeps only the part that moved with it: `SUM(C5:L5)` becomes `SUM(D7:K7)` when `A1:J200` goes, `A:A` becomes `B$3:B$202`, and what stayed is not summed any more. Sheets does the same.
+- **Sheet names:** a formula that goes to another sheet gets `Data!` in front of references to cells that stayed; references to cells that moved with it have none, and `Data!C5` becomes `'Other sheet'!D7`. `#REF!` keeps the sheet (`Data!#REF!`), and `C5#` becomes `#REF!#`.
+- **Ranges that stand for one cell:** in a formula that is no array formula, `C5:C9*2` is the cell in the row of the formula; Excel shows `@C5:C9*2` and writes no `@` into the file. Inserted and deleted cells change such a range like any other. A move changes it only when the formula itself moves, is volatile or reads a moved cell in another way (`C5:C9*2+C6`, `COUNTIF(C5:C9,C5:C9)`); otherwise the text stays, on the same sheet too. About 1,130 formulas with some 150 functions were asked for this, and which arguments take a whole range is the table of `WholeRanges` in Sheets.
+- **References to several sheets** (`Data:Last!C5`) never change, not even when cells are inserted on one of them.
+- **Written another way:** cells that now fill whole columns or rows are written as those (`C2:C1048576` without row 1 is `C:C`). Excel also puts `C9:A1` into order and changes spaces and capitals; Sheets leaves them.
+- **Names:** a part without a dollar sign is a distance and stays. When both ends have the same dollar signs, the range follows like one in a cell; otherwise each fixed end follows like a single cell, so `$C$3:C8` is `#REF!` when row 3 goes, where `$C$3:$C$8` gets smaller. With cells instead of whole rows or columns, inserted, deleted or moved, only an end with both dollar signs follows. Whole columns or rows that move take the parts with a dollar sign on their axis along (`$C5` becomes `$H5`). `$C:C` and `$3:5` become other cells or `#REF!` in many shifts, also `C:$C` when rows are deleted (`C$1:$C$1048574`).
+- **Colour rules and data validation:** Excel follows the formula for each cell of the range with the rules for cells, and splits the range of a colour rule when its cells no longer agree. A validation goes by its top left cell.
+- **Sheet names without quotes:** letters, digits, `_` and `.`, not beginning with a digit or a point. Quotes come around names like a cell (`A1`, `A01`), like the R1C1 form (`R`, `c`, `RC2`, `R12`, `R1C`) and `TRUE` and `false`. Many other signs need none either (`½`, `x–y`, `x²`, `°`, `“a”`), some do (`€`, `©`, `«`, a space that does not break), and so do names that begin like a cell (`C5–x`); Excel does not read those without quotes.
+- **Excel crashed** three times in a hidden instance (access violation): moving `B:B` to `A1` and `C:F` to `B1`, `A:B` to another sheet while formulas had ranges such as `B2:XFD1048576`, and `A1:XFD1` to another sheet.
+
+## What a shift makes of the rest of a sheet (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Structure`: 55 insertions and deletions on 36 sheets; the 2,016 answers and the differences are in `testdata/sheets-structure`.
+
+- **New cells** look like the ones above them, or on their left in new columns: each cell takes the style of its neighbour, a new row the style, the height and the outline level of the row above, a new column the style, the width and the outline level of the one before it. Being hidden is not taken over. In front of the first row or column nothing is taken over.
+- **Cells that are not there** look as their row or column does, and keep that look when they are moved to a place where the row or column has another: Excel writes them as empty cells with a style.
+- **The end of the sheet:** columns that come in from behind the last one after a deletion look like the last one did.
+- **Merged cells, links and tables** are cells: they go along, get bigger when cells are inserted inside of them, smaller when a part goes, and one merged cell that is left is none. A merge or a table at the end of the sheet moves, while a reference to it would stay there. Where a link leads to does not change.
+- **Colour rules and validations** follow like the ranges in formulas, and a rule is split when its cells no longer agree. A rule for whole columns stays one.
+- **A filter** goes along with whole rows and columns; without its header row it is gone, with the hidden name `_FilterDatabase`. A deleted column takes its criterion with it.
+- **The sort state** of a sheet stays as it is when cells are moved that do not cover its whole width. The cells of a scenario move one by one, and a deleted one leaves the scenario.
+- **Page breaks** move with whole rows and columns, and one on a deleted line goes. A break of a part of the sheet (from a print area) follows cells that cover that part.
+- **Frozen panes** get bigger when lines are inserted among the frozen ones and smaller when some of these are deleted. The selections stay where they were.
+- **Array formulas** are refused when the shift would cut their range; one whose whole range moves goes along.
+- **Saved files:** 130 files that Sheets saved after shifts (every shift of the list on all 36 sheets, and some twenty random edits on each workbook of the corpus) opened in Excel without repair (`tools/excel-open-check.ps1`), among them files with a deleted table and with rules that were split and have the same priority.
+
+## What the fill handle continues (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Series`; the 1,320 answers and the differences are in `testdata/sheets-series`.
+
+- **Kinds:** numbers, dates, times, names of days and months, quarters, and texts with a number at one end. Cells of one kind that follow each other go on together, with empty ones between them or not; each group goes on by itself, and everything else is copied (formulas with their references shifted).
+- **One number alone is copied;** beside another column with something else in it, or with an empty cell, it goes on by 1. One date goes on by days, one with the format `mmm-yy` or `mmm yyyy` by months (`mmm yy` and `mm/yyyy` by days), one time by an hour, one name or text by one.
+- **Several numbers** go on along a line: the step when it is the same everywhere, otherwise the line closest to all of them (`1, 2, 4` gives 5.33, 6.83). In that case the gaps between them are filled too.
+- **Dates** with the same day of the month go on by months or years, two last days of months by last days (`2026-01-31, 2026-02-28` gives 03-31, 04-30), others by days.
+- **Names and quarters** that do not lie on a line are copied (`Q1, Q2, Q4`).
+- **Names** go on in a circle and are written as the first one is: small, in capitals or as usual. The long names, the short ones and those of the two languages do not mix.
+- **Quarters:** `Q4` is followed by `Q1`; `Q4 2026` by `Q4 2027`, because there the year is the number at the end, but `1. Quartal 2026` by `2. Quartal 2026`.
+- **A number in a text** keeps its zeros (`Item 09`, `Item 10`) and never gets below 0: what comes before `Item 0` is `Item 1`.
+- **Cells beside each other** that belong together, such as the heads `Q1` and `Q2` of two columns, are copied and not continued down. In whole columns or rows Excel looks at each one alone.
+
+## What copied, filled and moved cells take along (5.3b)
+
+Asked on 2026-12-28 (Excel 16.0 build 20625, German) with `tools/excel-edit-probe.ps1 -Copies`: 40 edits on 52 sheets; the 2,479 answers and the differences are in `testdata/sheets-copies`. What is marked with (once) was asked with single files that are not in the repository.
+
+- **A copy** takes values, formulas, styles, merged cells, colour rules, validations, links and protected ranges; whole rows and columns take their size and style too. Values and formulas alone leave everything else of the target as it is; formats take styles, merged cells and colour rules. What the target had itself goes first, except where only a part of a link is written over. An error that the user has chosen to ignore is shown again in the target of a copy and of a move.
+- **A target that is a multiple** of the copied cells in both directions is filled with copies, and one row or column of it stands for as many as are copied: `A1:C1` copied to `J30:J33` fills `J30:L33`, `A1:A3` to `J30:M30` fills `J30:M32`. When one direction does not fit (`A1:C1` to `J30:K33`), the target only says where the first cell of the one copy goes. The same for values, formulas and turned cells (asked on 2026-12-28; the cases are in `FillTests.OneRowOrColumnOfTheTargetStandsForAll`).
+- **Not asked yet:** copies and fills over rows that a filter hides, and formulas with a name that is limited to a sheet when they are copied to another one. Sheets refuses both.
+- **Colour rules:** filled cells, and copies that touch the cells of the rule, belong to the rule afterwards. Other copies get a rule of their own behind all others, so a colour scale compares only the copied cells. A copied reference that would leave the sheet goes on at its other end in Excel; Sheets refuses that.
+- **Turned cells:** a reference with a relative part, and every reference to the copied cells, fixed ones too, is turned; a fixed one to other cells stays (once).
+- **A move** takes the same along and leaves empty cells without a style. The cells that are moved onto lose everything, and references to them become `#REF!`.
+- **Rules and validations when cells move:** each cell of a rule follows what it reads. For `A1:A30` with `C1>1`, the move of `C5:E9` to `J12` gives `A5:A9` the formula `J12>1`; with `J1>1` it gives `A12:A16` the formula `#REF!>1`, and with `$J$12>1` all of them (once). A rule for `J1:K30` keeps the cells that are moved onto when its formula reads nothing of either place, and loses them when its formula changes (once). Whole rows and columns that are moved always take the target out of the rules that are there (once).
+- **To another sheet:** a rule keeps its text there, `$E$7` too, which then is a cell of the other sheet. The rules that the other sheet has for the target stay as they are.
+- **Links** go with all of their cells. When a part of them moves on the same sheet, the link stays, except with whole rows or columns. Where a link leads to never changes.
+- **A filter, a table and a sort state** move only with all of their cells. A filter that stays keeps its range. A print area cannot go to another sheet (once).
+- **Page breaks** move only with whole rows or columns; those of the target go (once). The changing cells of a scenario move with their cells (once).
+- **Merged cells** that are copied from the first cell on are merged in the copy, also when only a part of them is copied.
+- **Crash:** Excel ends itself when a script moves a formula that fills other cells to another sheet.
+- **Saved files:** the 41 files that Sheets saved after the edits of the list opened in Excel without repair (`tools/excel-open-check.ps1`), and so did 53 of 74 files saved after random moves, copies and fills on the workbooks of the corpus. At the 54th, `poi-47889` with a formula that reads itself (its file allows circles), Excel had the workbook open and the script waited without an end; why is not known. That file and the 20 behind it are open: `RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-method "*AfterMovesAndCopies*"`, then the script on the `shifted-moves10-poi-*` files.
+
+## What is pasted (5.3b)
+
+Not asked yet, because an Excel of the user was open. Until it is, Sheets does what is written here; each point needs a probe.
+
+- **Copied text:** the text has what the cells show, whatever the width of their columns. A field with a tab, a line break or a quotation mark at its start stands in quotation marks. Whole columns and rows end with the last cell of the sheet, and rows that a filter hides are left out.
+- **Pasted text:** each field is read as if it was typed. An apostrophe at the start stays a character, a formula that cannot be read is a text, and a quotation mark without an end is a character. An empty field empties its cell; cells beside the end of a shorter line stay as they are.
+- **Text under merged cells:** a pasted text of which a field with something in it would come under merged cells is refused (`SplitsMerge`), because that field would be lost without a word. An empty field there is no reason.
+- **Colour rules, links and protected ranges** of cells that go through Sheets' own format of the clipboard are left out, and so are the formats inside of a text in another workbook. The outcome of the paste names them (`EditOutcome.LeftOut`), also when nothing else was to be pasted. `Copy` within a workbook takes the first two along. Excel takes rules and links to another workbook too, as far as is known from its use.
+- **Cells from another workbook:** formulas that read other sheets, names, tables or other workbooks, results that spill, and dates between workbooks that count from 1900 and 1904 are refused (`CannotMove`). Excel is known to make links to the other workbook of such references, which Sheets cannot write.
+- **Styles from another workbook:** a cell without a format gets the font of its new workbook, but keeps the number format, fill and border that its own workbook gives to such cells: a 0.5 that was shown as 50% still is. Colours of the theme stay colours of the theme, so they are those of the new one. The name of a named style is not taken along, only what it looks like.
+- **Known limit:** a copy, fill or paste whose formulas would have more than 134,217,728 characters (128 Mi) in texts of their own is refused (`TooLarge`). A formula has a text of its own in each cell when it names another sheet, is turned, or is an array formula.
+- **Files to open in Excel:** `RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ClipboardTests"`, then `pwsh tools/excel-open-check.ps1` on `pasted-from-another-workbook.xlsx`.
+
+## New workbooks and text files saved as workbooks (5.3b)
+
+- **Compatibility version:** 2, as in a workbook Excel made: `testdata/sheets-corpus/excel-formulas/excel-formulas.xlsx` (Excel 16.0 build 20625, read from the file, 2026-12-23). `ANewWorkbookHasTheCompatibilityVersionOfExcel` compares the two. What the version does is under "Compatibility version" above.
+- **Paper:** `paperSize` 9 is A4 and 1 is Letter.
+- **Font, a deliberate difference:** a new workbook has Calibri 11 and the theme of Office 2013 to 2022. Today's Excel gives a new one Aptos Narrow 11 (known from its use, not asked here). Raffica draws Calibri with Carlito, which has the same widths, on every system; for Aptos Narrow it has no such font.
+- **A column entry without a width, not asked:** that Excel hides such a column stands in comments of the editing library (`Worksheet.PutColumnStyle`, `EditorTests`) since 2026-12-28, but no probe and no record is behind it, and no file of the corpus has such an entry. Sheets writes a width with every entry it makes, for the date columns of a text file too (9.140625, the usual 64 pixels), so nothing depends on the answer.
+- **Not opened in Excel yet,** because an Excel of the user was open on 2026-12-29. Until then only the schema was checked: the validator of the Open XML SDK 3.5.1 (`Microsoft365`) finds nothing in the nine files. Open are whether Excel takes them without repair (new workbooks, a text file with every type, one that was edited and saved again, one with hidden sheets, and a file that got its first styles), the small theme of a new workbook, and whether Excel counts the emoji of `new-version.xlsx` as one character:
+
+```
+RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*NewWorkbookTests"
+pwsh tools/excel-open-check.ps1 <folder>/*.xlsx
+pwsh tools/excel-open-check.ps1 <folder>/new-version.xlsx -Expect 'Sheet1!A1=1'
+```
+
+## Notes, pictures and charts of moved cells (5.3b)
+
+**Not asked yet,** because an Excel of the user was open on 2026-12-29. What Sheets does when cells with such objects move, and which edits it refuses (`EditRefusal.CannotMove`) instead of a guess. The edit is refused and not the save, because work that cannot be saved is lost; a save refuses too (`XlsxSaveProblem.CellsMoved`), for cells that were moved without the question.
+
+| Object | What a save does | The edit is refused for |
+|---|---|---|
+| Note, its thread and its box | goes with its cell; the note of a deleted cell goes too, in all three parts | a note that would leave the sheet, one that ends on another sheet, one on a cell that other cells are moved onto |
+| Picture, shape, chart | moves with whole rows and columns in front of it; one that is bound to two cells grows or shrinks with the rows and columns between them, and an edge on a deleted one goes to the place of the deletion | one whose rows or columns are all deleted; one of a fixed size (`editAs="oneCell"`) with a change between its edges; one that grows with its cells, when rows or columns come in exactly at its lower or right edge; an inserted, deleted or moved block of single cells that meets it; an unknown kind of anchor |
+| Formula of a chart, cell that a shape shows | follows as a defined name does; without the name of a sheet it means the sheet of the drawing (a shape, a camera picture, a shape in a chart); the values a chart keeps stay as they are until Excel draws it | one that would become `#REF!`, one of a chart without the name of a sheet, one that cannot be read |
+| Form control, ActiveX control, web extension | | every workbook with one, after any move of cells |
+
+Each limit needs a probe with Excel before it is lifted. **Not probed** (an Excel of the user was open on 2026-12-29, also after the review):
+
+- Rows inserted or deleted between the edges of a picture that keeps its size (`twoCellAnchor` with `editAs="oneCell"`, which Excel gives a picture by default): which cell its lower edge is at then depends on the heights of the rows. Refused.
+- A deleted column or deleted rows with all cells of a series of a chart: whether the series stays with `#REF!`, or goes. Refused.
+- Rows inserted exactly at the lower edge of a picture or chart that grows with its cells, when the edge is on the line between two rows (offset 0), and columns at the right edge: whether it grows. Refused. A deletion that begins there gives the same edge either way and is done.
+- A picture without any row left, and a note under cells that are moved onto it. Refused.
+
+**A renamed header of a table** is the new name of its column in the table and in every formula. When a formula reads the column, only letters, digits, spaces and `_` are taken: how Excel writes other signs in a file (`'` in front of `[`, `]`, `#`, and what else) was not asked.
+
+**Files to open in Excel.** The eight of `sheets-corpus edit` and the five of the tests satisfy the schema (validator of the Open XML SDK 3.5.1, `Microsoft365`), and nothing more is known of them:
+
+```
+G=testdata/sheets-corpus/generated-notes-chart-filter/generated-notes-chart-filter.xlsx
+J=testdata/sheets-corpus/generated-objects/generated-objects.xlsx
+O=artifacts/excel-check-9
+$corpus edit --in $G --out $O/list-insert-3-4.xlsx --insert-rows 0!3:4 --calculate
+$corpus edit --in $G --out $O/list-insert-18.xlsx --insert-rows 0!18:18
+$corpus edit --in $G --out $O/list-delete-2.xlsx --delete-rows 0!2:2 --calculate
+$corpus edit --in $G --out $O/list-delete-13.xlsx --delete-rows 0!13:13 --calculate
+$corpus edit --in $G --out $O/list-delete-18-25.xlsx --delete-rows 0!18:25
+$corpus edit --in $J --out $O/objects-insert-3.xlsx --insert-rows 0!3:3 --calculate
+$corpus edit --in $J --out $O/objects-delete-2.xlsx --delete-rows 0!2:2 --calculate
+$corpus edit --in $J --out $O/objects-delete-7.xlsx --delete-rows 0!7:7
+RAFFICA_EXCEL_CHECK_DIR=$O dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ShiftedSaveTests"
+pwsh tools/excel-open-check.ps1 $G $O/*.xlsx
+```
+
+Then look at them beside `$G`: in `list-insert-3-4.xlsx` the note of `B4` stands at `B6`, the picture at `H5`, the filter covers `A1:C15`, and both charts show two gaps. `threads-insert-3-4.xlsx` has a thread of two comments at `B6`. In `notes-all-deleted.xlsx` and `threads-all-deleted.xlsx` every note, box and thread is gone and the parts are there with empty lists: that Excel opens those without repair is not known.
+
+## Editing (5.3b)
+
+**Not run yet.** The same edits are to be made in Excel and in Sheets, and all values, formulas and merged ranges compared after each. An Excel of the user was open on 2026-12-29, so `tools/excel-edit-probe.ps1 -Compare` was never run, on no workbook. Only its functions that need no Excel (reading the lists, comparing cells) were tried, with made-up data. How many differences there are is not known.
+
+- **The workbooks:** `ExcelEditFilesTests` makes 24 of them, always the same: two sheets with numbers, texts, formulas and merged cells that read each other, one with a table, and two names. Each gets 30 edits in Sheets, 720 in all, of 24 kinds: typed values and formulas, clearing, the four ways to insert and to delete, hidden and shown rows, hidden columns, fills down, to the right and with the handle, copies, moves on a sheet and to another one, a renamed table header, and through the clipboard values, formulas, turned cells and text.
+- **What is compared:** each cell with its formula and its value, numbers with all their digits, and the merged ranges. A value that Sheets does not calculate (circles, `Sales[Amount]`) is not compared, its formula is. Which rows and columns are hidden is not compared either: those edits are in the lists for what they do to the edits after them. A workbook ends at its first edit with a difference.
+- **The clipboard** belongs to the user, so the edits that need it are in six workbooks of their own. The script leaves these out, says so and does not end with 0 when there is something in it.
+- **Not in the lists:** edits that Sheets refuses (66 choices, all but one because they change nothing or cut merged cells), formats, undo, filters, formulas that fill several cells, and cells beside the table. For what Excel does with most of them see `testdata/sheets-copies` and `testdata/sheets-structure`; the undo is checked in CI (`EditOracleTests`).
+
+```
+RAFFICA_EXCEL_CHECK_DIR=<folder> dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ExcelEditFilesTests"
+pwsh tools/excel-edit-probe.ps1 -Compare -Files <folder>
+pwsh tools/excel-open-check.ps1 <folder>/*-after.xlsx
+```
+
+Every difference is to be explained here or fixed. The deliberate ones that are known are in the tables of `testdata/sheets-copies/README.md`, `sheets-structure`, `sheets-shifts` and `sheets-series`.

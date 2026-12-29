@@ -14,7 +14,8 @@ public static class ColumnTypes
     /// <summary>
     /// Makes the values of a column text, numbers, dates or logical values. A value that would not print back as it is written stays text and is counted; the
     /// column has the type nevertheless. Dates take the style that fits more values, ISO on a draw. The header is never converted.
-    /// The workbook of the import is changed as one step and stays clean; an earlier <see cref="CellSnapshot"/> does not change, and no style is added.
+    /// The workbook of the import is changed as one step. It stays clean, unless an XLSX file was made of it, which a save has to know about. An earlier
+    /// <see cref="CellSnapshot"/> does not change, and no style is added.
     /// It has to be called by the thread that uses the workbook.
     /// </summary>
     /// <param name="import">An import that was read to its end; the cells of a first screen are not all there are.</param>
@@ -59,15 +60,20 @@ public static class ColumnTypes
         }
 
         SetColumnStyle(sheet, column, SheetFiller.StyleOf(asked));
+        if (import.Workbook.HasFile)
+        {
+            ((IChangeOwner)sheet).RaiseChanged();
+        }
+
         CsvColumn[] columns = [.. import.Columns];
         columns[column] = asked;
         return new CsvRetype(import with { Columns = columns, CellsRevision = sheet.Cells.Revision }, converted, leftAsText);
     }
 
-    /// <summary>Gives a column its style without making the sheet dirty, and drops its entry when nothing else is in it.</summary>
+    /// <summary>Gives a column its style without a mark that the sheet is changed, and drops its entry when nothing else is in it.</summary>
     private static void SetColumnStyle(Worksheet sheet, int column, int style)
     {
-        var plain = new ColumnInfo(column, column, null, false, false, 0, []);
+        var plain = new ColumnInfo(column, column, SheetFiller.UsualWidth, false, false, 0, []);
         var info = (sheet.Columns.FirstOrDefault(c => c.Min == column) ?? plain) with { Style = style };
         var others = sheet.Columns.Where(c => c.Min != column);
         sheet.Columns.Refill([.. (info == plain ? others : others.Append(info)).OrderBy(c => c.Min)]);

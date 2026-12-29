@@ -115,11 +115,24 @@ public enum XlsxSaveProblem
 
     /// <summary>A part written from the workbook cannot be read back, or holds something else than the workbook.</summary>
     ModelNotReadable,
+
+    /// <summary>
+    /// Rows, columns or cells came or went, and something that belongs to them cannot follow: a picture of a fixed size among them or without any cell left, a note that
+    /// leaves its sheet or whose place is taken, a chart whose cells are all gone, a control, a part that cannot be read. The editor asks
+    /// before and refuses such an edit, so this is only for cells that were moved in another way.
+    /// </summary>
+    CellsMoved,
+
+    /// <summary>
+    /// The workbook would take the place of another file, one with content that is no zip package. That can be the text file the workbook was once read from, whose
+    /// content would be gone; a workbook with a password or in the format of Excel 97 is refused as well. It can be saved under another name.
+    /// </summary>
+    TargetIsNoWorkbook,
 }
 
 /// <summary>
 /// The file would have been damaged or refused by Excel, so the target was left as it was. A <see cref="XlsxSaveProblem.TableHeader"/> can be put right by the user at
-/// <see cref="Cell"/>; the other problems were found in the written file before it took the place of the target, and name a part.
+/// <see cref="Cell"/> and <see cref="XlsxSaveProblem.TargetIsNoWorkbook"/> by another name; the other problems were found in the written file before it took the place of the target, and name a part.
 /// The message is a fixed sentence with at most a part name, and there is no inner exception, whose message could hold content.
 /// </summary>
 public sealed class XlsxSaveException : Exception
@@ -127,6 +140,9 @@ public sealed class XlsxSaveException : Exception
     public XlsxSaveException(XlsxSaveProblem problem, string partName)
         : base($"The written file failed its check ({problem}) at the part '{XlsxLimitException.Printable(partName)}'.") =>
         (Problem, PartName) = (problem, XlsxLimitException.Printable(partName));
+
+    internal XlsxSaveException(XlsxSaveProblem problem)
+        : base("The workbook cannot be saved as it is: " + problem + ".") => (Problem, PartName) = (problem, string.Empty);
 
     internal XlsxSaveException(XlsxSaveProblem problem, int sheetIndex, CellRef cell)
         : base("The workbook cannot be saved as it is: " + problem + ".") => (Problem, PartName, SheetIndex, Cell) = (problem, string.Empty, sheetIndex, cell);

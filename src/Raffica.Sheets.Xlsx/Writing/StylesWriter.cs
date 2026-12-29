@@ -13,6 +13,8 @@ internal readonly record struct StyleCounts(int CellFormats, int Fonts, int Fill
 /// <summary>Writes the styles part: every entry as its XML, in the order of the indices.</summary>
 internal sealed class StylesWriter
 {
+    private const string DefaultFormat = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>";
+
     private static readonly Dictionary<string, bool> s_lists = new()
     {
         ["numFmts"] = true,
@@ -43,6 +45,46 @@ internal sealed class StylesWriter
         }
 
         _elements = new PlacedElements(styles.Unknown, SchemaOrder.StyleSheet, s_lists, partName, limits);
+    }
+
+    /// <summary>
+    /// Gives a table that becomes the first styles of a file what a styles part has to have in front of the added entries: what a cell without a format looks like, the
+    /// two fills Excel takes for its own, and the named style Normal. No revision.
+    /// </summary>
+    public static void Complete(StyleTable styles, string partName, XlsxLimits limits)
+    {
+        if (styles.Fonts.Count == 0)
+        {
+            styles.FillFont("<font><sz val=\"11\"/><name val=\"Calibri\"/><family val=\"2\"/></font>");
+        }
+
+        if (styles.Fills.Count == 0)
+        {
+            styles.FillFill("<fill><patternFill patternType=\"none\"/></fill>");
+            styles.FillFill("<fill><patternFill patternType=\"gray125\"/></fill>");
+        }
+
+        if (styles.Borders.Count == 0)
+        {
+            styles.FillBorder("<border><left/><right/><top/><bottom/><diagonal/></border>");
+        }
+
+        if (styles.CellFormats.Count == 0)
+        {
+            styles.FillCellFormat(new CellFormat(0, 0, 0, 0, 0, DefaultFormat));
+        }
+
+        AddUnlessThere("cellStyleXfs", "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
+        AddUnlessThere("cellStyles", "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>");
+        PartWriter.FillRoot(styles.Unknown);
+
+        void AddUnlessThere(string name, string xml)
+        {
+            if (!styles.Unknown.Elements.Any(e => e.LocalName == name))
+            {
+                styles.Unknown.Elements.Fill(new UnknownElement(name, Fragment.Normalize(xml, partName, limits)));
+            }
+        }
     }
 
     public void Write(Stream part)

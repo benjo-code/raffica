@@ -10,13 +10,23 @@ public sealed partial class Calculator
     // The cells of all arrays that have a bit per cell while they wait or are stale.
     private long _tracked;
 
-    // The cells and blocks that are used on all sheets, null when that is not known. Counted only when a look at the blocks alone does not say that there is room.
+    // The cells and blocks that are used on all sheets, null when that is not known. Counted only when a look at the blocks alone does not say that there is room, and
+    // kept from then on by whatever a calculation changes: a count goes through all cells of the workbook. A change from outside drops it.
     private (long Cells, long Blocks)? _used;
 
     // The arrays without room with what they need, whether cells have come free since they were asked last, and how often they were asked in this calculation.
-    private readonly Dictionary<Cell, Need> _crowded = [];
+    private Dictionary<Cell, Need> _crowded = [];
     private bool _hasFreed;
     private int _crowdedRounds;
+
+    // Those that were asked with the room that was held for them, until they have taken all of it.
+    private readonly Dictionary<Cell, Need> _held = [];
+
+    /// <summary>How often the used cells of all sheets were counted. The tests hold it against the number of calculations.</summary>
+    internal long UsedCounts { get; private set; }
+
+    /// <summary>The cells and blocks that are used as they are known now, null when they are to be counted.</summary>
+    internal (long Cells, long Blocks)? KnownUsed => _used;
 
     // Puts the range of a formula into the count when that has room for it.
     private bool Track(ArrayCells array)
@@ -36,11 +46,10 @@ public sealed partial class Calculator
     {
         var sheet = workbook.Sheets[array.Cell.Sheet];
         var need = new Need(AreaOf(range) - AreaOf(array.Range) - inTheWay.Sum(other => AreaOf(other.Range) - 1), 0, 0);
-        var blocks = (range.Last.Col - range.First.Col + 1L) * ((range.Last.Row >> CellBlock.Shift) - (range.First.Row >> CellBlock.Shift) + 1);
+        var blocks = BlockAreaOf(range);
         var most = blocks + workbook.Sheets.Sum(s => (long)s.Cells.BlockCount);
-        if (_tracked + need.Tracked <= options.MaxCells && most <= options.MaxCellBlocks && (most * CellBlock.Rows) + RowsWithInfo() <= options.MaxCells)
+        if (_used is null && _tracked + need.Tracked <= options.MaxCells && most <= options.MaxCellBlocks && (most * CellBlock.Rows) + RowsWithInfo() <= options.MaxCells)
         {
-            _used = null;
             return true;
         }
 
@@ -52,16 +61,67 @@ public sealed partial class Calculator
             need = need with { Cells = need.Cells - cells, Blocks = need.Blocks - wholeBlocks };
         }
 
-        var used = Used();
-        if (!need.HasRoom(_tracked, used, options))
+        if (!need.HasRoom(_tracked, Used(), options))
         {
             _crowded[array.Cell] = need;
             return false;
         }
 
-        _used = (used.Cells + need.Cells, used.Blocks + need.Blocks);
+        if (_held.TryGetValue(array.Cell, out var held) && need.Tracked >= held.Tracked && need.Cells >= held.Cells && need.Blocks >= held.Blocks)
+        {
+            _held.Remove(array.Cell);
+        }
+
         return true;
     }
+
+    // Counts the cells of a range that is about to be written whole.
+    private void CountFilled(Worksheet worksheet, CellRange range)
+    {
+        if (_used is { } used)
+        {
+            var (cells, blocks) = UsedIn(worksheet, range);
+            _used = (used.Cells + AreaOf(range) - cells, used.Blocks + BlockAreaOf(range) - blocks);
+        }
+    }
+
+    // Gives the array formula of a cell another range in the model, which empties the cells it loses. Some of these are there still, for a style.
+    private void MoveRange(Worksheet worksheet, CellRef anchor, CellRange old, CellRange range)
+    {
+        if (_used is not { } used)
+        {
+            worksheet.SetArrayRange(anchor, range);
+            return;
+        }
+
+        var before = UsedBeyond(worksheet, old, range);
+        worksheet.SetArrayRange(anchor, range);
+
+        // A block without a used cell is not in the count, so it may not stay in memory either: nothing counts all cells again and lets go of it.
+        foreach (var lost in Beyond(old, range))
+        {
+            worksheet.Cells.ReleaseEmptyBlocks(lost);
+        }
+
+        var after = UsedBeyond(worksheet, old, range);
+        _used = (used.Cells + after.Cells - before.Cells, used.Blocks + after.Blocks - before.Blocks);
+    }
+
+    private static (long Cells, long Blocks) UsedBeyond(Worksheet worksheet, CellRange range, CellRange other)
+    {
+        // The parts have no column in common, so no block counts twice.
+        var (cells, blocks) = (0L, 0L);
+        foreach (var part in Beyond(range, other))
+        {
+            var (used, count) = UsedIn(worksheet, part);
+            (cells, blocks) = (cells + used, blocks + count);
+        }
+
+        return (cells, blocks);
+    }
+
+    private static long BlockAreaOf(CellRange range) =>
+        (range.Last.Col - range.First.Col + 1L) * ((range.Last.Row >> CellBlock.Shift) - (range.First.Row >> CellBlock.Shift) + 1);
 
     private long RowsWithInfo() => workbook.Sheets.Sum(sheet => (long)sheet.RowInfos.Count);
 
@@ -72,6 +132,7 @@ public sealed partial class Calculator
             return known;
         }
 
+        UsedCounts++;
         var (cells, blocks) = (RowsWithInfo(), 0L);
         foreach (var sheet in workbook.Sheets)
         {
@@ -124,12 +185,12 @@ public sealed partial class Calculator
     private bool AskCrowded()
     {
         _hasFreed = false;
+        _held.Clear();
         if (_crowded.Count == 0)
         {
             return false;
         }
 
-        _used = null;
         var (tracked, used) = (_tracked, Used());
         var asked = new List<ArrayCells>();
         foreach (var (cell, need) in _crowded.OrderBy(entry => (entry.Key.Sheet, entry.Key.At.Col, entry.Key.At.Row)).ToList())
@@ -142,6 +203,7 @@ public sealed partial class Calculator
             {
                 (tracked, used) = (tracked + need.Tracked, (used.Cells + need.Cells, used.Blocks + need.Blocks));
                 _crowded.Remove(cell);
+                _held[cell] = need;
                 asked.Add(array);
             }
         }
@@ -159,8 +221,9 @@ public sealed partial class Calculator
         return asked.Count > 0;
     }
 
-    // As above when cells have come free in this calculation. Two that give each other room and take it again have an end.
-    private bool AskCrowdedAgain() => _hasFreed && _crowdedRounds++ < MostRounds && AskCrowded();
+    // As above when cells have come free in this calculation, or when one that was asked took less than was held for it, which kept others from being asked. Two that
+    // give each other room and take it again have an end.
+    private bool AskCrowdedAgain() => (_hasFreed || _held.Count > 0) && _crowdedRounds++ < MostRounds && AskCrowded();
 
     // Gives an array that was too much when it was read its place in the count. True when it is stale.
     private bool Admit(ArrayCells array)

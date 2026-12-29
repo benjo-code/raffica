@@ -60,7 +60,11 @@ internal sealed class PackageIndex : IDisposable
         // A save removes the chain, so a target such as "#x", which resolves to the workbook itself, must not count as one.
         CalcChain = chain is not null && !IsOtherPart(chain) ? chain : null;
         ActiveTab = bySheetId < _sheets.Count ? bySheetId : 0;
+        FixedParts = new FixedParts(this);
     }
+
+    /// <summary>What no edit moves. Read when it is first asked for.</summary>
+    public FixedParts FixedParts { get; }
 
     public Uri Workbook { get; }
 
@@ -154,6 +158,15 @@ internal sealed class PackageIndex : IDisposable
     {
         var own = PackUriHelper.GetRelationshipPartUri(part);
         return LimitedReader.CreateReader(OpenPart(own), own.OriginalString, new NameTable(), _limits, keepsComments: true);
+    }
+
+    /// <summary>Every part with its content type.</summary>
+    public IReadOnlyList<(Uri Part, string ContentType)> Parts()
+    {
+        lock (_gate)
+        {
+            return [.. _package.GetParts().Select(part => (part.Uri, part.ContentType))];
+        }
     }
 
     /// <summary>Whether a relationship of the workbook part names <paramref name="chain"/> as the calculation chain.</summary>

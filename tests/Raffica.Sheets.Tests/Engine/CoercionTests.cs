@@ -14,6 +14,21 @@ public sealed class CoercionTests
     private static readonly CultureInfo s_english = CultureInfo.GetCultureInfo("en-US");
     private static readonly CultureInfo s_german = CultureInfo.GetCultureInfo("de-DE");
 
+    /// <summary>Excel reads the number of a percentage at once and has 0.011 for 1.1%, where 1.1 / 100 is the next number above it (probed).</summary>
+    [Theory]
+    [InlineData("1.1%", 0.011)]
+    [InlineData("-0.57%", -0.0057)]
+    [InlineData("1234.56%", 12.3456)]
+    [InlineData("%4.35", 0.0435)]
+    [InlineData("11e-1%", 0.011)]
+    [InlineData("0e999999999999%", 0)]
+    [InlineData("0%", 0)]
+    public void APercentageIsTheNearestNumber(string text, double number)
+    {
+        Assert.True(Coercion.TryNumber(text, CultureInfo.GetCultureInfo("en-US"), date1904: false, out var read));
+        Assert.Equal(number, read);
+    }
+
     [Theory]
     [InlineData("1", 1)]
     [InlineData(" 1 ", 1)]

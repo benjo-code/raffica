@@ -65,6 +65,12 @@ public sealed partial class Worksheet : IChangeOwner
     /// <summary>Whether a cell of the read file has a formula this model has no text for, so that the cell is a plain value here and in every file written from it.</summary>
     public bool HasLostFormulas { get; internal set; }
 
+    /// <summary>
+    /// Whether the file has something with places on this sheet that no edit can move: a pivot table that stands here or takes its data from here, cells of an XML map,
+    /// or a part that is not known.
+    /// </summary>
+    internal bool HasFixedParts { get; set; }
+
     public CellStore Cells { get; }
 
     public FormulaTable Formulas { get; } = new();
@@ -219,6 +225,7 @@ public sealed partial class Worksheet : IChangeOwner
     /// <summary>Sets what a row has for a reader; null removes it.</summary>
     internal void FillRow(int row, RowInfo? info)
     {
+        _capture?.KeepRow(row, RowInfos.GetValueOrDefault(row));
         if (info is null)
         {
             _rows.Remove(row);
@@ -254,25 +261,12 @@ public sealed partial class Worksheet : IChangeOwner
     /// </summary>
     internal void TidyCells()
     {
-        var all = new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1));
-        foreach (var cell in StoredCells(all, (block, index, cell) => block.FormulaAt(index) is >= 0 and var id && IsStray(cell, id)))
+        foreach (var cell in StoredCells(s_all, (block, index, cell) => block.FormulaAt(index) is >= 0 and var id && IsStray(cell, id)))
         {
             GiveOwnFormula(cell, Cells.Formula(cell.Row, cell.Col));
         }
 
-        var (col, columnStyle) = (-1, 0);
-        foreach (var cell in StoredCells(all, (block, index, _) => block.Styles?[index] == CellBlock.BlankStyle && block.Kinds[index] == 0 && block.FormulaAt(index) < 0))
-        {
-            if (cell.Col != col)
-            {
-                (col, columnStyle) = (cell.Col, ColumnStyle(cell.Col));
-            }
-
-            if (StyleAround(cell, columnStyle) == 0)
-            {
-                Cells.ClearBlank(cell.Row, cell.Col);
-            }
-        }
+        TidyBlanks(s_all);
     }
 
     internal void MarkClean()
@@ -288,6 +282,9 @@ public sealed partial class Worksheet : IChangeOwner
     /// </summary>
     private bool KeepDefaultStyle(CellRef at, int columnStyle) =>
         StyleAround(at, columnStyle) != 0 && Cells.SetBlank(at.Row, at.Col);
+
+    /// <summary>The style a cell is shown with, whether it is there or not.</summary>
+    internal int ShownStyle(CellRef at) => Cells.Contains(at.Row, at.Col) ? Cells.Style(at.Row, at.Col) : StyleAround(at, ColumnStyle(at.Col));
 
     /// <summary>The style a cell shows that is not there.</summary>
     private int StyleAround(CellRef at, int columnStyle) => _rows.TryGetValue(at.Row, out var row) && row.Style is { } style ? style : columnStyle;
@@ -366,35 +363,12 @@ public sealed partial class Worksheet : IChangeOwner
         if (formula.Kind == FormulaKind.Shared && formula.Anchor == at)
         {
             // The group loses its first cell, which alone holds the text in a file.
-            var all = new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1));
-            foreach (var cell in StoredCells(all, (block, index, _) => block.FormulaAt(index) == id))
-            {
-                GiveOwnFormula(cell, id);
-            }
+            GiveOwnFormulas([id]);
         }
         else if (formula.Kind == FormulaKind.Array && formula.Range is { } range)
         {
-            // The other cells of the range hold results of the formula that is gone. They come column by column.
-            var (col, columnStyle) = (-1, 0);
-            foreach (var cell in StoredCells(range, (block, index, _) => block.Kinds[index] != 0 && block.FormulaAt(index) < 0))
-            {
-                if (cell != at)
-                {
-                    if (cell.Col != col)
-                    {
-                        (col, columnStyle) = (cell.Col, ColumnStyle(cell.Col));
-                    }
-
-                    Cells.Set(cell.Row, cell.Col, default);
-                    KeepDefaultStyle(cell, columnStyle);
-                }
-            }
-
-            // Also of cells that hold nothing but an extra, so the store does not know them.
-            foreach (var cell in ExtrasIn(range).ToList())
-            {
-                _extras.DropValue(cell);
-            }
+            // The other cells of the range hold results of the formula that is gone.
+            EmptyResults(at, range);
         }
     }
 

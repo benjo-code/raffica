@@ -230,14 +230,38 @@ public sealed class WorkbookComparerTests
     }
 
     [Fact]
-    public void OfSheetsLoadedInNeitherWorkbookOnlyTheNameIsCompared()
+    public void ASheetLoadedInNeitherWorkbookIsNotTakenForEqual()
     {
         var (expected, actual) = (Sample(), Sample());
         First(expected).IsLoaded = false;
         First(actual).IsLoaded = false;
-        First(actual).Cells.Set(0, 0, CellValue.Num(9));
+
+        Assert.Equal(["sheet 1: not loaded"], WorkbookComparer.Differences(expected, actual));
+    }
+
+    [Fact]
+    public void ASheetWithoutCellsIsNeverLoadedAndIsComparedByItsNameAndKind()
+    {
+        var (expected, actual) = (Sample(), Sample());
+        foreach (var sheet in new[] { First(expected), First(actual) })
+        {
+            (sheet.IsLoaded, sheet.Kind) = (false, SheetKind.Chart);
+        }
 
         Assert.Empty(WorkbookComparer.Differences(expected, actual));
+        First(actual).Kind = SheetKind.Other;
+        Assert.Equal(["sheet 1: kind"], WorkbookComparer.Differences(expected, actual));
+    }
+
+    [Fact]
+    public void TheNamesOfTheSheetsBelongToTheWorkbook()
+    {
+        var (expected, actual) = (new Workbook(), new Workbook());
+        expected.AddSheet("One");
+        actual.AddSheet("Two");
+
+        Assert.True(WorkbookComparer.WorkbookDiffers(expected, actual));
+        Assert.Equal(["sheet 1: sheet name"], WorkbookComparer.Differences(expected, actual));
     }
 
     [Fact]

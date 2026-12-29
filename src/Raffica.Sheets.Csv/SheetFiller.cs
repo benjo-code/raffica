@@ -9,6 +9,9 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
     // More parts than threads, because columns are not equally much work.
     private const int PartsPerThread = 4;
 
+    /// <summary>The width a column has without an entry of its own, 64 pixels. What Excel does with an entry that has none is not known, see Docs/sheets-excel-check.md.</summary>
+    public const double UsualWidth = 9.140625;
+
     private const string DefaultCellFormat = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>";
     private const string DateCellFormat = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>";
 
@@ -66,7 +69,7 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
     /// <summary>The workbook with one sheet, clean, and loaded when the file was read to its end.</summary>
     public Workbook Finish(bool isComplete, CancellationToken token)
     {
-        var workbook = new Workbook { IsTruncated = RowsNotLoaded > 0 };
+        var workbook = new Workbook { IsTruncated = RowsNotLoaded > 0, CompatibilityVersion = Workbook.NewCompatibilityVersion };
         var styles = workbook.Styles;
         styles.FillFont("<font><sz val=\"11\"/><name val=\"Calibri\"/><family val=\"2\"/></font>");
         styles.FillFill("<fill><patternFill patternType=\"none\"/></fill>");
@@ -86,7 +89,7 @@ internal sealed class SheetFiller(CsvFormat format, int maxRows, int maxCellBloc
             firstIds[col] = _columns[col].AddTextsTo(workbook.Strings);
             if (StyleOf(_columns[col].Column) is not 0 and var style)
             {
-                sheet.Columns.Add(new ColumnInfo(col, col, null, false, false, style, []));
+                sheet.Columns.Add(new ColumnInfo(col, col, UsualWidth, false, false, style, []));
             }
         }
 

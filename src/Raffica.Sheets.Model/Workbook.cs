@@ -3,10 +3,17 @@ namespace Raffica.Sheets.Model;
 /// <summary>A workbook: its sheets and what they share. One thread at a time uses it; other threads read cells through a <see cref="CellSnapshot"/>.</summary>
 public sealed class Workbook : IChangeOwner
 {
+    /// <summary>The <see cref="CompatibilityVersion"/> that Excel gives a new workbook (16.0, seen 2026-12-23).</summary>
+    internal const int NewCompatibilityVersion = 2;
+
     private readonly List<Worksheet> _sheets = [];
     private int _activeSheet;
     private CalcSettings _calc = new(false, false, []);
     private long _cleanRevision;
+    private readonly List<RecordedShift> _shifts = [];
+    private readonly Stack<long> _formerPlaces = [];
+    private long _lastPlaces;
+    private Guid? _id;
 
     public Workbook()
     {
@@ -64,6 +71,9 @@ public sealed class Workbook : IChangeOwner
         }
     }
 
+    /// <summary>Whether a file is made or was read that a save starts from. Whatever changes then has to count as a change, or the save leaves it out.</summary>
+    internal bool HasFile { get; set; }
+
     /// <summary>What the model does not understand of the workbook part.</summary>
     public UnknownContent Unknown { get; }
 
@@ -84,6 +94,23 @@ public sealed class Workbook : IChangeOwner
     /// whether a row is hidden.
     /// </summary>
     public bool ChangedInputs { get; internal set; }
+
+    /// <summary>
+    /// The shifts of cells since the workbook was read or saved, in their order. What the model does not hold (pictures, charts, notes) has to follow them in a save.
+    /// </summary>
+    internal IReadOnlyList<RecordedShift> Shifts => _shifts;
+
+    /// <summary>
+    /// Whether everything in the file that the model does not hold can follow one more shift, so that the workbook can still be saved after it. Changes nothing. Null
+    /// without a file that is open. An edit has to ask before it moves cells. An undo has not: it goes back to a state that was asked for before, and so does a redo.
+    /// </summary>
+    internal Func<RecordedShift, bool>? CanFollow { get; set; }
+
+    /// <summary>What copied cells know the workbook by, for as long as it is open. The same file opened again is another one.</summary>
+    internal Guid Id => _id ??= Guid.NewGuid();
+
+    /// <summary>The same number as long as every cell is where it was: another one after each shift, and the former one again when the last shift is taken back.</summary>
+    internal long Places { get; private set; }
 
     /// <summary>
     /// The index of the sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else -1.
@@ -122,9 +149,40 @@ public sealed class Workbook : IChangeOwner
         _sheets[index] = new Worksheet(this, index, old.Name) { IsLoaded = false, Kind = old.Kind, Visibility = old.Visibility };
     }
 
+    internal void AddShift(RecordedShift shift)
+    {
+        _shifts.Add(shift);
+        _formerPlaces.Push(Places);
+        Places = ++_lastPlaces;
+    }
+
+    /// <summary>Takes the last shift back out. False when it is another one, or was saved.</summary>
+    internal bool RemoveShift(RecordedShift shift)
+    {
+        if (_shifts.Count == 0 || !ReferenceEquals(_shifts[^1], shift))
+        {
+            return false;
+        }
+
+        _shifts.RemoveAt(_shifts.Count - 1);
+        Places = _formerPlaces.Pop();
+        return true;
+    }
+
+    /// <summary>Begins an edit that changes names, as <see cref="Worksheet.Capture"/> does for a sheet. It is taken back after the sheets.</summary>
+    internal WorkbookState Capture()
+    {
+        ((ICapturedList)Names).Capture();
+        return new WorkbookState(this, Revision, ChangedCells, ChangedInputs);
+    }
+
+    internal void Revert(WorkbookState state) => (Revision, ChangedCells, ChangedInputs) = (state.Revision, state.ChangedCells, state.ChangedInputs);
+
     /// <summary>Makes the present state the clean one, of the workbook, its styles and every sheet.</summary>
     internal void MarkClean()
     {
+        _shifts.Clear();
+        _formerPlaces.Clear();
         _cleanRevision = Revision;
         ChangedCells = false;
         ChangedInputs = false;

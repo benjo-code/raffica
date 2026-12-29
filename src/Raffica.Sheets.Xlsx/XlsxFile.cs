@@ -27,7 +27,17 @@ public sealed partial class XlsxFile : IDisposable
 
     // Which sheets are selected in that file, where the view in the model may say something else: it was read from the first file or changed for another one.
     private readonly Dictionary<int, bool> _selection = [];
+
+    // What saves over that file have moved with its cells.
+    private ShiftedParts _shifted = ShiftedParts.None;
+    private readonly MovingParts _moving = new();
     private bool _isDisposed;
+
+    // Made and not saved yet, so the package a save starts from is none the user has. The first save makes its target the file that is open.
+    private bool _isNew;
+
+    // The workbook was there before that package, which has nothing of its sheets and styles.
+    private bool _isConverted;
 
     private XlsxFile(string? path, FileStamp? stamp, FileImage image, PackageIndex package, XlsxLimits limits)
     {
@@ -78,16 +88,47 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
+        Workbook.HasFile = true;
+        Workbook.CanFollow = CanFollow;
         Workbook.MarkClean();
+    }
+
+    // Leaves the workbook as changed or unchanged as it was: nothing a user would see differs.
+    private XlsxFile(Workbook workbook, FileImage image, PackageIndex package, XlsxLimits limits)
+    {
+        (_isNew, _isConverted) = (true, true);
+        Workbook = workbook;
+        _package = package;
+        _source = new SaveSource(image, package, limits);
+        using (var reader = package.CreateReader(package.Workbook, new NameTable()))
+        {
+            WorkbookReader.Read(reader, workbook, package.Workbook.OriginalString, new ReadTotals(limits));
+        }
+
+        foreach (var sheet in workbook.Sheets)
+        {
+            NewWorkbook.FillSheet(sheet, package.Sheets[sheet.Index].Part.OriginalString, limits);
+            _sheets.Add(null);
+        }
+
+        _strings = new SharedStrings(package, workbook.Strings, limits);
+        workbook.HasFile = true;
+        workbook.CanFollow = CanFollow;
     }
 
     public Workbook Workbook { get; } = new();
 
-    /// <summary>Where the opened file is, null for one that was opened from memory. Only a save over another hard link of the file changes it.</summary>
+    /// <summary>
+    /// Where the opened file is, null for one that was opened from memory and for a new one before its first save. After that only a save over another hard link of the
+    /// file changes it.
+    /// </summary>
     public string? Path { get; private set; }
 
     /// <summary>Whether everything was read: every worksheet and every shared string. A chart sheet has no cells to read and does not count.</summary>
     public bool IsComplete => _strings.IsComplete && !_sheets.Where((reader, i) => reader is not null && !Workbook.Sheets[i].IsLoaded).Any();
+
+    /// <summary>For tests: how many of the parts that go with cells were read for that.</summary>
+    internal int MovingPartsRead => _moving.Reads;
 
     /// <summary>The stamp of the file, taken before it was read or when it was saved.</summary>
     internal FileStamp? Stamp { get; private set; }
@@ -109,6 +150,43 @@ public sealed partial class XlsxFile : IDisposable
 
     /// <summary>Opens a file held in memory, which must not change while the file is open.</summary>
     public static XlsxFile Open(ReadOnlyMemory<byte> file, XlsxLimits? limits = null) => Open(null, null, new FileImage(file), limits ?? XlsxLimits.Default);
+
+    /// <summary>
+    /// A new workbook with one empty sheet, its page A4 or <paramref name="letter"/>. It has no file until its first save, whose target is the opened file from then on.
+    /// </summary>
+    /// <exception cref="ArgumentException">Excel does not take the name.</exception>
+    public static XlsxFile New(string sheetName, bool letter = false)
+    {
+        ArgumentNullException.ThrowIfNull(sheetName);
+        var file = Open(NewWorkbook.Blank(sheetName, letter));
+        file._isNew = true;
+        file.ReadAll();
+        return file;
+    }
+
+    /// <summary>
+    /// Makes a file of a workbook that was read from something else, a text file mostly, so that it can be saved. The workbook itself becomes the one of the file and is
+    /// used on; its cells, styles and results stay as they are. It cannot be saved before all of its sheets are loaded. The target of its first save is the opened file
+    /// from then on; that cannot be the text file it came from, which no save replaces (<see cref="XlsxSaveProblem.TargetIsNoWorkbook"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The workbook belongs to a file already, has no visible sheet or one that holds no cells, or Excel does not take the name of a sheet. The workbook is as it was.
+    /// </exception>
+    public static XlsxFile From(Workbook workbook)
+    {
+        ArgumentNullException.ThrowIfNull(workbook);
+        var image = new FileImage(NewWorkbook.For(workbook));
+        var package = PackageIndex.Open(image, XlsxLimits.Default);
+        try
+        {
+            return new XlsxFile(workbook, image, package, XlsxLimits.Default);
+        }
+        catch
+        {
+            package.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>
     /// Reads the rows of a sheet with an index below <paramref name="stopRow"/> that were not read yet, and the shared strings they use.
@@ -139,6 +217,7 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _isDisposed = true;
+        Workbook.CanFollow = null;
         foreach (var sheet in _sheets)
         {
             sheet?.Dispose();
@@ -158,6 +237,19 @@ public sealed partial class XlsxFile : IDisposable
         _sheets[sheet]?.Dispose();
         _sheets[sheet] = null;
         Workbook.ForgetSheet(sheet);
+    }
+
+    // A file that cannot be read cannot be saved either.
+    private bool CanFollow(RecordedShift shift)
+    {
+        try
+        {
+            return _moving.CanFollow(_source, Workbook, _shifted, shift);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     private static XlsxFile Open(string? path, FileStamp? stamp, FileImage file, XlsxLimits limits)

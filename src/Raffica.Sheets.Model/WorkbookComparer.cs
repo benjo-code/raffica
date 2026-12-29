@@ -12,7 +12,8 @@ public static class WorkbookComparer
 
     /// <summary>
     /// The first <paramref name="limit"/> differences, none for equal workbooks.
-    /// Ids of texts and formulas and the order of attributes do not count. Of a sheet that is loaded in neither workbook only name, kind and visibility are compared; loaded in one of them is a difference.
+    /// Ids of texts and formulas and the order of attributes do not count. Nothing can be said of cells that were not read, so a sheet of cells that is not loaded in either workbook
+    /// is a difference. A sheet without cells is never loaded; of it name, kind and visibility are compared.
     /// </summary>
     public static IReadOnlyList<string> Differences(Workbook expected, Workbook actual, int limit = 20)
     {
@@ -84,6 +85,7 @@ public static class WorkbookComparer
         for (var i = 0; i < Math.Min(expected.Sheets.Count, actual.Sheets.Count) && !report.IsFull; i++)
         {
             var sheet = "sheet " + Number(i + 1);
+            report.AddIf(!string.Equals(expected.Sheets[i].Name, actual.Sheets[i].Name, StringComparison.Ordinal), sheet, "sheet name");
             report.AddIf(expected.Sheets[i].Kind != actual.Sheets[i].Kind, sheet, "kind");
             report.AddIf(expected.Sheets[i].Visibility != actual.Sheets[i].Visibility, sheet, "visibility");
         }
@@ -116,8 +118,8 @@ public static class WorkbookComparer
         var expected = expectedBook.Sheets[index];
         var actual = actualBook.Sheets[index];
         var where = "sheet " + Number(index + 1);
-        report.AddIf(!string.Equals(expected.Name, actual.Name, StringComparison.Ordinal), where, "sheet name");
         report.AddIf(expected.IsLoaded != actual.IsLoaded, where, "loaded");
+        report.AddIf(!expected.IsLoaded && !actual.IsLoaded && expected.Kind == SheetKind.Cells && actual.Kind == SheetKind.Cells, where, "not loaded");
         if (!expected.IsLoaded || !actual.IsLoaded)
         {
             return;

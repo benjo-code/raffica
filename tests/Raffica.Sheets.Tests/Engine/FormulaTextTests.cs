@@ -91,6 +91,52 @@ public sealed class FormulaTextTests
     public void ReadNamesTheUnknownFunction() =>
         Assert.Equal(new TypedFormula("FOO(1)", FormulaProblem.None, 0, "FOO"), FormulaText.Read("=foo(1)"));
 
+    /// <summary>Excel writes the prefix, and shows #NAME? for a file without it.</summary>
+    [Theory]
+    [InlineData("=stdev.s(1)", "_xlfn.STDEV.S(1)", "STDEV.S")]
+    [InlineData("=_xlfn.stdev.s(1)", "_xlfn.STDEV.S(1)", "STDEV.S")]
+    [InlineData("=_xlws.ifs(1)", "_xlws.IFS(1)", "IFS")]
+    [InlineData("=SUM(textjoin(1),median(1))", "SUM(_xlfn.TEXTJOIN(1),MEDIAN(1))", "TEXTJOIN")]
+    public void ANewerFunctionGetsItsPrefixAlsoWhenItIsNotCalculated(string typed, string file, string unknown)
+    {
+        Assert.Equal(new TypedFormula(file, FormulaProblem.None, 0, unknown), FormulaText.Read(typed));
+        Assert.DoesNotContain("_xl", FormulaText.Shown(file), StringComparison.Ordinal);
+    }
+
+    /// <summary>A file marks every parameter of a LAMBDA, which is not read yet, so a typed one would be lost. One of a file is good as it is.</summary>
+    [Theory]
+    [InlineData("=LAMBDA(x,x+1)(1)", 1)]
+    [InlineData("=1+_xlfn.lambda(x,x)", 3)]
+    [InlineData("=LET(f,1,f(1))", 9)]
+    [InlineData("=LET(f,1,LET(g,2,F(1)))", 17)]
+    [InlineData("=_xlpm.f(1)", 1)]
+    public void ATypedLambdaAndTheCallOfANameOfLetAreRefused(string typed, int position) =>
+        Assert.Equal(new TypedFormula(null, FormulaProblem.Syntax, position, null), FormulaText.Read(typed));
+
+    [Fact]
+    public void ALambdaOfAFileIsGood()
+    {
+        Assert.Equal(FormulaProblem.None, FormulaText.Check("_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x+1),_xlpm.f(1))"));
+        Assert.Equal(FormulaProblem.None, FormulaText.Check("_xlfn.MAP(A1:A3,_xlfn.LAMBDA(_xlpm.x,_xlpm.x))"));
+    }
+
+    /// <summary>A word of a function with "(" behind it is the function in Excel, also where a name of LET is written like it (probed).</summary>
+    [Theory]
+    [InlineData("=LET(sum,5,SUM(1,2)+sum)", "_xlfn.LET(_xlpm.sum,5,SUM(1,2)+_xlpm.sum)")]
+    [InlineData("=LET(ifs,5,IFS(TRUE,2)+ifs)", "_xlfn.LET(_xlpm.ifs,5,_xlfn.IFS(TRUE,2)+_xlpm.ifs)")]
+    [InlineData("=LET(f,1,f)+f(1)", "_xlfn.LET(_xlpm.f,1,_xlpm.f)+F(1)")]
+    public void AFunctionIsNoCallOfANameThatIsWrittenLikeIt(string typed, string file) => Assert.Equal(file, FormulaText.Read(typed).Text);
+
+    [Fact]
+    public void HalfOfACharacterIsRefused()
+    {
+        Assert.Equal(new TypedFormula(null, FormulaProblem.Syntax, 3, null), FormulaText.Read("=\"a\uD83D\""));
+        Assert.Equal(new TypedFormula(null, FormulaProblem.Syntax, 4, null), FormulaText.Read("=\"\U0001F600\uDE00\""));
+        Assert.Equal(FormulaProblem.Syntax, FormulaText.Check("\uDE00\uD83D"));
+        Assert.Equal(FormulaProblem.None, FormulaText.Read("=\"\U0001F600\U0001F600\"").Problem);
+        Assert.Equal(FormulaProblem.None, FormulaText.Check("\"\U0001F600\""));
+    }
+
     [Theory]
     [InlineData("=SUM(A1", 7)]
     [InlineData("=1+*2", 3)]
@@ -138,6 +184,49 @@ public sealed class FormulaTextTests
         var calls = depth - 191;
         Assert.Equal(expected, FormulaText.Read("=" + string.Concat(Enumerable.Repeat("ABS(", calls)) + "1" + new string(')', calls)).Problem);
     }
+
+    /// <summary>What Excel leaves of a reference when its sheet is deleted. It reads the text of a file and takes it from nobody who types it.</summary>
+    [Theory]
+    [InlineData("#REF!A1")]
+    [InlineData("SUM(#REF!$A$1:B2)+1")]
+    public void AReferenceToADeletedSheetIsReadFromAFile(string formula)
+    {
+        Assert.Equal(FormulaProblem.None, FormulaText.Check(formula));
+        Assert.Equal(FormulaProblem.Syntax, FormulaText.Read("=" + formula).Problem);
+    }
+
+    /// <summary>Sheet names that Excel writes without quotes though they hold no letters, digits or points only (testdata/sheets-shifts).</summary>
+    [Theory]
+    [InlineData("½")]
+    [InlineData("x–y")]
+    [InlineData("x²")]
+    [InlineData("C5–x")]
+    [InlineData("x–")]
+    [InlineData("😀")]
+    public void ASheetNameWithOtherSignsNeedsNoQuotes(string name)
+    {
+        foreach (var target in new[] { "F9", "$A:B", "some_name", "#REF!" })
+        {
+            var formula = $"SUM({name}!{target},1)";
+            Assert.Equal(FormulaProblem.None, FormulaText.Check(formula));
+            var isWord = name == "😀";
+            Assert.Equal(isWord ? formula : $"SUM('{name}'!{target},1)", FormulaText.Read("=" + formula).Text);
+        }
+
+        Assert.Equal(FormulaProblem.None, FormulaText.Check($"[1]{name}!F9+{name}:Last!F9"));
+        var token = Lexer.Read($"{name}!F9")[0];
+        Assert.Equal((TokenKind.Reference, name), (token.Kind, token.Sheet));
+        Assert.Equal(NotSupported.SheetSpan, Lexer.Read($"Data:{name}!F9")[0].Unsupported);
+    }
+
+    [Theory]
+    [InlineData("½")]
+    [InlineData("A1–B2")]
+    [InlineData("1+x–y")]
+    [InlineData("½(1)")]
+    [InlineData("x–y !F9")]
+    [InlineData("x–\u00A0y!F9")]
+    public void SuchSignsAreReadInFrontOfAnExclamationMarkOnly(string formula) => Assert.Equal(FormulaProblem.Syntax, FormulaText.Check(formula));
 
     [Fact]
     public void LongRunsOfSignsDoNotOverflow()

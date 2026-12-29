@@ -64,8 +64,17 @@ public sealed class NumberFormat
     /// <summary>Whether a section of the code shows a date or a time. For one number ask <see cref="KindOf(double)"/>.</summary>
     public bool IsDate { get; }
 
+    /// <summary>Whether a section of the code shows a day, a month or a year.</summary>
+    internal bool ShowsDay => Array.Exists(_numbers, section => section.ShowsDay);
+
+    /// <summary>Whether a section of the code shows a part of the time.</summary>
+    internal bool ShowsTime => Array.Exists(_numbers, section => section.ShowsTime);
+
     /// <summary>Whether the code has a section for texts only, as "@". Excel then lays out a number like a text.</summary>
     public bool IsText => _numbers.Length == 0 && _text is not null;
+
+    /// <summary>Whether the code is the General form and nothing else, which leaves the form to the number.</summary>
+    internal bool IsGeneral => _numbers is [{ Shape: SectionShape.General, Tokens.Length: 1, Color: null, Condition: null }] && _text is null;
 
     /// <summary>Reads a code and never throws: one that is unsupported or broken behaves as <see cref="General"/>.</summary>
     public static NumberFormat Parse(string code)

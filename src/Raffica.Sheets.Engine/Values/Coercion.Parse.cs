@@ -194,12 +194,11 @@ internal static partial class Coercion
             }
         }
 
-        if (!TryDecimal(text, culture.NumberFormat, out var read))
+        if (!TryDecimal(text, culture.NumberFormat, percent, out var read))
         {
             return false;
         }
 
-        read = percent ? read / 100 : read;
         number = negative && read != 0 ? -read : read;
         return true;
     }
@@ -207,10 +206,12 @@ internal static partial class Coercion
     /// <summary>
     /// A number without a sign. Every group behind a group separator has three digits or more, and the digits behind the fifteenth count as zero.
     /// </summary>
-    private static bool TryDecimal(ReadOnlySpan<char> text, NumberFormatInfo format, out double number)
+    private static bool TryDecimal(ReadOnlySpan<char> text, NumberFormatInfo format, bool isPercent, out double number)
     {
         number = 0;
-        Span<char> plain = stackalloc char[LongestText];
+
+        // Room for the exponent of a percentage.
+        Span<char> plain = stackalloc char[LongestText + 16];
         var (at, length, significant, digits) = (0, 0, 0, 0);
         var (run, grouped) = (0, false);
         while (at < text.Length)
@@ -256,6 +257,7 @@ internal static partial class Coercion
             return false;
         }
 
+        var mantissa = length;
         if (at < text.Length && text[at] is 'e' or 'E')
         {
             plain[length++] = text[at++];
@@ -275,10 +277,24 @@ internal static partial class Coercion
             }
         }
 
-        return at == text.Length
-            && double.TryParse(plain[..length], NumberStyles.Float, CultureInfo.InvariantCulture, out number)
-            && number <= LargestNumber
-            && (significant == 0 || number >= SmallestNumber);
+        if (at != text.Length
+            || !double.TryParse(plain[..length], NumberStyles.Float, CultureInfo.InvariantCulture, out number)
+            || number > LargestNumber
+            || (significant > 0 && number < SmallestNumber))
+        {
+            return false;
+        }
+
+        // "1,1%" is 0.011 in Excel, which 1.1 / 100 is not (probed). An exponent that cannot be read belongs to a 0.
+        if (isPercent && significant > 0)
+        {
+            var exponent = mantissa == length ? 0 : int.Parse(plain[(mantissa + 1)..length], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+            plain[mantissa] = 'E';
+            (exponent - 2).TryFormat(plain[(mantissa + 1)..], out var written, default, CultureInfo.InvariantCulture);
+            number = double.Parse(plain[..(mantissa + 1 + written)], NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+
+        return true;
 
         void Digit(char digit, Span<char> into)
         {
@@ -308,7 +324,7 @@ internal static partial class Coercion
         var wholeText = text[..space];
         if (wholeText.IndexOf(format.NumberDecimalSeparator, StringComparison.Ordinal) >= 0
             || wholeText.ContainsAny('e', 'E')
-            || !TryDecimal(wholeText, format, out var whole)
+            || !TryDecimal(wholeText, format, false, out var whole)
             || !TryFractionPart(text[(space + 1)..slash], out var numerator)
             || !TryFractionPart(text[(slash + 1)..], out var denominator)
             || denominator == 0)

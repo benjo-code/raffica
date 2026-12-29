@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using Raffica.Core.Saving;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Tests.Editing;
 using Raffica.Sheets.Tests.Support;
 using Raffica.Sheets.Xlsx;
 using Xunit;
@@ -135,6 +137,22 @@ public sealed class FileReadFailureTests : IDisposable
         Assert.ThrowsAny<IOException>(() => file.ReadSheet(file.Workbook.Sheets[1], Token));
         file.ReadSheet(file.Workbook.Sheets[0], Token);
         Assert.Equal("text", file.Workbook.Sheets[0].Cells.Get(0, 0).Text);
+    }
+
+    // Nobody can say what is in a file that cannot be read, and it cannot be saved either. An edit that moves nothing goes on.
+    [Fact]
+    public void CellsDoNotMoveInAFileThatCannotBeRead()
+    {
+        var noise = new byte[4 * FileImage.PieceBytes];
+        new Random(1).NextBytes(noise);
+        File.WriteAllBytes(_path, new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><v>7</v></c></row>").Part("xl/media/image1.png", Convert.ToBase64String(noise), "image/png", "xl/worksheets/sheet1.xml", XlsxBuilder.Rel + "/image").Build());
+        using var file = XlsxFile.Open(_path, null, FailAt(Inside, Gone));
+        file.ReadAll(Token);
+        var book = new EditBook(file.Workbook);
+
+        Assert.Equal(EditRefusal.CannotMove, book.Editor.Insert(0, EditBook.Range("A1"), ShiftKind.InsertRows).Refusal);
+        Assert.Empty(file.Workbook.Shifts);
+        EditBook.Done(book.Set("A1", 8));
     }
 
     [Theory]

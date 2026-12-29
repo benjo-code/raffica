@@ -6,7 +6,7 @@ namespace Raffica.Sheets.Model;
 /// A block or column that a snapshot holds is copied by the first write to it, so a snapshot costs little and never changes.
 /// A row or column outside a sheet throws <see cref="ArgumentOutOfRangeException"/>.
 /// </summary>
-public sealed class CellStore
+public sealed partial class CellStore
 {
     private readonly StringPool _strings;
     private CellColumn?[] _columns = new CellColumn?[16];
@@ -128,18 +128,39 @@ public sealed class CellStore
                     continue;
                 }
 
-                if (column.Generation != _generation)
-                {
-                    // A snapshot keeps the one it has.
-                    _columns[col] = column = new CellColumn(_generation, (CellBlock?[])column.Blocks.Clone());
-                }
-
-                column.Blocks[i] = null;
-                BlockCount--;
+                Release(col, i);
             }
         }
 
         return (cells, BlockCount);
+    }
+
+    /// <summary>Lets go of the blocks of a range in which every cell was emptied, as <see cref="CountUsed"/> does for the whole store.</summary>
+    internal void ReleaseEmptyBlocks(CellRange range)
+    {
+        for (var col = range.First.Col; col <= Math.Min(range.Last.Col, ColumnCount - 1); col++)
+        {
+            for (var i = range.First.Row >> CellBlock.Shift; _columns[col] is { } column && i <= range.Last.Row >> CellBlock.Shift && i < column.Blocks.Length; i++)
+            {
+                if (column.Blocks[i]?.CountUsed() == 0)
+                {
+                    Release(col, i);
+                }
+            }
+        }
+    }
+
+    private void Release(int col, int index)
+    {
+        var column = _columns[col]!;
+        if (column.Generation != _generation)
+        {
+            // A snapshot keeps the one it has.
+            _columns[col] = column = new CellColumn(_generation, (CellBlock?[])column.Blocks.Clone());
+        }
+
+        column.Blocks[index] = null;
+        BlockCount--;
     }
 
     /// <summary>The smallest range that holds every cell that is there (<see cref="Contains"/>), null for none.</summary>
