@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Tests.Support;
 using Xunit;
 using static Raffica.Sheets.Tests.Editing.EditBook;
 using static Raffica.Sheets.Tests.Editing.StructureTests;
@@ -11,6 +13,7 @@ namespace Raffica.Sheets.Tests.Editing;
 /// Edits over rows that a filter hides: K1:K6 has the numbers 1 to 6, and the rows 3, 4 and 6 are hidden. Asked of Excel 16.0 build 20625 on 2026-12-29: what is cleared,
 /// formatted or deleted is what the user sees.
 /// </summary>
+[Collection(WallClockGroup.Name)]
 public sealed class FilteredRowsTests
 {
     [Fact]
@@ -123,6 +126,75 @@ public sealed class FilteredRowsTests
         Assert.Equal([0, 0, 3, 4, 0, 6], Numbers(book));
     }
 
+    /// <summary>One edit over rows that a filter hides is the same as one for each piece that is seen.</summary>
+    [Fact]
+    public void AllPiecesTogetherAreAsEachAlone()
+    {
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var (together, apart) = (Mixed(seed, out var range, out var pieces), Mixed(seed, out _, out _));
+
+            // Without the filter every hidden row counts too, so that each piece is what it says.
+            apart.Sheet.Unknown.Elements.Clear();
+            foreach (var edit in (Func<EditBook, CellRange, EditOutcome>[])
+            [
+                (book, cells) => book.Editor.SetStyle(0, cells, Red),
+                (book, cells) => book.Editor.Clear(0, cells, ClearWhat.Formats),
+                (book, cells) => book.Editor.SetStyle(0, cells, Bold),
+                (book, cells) => book.Editor.Clear(0, cells, ClearWhat.All),
+            ])
+            {
+                _ = edit(together, range);
+                pieces.ForEach(piece => edit(apart, piece));
+                Assert.Equal(Content(apart), Content(together));
+            }
+        }
+
+        static string Content(EditBook book)
+        {
+            var sheet = book.Sheet;
+            var cells = from row in Enumerable.Range(0, 70) from col in Enumerable.Range(0, 6) select $"{sheet.Cells.Contains(row, col)} {sheet.ShownStyle(new CellRef(row, col))} {sheet.Cells.Get(row, col)}";
+            var rows = sheet.RowInfos.Select(row => $"{row.Key} {row.Value.Style}");
+            var rules = sheet.ConditionalFormats.Select(rule => $"{string.Join(' ', rule.Ranges)} {string.Join(' ', rule.Rules.SelectMany(each => each.Formulas))}");
+            return string.Join('\n', cells.Concat(rows).Concat(rules).Concat(sheet.Merges.Select(merge => merge.ToString())));
+        }
+    }
+
+    // Rows and pieces once each: 1,000,000 rows in 1,000 pieces took a minute when every piece asked for all rows.
+    [Theory]
+    [InlineData("A11:C1000010")]
+    [InlineData("A11:XFD100010")]
+    public void ALongFilteredListIsFormattedAndClearedInTime(string cells)
+    {
+        var (book, range) = (Filtered(), Range(cells));
+        var sheet = book.Sheet;
+        var (style, hidden) = (new RowInfo(null, false, false, Bold, 0, false, []), new RowInfo(null, false, true, Bold, 0, false, []));
+        for (var row = range.First.Row; row <= range.Last.Row; row++)
+        {
+            sheet.FillRow(row, row % (range.Rows / 990) == 0 ? hidden : style);
+            if (row % 20 == 1)
+            {
+                sheet.Merges.Add(new CellRange(new CellRef(row, 0), new CellRef(row, 1)));
+            }
+        }
+
+        for (var i = 0; i < 10; i++)
+        {
+            sheet.ConditionalFormats.Add(new ConditionalFormat([new CellRange(new CellRef(100 + i, 0), new CellRef(range.Last.Row, 0))], [new ConditionalRule("expression", 100 + i, null, false, null, ["A1>1"], [], null)]));
+        }
+
+        AssertInTime("style", () => Done(book.Editor.SetStyle(0, range, Red)));
+        AssertInTime("clear", () => Done(book.Editor.Clear(0, range, ClearWhat.All)));
+
+        static void AssertInTime(string what, Action action)
+        {
+            var watch = Stopwatch.StartNew();
+            action();
+            TestContext.Current.TestOutputHelper?.WriteLine($"{what}: {watch.Elapsed.TotalMilliseconds:F0} ms");
+            Assert.InRange(watch.Elapsed.TotalMilliseconds, 0, 10_000);
+        }
+    }
+
     [Fact]
     public void ATextGoesIntoRowsThatFollowEachOther()
     {
@@ -130,6 +202,57 @@ public sealed class FilteredRowsTests
         Done(book.Editor.PasteText(0, At("K2"), "20\n30\n40\n50", CultureInfo.GetCultureInfo("en-US")));
 
         Assert.Equal([1, 20, 30, 40, 50, 6], Numbers(book));
+    }
+
+    // Hidden rows, styles of rows, columns and cells, merged cells and rules at random.
+    private static EditBook Mixed(int seed, out CellRange range, out List<CellRange> pieces)
+    {
+        var (random, book) = (new Random(seed), Filtered());
+        var sheet = book.Sheet;
+        range = seed % 4 == 0 ? Range("A11:XFD60") : Range("B11:E60");
+        pieces = [];
+        sheet.Columns.Add(new ColumnInfo(2, 2, 9, false, false, seed % 2 == 0 ? Bold : Red, []));
+        for (var row = 10; row < 60; row++)
+        {
+            var isHidden = row == 10 || random.Next(3) == 0;
+            if (random.Next(3) == 0 || isHidden)
+            {
+                sheet.FillRow(row, new RowInfo(null, false, isHidden, random.Next(4) is var style and not 3 ? style : null, 0, false, []));
+            }
+
+            for (var col = 1; col < 5; col++)
+            {
+                if (random.Next(3) == 0)
+                {
+                    Done(book.Set(new CellRef(row, col).ToString(), row + col));
+                }
+            }
+
+            if (!isHidden && random.Next(4) == 0)
+            {
+                sheet.Merges.Add(new CellRange(new CellRef(row, 3), new CellRef(row, 4)));
+            }
+
+            if (!isHidden)
+            {
+                var line = range with { First = range.First with { Row = row }, Last = range.Last with { Row = row } };
+                if (pieces.Count > 0 && pieces[^1].Last.Row == row - 1)
+                {
+                    pieces[^1] = pieces[^1] with { Last = line.Last };
+                }
+                else
+                {
+                    pieces.Add(line);
+                }
+            }
+        }
+
+        foreach (var ranges in (CellRange[][])[[Range("A1:F70")], [Range("C15:C40"), Range("E8:F30")], [Range("B12")], [Range("D50:D55"), Range("B58:C65")]])
+        {
+            sheet.ConditionalFormats.Add(new ConditionalFormat(ranges, [new ConditionalRule("expression", 20 + sheet.ConditionalFormats.Count, null, false, null, ["C20>$A1"], [], null)]));
+        }
+
+        return book;
     }
 
     private static EditBook Filtered() => FillTests.Filtered();

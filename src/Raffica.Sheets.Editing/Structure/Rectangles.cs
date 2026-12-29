@@ -87,6 +87,43 @@ internal static class Rectangles
         return parts;
     }
 
+    /// <summary>The same for a range that is cut into pieces between rows, from top to bottom.</summary>
+    public static IEnumerable<CellRange> Without(CellRange range, List<CellRange> cuts)
+    {
+        // Only what is below a piece can meet the next one.
+        var (low, high) = (0, cuts.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            (low, high) = cuts[middle].Last.Row < range.First.Row ? (middle + 1, high) : (low, middle);
+        }
+
+        for (; low < cuts.Count && cuts[low].First.Row <= range.Last.Row; low++)
+        {
+            var cut = cuts[low];
+            if (!range.Overlaps(cut))
+            {
+                break;
+            }
+
+            var parts = Without(range, cut);
+            var hasBelow = range.Last.Row > cut.Last.Row;
+            foreach (var part in hasBelow ? parts[..^1] : parts)
+            {
+                yield return part;
+            }
+
+            if (!hasBelow)
+            {
+                yield break;
+            }
+
+            range = parts[^1];
+        }
+
+        yield return range;
+    }
+
     /// <summary>The ranges, those that make a rectangle together as one.</summary>
     public static List<CellRange> Joined(IEnumerable<CellRange> ranges) => Joined(ranges.Select(range => (0, range)));
 

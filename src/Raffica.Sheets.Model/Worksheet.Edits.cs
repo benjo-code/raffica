@@ -95,23 +95,26 @@ public sealed partial class Worksheet
     internal long CountCells(CellRange range) => StoredCells(range, (block, index, _) => block.IsUsed(index)).Count;
 
     /// <summary>
-    /// At most how many cells <see cref="PutStyle"/> has to write that are not there yet, with the rows that get something of their own, and in how many blocks.
+    /// At most how many cells <see cref="PutStyle(IReadOnlyList{CellRange}, int, double)"/> has to write that are not there yet, with the rows that get something of their
+    /// own, and in how many blocks.
     /// </summary>
-    internal (long Cells, long Blocks) CellsForStyle(CellRange range, int style)
+    internal (long Cells, long Blocks) CellsForStyle(IReadOnlyList<CellRange> parts, int style)
     {
         // Cells that have only an extra get the style themselves.
-        long extras = ExtrasIn(range).Count();
-        if (range == s_all)
+        var range = Around(parts);
+        var rows = parts.Sum(part => (long)part.Rows);
+        long extras = ExtrasIn(parts).Count();
+        if (range == s_all && parts.Count == 1)
         {
             return (extras, extras);
         }
 
         if (IsWholeRows(range))
         {
-            return (range.Rows + extras, extras);
+            return (rows + extras, extras);
         }
 
-        var own = RowsWithStyle(range);
+        var own = RowsWithStyle(parts);
         var different = own.LongCount(row => row.Style != style);
         var blocks = own.Where(row => row.Style != style).Select(row => row.Row >> CellBlock.Shift).Distinct().LongCount();
         if (IsWholeColumns(range))
@@ -119,12 +122,19 @@ public sealed partial class Worksheet
             return ((different * range.Columns) + extras, (blocks * range.Columns) + extras);
         }
 
-        var all = (range.Last.Row >> CellBlock.Shift) - (range.First.Row >> CellBlock.Shift) + 1L;
+        var (all, last) = (0L, -1);
+        foreach (var part in parts)
+        {
+            // The last block of one can be the first of the next.
+            all += (part.Last.Row >> CellBlock.Shift) - Math.Max(part.First.Row >> CellBlock.Shift, last + 1) + 1L;
+            last = part.Last.Row >> CellBlock.Shift;
+        }
+
         var (cells, filled) = (0L, 0L);
         for (var col = range.First.Col; col <= range.Last.Col; col++)
         {
             var isShown = ColumnStyle(col) == style;
-            cells += isShown ? different : range.Rows - own.Count + different;
+            cells += isShown ? different : rows - own.Count + different;
             filled += isShown ? blocks : all;
         }
 
@@ -136,16 +146,17 @@ public sealed partial class Worksheet
     /// counts, which a cell of its own has to say for a column. An empty cell with the default style is there only while its row or column has another one: a save takes
     /// every other one out, and an undo would miss it.
     /// </summary>
-    /// <param name="range">The range.</param>
+    /// <param name="parts">The pieces of one range that is cut between rows, from top to bottom: as many rows are walked as they have, however many pieces there are.</param>
     /// <param name="style">0 or an index of <see cref="StyleTable.CellFormats"/>.</param>
     /// <param name="width">The width of a column that says none, because Excel hides one with a style and no width.</param>
-    internal void PutStyle(CellRange range, int style, double width)
+    internal void PutStyle(IReadOnlyList<CellRange> parts, int style, double width)
     {
-        if (IsWholeColumns(range))
+        var range = Around(parts);
+        if (IsWholeColumns(range) && parts.Count == 1)
         {
             if (IsWholeRows(range))
             {
-                RowsWithStyle(range).ForEach(row => PutRowStyle(row.Row, null));
+                RowsWithStyle(parts).ForEach(row => PutRowStyle(row.Row, null));
             }
 
             PutColumnStyle(range.First.Col, range.Last.Col, style, width);
@@ -154,21 +165,27 @@ public sealed partial class Worksheet
         {
             // The default style has to be said only where a column has another one.
             int? own = style == 0 && Columns.All(column => column.Style == 0) ? null : style;
-            for (var row = range.First.Row; row <= range.Last.Row; row++)
+            foreach (var part in parts)
             {
-                PutRowStyle(row, own);
+                for (var row = part.First.Row; row <= part.Last.Row; row++)
+                {
+                    PutRowStyle(row, own);
+                }
             }
         }
 
-        var others = RowsWithStyle(range).Where(row => row.Style != style).Select(row => row.Row).ToList();
+        var others = RowsWithStyle(parts).Where(row => row.Style != style).Select(row => row.Row).ToList();
         for (var col = range.First.Col; col <= range.Last.Col; col++)
         {
             var columnStyle = ColumnStyle(col);
             if (columnStyle != style && !IsWholeRows(range))
             {
-                for (var row = range.First.Row; row <= range.Last.Row; row++)
+                foreach (var part in parts)
                 {
-                    ShowStyle(new CellRef(row, col), style, columnStyle);
+                    for (var row = part.First.Row; row <= part.Last.Row; row++)
+                    {
+                        ShowStyle(new CellRef(row, col), style, columnStyle);
+                    }
                 }
 
                 continue;
@@ -178,19 +195,38 @@ public sealed partial class Worksheet
             if (col < Cells.ColumnCount)
             {
                 var column = new CellRange(range.First with { Col = col }, range.Last with { Col = col });
-                StoredCells(column, (block, index, _) => block.IsUsed(index) && (block.StyleAt(index) != style || block.Styles?[index] == CellBlock.BlankStyle))
+                StoredCells(column, (block, index, cell) => block.IsUsed(index) && (block.StyleAt(index) != style || block.Styles?[index] == CellBlock.BlankStyle) && IsIn(parts, cell.Row))
                     .ForEach(cell => ShowStyle(cell, style, columnStyle));
             }
         }
 
         // Those that the store does not know.
-        foreach (var cell in ExtrasIn(range).ToList())
+        foreach (var cell in ExtrasIn(parts).ToList())
         {
             ShowStyle(cell, style, ColumnStyle(cell.Col));
         }
 
         Revision++;
     }
+
+    internal void PutStyle(CellRange range, int style, double width) => PutStyle([range], style, width);
+
+    private static CellRange Around(IReadOnlyList<CellRange> parts) => parts[0] with { Last = parts[^1].Last };
+
+    /// <summary>Whether a row is in one of the pieces of a range, which are in the order of their rows.</summary>
+    private static bool IsIn(IReadOnlyList<CellRange> parts, int row)
+    {
+        var (low, high) = (0, parts.Count - 1);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            (low, high) = parts[middle].Last.Row < row ? (middle + 1, high) : (low, middle);
+        }
+
+        return row >= parts[low].First.Row && row <= parts[low].Last.Row;
+    }
+
+    private IEnumerable<CellRef> ExtrasIn(IReadOnlyList<CellRange> parts) => ExtrasIn(Around(parts)).Where(cell => IsIn(parts, cell.Row));
 
     private static bool IsWholeColumns(CellRange range) => range.First.Row == 0 && range.Last.Row == CellRef.MaxRows - 1;
 
@@ -289,8 +325,8 @@ public sealed partial class Worksheet
         }
     }
 
-    private List<(int Row, int Style)> RowsWithStyle(CellRange range) =>
-        [.. from row in _rows where row.Key >= range.First.Row && row.Key <= range.Last.Row && row.Value.Style is not null select (row.Key, row.Value.Style!.Value)];
+    private List<(int Row, int Style)> RowsWithStyle(params IReadOnlyList<CellRange> parts) =>
+        [.. from row in _rows where row.Value.Style is not null && IsIn(parts, row.Key) select (row.Key, row.Value.Style!.Value)];
 
     /// <summary>
     /// Lets a cell show a style. An empty one is there only when its row and column show another, or when it has an extra: a file has a cell for that, which would show
