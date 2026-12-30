@@ -94,6 +94,8 @@ internal sealed partial class WorkbookSession : IDisposable
         LookAtView,
         TellAboutView,
         CalculateView,
+        CalculateEntered,
+        AnswerRules,
         Read,
         IndexTexts,
         CalculateAll,
@@ -460,6 +462,12 @@ internal sealed partial class WorkbookSession : IDisposable
                     case Step.PrepareRules:
                         PrepareRules();
                         break;
+                    case Step.CalculateEntered:
+                        CalculateEntered();
+                        break;
+                    case Step.AnswerRules:
+                        AnswerRules();
+                        break;
                     default:
                         Calculate(step == Step.CalculateAll);
                         break;
@@ -595,6 +603,8 @@ internal sealed partial class WorkbookSession : IDisposable
         return HasViewToLookAt() ? Step.LookAtView
             : HasViewToTell() ? Step.TellAboutView
             : _isViewDue && MayCalculate ? Step.CalculateView
+            : IsByHand && _calculator?.HasEntered == true ? Step.CalculateEntered
+            : HasRulesToAsk() ? Step.AnswerRules
             : sheet >= 0 ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
             : (_isEdited || _isEditExpected) && !_workbook.Strings.IsIndexed ? Step.IndexTexts
             : HasFormulasToRead || (_isRestDue && MayCalculate) ? Step.CalculateAll
@@ -651,6 +661,11 @@ internal sealed partial class WorkbookSession : IDisposable
 
         // The calculator does not know its formulas yet, and may have others that lacked the sheet.
         _isSheetNew |= isDone;
+        if (isDone)
+        {
+            AskAgainForUnknown();
+        }
+
         PublishScene(sheet, loadedRows, preparesRules: true);
         _sheetsToRead -= isDone ? 1 : 0;
         _csv = _import is null ? null : CsvDetails.Of(_import, _options);
@@ -682,7 +697,7 @@ internal sealed partial class WorkbookSession : IDisposable
         }
 
         _published[sheet.Index] = RevisionsOf(sheet);
-        var scene = new SheetScene(captured, _styles, rules, sheet.Hyperlinks.Snapshot(), sheet.Formulas.Snapshot(), FactsOf(sheet.Index, captured), _editor?.State ?? 0);
+        var scene = new SheetScene(captured, _styles, rules, sheet.Hyperlinks.Snapshot(), sheet.Formulas.Snapshot(), FactsOf(sheet.Index, captured, rules), _editor?.State ?? 0);
         Volatile.Write(ref _scenes[sheet.Index], scene);
         _isNews = true;
     }

@@ -205,6 +205,11 @@ internal static class SheetsCommandCatalog
                 new(SheetsCommandIds.CsvColumnType, "CmdColumnType", "Type", "13", Kind: CatalogKind.Picker, DescriptionKey: "DescColumnType"),
                 new(SheetsCommandIds.CsvBar, "CmdTextFileBar", "PanelTop", "14", Kind: CatalogKind.Switch, DescriptionKey: "DescTextFileBar"),
             ]),
+            new("GroupCalculation", "2",
+            [
+                new(SheetsCommandIds.CalculateNow, "CmdCalculateNow", "Calculator", "21", new(Key.F9, "F9", ShortcutBase.None), DescriptionKey: "DescCalculateNow"),
+                new(SheetsCommandIds.CalculateManually, "CmdCalculateManually", "Hand", "22", Kind: CatalogKind.Switch, DescriptionKey: "DescCalculateManually"),
+            ]),
         ]),
         new("TabView", ViewLetter,
         [

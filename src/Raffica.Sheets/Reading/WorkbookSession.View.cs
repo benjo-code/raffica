@@ -28,7 +28,7 @@ internal sealed partial class WorkbookSession
             }
 
             _view = shown;
-            if (_step is Step.CalculateView or Step.CalculateAll or Step.IndexTexts || (_step == Step.Read && Scene(sheet)?.Sheet.IsComplete == true))
+            if (_step is Step.CalculateView or Step.AnswerRules or Step.CalculateAll or Step.IndexTexts || (_step == Step.Read && Scene(sheet)?.Sheet.IsComplete == true))
             {
                 // It goes on with the cells that are on screen now. The read of another sheet goes on where it was, and one of a text file is never the one of another sheet.
                 _interrupt?.Cancel();
@@ -84,7 +84,13 @@ internal sealed partial class WorkbookSession
     /// What is known of a sheet. While something waits nothing is asked of one that is not in view, and nothing is said: the next <see cref="ShowView"/> asks. While sheets
     /// are still to be read nobody knows what an edit reaches through their formulas, so every formula waits, as the calculator has it with formulas it has not read yet.
     /// </summary>
-    private ViewFacts FactsOf(int sheet, GridSheet captured) =>
+    private ViewFacts FactsOf(int sheet, GridSheet captured, ConditionalRules rules)
+    {
+        var facts = MarksOf(sheet, captured);
+        return captured.IsComplete && AnswersToShow(sheet, rules.Formulas) is { } answers ? facts with { Answers = answers } : facts;
+    }
+
+    private ViewFacts MarksOf(int sheet, GridSheet captured) =>
         !captured.IsComplete ? ViewFacts.None
         : !HasMarks ? ViewFacts.AllCurrent
         : _calculator is null || _isSheetNew || sheet != _shown.Sheet ? ViewFacts.None

@@ -30,25 +30,29 @@ internal sealed class Parser
     private readonly int _sheet;
     private readonly CellRef _at;
     private readonly bool _inName;
+    private readonly bool _wraps;
     private readonly List<(string Name, int Slot)> _scope = [];
     private int _next;
     private int _parentheses;
     private int _functions;
     private int _implicits;
 
-    private Parser(Session session, string text, List<Token> tokens, int sheet, CellRef at, bool inName)
+    private Parser(Session session, string text, List<Token> tokens, int sheet, CellRef at, bool inName, bool wraps = false)
     {
         (_session, _text, _tokens) = (session, text, tokens);
-        (_sheet, _at, _inName) = (sheet, at, inName);
+        (_sheet, _at, _inName, _wraps) = (sheet, at, inName, inName || wraps);
     }
 
     private Token Next => _tokens[_next];
 
-    /// <summary>The tree of a formula of the cell <paramref name="at"/> of <paramref name="sheet"/>. Throws <see cref="FormulaException"/>.</summary>
-    public static FormulaTree Tree(Workbook workbook, ILookup<string, DefinedName> names, string text, List<Token> tokens, int sheet, CellRef at)
+    /// <summary>
+    /// The tree of a formula of the cell <paramref name="at"/> of <paramref name="sheet"/>, whose references come in at the other side of the sheet when they leave it if
+    /// it <paramref name="wraps"/>. Throws <see cref="FormulaException"/>.
+    /// </summary>
+    public static FormulaTree Tree(Workbook workbook, ILookup<string, DefinedName> names, string text, List<Token> tokens, int sheet, CellRef at, bool wraps = false)
     {
         var session = new Session(workbook, names, sheet);
-        var root = new Parser(session, text, tokens, sheet, at, inName: false).Whole();
+        var root = new Parser(session, text, tokens, sheet, at, inName: false, wraps).Whole();
         return new FormulaTree
         {
             Root = root,
@@ -423,7 +427,7 @@ internal sealed class Parser
             return Made(new ConstantNode(CellValue.Err(CellError.Ref)), token);
         }
 
-        var reference = new Reference(sheet, End(token.First, 0, 0), End(token.Last, CellRef.MaxRows - 1, CellRef.MaxColumns - 1)) { Wraps = _inName };
+        var reference = new Reference(sheet, End(token.First, 0, 0), End(token.Last, CellRef.MaxRows - 1, CellRef.MaxColumns - 1)) { Wraps = _wraps };
         _session.References.Add(reference);
         return Made(new ReferenceNode(reference), token);
     }

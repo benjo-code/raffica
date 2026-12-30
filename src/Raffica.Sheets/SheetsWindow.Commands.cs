@@ -53,7 +53,7 @@ internal sealed partial class SheetsWindow
         if (!DefinitionOf(id).IsEnabled)
         {
             // Off for a moment only, which a key or a list that was open already does not show.
-            if (EditCommands.ChangesCells(id) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            if ((EditCommands.ChangesCells(id) || id == SheetsCommandIds.CalculateNow) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
             {
                 tab.Note(reason);
             }
@@ -127,6 +127,9 @@ internal sealed partial class SheetsWindow
         Actions[SheetsCommandIds.CsvColumnType] = value => ChooseForTextFile(SheetsCommandIds.CsvColumnType, value);
         Actions[SheetsCommandIds.CsvBar] = _ => ShowFixBar(isShown: !IsFixBarShown);
         Switches[SheetsCommandIds.CsvBar] = () => IsFixBarShown;
+        Actions[SheetsCommandIds.CalculateNow] = _ => CalculateNow();
+        Actions[SheetsCommandIds.CalculateManually] = _ => SwitchCalculation();
+        Switches[SheetsCommandIds.CalculateManually] = () => Workspace.Active?.Calculation.IsManual == true;
         Actions[SheetsCommandIds.Navigator] = _ => ToggleNavigator();
         Switches[SheetsCommandIds.Navigator] = () => NavigatorHost.IsOpen;
         Actions[SheetsCommandIds.Settings] = _ => _settings.Open();

@@ -912,4 +912,49 @@
   <data name="LeftOutTextFormats" xml:space="preserve">
     <value>Formate innerhalb von Texten</value>
   </data>
+  <data name="GroupCalculation" xml:space="preserve">
+    <value>Berechnung</value>
+  </data>
+  <data name="CmdCalculateNow" xml:space="preserve">
+    <value>Jetzt berechnen</value>
+  </data>
+  <data name="DescCalculateNow" xml:space="preserve">
+    <value>Berechnet, was wartet, und jede Formel, die von der Zeit oder vom Zufall abhängt</value>
+  </data>
+  <data name="CmdCalculateManually" xml:space="preserve">
+    <value>Manuell berechnen</value>
+  </data>
+  <data name="DescCalculateManually" xml:space="preserve">
+    <value>Formeln warten, bis Sie sie berechnen lassen. Die Einstellung gehört zur Arbeitsmappe</value>
+  </data>
+  <data name="ReasonPartNotCalculated" xml:space="preserve">
+    <value>Von dieser Datei konnte nur ein Teil geladen werden, sie wird deshalb nicht berechnet.</value>
+  </data>
+  <data name="StatusCalculating" xml:space="preserve">
+    <value>Wird berechnet</value>
+  </data>
+  <data name="StatusCalculate" xml:space="preserve">
+    <value>Berechnen</value>
+  </data>
+  <data name="StatusOneNotCurrent" xml:space="preserve">
+    <value>1 Zelle nicht aktuell</value>
+  </data>
+  <data name="StatusNotCurrent" xml:space="preserve">
+    <value>{0} Zellen nicht aktuell</value>
+  </data>
+  <data name="StatusUnknownCurrent" xml:space="preserve">
+    <value>Werte sind vielleicht nicht aktuell</value>
+  </data>
+  <data name="TipNotCurrent" xml:space="preserve">
+    <value>Springt zur nächsten dieser Zellen. Raffica Sheets kann ihre Formeln nicht berechnen, oder sie hängen von sich selbst ab.</value>
+  </data>
+  <data name="NoteUnknownCurrent" xml:space="preserve">
+    <value>Einige Formeln dieser Datei konnten nicht gelesen werden. Werte, die davon abhängen, können ohne Markierung veraltet sein.</value>
+  </data>
+  <data name="NoteNotCurrentNotShown" xml:space="preserve">
+    <value>Diese Zellen stehen auf Blättern, die ausgeblendet sind oder nicht gelesen werden konnten.</value>
+  </data>
+  <data name="AnnounceNotCurrent" xml:space="preserve">
+    <value>nicht aktuell</value>
+  </data>
 </root>

@@ -82,7 +82,7 @@ public sealed class SheetsCommandTests
     public void NoShortcutIsReservedOnMacOs()
     {
         var audited = SheetsCommandCatalog.Commands.Where(c => c.Shortcut is not null).ToList();
-        Assert.Equal(22, audited.Count);
+        Assert.Equal(23, audited.Count);
         Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.ShortcutFor(macOs: true)!.Matches(r.Key, r.Modifiers, Meta)));
         foreach (var mac in new[] { false, true })
         {

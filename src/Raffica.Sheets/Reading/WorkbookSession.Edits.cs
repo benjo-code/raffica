@@ -91,7 +91,15 @@ internal sealed partial class WorkbookSession
         sheet = changed.Count > 0 ? changed[0].Sheet : sheet;
         _hasChanged = _isEdited = true;
         AskForCalculation();
-        CalculateUntil(_clock() + EditMs, all: !HasSheetsToRead);
+        OutdateAnswers();
+        var end = _clock() + EditMs;
+        CalculateUntil(end, all: !HasSheetsToRead);
+        if (IsByHand)
+        {
+            // Excel calculates what was typed all the same.
+            Enter(() => _token.IsCancellationRequested || _clock() >= end, changed);
+        }
+
         PublishChanged([sheet, .. changed.Select(each => each.Sheet)]);
         var reason = changed is [{ Range: var range }] && range.First == range.Last ? calculator.ReasonOf(sheet, range.First) : NotSupported.None;
         (_restMs, _countedFrom) = (0, Stopwatch.GetTimestamp());
@@ -114,7 +122,7 @@ internal sealed partial class WorkbookSession
             {
                 PublishScene(sheet, int.MaxValue, preparesRules: false);
             }
-            else if (FactsOf(sheet.Index, scene.Sheet) is var facts && !facts.IsSame(scene.Facts))
+            else if (FactsOf(sheet.Index, scene.Sheet, scene.Rules) is var facts && !facts.IsSame(scene.Facts))
             {
                 Volatile.Write(ref _scenes[sheet.Index], scene with { Facts = facts });
                 _isNews = true;

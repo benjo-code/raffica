@@ -128,7 +128,10 @@ internal sealed class SheetsMacMenu
             ListItem(SheetsCommandIds.CsvDecimalMark),
             ListItem(SheetsCommandIds.CsvColumnType),
             new NativeMenuItemSeparator(),
-            CommandItem(SheetsCommandIds.CsvBar));
+            CommandItem(SheetsCommandIds.CsvBar),
+            new NativeMenuItemSeparator(),
+            CommandItem(SheetsCommandIds.CalculateNow),
+            CommandItem(SheetsCommandIds.CalculateManually));
         AddMenu(
             SheetsStrings.TabView,
             CommandItem(SheetsCommandIds.ZoomIn),

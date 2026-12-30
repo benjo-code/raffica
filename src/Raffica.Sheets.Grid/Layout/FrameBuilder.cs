@@ -42,6 +42,10 @@ public sealed partial class FrameBuilder
     private readonly int _lastUsed = -1;
     private readonly int[] _columnStyles;
 
+    // Of the frame that is built.
+    private RuleAnswers? _answers;
+    private Func<CellRef, BoxMark>? _marks;
+
     /// <param name="sheet">The capture to show.</param>
     /// <param name="styles">The looks of its workbook.</param>
     /// <param name="geometry">The sizes of the same capture.</param>
@@ -94,9 +98,14 @@ public sealed partial class FrameBuilder
         _shown = [.. shown];
     }
 
-    public GridFrame Build(in GridViewport viewport, GridSelection selection)
+    /// <param name="viewport">The part of the sheet to show.</param>
+    /// <param name="selection">What is selected.</param>
+    /// <param name="answers">What the engine has said of the rules that need it (<see cref="ConditionalRules.Formulas"/>), null for nothing.</param>
+    /// <param name="marks">What is to be said of the value of a cell, null for nothing of any. Asked for each cell, so it should be null when it can be.</param>
+    public GridFrame Build(in GridViewport viewport, GridSelection selection, RuleAnswers? answers = null, Func<CellRef, BoxMark>? marks = null)
     {
         ArgumentNullException.ThrowIfNull(selection);
+        (_answers, _marks) = (answers, marks);
         var panes = ViewPanes.Of(_geometry, _sheet, viewport);
         var (width, height) = (panes.Width, panes.Height);
         var (rows, columns) = (_geometry.Rows, _geometry.Columns);

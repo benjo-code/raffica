@@ -10,6 +10,9 @@ public sealed partial class GridPainter
         /// <summary>How much of its colour a value has that is too small to be read.</summary>
         private const byte TinyText = 0x70;
 
+        /// <summary>The same for a value that waits on a colour of the cell, where the gray of the palette may not be seen.</summary>
+        private const byte WaitingText = 0x99;
+
         private void PaintTexts(GridRegion region, SKRectI clip, SKColor? headerColor)
         {
             var count = canvas.Save();
@@ -20,7 +23,7 @@ public sealed partial class GridPainter
                 hasTinyText |= box.HasTinyText;
                 if (box.Shaped is { } shaped)
                 {
-                    _smooth.Color = headerColor ?? new SKColor(box.Look.Font.Color);
+                    _smooth.Color = headerColor ?? TextColor(box);
                     PaintText(box, shaped);
                 }
             }
@@ -37,6 +40,11 @@ public sealed partial class GridPainter
                 }
             }
         }
+
+        private SKColor TextColor(CellBox box) =>
+            box.Mark != BoxMark.Waits ? new SKColor(box.Look.Font.Color)
+            : box.Look.Fill is null ? palette.Waiting
+            : new SKColor(box.Look.Font.Color).WithAlpha(WaitingText);
 
         private void PaintText(CellBox box, ShapedText shaped)
         {

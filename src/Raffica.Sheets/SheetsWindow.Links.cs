@@ -102,6 +102,7 @@ internal sealed partial class SheetsWindow
         SheetsCommandIds.PreviousSheet or SheetsCommandIds.NextSheet => ReasonOfStep(tab, id),
         SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),
         SheetsCommandIds.SelectAll or SheetsCommandIds.OpenLink => ReasonOfSelection(tab, id),
+        SheetsCommandIds.CalculateNow or SheetsCommandIds.CalculateManually => ReasonOfCalculation(tab, id),
         SheetsCommandIds.CsvSeparator or SheetsCommandIds.CsvDecimalMark or SheetsCommandIds.CsvColumnType or SheetsCommandIds.CsvBar =>
             tab.Choices is { } choices ? choices.ReasonOf(id) : SheetsStrings.ReasonNoTextFile,
         _ => null,

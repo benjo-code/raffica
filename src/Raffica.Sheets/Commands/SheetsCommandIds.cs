@@ -35,6 +35,8 @@ internal static class SheetsCommandIds
     public const string CsvDecimalMark = "csv.decimalMark";
     public const string CsvColumnType = "csv.columnType";
     public const string CsvBar = "csv.bar";
+    public const string CalculateNow = "calc.now";
+    public const string CalculateManually = "calc.manual";
     public const string ZoomIn = "zoom.in";
     public const string ZoomOut = "zoom.out";
     public const string ZoomReset = "zoom.reset";

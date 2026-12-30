@@ -47,6 +47,9 @@ public sealed partial class GridPainter
         // Lines closer than this on average would make the sheet gray.
         private const double ClosestLines = 4;
 
+        // The two sides of the mark in the corner of a cell, the same at every zoom: it has to be seen at a small one too.
+        private const int Corner = 6;
+
         // The part of the text size that slanted letters may reach out of their line.
         private const float Slant = 0.35f;
 
@@ -111,11 +114,12 @@ public sealed partial class GridPainter
 
         private void PaintCells(GridRegion region, SKRectI clip)
         {
-            var (hasLoading, hasBorders, hasDecorations) = (false, false, false);
+            var (hasLoading, hasBorders, hasDecorations, hasMarks) = (false, false, false, false);
             foreach (var box in region.Cells)
             {
                 hasBorders |= box.Look.Borders != default;
                 hasDecorations |= box.Decoration is not null;
+                hasMarks |= box.Mark == BoxMark.Wrong;
                 if (box.IsLoading)
                 {
                     hasLoading = true;
@@ -163,6 +167,39 @@ public sealed partial class GridPainter
                     PaintIcon(box, clip);
                 }
             }
+
+            if (hasMarks)
+            {
+                foreach (var box in region.Cells)
+                {
+                    PaintMark(box, clip);
+                }
+            }
+        }
+
+        /// <summary>The upper left corner, on a slightly larger one of paper: so it is seen on every colour of the cell.</summary>
+        private void PaintMark(CellBox box, SKRectI clip)
+        {
+            if (box.Mark != BoxMark.Wrong)
+            {
+                return;
+            }
+
+            var cell = Place(box.Bounds, clip);
+            var side = Math.Min(Thick(Corner), Math.Min(cell.Width, cell.Height) - 1);
+            if (side > 0)
+            {
+                PaintCorner(cell.Left, cell.Top, side + Thick(1), palette.Background);
+                PaintCorner(cell.Left, cell.Top, side, palette.Mark);
+            }
+        }
+
+        private void PaintCorner(int left, int top, int side, SKColor color)
+        {
+            using var path = new SKPath();
+            path.AddPoly([new SKPoint(left, top), new SKPoint(left + side, top), new SKPoint(left, top + side)]);
+            _smooth.Color = color;
+            canvas.DrawPath(path, _smooth);
         }
 
         /// <summary>The lines are the last pixel of a column and of a row, as far as the sheet reaches.</summary>

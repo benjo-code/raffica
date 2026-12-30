@@ -136,6 +136,17 @@ Asked on 2026-12-24 in the same Excel: colours through `Range.DisplayFormat`, ba
 - Of several bars the first one shows, and so of icon sets and scales; a bar, an icon and a fill show together. `showValue` of the first bar or icon set decides about the value, also where its icon does not show.
 - `stopIfTrue` holds for all three, on the numbers only. (`DisplayFormat` says otherwise for a colour scale; the picture counts.) `dxfId` is ignored.
 
+### Rules with a formula (5.3c)
+
+Asked on 2026-12-30 (Excel 16.0 build 20625, German) with `pwsh tools/excel-rule-probe.ps1`, which writes `testdata/sheets-rules/formulas.jsonl` (256 rules); `FormulaRuleTests.EveryProbedFormulaRuleEqualsExcel` compares each one that Sheets can calculate.
+
+- The formula is written for the first cell of the smallest range around all ranges, and its references move with each cell. One that would leave the sheet goes on at the other end: `A1048576` in the formula of row 1 is `A1` in row 2. A leading `=` and spaces do not matter.
+- It is calculated as an array formula whose first value counts. A cell is coloured for `TRUE` and for a number other than 0. An error, an empty cell and a text do not colour it, except the text of the logical word in the language of Excel: here `B1&""` coloured where B1 is `TRUE`, and the literal `"TRUE"` did not. **Sheets takes `TRUE` for that word**, as everywhere (5.3a); the test leaves out the case with the literal.
+- Other sheets and names can be read, relative names too. An unknown name is an error: it colours nothing by itself, and `ISERROR` of it does.
+- `cellIs` with a formula: the operand moves with each cell, an empty one counts as 0, and one that is an error never matches, not even `notEqual` and `notBetween`. `between` takes its operands in either order.
+- Excel refuses a rule with an array constant.
+- 14 of the cases use functions that Sheets does not have (`LARGE`, `SUMPRODUCT`, `WEEKDAY` and others). Such a rule colours nothing and is counted in the note about rules that are left out.
+
 ## The status bar
 
 Asked on 2026-12-24 (Excel 16.0 build 20625, German): a throwaway script made the workbooks through COM, selected the cells in a visible Excel and read average, count and sum from the status bar through UI Automation. Column A holds a heading in row 1 and 1, 2, 4, 8, 16, 32 below it; columns B and C hold 100 and 10,000 times as much. The cases are in `SelectionStatsTests`.
@@ -671,3 +682,13 @@ So Sheets writes CR LF behind every row and reads all three line ends (`TabText`
 - **Cut cells** that are pasted into another workbook or program are copies, and the source stays. Excel moves them to another workbook that it has open. Sheets says so.
 
 **What Sheets offers** beside the text are two formats of its own, `application/x-raffica-sheets-cells` and `application/x-raffica-sheets-source`. On the Windows PC the code of the app wrote all three with the real clipboard, and another process read them back equal after the first had ended (2026-12-30). On Linux and macOS this is open.
+
+## The state of the calculation (5.3c)
+
+Asked on 2026-12-30 in the same Excel with `pwsh tools/excel-rule-probe.ps1 -Manual`, in a workbook that is calculated by hand (`calcMode="manual"`).
+
+- **A formula that is typed is calculated at once**, from the values that its cells have at that moment: a cell that waits is not calculated for it, and its old value is read. What reads the new formula stays old. Several formulas that are entered at once are all calculated, and one that spills fills its cells. Sheets does the same (`EnteredFormulaTests`).
+- **Filling and pasting calculate nothing**: the new cells show the value of the cell they come from until F9. Sheets calculates them as if they had been typed, on purpose: a value of another cell would be a wrong one.
+- F9 calculates everything that waits.
+- **A colour rule with a formula** reads the old values of cells that wait. In Sheets such a rule colours nothing until they are calculated, on purpose, and holds back the rules below a `stopIfTrue`.
+- Not asked here, but known: Excel says "Calculate" in the status bar while cells wait for F9. It has no word for a formula that it cannot calculate, because it has none; "N cells not up to date" and the mark in the corner are of Sheets alone.

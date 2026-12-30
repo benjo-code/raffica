@@ -18,7 +18,7 @@ public sealed partial class Calculator
         Reset();
 
         // All new sets first, so that a failure leaves the old ones as they were.
-        CellBits[] before = [_waiting, _unfilled, _stale, _cycles, _filledWaiting, _moved, _movedArrays, _undecided, _missedResults, _lacking];
+        CellBits[] before = [_waiting, _unfilled, _stale, _cycles, _filledWaiting, _moved, _movedArrays, _undecided, _missedResults, _lacking, _entered];
         var after = Array.ConvertAll(before, places.Of);
         var edited = _edited is null ? null : places.Of(_edited);
         var (placed, large, crowded) = (places.Of(_placed), places.Of(_largeStale), new Dictionary<Cell, Need>());
@@ -41,6 +41,8 @@ public sealed partial class Calculator
 
         (_waiting, _unfilled, _stale, _cycles, _filledWaiting) = (after[0], after[1], after[2], after[3], after[4]);
         (_moved, _movedArrays, _undecided, _missedResults, _lacking) = (after[5], after[6], after[7], after[8], after[9]);
+        _entered = after[10];
+        _enteredRanges.Clear();
         (_edited, _placed, _crowded, _lostDoubts) = (edited, placed, crowded, doubts);
         _held.Clear();
         (_largeStale, _largeStaleRanges) = ([], new RangeIndex());

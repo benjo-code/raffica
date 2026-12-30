@@ -52,6 +52,18 @@ public sealed record CellDecoration(double? BarFrom, double? BarTo, uint Color, 
     public bool HidesValue { get; init; }
 }
 
+/// <summary>What is said of the value of a cell besides the value itself.</summary>
+public enum BoxMark
+{
+    None,
+
+    /// <summary>It is an old one that will be another: its text is quiet.</summary>
+    Waits,
+
+    /// <summary>It is not the one it should be and stays so: the cell has a mark in its corner.</summary>
+    Wrong,
+}
+
 /// <summary>One line of text and where it starts on its baseline.</summary>
 public readonly record struct TextLine(ShapedText Shaped, SKPoint Origin);
 
@@ -87,6 +99,8 @@ public sealed record CellBox(
     /// <summary>The cell has a value that is not worked out, because the cell or its font is too small to show a character that can be read.</summary>
     public bool HasTinyText { get; init; }
 
+    public BoxMark Mark { get; init; }
+
     /// <summary>The square of the icon that the decoration has, empty without one. The text stands beside it.</summary>
     public SKRect IconBounds { get; init; }
 
@@ -101,7 +115,7 @@ public sealed record CellBox(
 /// <param name="Kind">Which part it is.</param>
 /// <param name="Clip">The place of the region in the view.</param>
 /// <param name="Cells">
-/// The visible cells that have something to show and the cells outside whose text runs into the view. An empty cell without fill, border or decoration has no
+/// The visible cells that have something to show and the cells outside whose text runs into the view. An empty cell without fill, border, decoration or mark has no
 /// box: which cell is at a place follows from the header boxes, and a merge always has a box.
 /// </param>
 /// <param name="ColumnLines">The right edges of the visible columns; in a region of cells empty when the sheet hides its grid lines.</param>

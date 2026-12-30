@@ -166,6 +166,7 @@ internal sealed partial class GridView : Control
             Carry(_geometry, geometry, scene.Sheet);
             SetScene(scene, geometry);
         });
+        AnnounceMark(scene);
     }
 
     /// <summary>Selects a range and brings its first cell into view, at once or when its row was read.</summary>

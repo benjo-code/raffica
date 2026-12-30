@@ -594,7 +594,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
 
         _graph.Remove(sheet, range);
-        foreach (var cells in (ReadOnlySpan<CellBits?>)[_waiting, _unfilled, _stale, _cycles, _volatile, _blind, _arrays, _ranged, _edited, _moved, _movedArrays, _undecided, _lacking])
+        foreach (var cells in (ReadOnlySpan<CellBits?>)[_waiting, _unfilled, _stale, _cycles, _volatile, _blind, _arrays, _ranged, _edited, _moved, _movedArrays, _undecided, _lacking, _entered])
         {
             cells?.RemoveRange(sheet, range);
         }

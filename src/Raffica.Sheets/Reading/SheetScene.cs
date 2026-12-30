@@ -14,7 +14,11 @@ namespace Raffica.Sheets.Reading;
 /// <param name="Facts">What is known of the cells in view (<see cref="WorkbookSession.ShowView"/>).</param>
 /// <param name="State">The number of the workbook when this was made, see <see cref="EditStatus.State"/>. An edit that does not touch the sheet leaves the scene as it is.</param>
 internal sealed record SheetScene(
-    GridSheet Sheet, CellStyles Styles, ConditionalRules Rules, IReadOnlyList<Hyperlink> Links, FormulaSnapshot Formulas, ViewFacts Facts, long State);
+    GridSheet Sheet, CellStyles Styles, ConditionalRules Rules, IReadOnlyList<Hyperlink> Links, FormulaSnapshot Formulas, ViewFacts Facts, long State)
+{
+    /// <summary>The colour rules that are not applied, at least not everywhere. One that waits for the engine is not among them.</summary>
+    public int SkippedRules => Rules.SkippedWith(Facts.Answers);
+}
 
 /// <summary>What was found out about a text file, and how it was read. Of the first screen alone until <paramref name="IsComplete"/>.</summary>
 /// <param name="Options">What the user chose. To read the file with another choice change this and never pass what <paramref name="Format"/> says.</param>

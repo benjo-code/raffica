@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Raffica.Sheets;
 using Raffica.Sheets.Commands;
@@ -14,6 +15,7 @@ using Raffica.Sheets.Grid;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Tests.Support;
 using Raffica.SheetsApp.Tests.Documents;
+using Raffica.SheetsApp.Tests.Editing;
 using Raffica.SheetsApp.Tests.Grid;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Tests.Frame;
@@ -499,6 +501,74 @@ public sealed class StatusTests
             var note = Named<Panel>(window.Status, "PART_Note");
             Assert.All(note.Children.OfType<TextBlock>().Where(t => t.IsVisible && !string.IsNullOrEmpty(t.Text)), t => Assert.False(t.TextLayout.TextLines[0].HasCollapsed, $"{where}: {t.Text}"));
         }
+    }
+
+    // ---- the calculation ----
+
+    /// <summary>B reads A with a function that Sheets lacks, C reads B, and D reads A.</summary>
+    private static byte[] WithUnsupported(int rows = 1) => new XlsxBuilder().Sheet(string.Concat(Enumerable.Range(1, rows).Select(r =>
+        $"<row r=\"{r}\"><c r=\"A{r}\"><v>1</v></c><c r=\"B{r}\"><f>LARGE(A{r}:A{r},1)</f><v>1</v></c><c r=\"C{r}\"><f>B{r}+1</f><v>2</v></c><c r=\"D{r}\"><f>A{r}+1</f><v>2</v></c></row>"))).Build();
+
+    private static string OfCalculation(SheetsWindow window) => string.Join('|', window.Status.Leading.OfType<StatusItem>().Where(i => i.IsVisible).Select(i => i.Text));
+
+    private static string Marked(SheetsWindow window, GridView cells)
+    {
+        Layout(window);
+        window.CaptureRenderedFrame()?.Dispose();
+        return string.Join(' ', cells.LastFrame!.Regions.Where(r => r.Kind == RegionKind.Body).SelectMany(r => r.Cells).Where(c => c.Mark == BoxMark.Wrong).Select(c => c.Cell).OrderBy(c => c.Row).ThenBy(c => c.Col));
+    }
+
+    [AvaloniaFact]
+    public async Task AStaleCellIsMarkedAndCounted()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, WithUnsupported());
+        var (window, cells) = (sheet.Window, sheet.Cells);
+
+        // The value of the file is right as long as nothing it reads has changed.
+        await sheet.SettleAsync();
+        Assert.Equal((string.Empty, string.Empty), (OfCalculation(window), Marked(window, cells)));
+        Assert.Empty(window.Status.Leading);
+
+        sheet.GoTo("A1");
+        sheet.Type("5");
+        sheet.Press(PhysicalKey.Enter);
+        await WaitAsync(() => OfCalculation(window) == "2 cells not up to date");
+        await sheet.SettleAsync();
+        Assert.Equal(("B1 C1", "1", "6"), (Marked(window, cells), sheet.Value("B1"), sheet.Value("D1")));
+
+        // A click goes from one to the next, and behind the last to the first.
+        var item = window.Status.Leading.OfType<StatusItem>().Single(i => i.IsVisible);
+        foreach (var cell in new[] { "B1", "C1", "B1" })
+        {
+            item.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitAsync(() => cells.Position.Selection == GridSelection.At(SheetKit.Cell(cell)));
+        }
+
+        Assert.True(cells.IsFocused);
+
+        // With a value in the place of the formula there is none left.
+        sheet.Type("9");
+        sheet.Press(PhysicalKey.Enter);
+        await WaitAsync(() => OfCalculation(window).Length == 0);
+        await sheet.SettleAsync();
+        Assert.Equal((string.Empty, "10"), (Marked(window, cells), sheet.Value("C1")));
+    }
+
+    [AvaloniaFact]
+    public async Task AfterAShiftUnsupportedFormulasAreShownAsNotUpToDate()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, WithUnsupported(3));
+        await sheet.SettleAsync();
+        await WaitAsync(() => !sheet.Tab.IsReading);
+        sheet.GoTo("A2");
+        sheet.Window.RunCommand(SheetsCommandIds.InsertCells, "rows");
+        await WaitAsync(() => OfCalculation(sheet.Window) == "4 cells not up to date");
+        await sheet.SettleAsync();
+
+        // What stands above the new row reads what it did.
+        Assert.Equal("B3 C3 B4 C4", Marked(sheet.Window, sheet.Cells));
     }
 
     // ---- the zoom ----

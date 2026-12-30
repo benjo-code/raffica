@@ -912,4 +912,49 @@
   <data name="LeftOutTextFormats" xml:space="preserve">
     <value>formats inside of texts</value>
   </data>
+  <data name="GroupCalculation" xml:space="preserve">
+    <value>Calculation</value>
+  </data>
+  <data name="CmdCalculateNow" xml:space="preserve">
+    <value>Calculate now</value>
+  </data>
+  <data name="DescCalculateNow" xml:space="preserve">
+    <value>Calculates what waits and every formula that goes by the time or by chance</value>
+  </data>
+  <data name="CmdCalculateManually" xml:space="preserve">
+    <value>Calculate manually</value>
+  </data>
+  <data name="DescCalculateManually" xml:space="preserve">
+    <value>Formulas wait until you calculate them. The setting belongs to the workbook</value>
+  </data>
+  <data name="ReasonPartNotCalculated" xml:space="preserve">
+    <value>Only a part of this file could be loaded, so it is not calculated.</value>
+  </data>
+  <data name="StatusCalculating" xml:space="preserve">
+    <value>Calculating</value>
+  </data>
+  <data name="StatusCalculate" xml:space="preserve">
+    <value>Calculate</value>
+  </data>
+  <data name="StatusOneNotCurrent" xml:space="preserve">
+    <value>1 cell not up to date</value>
+  </data>
+  <data name="StatusNotCurrent" xml:space="preserve">
+    <value>{0} cells not up to date</value>
+  </data>
+  <data name="StatusUnknownCurrent" xml:space="preserve">
+    <value>Values may be out of date</value>
+  </data>
+  <data name="TipNotCurrent" xml:space="preserve">
+    <value>Goes to the next of these cells. Raffica Sheets cannot calculate their formulas, or they depend on themselves.</value>
+  </data>
+  <data name="NoteUnknownCurrent" xml:space="preserve">
+    <value>Some formulas of this file could not be read. Values that depend on them may be old without a mark.</value>
+  </data>
+  <data name="NoteNotCurrentNotShown" xml:space="preserve">
+    <value>These cells are on sheets that are hidden or could not be read.</value>
+  </data>
+  <data name="AnnounceNotCurrent" xml:space="preserve">
+    <value>not up to date</value>
+  </data>
 </root>

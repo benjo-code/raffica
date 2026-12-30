@@ -21,9 +21,9 @@ public sealed class SheetNotesTests
     private const string NotDrawn = "Parts of this sheet could not be drawn.";
     private const string LeftToRight = "This sheet runs from right to left. It is shown from left to right.";
 
-    /// <summary>Rules whose formulas nothing can calculate yet.</summary>
+    /// <summary>Icon sets that Sheets does not know.</summary>
     private static string Rules(int count) => "<conditionalFormatting sqref=\"A1:A9\">"
-        + string.Concat(Enumerable.Range(1, count).Select(i => $"<cfRule type=\"expression\" priority=\"{i}\"><formula>SUM(A1:A9)&gt;{i}</formula></cfRule>"))
+        + string.Concat(Enumerable.Range(1, count).Select(i => $"<cfRule type=\"iconSet\" priority=\"{i}\"><iconSet iconSet=\"None\"><cfvo type=\"num\" val=\"0\"/><cfvo type=\"num\" val=\"1\"/><cfvo type=\"num\" val=\"2\"/></iconSet></cfRule>"))
         + "</conditionalFormatting>";
 
     private static async Task<(SheetsWindow Window, SheetsTab Tab)> OpenAsync(WindowFixture fixture, XlsxBuilder workbook)

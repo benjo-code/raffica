@@ -13,7 +13,7 @@ public sealed class CommandIconTests
     [AvaloniaFact]
     public void EveryCommandHasItsOwnIconBothLanguagesAndAReason()
     {
-        Assert.Equal(36, SheetsCommandCatalog.Commands.Count);
+        Assert.Equal(38, SheetsCommandCatalog.Commands.Count);
         Assert.Equal(SheetsCommandCatalog.Commands.Count, SheetsCommandCatalog.Commands.Select(c => c.Icon).Distinct().Count());
         var none = new SheetsCommandRules(static () => false, static _ => true);
         var unwired = new SheetsCommandRules(static () => true, static _ => false);

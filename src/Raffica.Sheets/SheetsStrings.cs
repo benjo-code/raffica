@@ -321,6 +321,21 @@ internal static class SheetsStrings
     public static string LeftOutLinks => Table.Get("LeftOutLinks");
     public static string LeftOutProtectedRanges => Table.Get("LeftOutProtectedRanges");
     public static string LeftOutTextFormats => Table.Get("LeftOutTextFormats");
+    public static string GroupCalculation => Table.Get("GroupCalculation");
+    public static string CmdCalculateNow => Table.Get("CmdCalculateNow");
+    public static string DescCalculateNow => Table.Get("DescCalculateNow");
+    public static string CmdCalculateManually => Table.Get("CmdCalculateManually");
+    public static string DescCalculateManually => Table.Get("DescCalculateManually");
+    public static string ReasonPartNotCalculated => Table.Get("ReasonPartNotCalculated");
+    public static string StatusCalculating => Table.Get("StatusCalculating");
+    public static string StatusCalculate => Table.Get("StatusCalculate");
+    public static string StatusOneNotCurrent => Table.Get("StatusOneNotCurrent");
+    public static string StatusNotCurrent => Table.Get("StatusNotCurrent");
+    public static string StatusUnknownCurrent => Table.Get("StatusUnknownCurrent");
+    public static string TipNotCurrent => Table.Get("TipNotCurrent");
+    public static string NoteUnknownCurrent => Table.Get("NoteUnknownCurrent");
+    public static string NoteNotCurrentNotShown => Table.Get("NoteNotCurrentNotShown");
+    public static string AnnounceNotCurrent => Table.Get("AnnounceNotCurrent");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

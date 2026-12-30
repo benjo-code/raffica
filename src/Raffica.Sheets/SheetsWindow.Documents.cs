@@ -103,6 +103,7 @@ internal sealed partial class SheetsWindow
         AttachEntries(tab);
         AttachClipboard(tab);
         AttachStatus(tab);
+        AttachCalculation(tab);
         AttachFixBar(tab);
         AttachNotes(tab);
         AttachSheetTabs(tab);
@@ -172,6 +173,7 @@ internal sealed partial class SheetsWindow
         ShowCounts(null);
         ShowWorking();
         ShowZoom();
+        ShowCalculation();
         ShowFigures();
         UpdateTitle();
         RefreshCommandStates();

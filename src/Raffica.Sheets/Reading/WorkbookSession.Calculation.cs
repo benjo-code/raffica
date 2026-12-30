@@ -91,6 +91,7 @@ internal sealed partial class WorkbookSession
 
         ReadyCalculator().Renew();
         AskForCalculation();
+        OutdateAnswers();
         _isAsked = _hasChanged = true;
         SetStatus();
         var calculated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -137,6 +138,11 @@ internal sealed partial class WorkbookSession
             var waiting = _calculator?.WaitingCells ?? 0;
             _pieceMs = isDone || waiting < _fewestWaiting ? PublishMs : _pieceMs * 2;
             _fewestWaiting = Math.Min(_fewestWaiting, waiting);
+            if (isDone)
+            {
+                AskAgainForUnknown();
+            }
+
             PublishChanged([]);
             Tell();
         }
@@ -209,6 +215,32 @@ internal sealed partial class WorkbookSession
             }
 
             return true;
+        }
+        catch (Exception)
+        {
+            GiveUpCalculation();
+            return true;
+        }
+    }
+
+    /// <summary>Whether what waits goes on to wait for the user.</summary>
+    private bool IsByHand => _workbook.Calc.Manual && !_isAsked && !_hasGivenUp;
+
+    // What was typed in the last edits and took longer than an edit may.
+    private void CalculateEntered()
+    {
+        if (Enter(() => _token.IsCancellationRequested, []))
+        {
+            AskAgainForUnknown();
+            PublishChanged([]);
+        }
+    }
+
+    private bool Enter(Func<bool> pause, IReadOnlyList<(int Sheet, CellRange Range)> changed)
+    {
+        try
+        {
+            return ReadyCalculator().RunEntered(pause, changed);
         }
         catch (Exception)
         {

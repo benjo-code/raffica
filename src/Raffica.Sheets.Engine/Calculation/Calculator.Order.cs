@@ -93,19 +93,7 @@ public sealed partial class Calculator
 
     private void Begin()
     {
-        // The readers of a cell that gets its first value.
-        if (_unfilled.Count > 0)
-        {
-            foreach (var cells in _unfilled.Pieces())
-            {
-                _edited?.AddRows(cells, null);
-                Reach(cells);
-            }
-
-            _unfilled.Clear();
-            Spread();
-        }
-
+        ReachUnfilled();
         if (_hasChanged && !_isRunning)
         {
             foreach (var cells in _volatile.Pieces().Concat(_blind.Pieces()))
@@ -125,7 +113,26 @@ public sealed partial class Calculator
         }
 
         _isRunning = true;
+        FollowSettings();
+    }
+
+    private void FollowSettings() =>
         _isIterative = workbook.Calc.OtherAttributes.Any(a => a.Prefix.Length == 0 && a.LocalName == "iterate" && a.Value is "1" or "true");
+
+    // The readers of a cell that gets its first value.
+    private void ReachUnfilled()
+    {
+        if (_unfilled.Count > 0)
+        {
+            foreach (var cells in _unfilled.Pieces())
+            {
+                _edited?.AddRows(cells, null);
+                Reach(cells);
+            }
+
+            _unfilled.Clear();
+            Spread();
+        }
     }
 
     // The volatile formulas again after ranges have changed; true when there are some.
