@@ -282,6 +282,24 @@ public sealed class CellStylesTests
     }
 
     [Fact]
+    public void AStyleThatIsAddedIsKnownOnceItIsTaken()
+    {
+        var workbook = new Workbook();
+        workbook.Styles.AddFont("<font/>");
+        workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf/>"));
+        var bold = workbook.Styles.AddFont("<font><b/></font>");
+        var styles = new CellStyles(workbook.Styles, s_theme, s_english);
+        var plain = styles.Look(0);
+        var added = workbook.Styles.AddCellFormat(new CellFormat(0, bold, 0, 0, 0, "<xf/>"));
+
+        Assert.False(styles.Look(added).Font.Bold);
+        styles.Take();
+
+        Assert.True(styles.Look(added).Font.Bold);
+        Assert.Same(plain, styles.Look(0));
+    }
+
+    [Fact]
     public void TheSameChangeOfALookIsOneInstance()
     {
         var styles = Styles(Table(dxf: "<dxf><font><b/></font></dxf><dxf><font><i/></font></dxf>"));

@@ -16,11 +16,16 @@ public sealed class GridGeometry
 
     private readonly double _digitWidth;
 
-    private GridGeometry(AxisIndex rows, AxisIndex columns, double zoom, double digitWidth, double headerHeight)
+    // What the axes were made from.
+    private readonly RowSizes _rowSizes;
+    private readonly ColumnSizes _columnSizes;
+
+    private GridGeometry(RowSizes rowSizes, AxisIndex rows, ColumnSizes columnSizes, AxisIndex columns, double digitWidth, double headerHeight)
     {
+        (_rowSizes, _columnSizes) = (rowSizes, columnSizes);
         Rows = rows;
         Columns = columns;
-        Zoom = zoom;
+        Zoom = rowSizes.Zoom;
         _digitWidth = digitWidth;
         ColumnHeaderHeight = headerHeight;
     }
@@ -33,17 +38,27 @@ public sealed class GridGeometry
 
     public double Zoom { get; }
 
-    /// <summary><paramref name="maxDigitWidth"/> is that of the default font in pixels at zoom 1, 7 for Calibri 11.</summary>
-    public static GridGeometry Of(GridSheet sheet, double zoom, double maxDigitWidth)
+    /// <summary>
+    /// <paramref name="maxDigitWidth"/> is that of the default font in pixels at zoom 1, 7 for Calibri 11. With the sizes of a capture <paramref name="before"/> this one,
+    /// rows and columns that have not changed since are not gone through again.
+    /// </summary>
+    public static GridGeometry Of(GridSheet sheet, double zoom, double maxDigitWidth, GridGeometry? before = null)
     {
         ArgumentNullException.ThrowIfNull(sheet);
         zoom = double.IsFinite(zoom) && zoom > 0 ? zoom : 1;
         var digit = double.IsFinite(maxDigitWidth) && maxDigitWidth >= 1 ? maxDigitWidth : 7;
         var rowHeight = Pixels(sheet.DefaultRowHeightPt is { } points ? Math.Min(points, MaxRowHeightPt) : DefaultRowHeightPt);
+
+        // Without a width in the file: the base width and five pixels, rounded up to a multiple of eight.
+        var columnWidth = sheet.DefaultColumnWidth is { } width ? ColumnPixels(width, digit) : Math.Ceiling(((sheet.BaseColumnWidth * digit) + 5) / 8) * 8;
+        var (rowSizes, columnSizes) = (new RowSizes(sheet.Rows, rowHeight, zoom), new ColumnSizes(sheet.Columns, columnWidth, digit, zoom));
+        var rows = Math.Min(CellRef.MaxRows, Math.Max(sheet.UsedRows, Math.Max(sheet.FrozenTo.Row, sheet.ScrollStart?.Row + 1 ?? 0)) + SpareRows);
+        var columns = Math.Min(CellRef.MaxColumns, Math.Max(sheet.UsedColumns, Math.Max(sheet.FrozenTo.Col, sheet.ScrollStart?.Col + 1 ?? 0)) + SpareColumns);
         return new GridGeometry(
-            RowAxis(sheet, rowHeight, zoom),
-            ColumnAxis(sheet, digit, zoom),
-            zoom,
+            rowSizes,
+            before?._rowSizes == rowSizes ? before.Rows.WithCount(rows) : RowAxis(rowSizes, rows),
+            columnSizes,
+            before?._columnSizes == columnSizes && before.Columns.Count == columns ? before.Columns : ColumnAxis(columnSizes, columns),
             digit,
             Pixels(DefaultRowHeightPt) * zoom);
     }
@@ -61,49 +76,48 @@ public sealed class GridGeometry
     private static double ColumnPixels(double width, double digit) =>
         Math.Truncate(((256 * Math.Min(width, MaxColumnWidth)) + Math.Truncate(128 / digit)) / 256 * digit);
 
-    private static AxisIndex RowAxis(GridSheet sheet, double standard, double zoom)
+    // Of all rows, also those behind the end: the axis grows when a cell is filled there.
+    private static AxisIndex RowAxis(RowSizes sizes, int count)
     {
-        var count = Math.Min(CellRef.MaxRows, Math.Max(sheet.UsedRows, Math.Max(sheet.FrozenTo.Row, sheet.ScrollStart?.Row + 1 ?? 0)) + SpareRows);
         var exceptions = new List<(int Index, double Size)>();
-        foreach (var (row, info) in sheet.Rows)
+        foreach (var (row, info) in sizes.Rows)
         {
-            if (row >= count)
+            if (row >= CellRef.MaxRows)
             {
                 break;
             }
 
-            var size = info.Hidden ? 0 : info.Height is >= 0 and var points ? Pixels(Math.Min(points, MaxRowHeightPt)) : standard;
-            if (size != standard)
+            var size = info.Hidden ? 0 : info.Height is >= 0 and var points ? Pixels(Math.Min(points, MaxRowHeightPt)) : sizes.Standard;
+            if (size != sizes.Standard)
             {
-                exceptions.Add((row, size * zoom));
+                exceptions.Add((row, size * sizes.Zoom));
             }
         }
 
-        return new AxisIndex(count, standard * zoom, exceptions);
+        return new AxisIndex(CellRef.MaxRows, sizes.Standard * sizes.Zoom, exceptions).WithCount(count);
     }
 
-    private static AxisIndex ColumnAxis(GridSheet sheet, double digit, double zoom)
+    private static AxisIndex ColumnAxis(ColumnSizes sizes, int count)
     {
-        var count = Math.Min(CellRef.MaxColumns, Math.Max(sheet.UsedColumns, Math.Max(sheet.FrozenTo.Col, sheet.ScrollStart?.Col + 1 ?? 0)) + SpareColumns);
-
-        // Without a width in the file: the base width and five pixels, rounded up to a multiple of eight.
-        var standard = sheet.DefaultColumnWidth is { } width
-            ? ColumnPixels(width, digit)
-            : Math.Ceiling(((sheet.BaseColumnWidth * digit) + 5) / 8) * 8;
-        var owners = ColumnOwners.Of(sheet.Columns, count);
+        var owners = ColumnOwners.Of(sizes.Columns, count);
         var exceptions = new List<(int Index, double Size)>();
         for (var c = 0; c < count; c++)
         {
-            var size = owners[c] is not { } column ? standard
+            var size = owners[c] is not { } column ? sizes.Standard
                 : column.Hidden ? 0
-                : column.Width is >= 0 and var own ? ColumnPixels(own, digit)
-                : standard;
-            if (size != standard)
+                : column.Width is >= 0 and var own ? ColumnPixels(own, sizes.Digit)
+                : sizes.Standard;
+            if (size != sizes.Standard)
             {
-                exceptions.Add((c, size * zoom));
+                exceptions.Add((c, size * sizes.Zoom));
             }
         }
 
-        return new AxisIndex(count, standard * zoom, exceptions);
+        return new AxisIndex(count, sizes.Standard * sizes.Zoom, exceptions);
     }
+
+    // The lists are compared as objects: a capture has the same one as long as nothing in it changed.
+    private sealed record RowSizes(IReadOnlyDictionary<int, RowInfo> Rows, double Standard, double Zoom);
+
+    private sealed record ColumnSizes(IReadOnlyList<ColumnInfo> Columns, double Standard, double Digit, double Zoom);
 }

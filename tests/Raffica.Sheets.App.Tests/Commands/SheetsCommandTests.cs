@@ -33,8 +33,11 @@ public sealed class SheetsCommandTests
 
     [Theory]
     [InlineData(SheetsCommandIds.Open, "Ctrl+O", "Meta+O")]
+    [InlineData(SheetsCommandIds.Save, "Ctrl+S", "Meta+S")]
     [InlineData(SheetsCommandIds.CloseTab, "Ctrl+W", "Meta+W")]
     [InlineData(SheetsCommandIds.Settings, "Ctrl+,", "Meta+,")]
+    [InlineData(SheetsCommandIds.Undo, "Ctrl+Z", "Meta+Z")]
+    [InlineData(SheetsCommandIds.Redo, "Ctrl+Y", "Meta+Shift+Z")]
     [InlineData(SheetsCommandIds.GoTo, "F5", "F5")]
     [InlineData(SheetsCommandIds.PreviousSheet, "Ctrl+PageUp", "Ctrl+PageUp")]
     [InlineData(SheetsCommandIds.NextSheet, "Ctrl+PageDown", "Ctrl+PageDown")]
@@ -44,8 +47,8 @@ public sealed class SheetsCommandTests
     [InlineData(SheetsCommandIds.ZoomReset, "Ctrl+0", "Meta+0")]
     public void TheKeysAreCmdOnTheMacExceptTheSheetKeys(string id, string elsewhere, string mac)
     {
-        var shortcut = SheetsCommandCatalog.Commands.Single(c => c.Id == id).Shortcut!;
-        Assert.Equal((elsewhere, mac), (shortcut.Text(macOs: false), shortcut.Text(macOs: true)));
+        var found = SheetsCommandCatalog.Commands.Single(c => c.Id == id);
+        Assert.Equal((elsewhere, mac), (found.ShortcutFor(macOs: false)!.Text(macOs: false), found.ShortcutFor(macOs: true)!.Text(macOs: true)));
         foreach (var (text, command) in new[] { (elsewhere, Ctrl), (mac, Meta) })
         {
             // What the window reads and what a tooltip shows are the same keys.
@@ -59,11 +62,11 @@ public sealed class SheetsCommandTests
     public void NoShortcutIsReservedOnMacOs()
     {
         var audited = SheetsCommandCatalog.Commands.Where(c => c.Shortcut is not null).ToList();
-        Assert.Equal(10, audited.Count);
-        Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.Shortcut!.Matches(r.Key, r.Modifiers, Meta)));
+        Assert.Equal(13, audited.Count);
+        Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.ShortcutFor(macOs: true)!.Matches(r.Key, r.Modifiers, Meta)));
         foreach (var mac in new[] { false, true })
         {
-            Assert.Equal(audited.Count, audited.Select(c => c.Shortcut!.Text(mac)).Distinct().Count());
+            Assert.Equal(audited.Count, audited.Select(c => c.ShortcutFor(mac)!.Text(mac)).Distinct().Count());
         }
 
         // The command search belongs to the frame: neither of its keys is taken here.
@@ -78,6 +81,10 @@ public sealed class SheetsCommandTests
         Assert.Null(SheetsCommandCatalog.Find(Key.O, Ctrl | KeyModifiers.Shift, Ctrl));
         Assert.Null(SheetsCommandCatalog.Find(Key.F5, Ctrl, Ctrl));
         Assert.Null(SheetsCommandCatalog.Find(Key.PageUp, Meta, Meta));
+
+        // The key that redoes on a Mac is none elsewhere, and the other way round.
+        Assert.Null(SheetsCommandCatalog.Find(Key.Z, Ctrl | KeyModifiers.Shift, Ctrl));
+        Assert.Null(SheetsCommandCatalog.Find(Key.Y, Meta, Meta));
 
         // The plus of an English keyboard needs Shift, the one of the number pad does not.
         Assert.Equal(SheetsCommandIds.ZoomIn, SheetsCommandCatalog.Find(Key.OemPlus, Ctrl | KeyModifiers.Shift, Ctrl)?.Id);

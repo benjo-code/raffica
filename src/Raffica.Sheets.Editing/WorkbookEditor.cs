@@ -16,6 +16,7 @@ namespace Raffica.Sheets.Editing;
 public sealed partial class WorkbookEditor(Workbook workbook, Calculator calculator, EditOptions options)
 {
     private readonly EditHistory _history = new();
+    private long _lastState;
 
     /// <summary>
     /// What the history may hold, from the next edit on. An edit that was refused with <see cref="EditRefusal.DoesNotFitHistory"/> is asked for again with
@@ -28,8 +29,14 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     public bool CanRedo => _history.Redo is not null;
 
     /// <summary>
-    /// How often the calculator failed while it was told of a change. It calculates everything anew then, so no value is wrong, but each is a fault: tests and tools fail
-    /// when there is one.
+    /// A number for the workbook as the edits have left it: another one after each edit, one that is not recorded included, and the former one again after its undo. Two
+    /// states with the same number are the same to the user, so one that was saved, or written as a copy, is known by it. Results that are calculated do not count.
+    /// </summary>
+    public long State { get; private set; }
+
+    /// <summary>
+    /// How often the calculator failed while it was told of a change, or formulas could not be let go of. The calculator calculates everything anew then, and the formulas
+    /// stay, so no value is wrong, but each is a fault: tests and tools fail when there is one.
     /// </summary>
     public int Failures { get; private set; }
 
@@ -50,6 +57,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
         ? EditOutcome.Refused(EditRefusal.Nothing)
         : Restore(step, redo =>
         {
+            (redo.State, State) = (State, step.State);
             _history.Undone(redo, Options);
             return EditRefusal.None;
         });
@@ -59,13 +67,19 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
         ? EditOutcome.Refused(EditRefusal.Nothing)
         : Restore(step, undo =>
         {
+            var refusal = EditRefusal.None;
             if (EditHistory.Fits(undo, Options))
             {
+                undo.State = State;
                 _history.Redone(undo, Options);
-                return EditRefusal.None;
+            }
+            else
+            {
+                refusal = GoOnUnrecorded(undo);
             }
 
-            return GoOnUnrecorded();
+            State = refusal == EditRefusal.None ? step.State : State;
+            return refusal;
         });
 
     /// <summary>Makes an edit as one step.</summary>
@@ -107,13 +121,19 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
                     return EditRefusal.Nothing;
                 }
 
+                var refusal = EditRefusal.None;
                 if (EditHistory.Fits(step, Options))
                 {
+                    step.State = State;
                     _history.Record(step, Options);
-                    return EditRefusal.None;
+                }
+                else
+                {
+                    refusal = GoOnUnrecorded(step);
                 }
 
-                return GoOnUnrecorded();
+                State = refusal == EditRefusal.None ? ++_lastState : State;
+                return refusal;
             });
     }
 
@@ -133,14 +153,14 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             accept);
 
     // The steps before would be undone from another workbook than the one they left.
-    private EditRefusal GoOnUnrecorded()
+    private EditRefusal GoOnUnrecorded(EditStep unrecorded)
     {
         if (!Options.AllowUnrecorded)
         {
             return EditRefusal.DoesNotFitHistory;
         }
 
-        _history.Clear();
+        _history.ClearWith(unrecorded);
         return EditRefusal.None;
     }
 
@@ -177,6 +197,12 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             names?.Shrink();
             refusal = accept(new EditStep(changed, states, names, moved));
         }
+        catch (NoFormulaIdException)
+        {
+            // Nothing is accepted before the work is done, so there is only the work to take back.
+            TakeBack(states, names);
+            return EditOutcome.Refused(EditRefusal.TooLarge);
+        }
         catch
         {
             TakeBack(states, names);
@@ -208,6 +234,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             TellCalculator([.. changed, .. others], moved?.Done.Shift);
         }
 
+        ReleaseFormulas();
         return new EditOutcome(EditRefusal.None, changed);
     }
 

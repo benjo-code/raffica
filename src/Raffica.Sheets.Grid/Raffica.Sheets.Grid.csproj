@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Raffica.Sheets.Tests" />
+    <InternalsVisibleTo Include="RafficaSheets" />
   </ItemGroup>
 </Project>

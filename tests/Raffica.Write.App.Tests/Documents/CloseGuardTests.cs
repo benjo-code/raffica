@@ -2,6 +2,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Raffica.Hosting;
+using Raffica.Hosting.Saving;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Dialogs;
 using Raffica.Write.Documents;
@@ -33,8 +35,8 @@ public sealed class CloseGuardTests
             window.Close();
             await AskedAsync(window);
             Assert.True(window.IsVisible);
-            Assert.Equal(WriteStrings.UnsavedTitle, window.Host.ActiveDialog!.Title);
-            Assert.Contains(WriteStrings.Fill(WriteStrings.UnsavedMessageFormat, "doc.docx"), WindowFixture.CardTexts(window));
+            Assert.Equal(ShellStrings.UnsavedTitle, window.Host.ActiveDialog!.Title);
+            Assert.Contains(ShellStrings.UnsavedMessage("doc.docx"), WindowFixture.CardTexts(window));
             SaveHarness.Click(window, "PART_Cancel");
             await WindowFixture.WaitAsync(() => !window.IsClosing && !window.QuitRequested);
             Assert.True(window.IsVisible);
@@ -135,7 +137,7 @@ public sealed class CloseGuardTests
 
         var task = window.CloseTabAsync(tab);
         await AskedAsync(window);
-        Assert.Contains(WriteStrings.Fill(WriteStrings.UnsavedMessageFormat, "Untitled"), WindowFixture.CardTexts(window));
+        Assert.Contains(ShellStrings.UnsavedMessage("Untitled"), WindowFixture.CardTexts(window));
         SaveHarness.Click(window, "PART_Save");
         await SaveHarness.AwaitAsync(task);
 
@@ -158,11 +160,11 @@ public sealed class CloseGuardTests
 
         var task = window.RunCloseAsync(quit: false);
         await AskedAsync(window);
-        Assert.Contains(WriteStrings.Fill(WriteStrings.UnsavedMessageFormat, "first.docx"), WindowFixture.CardTexts(window));
+        Assert.Contains(ShellStrings.UnsavedMessage("first.docx"), WindowFixture.CardTexts(window));
         Assert.Same(first, window.Workspace.Active);
         SaveHarness.Click(window, "PART_DontSave");
 
-        await WindowFixture.WaitAsync(() => window.Host.IsOpen && WindowFixture.CardTexts(window).Contains(WriteStrings.Fill(WriteStrings.UnsavedMessageFormat, "second.docx")));
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen && WindowFixture.CardTexts(window).Contains(ShellStrings.UnsavedMessage("second.docx")));
         Assert.Same(second, window.Workspace.Active);
 
         // Cancel at the second question stops the close and keeps both tabs open and dirty.
@@ -178,7 +180,7 @@ public sealed class CloseGuardTests
         task = window.RunCloseAsync(quit: false);
         await AskedAsync(window);
         SaveHarness.Click(window, "PART_Save");
-        await WindowFixture.WaitAsync(() => window.Host.IsOpen && WindowFixture.CardTexts(window).Contains(WriteStrings.Fill(WriteStrings.UnsavedMessageFormat, "second.docx")));
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen && WindowFixture.CardTexts(window).Contains(ShellStrings.UnsavedMessage("second.docx")));
         Assert.Contains(SaveHarness.Typed, SaveHarness.TextOf(firstPath), StringComparison.Ordinal);
         SaveHarness.Click(window, "PART_DontSave");
         await SaveHarness.AwaitAsync(task);
@@ -284,7 +286,7 @@ public sealed class CloseGuardTests
             SaveHarness.Click(window, "PART_Save");
 
             // The error card of the save follows the question; the user has to read it, and the window stays.
-            await WindowFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == WriteStrings.SaveErrorTitle);
+            await WindowFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == ShellStrings.SaveErrorTitle);
             SaveHarness.Click(window, "PART_Ok");
             await SaveHarness.AwaitAsync(task);
             Assert.True(window.IsVisible);

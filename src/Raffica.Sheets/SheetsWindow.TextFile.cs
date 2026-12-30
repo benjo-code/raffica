@@ -66,12 +66,24 @@ internal sealed partial class SheetsWindow
             Show();
         };
 
+        // With the first entry there is nothing to choose any more, unless it is given up. Every other one changes nothing here.
+        var isEdited = false;
+        tab.EntriesMade += () => tab.Entries.Changed += () =>
+        {
+            if (tab.IsEdited != isEdited)
+            {
+                isEdited = tab.IsEdited;
+                Show();
+                RefreshCommandStates();
+            }
+        };
+
         void Show()
         {
             if (tab.Choices is { } choices)
             {
                 column = choices.Column;
-                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange, choices.PendingType);
+                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange, choices.PendingType, choices.IsEdited);
             }
         }
 

@@ -18,10 +18,10 @@ internal sealed class FixedParts(PackageIndex package)
     private HashSet<string>? _sources;
 
     // Something that could be about every sheet.
-    private bool _isEverywhere;
+    private MoveObstacle _everywhere;
 
-    /// <summary>Whether a sheet has a part with fixed places, or gives a pivot table its data.</summary>
-    public bool Has(SheetPart sheet)
+    /// <summary>What a sheet has with fixed places: a part, or cells that give a pivot table its data.</summary>
+    public MoveObstacle On(SheetPart sheet)
     {
         try
         {
@@ -30,42 +30,50 @@ internal sealed class FixedParts(PackageIndex package)
                 ReadWorkbook();
             }
 
-            return _isEverywhere || _sources!.Contains(sheet.Name) || package.Relationships(sheet.Part).Values.Any(relationship => !s_known.Contains(KindOf(relationship)));
+            return _sources!.Contains(sheet.Name) ? MoveObstacle.PivotTable
+                : package.Relationships(sheet.Part).Values.Select(KindOf).FirstOrDefault(kind => !s_known.Contains(kind)) is { } kind ? ObstacleOf(kind)
+                : _everywhere;
         }
         catch (Exception ex) when (ex is XlsxFormatException or XlsxLimitException or XmlException)
         {
             // It is no reason not to open the sheet.
             _sources ??= [];
-            return true;
+            return MoveObstacle.Other;
         }
     }
 
     /// <summary>What a relationship is about: the last part of its type.</summary>
     public static string KindOf(PartRelationship relationship) => relationship.Type[(relationship.Type.LastIndexOf('/') + 1)..];
 
+    private static MoveObstacle ObstacleOf(string kind) => kind switch
+    {
+        "pivotTable" => MoveObstacle.PivotTable,
+        "control" or "ctrlProp" or "oleObject" or "package" => MoveObstacle.Controls,
+        _ => MoveObstacle.Other,
+    };
+
     private void ReadWorkbook()
     {
-        _isEverywhere = true;
+        // As long as it is not read to its end, anything may be in it.
+        _everywhere = MoveObstacle.Other;
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var isEverywhere = false;
+        var everywhere = MoveObstacle.None;
         foreach (var relationship in package.Relationships(package.Workbook).Values)
         {
             switch (KindOf(relationship))
             {
                 // Cells that get their values from another program, and the history of a workbook that several people changed at once.
                 case "volatileDependencies" or "revisionHeaders":
-                    isEverywhere = true;
+                case "connections" when AsksCells(relationship):
+                    everywhere = MoveObstacle.Other;
                     break;
-                case "pivotCacheDefinition":
-                    isEverywhere |= !TryReadSources(relationship, sources);
-                    break;
-                case "connections":
-                    isEverywhere |= AsksCells(relationship);
+                case "pivotCacheDefinition" when !TryReadSources(relationship, sources):
+                    everywhere = everywhere == MoveObstacle.None ? MoveObstacle.PivotTable : everywhere;
                     break;
             }
         }
 
-        (_sources, _isEverywhere) = (sources, isEverywhere);
+        (_sources, _everywhere) = (sources, everywhere);
     }
 
     /// <summary>The sheets a pivot table reads. False when one of its sources does not say where it is, as a name does not.</summary>

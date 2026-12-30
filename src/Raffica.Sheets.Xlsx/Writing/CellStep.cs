@@ -25,10 +25,14 @@ internal sealed class CellStep
     private readonly CellRange _area;
     private readonly CellRange _target;
     private readonly ShiftPlaces? _places;
-    private readonly Func<string, int?, string?> _rewrite;
+    private readonly Func<string, int?, Workbook, string?> _rewrite;
+    private readonly Workbook _workbook;
 
-    public CellStep(RecordedShift recorded)
+    /// <param name="recorded">The shift.</param>
+    /// <param name="workbook">The workbook that is saved, for the names of its sheets.</param>
+    public CellStep(RecordedShift recorded, Workbook workbook)
     {
+        _workbook = workbook;
         var shift = recorded.Shift;
         (_sheet, _toSheet, _area, _rewrite) = (shift.Sheet, shift.Sheet, shift.Area, recorded.Rewrite);
         if (shift.Kind != ShiftKind.Move)
@@ -81,7 +85,7 @@ internal sealed class CellStep
             return formula;
         }
 
-        return _rewrite(formula, home) is { } now && (ReferenceEquals(now, formula) || Count(now) <= Count(formula) || (mayBeLost && IsLost(now))) ? now : null;
+        return _rewrite(formula, home, _workbook) is { } now && (ReferenceEquals(now, formula) || Count(now) <= Count(formula) || (mayBeLost && IsLost(now))) ? now : null;
 
         static bool IsLost(string text) => text.EndsWith('!' + Lost, StringComparison.Ordinal) && Count(text) == 1 && !text.Contains(',');
 

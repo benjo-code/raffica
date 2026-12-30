@@ -21,6 +21,9 @@ public sealed partial class XlsxFile : IDisposable
     private readonly List<SheetReader?> _sheets = [];
     private string? _fullPath;
 
+    // The files that were open before a save under another name. Nothing is written over one of them without a question.
+    private readonly List<string> _formerPaths = [];
+
     // The file as it is now, which a save starts from.
     private SaveSource _source;
     private StyleCounts _knownStyles;
@@ -31,6 +34,9 @@ public sealed partial class XlsxFile : IDisposable
     // What saves over that file have moved with its cells.
     private ShiftedParts _shifted = ShiftedParts.None;
     private readonly MovingParts _moving = new();
+
+    // A save brings the workbook into the form of the file on another thread.
+    private int _runningSaves;
     private bool _isDisposed;
 
     // Made and not saved yet, so the package a save starts from is none the user has. The first save makes its target the file that is open.
@@ -89,7 +95,7 @@ public sealed partial class XlsxFile : IDisposable
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
         Workbook.HasFile = true;
-        Workbook.CanFollow = CanFollow;
+        Workbook.ObstacleTo = ObstacleTo;
         Workbook.MarkClean();
     }
 
@@ -113,14 +119,14 @@ public sealed partial class XlsxFile : IDisposable
 
         _strings = new SharedStrings(package, workbook.Strings, limits);
         workbook.HasFile = true;
-        workbook.CanFollow = CanFollow;
+        workbook.ObstacleTo = ObstacleTo;
     }
 
     public Workbook Workbook { get; } = new();
 
     /// <summary>
     /// Where the opened file is, null for one that was opened from memory and for a new one before its first save. After that only a save over another hard link of the
-    /// file changes it.
+    /// file changes it, and one with <see cref="SaveBinding.Target"/>.
     /// </summary>
     public string? Path { get; private set; }
 
@@ -217,7 +223,7 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _isDisposed = true;
-        Workbook.CanFollow = null;
+        Workbook.ObstacleTo = null;
         foreach (var sheet in _sheets)
         {
             sheet?.Dispose();
@@ -239,18 +245,7 @@ public sealed partial class XlsxFile : IDisposable
         Workbook.ForgetSheet(sheet);
     }
 
-    // A file that cannot be read cannot be saved either.
-    private bool CanFollow(RecordedShift shift)
-    {
-        try
-        {
-            return _moving.CanFollow(_source, Workbook, _shifted, shift);
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
+    private MoveObstacle ObstacleTo(RecordedShift shift) => _moving.ObstacleTo(_source, Workbook, _shifted, shift);
 
     private static XlsxFile Open(string? path, FileStamp? stamp, FileImage file, XlsxLimits limits)
     {

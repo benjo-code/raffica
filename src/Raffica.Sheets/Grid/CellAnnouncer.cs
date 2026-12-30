@@ -13,7 +13,8 @@ internal static class CellAnnouncer
 
     /// <param name="before">What was selected before the move: a move of the input inside the same ranges says the cell and not the range again.</param>
     /// <param name="hasFormula">Whether the cell that has the input holds a formula.</param>
-    public static string Describe(GridSheet sheet, CellStyles styles, GridSelection before, GridSelection after, bool hasFormula)
+    /// <param name="instead">What that cell shows in the place of its value, null for the value.</param>
+    public static string Describe(GridSheet sheet, CellStyles styles, GridSelection before, GridSelection after, bool hasFormula, string? instead = null)
     {
         ArgumentNullException.ThrowIfNull(sheet);
         ArgumentNullException.ThrowIfNull(styles);
@@ -22,11 +23,11 @@ internal static class CellAnnouncer
         var isInside = before.Input != after.Input && before.Primary == after.Primary && before.Others.SequenceEqual(after.Others);
         if (isInside)
         {
-            return OfCell(sheet, styles, after.Input, hasFormula, string.Empty);
+            return OfCell(sheet, styles, after.Input, hasFormula, instead, string.Empty);
         }
 
         var ranges = after.Others.Count == 0 ? string.Empty : ", " + SheetsStrings.Fill(SheetsStrings.AnnounceRanges, Number(after.Others.Count + 1));
-        return after.IsOneCell(sheet) ? OfCell(sheet, styles, after.Input, hasFormula, ranges) : OfRange(after.Primary) + ranges;
+        return after.IsOneCell(sheet) ? OfCell(sheet, styles, after.Input, hasFormula, instead, ranges) : OfRange(after.Primary) + ranges;
     }
 
     private static string OfRange(CellRange range)
@@ -40,7 +41,7 @@ internal static class CellAnnouncer
             columns == 1 ? SheetsStrings.AnnounceOneColumn : SheetsStrings.Fill(SheetsStrings.AnnounceColumns, Number(columns)));
     }
 
-    private static string OfCell(GridSheet sheet, CellStyles styles, CellRef cell, bool hasFormula, string end)
+    private static string OfCell(GridSheet sheet, CellStyles styles, CellRef cell, bool hasFormula, string? instead, string end)
     {
         if (!sheet.IsComplete && cell.Row >= sheet.LoadedRows)
         {
@@ -50,7 +51,7 @@ internal static class CellAnnouncer
         var value = sheet.Cells.Get(cell.Row, cell.Col);
         var format = styles.Look(sheet.Cells.Style(cell.Row, cell.Col)).Format;
         var context = new FormatContext(sheet.Date1904, styles.Culture);
-        var shown = format.Format(value, context) is { IsOverflow: false } text ? text.Text : format.EditText(value.Number, context);
+        var shown = instead ?? (format.Format(value, context) is { IsOverflow: false } text ? text.Text : format.EditText(value.Number, context));
         end = (hasFormula ? ", " + SheetsStrings.AnnounceFormula : string.Empty)
             + (value.Kind != CellKind.Number ? string.Empty
                 : format.KindOf(value.Number) switch

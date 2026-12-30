@@ -8,7 +8,7 @@ namespace Raffica.Sheets.Grid;
 
 /// <summary>
 /// The looks of the cells of a workbook. An entry of the styles is read when a look first needs it and then kept; an entry that cannot be read counts as not
-/// there. May be used from several threads while nobody adds to the styles.
+/// there. May be used from several threads, also while the thread that owns the workbook adds to the styles: what is added is known after <see cref="Take"/>.
 /// </summary>
 public sealed class CellStyles
 {
@@ -31,15 +31,19 @@ public sealed class CellStyles
     private readonly ConcurrentDictionary<Change, CellLook> _changed = new();
     private int _changedCount;
 
+    // What the lists held when they were taken. Entries are only ever added, so what was read from an older one is still right.
+    private volatile Entries _entries;
+
     public CellStyles(StyleTable styles, WorkbookTheme? theme, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(styles);
         ArgumentNullException.ThrowIfNull(culture);
         _styles = styles;
+        _entries = Entries.Of(styles);
         _theme = theme;
         Culture = culture;
         _colors = new ColorResolver(styles.Unknown.Elements, theme);
-        Default = styles.CellFormats.Count > 0 ? Look(0) : _plain;
+        Default = _entries.CellFormats.Length > 0 ? Look(0) : _plain;
     }
 
     public CultureInfo Culture { get; }
@@ -47,8 +51,17 @@ public sealed class CellStyles
     /// <summary>The look of a cell without a style of its own: that of the first cell format.</summary>
     public CellLook Default { get; }
 
+    /// <summary>Takes in what was added to the styles. Call on the thread that owns the workbook, before a cell with a new style is shown.</summary>
+    public void Take()
+    {
+        if (!_entries.IsOf(_styles))
+        {
+            _entries = Entries.Of(_styles);
+        }
+    }
+
     public CellLook Look(int styleIndex) =>
-        styleIndex >= 0 && styleIndex < _styles.CellFormats.Count ? _looks.GetOrAdd(styleIndex, Read) : Default;
+        styleIndex >= 0 && styleIndex < _entries.CellFormats.Length ? _looks.GetOrAdd(styleIndex, Read) : Default;
 
     /// <summary>
     /// The look with what a differential format changes; the same look for an index without one. The same look and index give the same instance.
@@ -56,7 +69,7 @@ public sealed class CellStyles
     public CellLook WithDifferential(CellLook look, int dxfId)
     {
         ArgumentNullException.ThrowIfNull(look);
-        return dxfId < 0 || dxfId >= _styles.Differentials.Count ? look : Changed(new Change(look, dxfId, 0));
+        return dxfId < 0 || dxfId >= _entries.Differentials.Length ? look : Changed(new Change(look, dxfId, 0));
     }
 
     /// <summary>The look with another fill. The same look and colour give the same instance.</summary>
@@ -105,12 +118,13 @@ public sealed class CellStyles
 
     private CellLook Read(int index)
     {
-        var format = _styles.CellFormats[index];
+        var entries = _entries;
+        var format = entries.CellFormats[index];
         var alignment = StyleXml.Parse(format.Xml)?.Child("alignment");
         return new CellLook(
-            Entry(_fonts, _styles.Fonts, format.FontId, ReadFont, s_font),
-            Entry(_fills, _styles.Fills, format.FillId, ReadFill, null),
-            Entry(_borders, _styles.Borders, format.BorderId, ReadBorders, default),
+            Entry(_fonts, entries.Fonts, format.FontId, ReadFont, s_font),
+            Entry(_fills, entries.Fills, format.FillId, ReadFill, null),
+            Entry(_borders, entries.Borders, format.BorderId, ReadBorders, default),
             HorizontalOf(alignment?["horizontal"]),
             VerticalOf(alignment?["vertical"]),
             alignment?.Flag("wrapText") ?? false,
@@ -119,14 +133,14 @@ public sealed class CellStyles
             FormatOf(format.NumberFormatId));
     }
 
-    private static T Entry<T>(ConcurrentDictionary<int, T> cache, IReadOnlyList<StyleEntry> entries, int id, Func<StyleXml, T> read, T missing) =>
-        id >= 0 && id < entries.Count
+    private static T Entry<T>(ConcurrentDictionary<int, T> cache, StyleEntry[] entries, int id, Func<StyleXml, T> read, T missing) =>
+        id >= 0 && id < entries.Length
             ? cache.GetOrAdd(id, i => StyleXml.Parse(entries[i].Xml) is { } xml ? read(xml) : missing)
             : missing;
 
     private NumberFormat FormatOf(int id)
     {
-        var code = _styles.NumberFormats.GetValueOrDefault(id) ?? BuiltInFormats.CodeOf(id, Culture);
+        var code = _entries.NumberFormats.GetValueOrDefault(id) ?? BuiltInFormats.CodeOf(id, Culture);
         return code is null or "General" ? NumberFormat.General : NumberFormat.Parse(code);
     }
 
@@ -235,7 +249,7 @@ public sealed class CellStyles
 
     private Differential ReadDifferential(int id)
     {
-        var dxf = StyleXml.Parse(_styles.Differentials[id].Xml);
+        var dxf = StyleXml.Parse(_entries.Differentials[id].Xml);
         var fill = dxf?.Child("fill");
         var (hasFill, color) = fill is null ? (false, null) : DifferentialFill(fill);
         var number = dxf?.Child("numFmt");
@@ -283,6 +297,30 @@ public sealed class CellStyles
     };
 
     private static int IndentOf(int indent) => Math.Clamp(indent, 0, 250);
+
+    private sealed record Entries(
+        long Revision,
+        CellFormat[] CellFormats,
+        StyleEntry[] Fonts,
+        StyleEntry[] Fills,
+        StyleEntry[] Borders,
+        StyleEntry[] Differentials,
+        IReadOnlyDictionary<int, string> NumberFormats)
+    {
+        // A reader adds without raising the revision.
+        public bool IsOf(StyleTable styles) => Revision == styles.Revision
+            && (CellFormats.Length, Fonts.Length, Fills.Length, Borders.Length, Differentials.Length, NumberFormats.Count)
+                == (styles.CellFormats.Count, styles.Fonts.Count, styles.Fills.Count, styles.Borders.Count, styles.Differentials.Count, styles.NumberFormats.Count);
+
+        public static Entries Of(StyleTable styles) => new(
+            styles.Revision,
+            [.. styles.CellFormats],
+            [.. styles.Fonts],
+            [.. styles.Fills],
+            [.. styles.Borders],
+            [.. styles.Differentials],
+            new Dictionary<int, string>(styles.NumberFormats));
+    }
 
     private sealed record Differential(StyleXml? Font, bool HasFill, uint? Fill, StyleXml? Border, StyleXml? Alignment, NumberFormat? Format);
 

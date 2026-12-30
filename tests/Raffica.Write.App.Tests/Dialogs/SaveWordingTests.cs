@@ -1,5 +1,6 @@
 using System.Globalization;
 using Raffica.Core.Saving;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Docx;
@@ -24,6 +25,12 @@ public sealed class SaveWordingTests
         "SaveFailNotWritable", "SaveFailDiskFull", "SaveFailWriteFailed", "SaveFailTargetExists", "SaveFailOriginalChanged", "SaveFailOther", "SaveFailCheck", "SaveFailUnreadable",
         "SaveFailOpenElsewhere", "SaveFailUnexpected",
     ];
+
+    // The words of the save cards are the shell's since Raffica Sheets shows the same cards; the rest is Write's own.
+    private static string Worded(string key, CultureInfo culture) => key is "SaveErrorTitle" or "SaveErrorKept" or "ChangedTitle" or "ChangedMessageFormat" or "ChangedOverwrite"
+        or "UnsavedTitle" or "UnsavedMessageFormat" or "UnsavedDontSave"
+        ? ShellStrings.GetIn(key, culture)
+        : WriteStrings.GetIn(key, culture);
 
     private static void AssertWorded(string key)
     {
@@ -72,7 +79,7 @@ public sealed class SaveWordingTests
         {
             foreach (var culture in new[] { English, German })
             {
-                var text = WriteStrings.GetIn(key, culture);
+                var text = Worded(key, culture);
                 Assert.DoesNotContain("Exception", text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("HRESULT", text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("0x", text, StringComparison.OrdinalIgnoreCase);

@@ -43,11 +43,20 @@ public enum EditRefusal
     /// The sheet holds something with positions that cannot be moved, or cut: formats are not cleared where a newer rule, validation or data bar of Excel applies, whose
     /// ranges Sheets keeps as they are. Also for what would mean something else at its new place, such as a formula with a name that is limited to a sheet, and for notes,
     /// pictures, charts and controls of the file that cannot follow: a picture that would lose all of its rows, one of a fixed size among them, a note that would leave its
-    /// sheet, the categories of a chart whose cells would all be gone.
+    /// sheet, the categories of a chart whose cells would all be gone. <see cref="EditOutcome.Obstacle"/> says which kind of thing it is.
     /// </summary>
     CannotMove,
 
-    /// <summary>More than a cell, a sheet or a file can hold.</summary>
+    /// <summary>
+    /// The file of the workbook cannot be read, so nobody can say whether its notes, pictures and charts can follow the cells. It could not be saved either. Nothing in the
+    /// workbook is in the way: the same edit can be made when the file is there again.
+    /// </summary>
+    FileNotReadable,
+
+    /// <summary>
+    /// More than a cell, a sheet or a file can hold. Also when a sheet has no ids left for its formulas, after thousands of shifts that wrote nearly all of a large sheet
+    /// anew; that ends when the file is saved and opened again.
+    /// </summary>
     TooLarge,
 
     /// <summary>The formula cannot be read.</summary>
@@ -61,6 +70,11 @@ public enum EditRefusal
     /// passes over them.
     /// </summary>
     HiddenByFilter,
+
+    /// <summary>
+    /// Only a part of the file is there, because it has more rows than a sheet: a save would lose the rest. The editor does not ask, whoever opened the file does.
+    /// </summary>
+    Truncated,
 
     /// <summary>There is nothing to change: the cells are like that already, or there is no step to undo or redo.</summary>
     Nothing,

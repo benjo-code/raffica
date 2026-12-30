@@ -23,7 +23,13 @@ public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(in
     /// </summary>
     public LeftOut LeftOut { get; init; }
 
-    internal static EditOutcome Refused(EditRefusal refusal) => new(refusal, []);
+    /// <summary>
+    /// What stands in the way when the refusal is <see cref="EditRefusal.CannotMove"/>, and <see cref="MoveObstacle.None"/> with every other one. When there are several
+    /// things, it is the first that was found.
+    /// </summary>
+    public MoveObstacle Obstacle { get; init; }
+
+    internal static EditOutcome Refused(Reason reason) => new(reason.Refusal, []) { Obstacle = reason.Obstacle };
 }
 
 /// <summary>What <see cref="WorkbookEditor.Copy"/> takes along and a paste of a <see cref="Clipboard.CellFragment"/> cannot.</summary>

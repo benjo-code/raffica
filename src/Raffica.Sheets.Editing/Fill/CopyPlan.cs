@@ -75,7 +75,7 @@ internal sealed class CopyPlan
 
     /// <summary>Finds out what is to be done, or why it cannot be done.</summary>
     /// <param name="hasRoom">Whether the target may get so many cells. It is asked before anything is listed for each of them.</param>
-    public EditRefusal Make(Func<long, bool> hasRoom)
+    public Reason Make(Func<long, bool> hasRoom)
     {
         if (!_from.IsLoaded || !_to.IsLoaded)
         {
@@ -95,9 +95,9 @@ internal sealed class CopyPlan
             return EditRefusal.HiddenByFilter;
         }
 
-        foreach (var step in (Func<EditRefusal>[])[CheckTarget, PlaceMerges, TakeValues, () => hasRoom(CellsNeeded()) ? EditRefusal.None : EditRefusal.TooLarge, PlaceFormulas, PlaceLists])
+        foreach (var step in (Func<Reason>[])[CheckTarget, PlaceMerges, TakeValues, () => hasRoom(CellsNeeded()) ? EditRefusal.None : EditRefusal.TooLarge, PlaceFormulas, PlaceLists])
         {
-            if (step() is var refusal and not EditRefusal.None)
+            if (step() is { IsRefused: true } refusal)
             {
                 return refusal;
             }
@@ -143,7 +143,7 @@ internal sealed class CopyPlan
         }
     }
 
-    private EditRefusal CheckTarget()
+    private Reason CheckTarget()
     {
         if (_what != PasteWhat.Formats && WorkbookEditor.RefusalForContents(_to, _tiling.Target) is var refusal and not EditRefusal.None)
         {
@@ -153,18 +153,18 @@ internal sealed class CopyPlan
         // Excel makes a second table with a name of its own.
         if (TakesAll && _from.Tables.Any(table => _tiling.Source.Contains(table.Range)))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.Table;
         }
 
         // A sparkline belongs to its cell, but one of a cell that is only shown in another way stays.
-        return TakesLooks && (ExtensionRules.HasIn(_from, _tiling.Source, TakesAll) || ExtensionRules.HasIn(_to, _tiling.Target, TakesAll)) ? EditRefusal.CannotMove : EditRefusal.None;
+        return TakesLooks && (ExtensionRules.HasIn(_from, _tiling.Source, TakesAll) || ExtensionRules.HasIn(_to, _tiling.Target, TakesAll)) ? MoveObstacle.NewerRules : MoveObstacle.None;
     }
 
     /// <summary>
     /// Finds the merged ranges of the target. Those that it holds go, and the ones of the source come. Of one that is cut the part in the source counts, when that has its
     /// first cell; whole rows and columns take whole ones only, and one that is filled on may not be cut.
     /// </summary>
-    private EditRefusal PlaceMerges()
+    private Reason PlaceMerges()
     {
         var (source, target) = (_tiling.Source, _tiling.Target);
         var old = _to.Merges.Where(merge => merge.Overlaps(target)).ToList();
@@ -222,7 +222,7 @@ internal sealed class CopyPlan
         // Excel has no merged cells in a table.
         if (now.Count > 0 && _to.Tables.Any(table => now.Exists(table.Range.Overlaps)))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.Table;
         }
 
         _merges = [.. _to.Merges.Where(merge => !merge.Overlaps(target)), .. now];
@@ -230,7 +230,7 @@ internal sealed class CopyPlan
     }
 
     /// <summary>Notes the cells that show results of others, and looks whether results that are to be values from now on are right.</summary>
-    private EditRefusal TakeValues()
+    private Reason TakeValues()
     {
         foreach (var (_, range) in _from.ArrayRanges())
         {
@@ -256,7 +256,7 @@ internal sealed class CopyPlan
         return _what == PasteWhat.Values && !_from.FormulaCells(_tiling.Source).TrueForAll(cell => _source.IsKnown(cell)) ? EditRefusal.NotCalculated : EditRefusal.None;
     }
 
-    private EditRefusal PlaceFormulas()
+    private Reason PlaceFormulas()
     {
         if (!TakesFormulas)
         {
@@ -264,7 +264,7 @@ internal sealed class CopyPlan
         }
 
         var refusal = _formulas.Make();
-        if (refusal != EditRefusal.None)
+        if (refusal.IsRefused)
         {
             return refusal;
         }
@@ -272,13 +272,15 @@ internal sealed class CopyPlan
         // To the side Excel goes on with the columns of a table too.
         if (_series is { AlongRows: false } && _formulas.Formulas.Exists(formula => NamesColumns(formula.Text)))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.Table;
         }
 
         // Excel has neither in an array formula of several cells.
         var arrays = _formulas.Arrays.Where(array => array.First != array.Last).ToList();
-        return arrays.Count > 0 && Rectangles.AnyOverlap(arrays, [.. _to.Tables.Select(table => table.Range), .. _merges ?? [.. _to.Merges]])
-            ? EditRefusal.CannotMove : EditRefusal.None;
+        return arrays.Count == 0 ? MoveObstacle.None
+            : Rectangles.AnyOverlap(arrays, [.. _to.Tables.Select(table => table.Range)]) ? MoveObstacle.Table
+            : Rectangles.AnyOverlap(arrays, _merges ?? [.. _to.Merges]) ? MoveObstacle.Formula
+            : MoveObstacle.None;
     }
 
     // "[" is also in the name of another workbook, which goes before a "!". A formula that cannot be read counts as one with a column.
@@ -294,7 +296,7 @@ internal sealed class CopyPlan
         }
     }
 
-    private EditRefusal PlaceLists()
+    private Reason PlaceLists()
     {
         if (!TakesLooks)
         {
@@ -302,14 +304,14 @@ internal sealed class CopyPlan
         }
 
         var refusal = CopiedRules.Paste(_from, _to, _tiling, _source.Names, _isFill, out _formats);
-        if (refusal != EditRefusal.None || !TakesAll)
+        if (refusal.IsRefused || !TakesAll)
         {
             return refusal;
         }
 
         refusal = CopiedRules.Paste(_from, _to, _tiling, _source.Names, out _validations);
-        refusal = refusal != EditRefusal.None ? refusal : CopiedRules.Paste(_from, _to, _tiling, out _links);
-        return refusal != EditRefusal.None ? refusal : CopiedElements.TryPaste(_from, _to, _tiling, out _elements) ? EditRefusal.None : EditRefusal.CannotMove;
+        refusal = refusal.IsRefused ? refusal : CopiedRules.Paste(_from, _to, _tiling, out _links);
+        return refusal.IsRefused ? refusal : CopiedElements.TryPaste(_from, _to, _tiling, out _elements) ? MoveObstacle.None : MoveObstacle.Other;
     }
 
     /// <summary>The columns, or the rows, of the source with something in them.</summary>

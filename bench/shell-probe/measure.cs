@@ -4,7 +4,7 @@
 //   dotnet run bench/shell-probe/measure.cs -- run --target pdf --exe <RafficaPdf> --case cold|warm|thousand|second|scroll|memory --out <csv> [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <RafficaWrite> --case cold|warm|thesis|second|scroll|memory|typing|typing-background|typing-pane|typing-sections-pane|typing-snapshot|typing-objects|typing-fields|typing-find|typing-review|typing-outline|typing-comments|typing-spell|format|structure|sections|objects|gesture|fields|find|review|comments|spell --out <csv> [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <write-layout-bench> --case engine --out <csv> [--runs <n>] [--machine <name>] [--testdata <folder>]
-//   dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe <RafficaSheets> --case cold|warm|csv-1m|xlsx-1m|second|second-csv-1m|second-xlsx-1m|scroll-csv|scroll-xlsx|jump-csv|jump-xlsx|memory-csv|memory-xlsx --out <csv> [--machine <name>] [--testdata <folder of the large files>]
+//   dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe <RafficaSheets> --case cold|warm|csv-1m|xlsx-1m|second|second-csv-1m|second-xlsx-1m|scroll-csv|scroll-xlsx|jump-csv|jump-xlsx|edit-1m|edit-50k|edit-early-1m|edit-early-50k|memory-csv|memory-xlsx --out <csv> [--machine <name>] [--testdata <folder of the large files>]
 //   dotnet run bench/shell-probe/measure.cs -- size --publish-dir <dir> --fonts-dir <dir> --out <csv> [--target probe|gallery|pdf|write|sheets] [--mode frame] [--machine <name>] [--app <bundle dir>] [--dmg <file>]
 //   dotnet run bench/shell-probe/measure.cs -- size --check <win-x64|linux-x64|osx-x64|osx-arm64> --publish-dir <dir> --fonts-dir <dir> [--target gallery|pdf|write|sheets] [--app <bundle dir> --dmg <file>: pdf on macOS]
 //   dotnet run bench/shell-probe/measure.cs -- check --platform windows|linux|macos --in "<csv glob>" [--target gallery|pdf|write|sheets] [--summary <md>]
@@ -34,7 +34,10 @@
 // The Sheets app (--target sheets) writes the mode sheets. Its small files are those of testdata/sheets-corpus (run from the repository root), its large ones those of --testdata (default artifacts/sheets-corpus,
 // made by sheets-corpus generate --large). The cases: cold and warm (the first cells of a small file), csv-1m and xlsx-1m (those of a file of 1,000,000 rows), second, second-csv-1m and second-xlsx-1m (a file handed
 // to the running instance; also the rows <case>-cells/<run>, the time to the end of the painting that first showed its cells, recorded and never judged), scroll-csv and
-// scroll-xlsx (--measure-scroll, rows <case>/p95, p99, max, gap-p99, gen2, gc-pause), jump-csv and jump-xlsx (--measure-jump, rows <case>/end, home, max, latency) and memory-csv and memory-xlsx. check --target sheets judges against s_sheetsBudgets (see CheckCommand).
+// scroll-xlsx (--measure-scroll, rows <case>/p95, p99, max, gap-p99, gen2, gc-pause), jump-csv and jump-xlsx (--measure-jump, rows <case>/end, home, max, latency),
+// edit-1m and edit-50k (--measure-edit on the two large workbooks: the first entry after the file was read and the median of 20 more, rows <case>/first and few with the wall time of the key, the worker up to the scenes with the edit, what the worker does behind them until it is idle, the
+// build and the painting, those parts as first-key, first-worker, first-rest, ..., and first-gap and few-gap, the time from the key to the painted frame, which is recorded and never judged), edit-early-1m and edit-early-50k
+// (--measure-edit-early, rows <case>/early and its parts: an entry typed as soon as the first page is there, recorded and never judged) and memory-csv and memory-xlsx. check --target sheets judges against s_sheetsBudgets (see CheckCommand).
 //
 // Exit codes: 0 ok, 1 a failed run, a value above its limit (or a failed selftest), 2 usage error (or no limits recorded for the binding
 // platform of target pdf or sheets, or none of the judged metrics of target write: a table without limits never passes).
@@ -179,6 +182,26 @@ static class Lines
 
     /// <summary>Reads <c>grid-jump end-ms=… home-ms=… max-ms=… latency-ms=…</c> of the Sheets app, as <see cref="TryParseGridScroll"/>.</summary>
     public static bool TryParseGridJump(string line, out List<(string Key, double Value)> values) => TryParseGrid("grid-jump", s_gridJumpWords, line, out values);
+
+    /// <summary>
+    /// Reads <c>grid-edit case=… ms=… key-ms=… worker-ms=… rest-ms=… build-ms=… paint-ms=… gap-ms=…</c> of the Sheets app, as <see cref="TryParseGridScroll"/>. The keys have the name of the case: <c>first</c> is the whole,
+    /// <c>first-key</c> and the others are its parts.
+    /// </summary>
+    public static bool TryParseGridEdit(string line, out List<(string Key, double Value)> values)
+    {
+        values = [];
+        var parts = line.Split(' ');
+        if (parts is not ["grid-edit", var name, .. var figures] || name is not ("case=first" or "case=few" or "case=early")
+            || !TryParseGrid("grid-edit", s_gridEditWords, string.Join(' ', ["grid-edit", .. figures]), out var found))
+        {
+            return false;
+        }
+
+        values = [.. found.Select(f => (f.Key == "ms" ? name["case=".Length..] : $"{name["case=".Length..]}-{f.Key}", f.Value))];
+        return true;
+    }
+
+    private static readonly string[] s_gridEditWords = ["ms", "key-ms", "worker-ms", "rest-ms", "build-ms", "paint-ms", "gap-ms"];
 
     private static readonly string[] s_gridScrollWords = ["p95-ms", "p99-ms", "max-ms", "gap-p99-ms", "gen2", "gc-pause-ms"];
 
@@ -1128,7 +1151,7 @@ static class PdfRun
 
         Console.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"{name}: median {Stats.Median(values):0.0}, min {values.Min():0.0}, max {values.Max():0.0} ({values.Count} runs{(c.Line == "memory-bytes" ? ", bytes" : c.Line == "grid-scroll" ? ", p95 in ms" : c.Line == "grid-jump" ? ", worse of end and home in ms" : c.Name == "scroll" ? ", p99 in ms" : WriteRun.IsRowsCase(c.Name) ? ", worst p95 in ms" : c.Name == WriteRun.TypingBackgroundCase ? ", median in ms" : string.Empty)})"));
+            $"{name}: median {Stats.Median(values):0.0}, min {values.Min():0.0}, max {values.Max():0.0} ({values.Count} runs{(c.Line == "memory-bytes" ? ", bytes" : c.Line == "grid-scroll" ? ", p95 in ms" : c.Line == "grid-jump" ? ", worse of end and home in ms" : c.Line == "grid-edit" ? ", worst entry in ms" : c.Name == "scroll" ? ", p99 in ms" : WriteRun.IsRowsCase(c.Name) ? ", worst p95 in ms" : c.Name == WriteRun.TypingBackgroundCase ? ", median in ms" : string.Empty)})"));
         if (warning is not null)
         {
             Console.WriteLine($"Result with reservation: {warning}");
@@ -2237,6 +2260,9 @@ static class SheetsRun
 
     public const string XlsxLargeFile = "formulas-1m.xlsx";
 
+    /// <summary>The workbook with 50,000 rules and ten formulas for each of them.</summary>
+    public const string FormulasLargeFile = "formulas-50k.xlsx";
+
     public static readonly PdfRun.Case[] Cases =
     [
         new("cold", 10, 0, 5000, "--measure-startup", SmallFile, "first-page"),
@@ -2250,6 +2276,10 @@ static class SheetsRun
         new("scroll-xlsx", 5, 1, 500, "--measure-scroll", XlsxLargeFile, "grid-scroll"),
         new("jump-csv", 5, 1, 500, "--measure-jump", CsvLargeFile, "grid-jump"),
         new("jump-xlsx", 5, 1, 500, "--measure-jump", XlsxLargeFile, "grid-jump"),
+        new("edit-1m", 10, 1, 500, "--measure-edit", XlsxLargeFile, "grid-edit"),
+        new("edit-50k", 10, 1, 500, "--measure-edit", FormulasLargeFile, "grid-edit"),
+        new("edit-early-1m", 5, 1, 500, "--measure-edit-early", XlsxLargeFile, "grid-edit"),
+        new("edit-early-50k", 5, 1, 500, "--measure-edit-early", FormulasLargeFile, "grid-edit"),
         new("memory-csv", 10, 0, 500, "--measure-memory", CsvLargeFile, "memory-bytes"),
         new("memory-xlsx", 10, 0, 500, "--measure-memory", XlsxLargeFile, "memory-bytes"),
     ];
@@ -2257,7 +2287,7 @@ static class SheetsRun
     /// <summary>The cases with the full paths of their files: a large file in <paramref name="large"/>, a small one in the corpus. The run loop joins a path to its test folder, which leaves a full path as it is.</summary>
     public static PdfRun.Case[] Resolve(string large)
     {
-        string PathOf(string file) => Path.GetFullPath(Path.Combine(file is CsvLargeFile or XlsxLargeFile ? large : Path.Combine("testdata", "sheets-corpus"), file));
+        string PathOf(string file) => Path.GetFullPath(Path.Combine(file is CsvLargeFile or XlsxLargeFile or FormulasLargeFile ? large : Path.Combine("testdata", "sheets-corpus"), file));
         return [.. Cases.Select(c => c with { File = PathOf(c.File), Second = c.Second is null ? null : PathOf(c.Second) })];
     }
 
@@ -2286,12 +2316,12 @@ static class SheetsRun
         }
     }
 
-    /// <summary>True for a case whose one launch prints a line of the grid with several figures.</summary>
-    public static bool IsGridCase(PdfRun.Case c) => c.Line is "grid-scroll" or "grid-jump";
+    /// <summary>True for a case whose one launch prints lines of the grid with several figures.</summary>
+    public static bool IsGridCase(PdfRun.Case c) => c.Line is "grid-scroll" or "grid-jump" or "grid-edit";
 
     /// <summary>
-    /// One launch of a scroll or a jump case; the rows are the figures of its line. Value is what the summary of the case shows: the 95th percentile of the scroll costs, or the worse of the medians of the jumps to
-    /// the end and back.
+    /// One launch of a scroll, a jump or an edit case; the rows are the figures of its lines. Value is what the summary of the case shows: the 95th percentile of the scroll costs, the worse of the medians of the jumps
+    /// to the end and back, or the worst of the entries.
     /// </summary>
     public static (double? Value, double? Second, string? Error) RunGrid(string exe, PdfRun.Case c, string settingsFile, string testdata, out List<(string Case, string Run, double Value)>? rows)
     {
@@ -2302,15 +2332,32 @@ static class SheetsRun
             return (null, null, error);
         }
 
-        var line = output!.Split('\n').Select(l => l.Trim()).First(l => l.StartsWith(c.Line, StringComparison.Ordinal));
-        var isScroll = c.Line == "grid-scroll";
-        if (!(isScroll ? Lines.TryParseGridScroll(line, out var values) : Lines.TryParseGridJump(line, out values)))
+        // An edit run says each of its cases on a line of its own, and half a run is none.
+        string[] judged = c.Line switch { "grid-scroll" => ["p95"], "grid-jump" => ["end", "home"], _ => c.Switch == "--measure-edit" ? ["first", "few"] : ["early"] };
+        var figures = new List<(string Key, double Value)>();
+        foreach (var line in output!.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith(c.Line, StringComparison.Ordinal)))
         {
-            return (null, null, $"unreadable line: {line}");
+            List<(string Key, double Value)> values;
+            if (!(c.Line switch
+            {
+                "grid-scroll" => Lines.TryParseGridScroll(line, out values),
+                "grid-jump" => Lines.TryParseGridJump(line, out values),
+                _ => Lines.TryParseGridEdit(line, out values),
+            }))
+            {
+                return (null, null, $"unreadable line: {line}");
+            }
+
+            figures.AddRange(values);
         }
 
-        rows = [.. values.Select(v => (c.Name, v.Key, v.Value))];
-        return (values.Where(v => isScroll ? v.Key == "p95" : v.Key is "end" or "home").Max(v => v.Value), null, null);
+        if (judged.FirstOrDefault(key => figures.Count(f => f.Key == key) != 1) is { } wrong)
+        {
+            return (null, null, $"not one {c.Line} figure '{wrong}' in the output");
+        }
+
+        rows = [.. figures.Select(f => (c.Name, f.Key, f.Value))];
+        return (figures.Where(f => judged.Contains(f.Key)).Max(f => f.Value), null, null);
     }
 }
 
@@ -2900,6 +2947,7 @@ static class CheckCommand
         ("scroll-p95", "scroll p95, worse file (ms)"),
         ("scroll-p99", "scroll p99, worse file (ms)"),
         ("jump", "jump, worst of end and home (ms)"),
+        ("edit", "entry into a cell, worst file and case (ms)"),
         ("memory-csv", "memory, CSV of 1,000,000 rows (MiB)"),
         ("memory-xlsx", "memory, XLSX of 1,000,000 rows (MiB)"),
         ("size", "size (MiB)"),
@@ -2908,7 +2956,7 @@ static class CheckCommand
 
     /// <summary>
     /// The budgets of the fixed limits of the Sheets app (limit = budget x 1.25), from the criteria of milestone 5.2: the first cells of a handed-over file of 1,000,000 rows in 100 ms (80), a frame of the scroll run
-    /// in 16 ms at the 95th percentile (12.8) and in 25 ms at the 99th (20), and a jump to the last cell or back in 50 ms (40). They stand for Linux, the machine the milestone names. Never loosened to make a run
+    /// in 16 ms at the 95th percentile (12.8) and in 25 ms at the 99th (20), and a jump to the last cell or back in 50 ms (40); and from milestone 5.3: an entry into a cell that few formulas read in 16 ms (12.8). They stand for Linux, the machine the milestone names. Never loosened to make a run
     /// pass; a change is a new decisions entry.
     /// </summary>
     public const double SheetsSecondLargeBudget = 80;
@@ -2922,10 +2970,13 @@ static class CheckCommand
     /// <summary>See <see cref="SheetsSecondLargeBudget"/>.</summary>
     public const double SheetsJumpBudget = 40;
 
+    /// <summary>See <see cref="SheetsSecondLargeBudget"/>.</summary>
+    public const double SheetsEditBudget = 12.8;
+
     // THE limit table of the Sheets app (target sheets), the only place for these numbers (Docs/DECISIONS.md, "Raffica Sheets: speed and memory budgets (M5.2c)"). The app rows (cold, warm, csv-1m, xlsx-1m, second,
     // memory, size, zip) are the medians of one run on each machine, all of commit 00ee38b2 (CSVs in Docs/measurements/sheets-app-2026-12-26/): the Linux laptop on mains (measure.yml run 52016211147), the Intel Mac
     // (run 52016215016) and the Windows PC, measured by hand. They are rounded up by the PDF rule (time to 10 ms, memory to 5 MiB, size to 1 MiB) and the limit is budget x 1.25. Memory is private bytes on Windows and
-    // the working set elsewhere. The time and memory rows of macos bind the Intel Mac only; its size and zip, those of osx-x64, bind osx-arm64 too. The five fixed limits stand for Linux only. A miss is a finding for
+    // the working set elsewhere. The time and memory rows of macos bind the Intel Mac only; its size and zip, those of osx-x64, bind osx-arm64 too. The six fixed limits stand for Linux only. A miss is a finding for
     // the owner, never a loosened number; a change is a new decisions entry.
     private static readonly Dictionary<string, Dictionary<string, double>> s_sheetsBudgets = new()
     {
@@ -2933,7 +2984,7 @@ static class CheckCommand
         ["linux"] = new()
         {
             ["cold"] = 290, ["warm"] = 280, ["csv-1m"] = 320, ["xlsx-1m"] = 290, ["second"] = 30, ["memory-csv"] = 375, ["memory-xlsx"] = 565, ["size"] = 52, ["zip"] = 23,
-            ["second-csv"] = SheetsSecondLargeBudget, ["second-xlsx"] = SheetsSecondLargeBudget, ["scroll-p95"] = SheetsScrollP95Budget, ["scroll-p99"] = SheetsScrollP99Budget, ["jump"] = SheetsJumpBudget,
+            ["second-csv"] = SheetsSecondLargeBudget, ["second-xlsx"] = SheetsSecondLargeBudget, ["scroll-p95"] = SheetsScrollP95Budget, ["scroll-p99"] = SheetsScrollP99Budget, ["jump"] = SheetsJumpBudget, ["edit"] = SheetsEditBudget,
         },
         ["macos"] = new() { ["cold"] = 770, ["warm"] = 770, ["csv-1m"] = 880, ["xlsx-1m"] = 820, ["second"] = 60, ["memory-csv"] = 340, ["memory-xlsx"] = 530, ["size"] = 53, ["zip"] = 24 },
     };
@@ -2961,11 +3012,11 @@ static class CheckCommand
         return [.. Judge(SheetsTable, s_sheetsMetrics, platform, measured, only, indicativeOnMac: false)
             .Select(r => r.Verdict == "unrecorded" && (IsFixed(r.Key) || !hasAppRow) ? r with { Verdict = "not judged" } : r)];
 
-        static bool IsFixed(string key) => key is "second-csv" or "second-xlsx" or "scroll-p95" or "scroll-p99" or "jump";
+        static bool IsFixed(string key) => key is "second-csv" or "second-xlsx" or "scroll-p95" or "scroll-p99" or "jump" or "edit";
     }
 
     /// <summary>
-    /// The medians of the rows of the Sheets app (mode <c>sheets</c>), then their verdicts. A scroll figure is the worse of the two files, the jump the worst of the medians of end and home of both; a figure with one
+    /// The medians of the rows of the Sheets app (mode <c>sheets</c>), then their verdicts. A scroll figure is the worse of the two files, the jump the worst of the medians of end and home of both, the edit the worst of the medians of first and few of both workbooks; a figure with one
     /// of its parts missing is missing, so that half a run never passes.
     /// </summary>
     public static List<Result> EvaluateSheets(string platform, IReadOnlyList<BudgetsCommand.Row> rows)
@@ -2985,6 +3036,7 @@ static class CheckCommand
             ["scroll-p95"] = Worst(Median("scroll-csv", "p95"), Median("scroll-xlsx", "p95")),
             ["scroll-p99"] = Worst(Median("scroll-csv", "p99"), Median("scroll-xlsx", "p99")),
             ["jump"] = Worst(Median("jump-csv", "end"), Median("jump-csv", "home"), Median("jump-xlsx", "end"), Median("jump-xlsx", "home")),
+            ["edit"] = Worst(Median("edit-1m", "first"), Median("edit-1m", "few"), Median("edit-50k", "first"), Median("edit-50k", "few")),
             ["memory-csv"] = Median("memory-csv"),
             ["memory-xlsx"] = Median("memory-xlsx"),
             ["size"] = Median("size", "total"),
@@ -3429,7 +3481,7 @@ static class CheckCommand
 
         else if (sheets && results.Any(r => r.Verdict == "not judged"))
         {
-            text.AppendLine("> A metric marked \"not judged\" has no recorded limit (the fixed limits of the large-file hand-over, the scroll frames and the jump exist for Linux only); it does not fail the check. Once a platform has one app limit, every app metric without a limit is \"unrecorded\" and fails it.").AppendLine();
+            text.AppendLine("> A metric marked \"not judged\" has no recorded limit (the fixed limits of the large-file hand-over, the scroll frames, the jump and the entry into a cell exist for Linux only); it does not fail the check. Once a platform has one app limit, every app metric without a limit is \"unrecorded\" and fails it.").AppendLine();
         }
 
         text.Append(Render(results));
@@ -5067,7 +5119,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         {
             ["cold"] = 100, ["warm"] = 80, ["csv-1m"] = 120, ["xlsx-1m"] = 160, ["second"] = 40,
             ["second-csv"] = CheckCommand.SheetsSecondLargeBudget, ["second-xlsx"] = CheckCommand.SheetsSecondLargeBudget,
-            ["scroll-p95"] = CheckCommand.SheetsScrollP95Budget, ["scroll-p99"] = CheckCommand.SheetsScrollP99Budget, ["jump"] = CheckCommand.SheetsJumpBudget,
+            ["scroll-p95"] = CheckCommand.SheetsScrollP95Budget, ["scroll-p99"] = CheckCommand.SheetsScrollP99Budget, ["jump"] = CheckCommand.SheetsJumpBudget, ["edit"] = CheckCommand.SheetsEditBudget,
             ["memory-csv"] = 200, ["memory-xlsx"] = 240, ["size"] = 40, ["zip"] = 16,
         };
 
@@ -5100,6 +5152,10 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
             ("jump", Row("jump-csv", "home", 1)),
             ("jump", Row("jump-xlsx", "end", 1)),
             ("jump", Row("jump-xlsx", "home", At("jump"))),
+            ("edit", Row("edit-1m", "first", 1)),
+            ("edit", Row("edit-1m", "few", 1)),
+            ("edit", Row("edit-50k", "first", 1)),
+            ("edit", Row("edit-50k", "few", At("edit"))),
             ("memory-csv", Row("memory-csv", "1", At("memory-csv") * MiBd, "bytes")),
             ("memory-xlsx", Row("memory-xlsx", "1", At("memory-xlsx") * MiBd, "bytes")),
             ("size", Row("size", "total", At("size") * MiBd, "bytes")),
@@ -5167,13 +5223,20 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("parse grid-jump line", Lines.TryParseGridJump("grid-jump end-ms=5.50 home-ms=4.25 max-ms=12.00 latency-ms=18.00", out var jump) ? Words(jump) : "-", "end=5.5|home=4.25|max=12|latency=18");
         Expect("parse grid-jump line without a word", Lines.TryParseGridJump("grid-jump end-ms=5.50 home-ms=4.25 max-ms=12.00", out _), false);
         Expect("parse grid-scroll line as grid-jump", Lines.TryParseGridJump("grid-scroll p95-ms=7.82 p99-ms=14.21 max-ms=40.00 gap-p99-ms=17.10 gen2=1 gc-pause-ms=3.50", out _), false);
+        const string EditLine = "grid-edit case=first ms=12.75 key-ms=0.50 worker-ms=8.25 rest-ms=2.50 build-ms=0.50 paint-ms=1.00 gap-ms=35.75";
+        Expect("parse grid-edit line", Lines.TryParseGridEdit(EditLine, out var edit) ? Words(edit) : "-", "first=12.75|first-key=0.5|first-worker=8.25|first-rest=2.5|first-build=0.5|first-paint=1|first-gap=35.75");
+        Expect("parse grid-edit line of the entry before the file is read", Lines.TryParseGridEdit(EditLine.Replace("first", "early", StringComparison.Ordinal), out edit) ? edit[0].Key : "-", "early");
+        Expect("parse grid-edit line of an unknown case", Lines.TryParseGridEdit(EditLine.Replace("first", "last", StringComparison.Ordinal), out _), false);
+        Expect("parse grid-edit line without its case", Lines.TryParseGridEdit(EditLine.Replace(" case=first", string.Empty, StringComparison.Ordinal), out _), false);
+        Expect("parse grid-edit line without what follows the edit", Lines.TryParseGridEdit(EditLine.Replace(" rest-ms=2.50", string.Empty, StringComparison.Ordinal), out _), false);
+        Expect("parse grid-edit line without a part", Lines.TryParseGridEdit(EditLine.Replace(" worker-ms=8.25", string.Empty, StringComparison.Ordinal), out _), false);
 
-        Expect("sheets run: the cases", string.Join(',', SheetsRun.Cases.Select(c => c.Name)), "cold,warm,csv-1m,xlsx-1m,second,second-csv-1m,second-xlsx-1m,scroll-csv,scroll-xlsx,jump-csv,jump-xlsx,memory-csv,memory-xlsx");
-        Expect("sheets run: runs/warm-ups/pause of the cases", string.Join(' ', SheetsRun.Cases.Select(c => $"{c.Runs}/{c.Warmup}/{c.PauseMs}")), "10/0/5000 10/3/500 10/2/500 10/2/500 10/1/500 10/2/500 10/2/500 5/1/500 5/1/500 5/1/500 5/1/500 10/0/500 10/0/500");
+        Expect("sheets run: the cases", string.Join(',', SheetsRun.Cases.Select(c => c.Name)), "cold,warm,csv-1m,xlsx-1m,second,second-csv-1m,second-xlsx-1m,scroll-csv,scroll-xlsx,jump-csv,jump-xlsx,edit-1m,edit-50k,edit-early-1m,edit-early-50k,memory-csv,memory-xlsx");
+        Expect("sheets run: runs/warm-ups/pause of the cases", string.Join(' ', SheetsRun.Cases.Select(c => $"{c.Runs}/{c.Warmup}/{c.PauseMs}")), "10/0/5000 10/3/500 10/2/500 10/2/500 10/1/500 10/2/500 10/2/500 5/1/500 5/1/500 5/1/500 5/1/500 10/1/500 10/1/500 5/1/500 5/1/500 10/0/500 10/0/500");
         Expect("sheets run: switch and line of the cases", string.Join(' ', SheetsRun.Cases.Select(c => $"{c.Switch["--measure-".Length..]}:{c.Line}")),
-            "startup:first-page startup:first-page startup:first-page startup:first-page second:second-page second:second-page second:second-page scroll:grid-scroll scroll:grid-scroll jump:grid-jump jump:grid-jump memory:memory-bytes memory:memory-bytes");
+            "startup:first-page startup:first-page startup:first-page startup:first-page second:second-page second:second-page second:second-page scroll:grid-scroll scroll:grid-scroll jump:grid-jump jump:grid-jump edit:grid-edit edit:grid-edit edit-early:grid-edit edit-early:grid-edit memory:memory-bytes memory:memory-bytes");
         Expect("sheets run: the files the cases open", string.Join(',', SheetsRun.Cases.Select(c => Path.GetFileName(c.File))),
-            "excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,firewall-1m.csv,formulas-1m.xlsx,firewall-1m.csv,formulas-1m.xlsx");
+            "excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,firewall-1m.csv,formulas-1m.xlsx,formulas-1m.xlsx,formulas-50k.xlsx,formulas-1m.xlsx,formulas-50k.xlsx,firewall-1m.csv,formulas-1m.xlsx");
         Expect("sheets run: the cases with a second file are the hand-over cases", string.Join(',', SheetsRun.Cases.Where(c => c.Second is not null).Select(c => $"{c.Name}:{Path.GetFileName(c.Second)}")),
             "second:generated-values.xlsx,second-csv-1m:firewall-1m.csv,second-xlsx-1m:formulas-1m.xlsx");
         Expect("pdf and write: the second case is the hand-over case", string.Join(',', PdfRun.Cases.Concat(WriteRun.Cases).Where(c => c.Second is not null).Select(c => $"{c.Name}:{c.Second}")),
@@ -5184,6 +5247,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         var csv = Path.GetFullPath(Path.Combine("big", "firewall-1m.csv"));
         Expect("sheets run: a small file is the one of the corpus", string.Join(' ', SheetsRun.Arguments("warm", "s.json", "big")), $"--measure-startup --settings-file s.json {small}");
         Expect("sheets run: a large file is the one of --testdata", string.Join(' ', SheetsRun.Arguments("csv-1m", "s.json", "big")), $"--measure-startup --settings-file s.json {csv}");
+        Expect("sheets run: the workbook of 50,000 rules is one of --testdata too", string.Join(' ', SheetsRun.Arguments("edit-50k", "s.json", "big")), $"--measure-edit --settings-file s.json {Path.GetFullPath(Path.Combine("big", "formulas-50k.xlsx"))}");
         Expect("sheets run: --measure-second carries no file value", string.Join(' ', SheetsRun.Arguments("second-csv-1m", "s.json", "big")), $"--measure-second --settings-file s.json {small}");
         var cases = SheetsRun.Resolve("big");
         Expect("sheets run: the second launch hands the large file over", string.Join(' ', PdfRun.SecondArguments("s.json", string.Empty, cases.Single(c => c.Name == "second-csv-1m").Second!)), $"--settings-file s.json {csv}");
@@ -5193,6 +5257,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         // Above the watchdog of the app (30 s for the first page, 150 s for the rest), so that the app says itself why a run did not end.
         Expect("sheets run: the time limit of a startup case", SheetsRun.TimeoutOf("warm"), TimeSpan.FromSeconds(45));
         Expect("sheets run: the time limit of a jump case", SheetsRun.TimeoutOf("jump-csv"), TimeSpan.FromSeconds(165));
+        Expect("sheets run: the time limit of an edit case", SheetsRun.TimeoutOf("edit-1m"), TimeSpan.FromSeconds(165));
         Expect("sheets run: the time limit of a hand-over case", SheetsRun.TimeoutOf("second"), TimeSpan.FromSeconds(165));
     }
 
@@ -5208,6 +5273,7 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Directory.CreateDirectory(large);
         File.WriteAllBytes(Path.Combine(large, "firewall-1m.csv"), new byte[4]);
         File.WriteAllBytes(Path.Combine(large, "formulas-1m.xlsx"), new byte[4]);
+        File.WriteAllBytes(Path.Combine(large, "formulas-50k.xlsx"), new byte[4]);
         var output = Path.Combine(folder, "s.csv");
 
         int Run(string exe, string @case, string testdata) => RunCommand.Execute(Options.Parse(["--target", "sheets", "--exe", exe, "--case", @case, "--testdata", testdata, "--runs", "1", "--machine", "pc", "--out", output], out _)!);
@@ -5220,6 +5286,19 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         var jump = FakeApp(folder, "jump", "first-page", "grid-jump end-ms=5.50 home-ms=4.25 max-ms=12.00 latency-ms=18.00");
         Expect("sheets run: a jump case exits 0", Run(jump, "jump-xlsx", large), 0);
         Expect("sheets run: a jump case writes one row per key", Csv(), "pc,sheets,jump-xlsx,end,5.5,ms|pc,sheets,jump-xlsx,home,4.25,ms|pc,sheets,jump-xlsx,max,12,ms|pc,sheets,jump-xlsx,latency,18,ms");
+        const string First = "grid-edit case=first ms=12.75 key-ms=0.50 worker-ms=8.25 rest-ms=2.50 build-ms=0.50 paint-ms=1.00 gap-ms=35.75";
+        const string Few = "grid-edit case=few ms=3.50 key-ms=0.25 worker-ms=0.75 rest-ms=0.50 build-ms=0.75 paint-ms=1.25 gap-ms=20.50";
+        var edit = FakeApp(folder, "edit", "first-page", First, Few);
+        Expect("sheets run: an edit case exits 0", Run(edit, "edit-50k", large), 0);
+        Expect("sheets run: an edit case writes the rows of both lines", Csv(),
+            "pc,sheets,edit-50k,first,12.75,ms|pc,sheets,edit-50k,first-key,0.5,ms|pc,sheets,edit-50k,first-worker,8.25,ms|pc,sheets,edit-50k,first-rest,2.5,ms|pc,sheets,edit-50k,first-build,0.5,ms|pc,sheets,edit-50k,first-paint,1,ms|pc,sheets,edit-50k,first-gap,35.75,ms|"
+            + "pc,sheets,edit-50k,few,3.5,ms|pc,sheets,edit-50k,few-key,0.25,ms|pc,sheets,edit-50k,few-worker,0.75,ms|pc,sheets,edit-50k,few-rest,0.5,ms|pc,sheets,edit-50k,few-build,0.75,ms|pc,sheets,edit-50k,few-paint,1.25,ms|pc,sheets,edit-50k,few-gap,20.5,ms");
+        var half = FakeApp(folder, "half", "first-page", First);
+        var (halfExit, halfMessage) = Capture(() => Run(half, "edit-1m", large));
+        Expect("sheets run: an edit run without one of its lines fails", halfExit == 1 && halfMessage.Contains("'few'", StringComparison.Ordinal), true);
+        Expect("sheets run: the early case takes no other line", Run(edit, "edit-early-1m", large), 1);
+        var early = FakeApp(folder, "early", "first-page", First.Replace("first", "early", StringComparison.Ordinal));
+        Expect("sheets run: an early case writes its rows", Run(early, "edit-early-1m", large) == 0 ? Csv().Split('|')[0] : "-", "pc,sheets,edit-early-1m,early,12.75,ms");
         var memory = FakeApp(folder, "memory", "first-page", "memory-bytes 314572800");
         Expect("sheets run: a memory case exits 0", Run(memory, "memory-csv", large), 0);
         Expect("sheets run: a memory row is in bytes", Csv(), "pc,sheets,memory-csv,1,314572800,bytes");
@@ -5254,10 +5333,10 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
     {
         static string Recorded(string platform) => string.Join(',', CheckCommand.SheetsTable[platform].Select(e => string.Create(CultureInfo.InvariantCulture, $"{e.Key}={e.Value}")));
         Expect("sheets table: Linux has the app budgets and the fixed limits", Recorded("linux"),
-            "cold=290,warm=280,csv-1m=320,xlsx-1m=290,second=30,memory-csv=375,memory-xlsx=565,size=52,zip=23,second-csv=80,second-xlsx=80,scroll-p95=12.8,scroll-p99=20,jump=40");
+            "cold=290,warm=280,csv-1m=320,xlsx-1m=290,second=30,memory-csv=375,memory-xlsx=565,size=52,zip=23,second-csv=80,second-xlsx=80,scroll-p95=12.8,scroll-p99=20,jump=40,edit=12.8");
         Expect("sheets table: Windows has the app budgets", Recorded("windows"), "cold=240,warm=240,csv-1m=310,xlsx-1m=280,second=40,memory-csv=265,memory-xlsx=460,size=54,zip=23");
         Expect("sheets table: macOS has the app budgets", Recorded("macos"), "cold=770,warm=770,csv-1m=880,xlsx-1m=820,second=60,memory-csv=340,memory-xlsx=530,size=53,zip=24");
-        Expect("sheets table: the fixed limits are 100, 16, 25 and 50 ms", string.Join(' ', new[] { "second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump" }.Select(k => string.Create(CultureInfo.InvariantCulture, $"{CheckCommand.LimitOf(CheckCommand.SheetsTable, "linux", k)}"))), "100 100 16 25 50");
+        Expect("sheets table: the fixed limits are 100, 16, 25, 50 and 16 ms", string.Join(' ', new[] { "second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump", "edit" }.Select(k => string.Create(CultureInfo.InvariantCulture, $"{CheckCommand.LimitOf(CheckCommand.SheetsTable, "linux", k)}"))), "100 100 16 25 50 16");
 
         static double? Measured(List<CheckCommand.Result> results, string key) => results.Single(r => r.Key == key).Measured;
         static BudgetsCommand.Row Row(string @case, string run, double value, string unit = "ms") => new("pc", "sheets", @case, run, value, unit);
@@ -5266,10 +5345,13 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
             Row("jump-csv", "end", 10), Row("jump-csv", "end", 20), Row("jump-csv", "end", 30), Row("jump-csv", "home", 5), Row("jump-xlsx", "end", 8),
             Row("jump-xlsx", "home", 90), Row("jump-xlsx", "home", 33), Row("jump-xlsx", "home", 1), Row("jump-csv", "max", 999), Row("jump-csv", "latency", 999),
             Row("scroll-csv", "p95", 7), Row("scroll-csv", "p95", 9), Row("scroll-csv", "p95", 8), Row("scroll-xlsx", "p95", 6), Row("scroll-csv", "p99", 999),
+            Row("edit-1m", "first", 7), Row("edit-1m", "first", 40), Row("edit-1m", "first", 9), Row("edit-1m", "few", 5), Row("edit-50k", "first", 8), Row("edit-50k", "few", 8.5),
+            Row("edit-1m", "first-gap", 999), Row("edit-early-1m", "early", 999),
             Row("memory-xlsx", "1", 300 * MiBd, "bytes"), Row("memory-xlsx", "2", 400 * MiBd, "bytes"), Row("memory-xlsx", "3", 350 * MiBd, "bytes"),
         ]);
         Expect("sheets check: jump is the worst of the medians of end and home of both files", Measured(hand, "jump"), 33.0);
         Expect("sheets check: scroll p95 is the worse of the two medians", Measured(hand, "scroll-p95"), 8.0);
+        Expect("sheets check: edit is the worst of the medians of first and few of both workbooks", Measured(hand, "edit"), 9.0);
         Expect("sheets check: memory is the median in MiB", Measured(hand, "memory-xlsx"), 350.0);
         Expect("sheets check: the time to the cells of a second file is no part of the judged time",
             Measured(CheckCommand.EvaluateSheets("linux", [Row("second-csv-1m", "1", 90), Row("second-csv-1m-cells", "1", 999)]), "second-csv"), 90.0);
@@ -5295,11 +5377,16 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
 
         Expect("check sheets: a jump without the home of one file is missing", CheckCommand.EvaluateSheets("linux", [.. SheetsRows("linux").Where(r => !(r.Case == "jump-xlsx" && r.Run == "home"))]).Single(r => r.Key == "jump").Verdict, "missing");
 
+        foreach (var (file, name) in new[] { ("edit-1m", "first"), ("edit-1m", "few"), ("edit-50k", "first"), ("edit-50k", "few") })
+        {
+            Expect($"check sheets: an edit without {file}/{name} is missing", CheckCommand.EvaluateSheets("linux", [.. SheetsRows("linux").Where(r => (r.Case, r.Run) != (file, name))]).Single(r => r.Key == "edit").Verdict, "missing");
+        }
+
         // One app budget on a platform: every app metric without one is unrecorded; a fixed limit that the platform does not have is never that.
         CheckCommand.SheetsTableForTests = new() { ["windows"] = new() { ["cold"] = 100 }, ["linux"] = [], ["macos"] = [] };
         var partial = CheckCommand.EvaluateSheets("windows", SheetsRows("windows"));
         Expect("check sheets: with one app budget, the other app metrics are unrecorded", string.Join(',', partial.Where(r => r.Verdict == "unrecorded").Select(r => r.Key)), "warm,csv-1m,xlsx-1m,second,memory-csv,memory-xlsx,size,zip");
-        Expect("check sheets: a fixed limit a platform does not have is not judged", string.Join(',', partial.Where(r => r.Verdict == "not judged").Select(r => r.Key)), "second-csv,second-xlsx,scroll-p95,scroll-p99,jump");
+        Expect("check sheets: a fixed limit a platform does not have is not judged", string.Join(',', partial.Where(r => r.Verdict == "not judged").Select(r => r.Key)), "second-csv,second-xlsx,scroll-p95,scroll-p99,jump,edit");
         Expect("check sheets: unrecorded fails", CheckCommand.ExitCode(partial), 1);
         CheckCommand.SheetsTableForTests = null;
 
@@ -5334,14 +5421,14 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         ["linux"] = new()
         {
             ["second-csv"] = CheckCommand.SheetsSecondLargeBudget, ["second-xlsx"] = CheckCommand.SheetsSecondLargeBudget,
-            ["scroll-p95"] = CheckCommand.SheetsScrollP95Budget, ["scroll-p99"] = CheckCommand.SheetsScrollP99Budget, ["jump"] = CheckCommand.SheetsJumpBudget,
+            ["scroll-p95"] = CheckCommand.SheetsScrollP95Budget, ["scroll-p99"] = CheckCommand.SheetsScrollP99Budget, ["jump"] = CheckCommand.SheetsJumpBudget, ["edit"] = CheckCommand.SheetsEditBudget,
         },
         ["macos"] = [],
     };
 
     /// <summary>
     /// The committed CSVs of the Sheets app (<c>Docs/measurements/sheets-app-2026-12-26</c>) pass the recorded limits, and every app budget is the median of its platform rounded up, so neither the table nor the files
-    /// can change alone. The machine column holds the platform and no host name, which can hold the name of a person.
+    /// can change alone. They are from before the edit run, whose limit therefore finds nothing in those of Linux: that is the only thing that is missing there. The machine column holds the platform and no host name, which can hold the name of a person.
     /// </summary>
     private static void SheetsMeasurementsTests()
     {
@@ -5360,7 +5447,11 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
 
         foreach (var platform in new[] { "windows", "linux", "macos" })
         {
-            Expect($"sheets measurements {platform}: check exits 0 on the committed CSVs", CheckCommand.Execute(Options.Parse(["--target", "sheets", "--platform", platform, "--in", Pattern(platform)], out _)!), 0);
+            var isLinux = platform == "linux";
+            var findings = CheckCommand.EvaluateSheets(platform, CommittedRows(Pattern(platform))).Where(r => r.Verdict is not ("ok" or "not judged")).Select(r => $"{r.Key}:{r.Verdict}");
+            Expect($"sheets measurements {platform}: the committed CSVs are within every limit they have rows for", string.Join(',', findings), isLinux ? "edit:missing" : string.Empty);
+            Expect($"sheets measurements {platform}: check exits {(isLinux ? "1 without the edit rows" : "0")} on the committed CSVs",
+                CheckCommand.Execute(Options.Parse(["--target", "sheets", "--platform", platform, "--in", Pattern(platform)], out _)!), isLinux ? 1 : 0);
             foreach (var result in CheckCommand.EvaluateSheets(platform, CommittedRows(Pattern(platform))).Where(r => s_sheetsAppKeys.Contains(r.Key)))
             {
                 var median = result.Measured ?? double.NaN;
@@ -5471,9 +5562,9 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Directory.Delete(root, recursive: true);
     }
 
-    private static readonly string[] s_sheetsKeys = ["cold", "warm", "csv-1m", "xlsx-1m", "second", "second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump", "memory-csv", "memory-xlsx", "size", "zip"];
+    private static readonly string[] s_sheetsKeys = ["cold", "warm", "csv-1m", "xlsx-1m", "second", "second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump", "edit", "memory-csv", "memory-xlsx", "size", "zip"];
 
-    private static readonly string[] s_sheetsFixedKeys = ["second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump"];
+    private static readonly string[] s_sheetsFixedKeys = ["second-csv", "second-xlsx", "scroll-p95", "scroll-p99", "jump", "edit"];
 
     private static readonly string[] s_sheetsAppKeys = [.. s_sheetsKeys.Except(s_sheetsFixedKeys)];
 

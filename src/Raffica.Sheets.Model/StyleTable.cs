@@ -167,6 +167,33 @@ public sealed class StyleTable : IChangeOwner
 
     internal void MarkClean() => _cleanRevision = Revision;
 
+    /// <summary>The same table for a frozen workbook: lists of its own with the same entries, which never change.</summary>
+    internal StyleTable Freeze()
+    {
+        var frozen = new StyleTable { _nextNumberFormat = _nextNumberFormat, _cleanRevision = _cleanRevision, Revision = Revision };
+        frozen._cellFormats.AddRange(_cellFormats);
+        frozen._fonts.AddRange(_fonts);
+        frozen._fills.AddRange(_fills);
+        frozen._borders.AddRange(_borders);
+        frozen._differentials.AddRange(_differentials);
+        frozen._addedNumberFormats.AddRange(_addedNumberFormats);
+        CopyTo(_numberFormats, frozen._numberFormats);
+        CopyTo(_numberFormatAttributes, frozen._numberFormatAttributes);
+        CopyTo(_numberFormatIds, frozen._numberFormatIds);
+        frozen.Unknown.FillFrom(Unknown);
+        return frozen;
+
+        static void CopyTo<TKey, TValue>(Dictionary<TKey, TValue> from, Dictionary<TKey, TValue> to)
+            where TKey : notnull
+        {
+            to.EnsureCapacity(from.Count);
+            foreach (var (key, value) in from)
+            {
+                to.Add(key, value);
+            }
+        }
+    }
+
     private int AddEntry(List<StyleEntry> entries, string xml)
     {
         ArgumentNullException.ThrowIfNull(xml);

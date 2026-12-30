@@ -113,6 +113,6 @@ public sealed partial class WorkbookEditor
     {
         var plan = new CopyPlan(workbook, source, to, tiling, what, isFill, series);
         var refusal = plan.Make(cells => HasRoom(to, tiling.Target, cells, Math.Min(cells, BlocksOf(tiling.Target))));
-        return refusal == EditRefusal.None ? Edit([(to.Index, changed)], [to.Index], plan.Apply) : EditOutcome.Refused(refusal);
+        return refusal.IsRefused ? EditOutcome.Refused(refusal) : Edit([(to.Index, changed)], [to.Index], plan.Apply);
     }
 }

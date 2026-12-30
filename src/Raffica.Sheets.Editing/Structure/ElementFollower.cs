@@ -52,7 +52,7 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
             return Followed.Kept;
         }
 
-        if (root.Descendants(KeptXml.Main + "ext").Any())
+        if (ExtensionRules.MayHavePlaces(root))
         {
             return Followed.Refused;
         }
@@ -77,14 +77,27 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
         return followed;
     }
 
+    /// <summary>What an element that cannot follow is.</summary>
+    public static MoveObstacle ObstacleOf(UnknownElement element) => element.LocalName switch
+    {
+        "controls" or "oleObjects" => MoveObstacle.Controls,
+        "autoFilter" or "sortState" => MoveObstacle.Table,
+        "conditionalFormatting" => MoveObstacle.Rule,
+        "extLst" => MoveObstacle.NewerRules,
+        _ => MoveObstacle.Other,
+    };
+
     /// <summary>
-    /// Whether the elements of another sheet are right after a shift too: the newer rules and sparklines of Excel, and controls, have formulas that Sheets cannot write
-    /// anew.
+    /// Which element of another sheet would not be right any more after a shift: the newer rules and sparklines of Excel, and controls, have formulas that Sheets cannot
+    /// write anew.
     /// </summary>
-    public static bool Stay(FormulaFollower follower, Worksheet sheet) => sheet.Unknown.Elements.All(element =>
+    public static MoveObstacle ObstacleOn(Worksheet sheet, FormulaFollower follower) =>
+        sheet.Unknown.Elements.FirstOrDefault(element => !Stays(follower, sheet, element)) is { } element ? ObstacleOf(element) : MoveObstacle.None;
+
+    private static bool Stays(FormulaFollower follower, Worksheet sheet, UnknownElement element) =>
         s_withoutPlaces.Contains(element.LocalName) || (!follower.HasSheetName(element.Xml) && !element.Xml.Contains('&'))
         || (KeptXml.TryParse(element.Xml, out var root)
-            && root.DescendantsAndSelf().SelectMany(each => each.Attributes().Select(a => a.Value).Concat(each.HasElements ? [] : [each.Value])).All(text => StaysFormula(follower, sheet.Index, text))));
+            && root.DescendantsAndSelf().SelectMany(each => each.Attributes().Select(a => a.Value).Concat(each.HasElements ? [] : [each.Value])).All(text => StaysFormula(follower, sheet.Index, text)));
 
     /// <summary>
     /// Makes a filter follow: its range, the places of its columns in it, and its order. It goes with the row of its arrows.

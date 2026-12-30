@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Input;
+using Raffica.Hosting;
+using Raffica.Hosting.Recovery;
 using Raffica.Write.Commands;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
@@ -228,7 +230,7 @@ internal sealed partial class Measurement
         _gcPauseAtStart = GC.GetTotalPauseDuration();
         _snapshotCancel = new CancellationTokenSource();
         var token = _snapshotCancel.Token;
-        var store = new Recovery.RecoveryStore(_window.RecoveryFolder);
+        var store = new RecoveryStore(_window.RecoveryFolder, AppFiles.Write.RecoveryExtension);
         var subject = new Recovery.WriteTabRecoverySubject(tab);
         _ = LoopAsync();
 
@@ -238,16 +240,16 @@ internal sealed partial class Measurement
             {
                 while (!IsFinished && !token.IsCancellationRequested)
                 {
-                    switch (await Recovery.RecoverySnapshot.WriteAsync(subject, store, token))
+                    switch (await RecoverySnapshot.WriteAsync(subject, store, token))
                     {
-                        case Recovery.SnapshotResult.Written written:
+                        case SnapshotResult.Written written:
                             _snapshotLease.Add(written.LeaseHeld.TotalMilliseconds);
                             _snapshotTotal.Add(written.Total.TotalMilliseconds);
                             _snapshotWritten.Add(tab.Docx.LastSnapshotPass.Written);
                             _snapshotBlocks = tab.Docx.Model.Body.Blocks.Count;
                             _snapshotFirst.TrySetResult();
                             break;
-                        case Recovery.SnapshotResult.Failed failed:
+                        case SnapshotResult.Failed failed:
                             // Only the type of the error: the message may name a path.
                             _snapshotFailure = "a recovery snapshot failed: " + failed.Error.GetType().Name;
                             _snapshotFirst.TrySetResult();

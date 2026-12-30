@@ -45,6 +45,9 @@
   <data name="GroupFile" xml:space="preserve">
     <value>Datei</value>
   </data>
+  <data name="GroupEdit" xml:space="preserve">
+    <value>Bearbeiten</value>
+  </data>
   <data name="GroupGoTo" xml:space="preserve">
     <value>Springen</value>
   </data>
@@ -83,6 +86,21 @@
   </data>
   <data name="CmdNextSheet" xml:space="preserve">
     <value>Nächstes Blatt</value>
+  </data>
+  <data name="CmdSave" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="CmdUndo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="DescUndo" xml:space="preserve">
+    <value>Nimmt die letzte Änderung zurück.</value>
+  </data>
+  <data name="CmdRedo" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="DescRedo" xml:space="preserve">
+    <value>Führt die zuletzt zurückgenommene Änderung erneut aus.</value>
   </data>
   <data name="CmdSelectAll" xml:space="preserve">
     <value>Alles auswählen</value>
@@ -134,6 +152,18 @@
   </data>
   <data name="DescNavigator" xml:space="preserve">
     <value>Listet die Blätter, Namen, Tabellen und Zeichnungen der Arbeitsmappe auf.</value>
+  </data>
+  <data name="ReasonCannotSave" xml:space="preserve">
+    <value>Raffica Sheets kann Arbeitsmappen noch nicht speichern.</value>
+  </data>
+  <data name="ReasonEntryOpen" xml:space="preserve">
+    <value>Schließen Sie zuerst die Eingabe in der Zelle ab.</value>
+  </data>
+  <data name="ReasonNothingToUndo" xml:space="preserve">
+    <value>Es gibt nichts zum Rückgängigmachen.</value>
+  </data>
+  <data name="ReasonNothingToRedo" xml:space="preserve">
+    <value>Es gibt nichts zum Wiederholen.</value>
   </data>
   <data name="ReasonNoWorkbook" xml:space="preserve">
     <value>Es ist keine Arbeitsmappe geöffnet.</value>
@@ -252,8 +282,59 @@
   <data name="FormulaBarName" xml:space="preserve">
     <value>Bearbeitungsleiste</value>
   </data>
-  <data name="FormulaBarReadOnly" xml:space="preserve">
-    <value>Schreibgeschützt. Zellen lassen sich in dieser Version nicht ändern.</value>
+  <data name="EntryBoxName" xml:space="preserve">
+    <value>Inhalt von {0}</value>
+  </data>
+  <data name="FormulaBarHelp" xml:space="preserve">
+    <value>Zeigt und ändert den Inhalt der Zelle.</value>
+  </data>
+  <data name="NoteKeptAsText" xml:space="preserve">
+    <value>Als Text übernommen</value>
+  </data>
+  <data name="NoteConvert" xml:space="preserve">
+    <value>Umwandeln</value>
+  </data>
+  <data name="NoteConvertName" xml:space="preserve">
+    <value>In Zahl umwandeln</value>
+  </data>
+  <data name="NoteEntryWaits" xml:space="preserve">
+    <value>{0} wurde nicht geändert. {1} Gehen Sie zu der Zelle, um die Eingabe zu korrigieren.</value>
+  </data>
+  <data name="NoteUnknownFunction" xml:space="preserve">
+    <value>Diese Funktion gibt es in Sheets noch nicht.</value>
+  </data>
+  <data name="RefusedPartOfArray" xml:space="preserve">
+    <value>Diese Zelle gehört zu einer Matrixformel oder Datentabelle, und ein Teil davon lässt sich nicht ändern.</value>
+  </data>
+  <data name="RefusedNotRead" xml:space="preserve">
+    <value>Das Blatt konnte nicht vollständig gelesen werden und lässt sich deshalb nicht ändern.</value>
+  </data>
+  <data name="RefusedLostFormulas" xml:space="preserve">
+    <value>Dieses Blatt enthält Formeln, die nicht gelesen werden konnten, und lässt sich so nicht ändern.</value>
+  </data>
+  <data name="RefusedHistory" xml:space="preserve">
+    <value>Diese Änderung ist zu groß, um sie rückgängig zu machen, und wurde deshalb nicht ausgeführt.</value>
+  </data>
+  <data name="RefusedTableHeader" xml:space="preserve">
+    <value>Dieser Text kann nicht der Name einer Spalte der Tabelle sein.</value>
+  </data>
+  <data name="RefusedTableTotals" xml:space="preserve">
+    <value>Die Ergebniszeile dieser Tabelle kann diesen Wert nicht enthalten.</value>
+  </data>
+  <data name="RefusedFileNotReadable" xml:space="preserve">
+    <value>Die Datei dieser Arbeitsmappe ist gerade nicht lesbar, deshalb wurde die Änderung nicht ausgeführt.</value>
+  </data>
+  <data name="RefusedTooLarge" xml:space="preserve">
+    <value>Das ist mehr, als eine Zelle oder ein Blatt aufnehmen kann.</value>
+  </data>
+  <data name="RefusedBadFormula" xml:space="preserve">
+    <value>Diese Formel ist nicht lesbar. Funktionen haben englische Namen, und zwischen ihren Argumenten stehen Kommas.</value>
+  </data>
+  <data name="RefusedTruncated" xml:space="preserve">
+    <value>Von dieser Datei konnte nur ein Teil geladen werden, sie lässt sich deshalb nicht ändern.</value>
+  </data>
+  <data name="RefusedOther" xml:space="preserve">
+    <value>Die Änderung konnte nicht ausgeführt werden.</value>
   </data>
   <data name="FormulaBarLoading" xml:space="preserve">
     <value>Der Inhalt dieser Zelle wird geladen.</value>
@@ -530,6 +611,9 @@
   </data>
   <data name="ReasonMarkSeparates" xml:space="preserve">
     <value>Dieses Zeichen trennt schon die Spalten.</value>
+  </data>
+  <data name="ReasonFileEdited" xml:space="preserve">
+    <value>Das lässt sich nur wählen, solange noch nichts in die Zellen eingegeben wurde.</value>
   </data>
   <data name="ReasonTypeLoading" xml:space="preserve">
     <value>Der Typ lässt sich ändern, sobald die Datei bis zum Ende gelesen ist.</value>

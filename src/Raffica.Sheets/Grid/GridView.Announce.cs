@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Raffica.Hosting;
+using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
 
 namespace Raffica.Sheets.Grid;
 
@@ -19,9 +21,27 @@ internal sealed partial class GridView
     {
         if (Scene is { } scene)
         {
-            var input = _selection.Input;
-            Announcer.Say(CellAnnouncer.Describe(scene.Sheet, scene.Styles, before, _selection, scene.Sheet.Cells.Formula(input.Row, input.Col) >= 0));
+            Announcer.Say(Describe(scene, before, _selection));
         }
+    }
+
+    /// <summary>Says once what became of an entry: the cell with its new value, what there is to say of it, and where the input is now.</summary>
+    /// <param name="cell">The cell that something was entered into, on the sheet that is shown.</param>
+    /// <param name="more">Anything else, or null.</param>
+    public void AnnounceEntry(CellRef cell, string? more)
+    {
+        if (Scene is { } scene)
+        {
+            var said = Describe(scene, _selection, GridSelection.At(cell));
+            said = more is null ? said : $"{said}. {more}";
+            Announcer.Say(_selection != GridSelection.At(cell) ? $"{said}. {Describe(scene, GridSelection.At(cell), _selection)}" : said);
+        }
+    }
+
+    private string Describe(SheetScene scene, GridSelection before, GridSelection after)
+    {
+        var input = after.Input;
+        return CellAnnouncer.Describe(scene.Sheet, scene.Styles, before, after, scene.Sheet.Cells.Formula(input.Row, input.Col) >= 0, InsteadOf(input));
     }
 
     // Below the scroll bars, one pixel in size. The peer tells a reader of every new child.

@@ -27,6 +27,7 @@ public sealed class StringPoolTests
         var plain = pool.AddShared(1, "a", null);
         var again = pool.AddShared(2, "a", null);
 
+        pool.IndexTexts(() => false);
         Assert.Equal(plain, pool.Intern("a"));
         Assert.Equal(3, new[] { rich, plain, again }.Distinct().Count());
         Assert.Equal(new PooledText("a", "<r/>", 0), pool[rich]);
@@ -52,6 +53,7 @@ public sealed class StringPoolTests
         pool.Intern("a");
         var shared = pool.AddShared(0, "b", null);
 
+        pool.IndexTexts(() => false);
         Assert.Equal(shared, pool.Intern("b"));
         Assert.Equal(shared, pool.Intern("xbx".AsSpan(1, 1)));
         Assert.Equal("c", pool[pool.Intern("xcx".AsSpan(1, 1))].Text);
@@ -94,6 +96,7 @@ public sealed class StringPoolTests
         var pool = new StringPool();
 
         Assert.Equal((0, 1), (pool.AddPlain("a"), pool.AddPlain("a")));
+        pool.IndexTexts(() => false);
         Assert.Equal(0, pool.Intern("a"));
         Assert.Equal(new PooledText("a", null, -1), pool[1]);
     }
@@ -303,6 +306,7 @@ public sealed class StringPoolTests
         Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 2 * 1024 * 1024);
         Assert.Equal((1, 100_001), (first, pool.Count));
         Assert.Equal("value 00000007", pool[first + 7].Text);
+        pool.IndexTexts(() => false);
         Assert.Equal(first + 7, pool.Intern("value 00000007"));
     }
 
@@ -345,6 +349,7 @@ public sealed class StringPoolTests
         }
 
         Assert.Equal(expected, Enumerable.Range(0, pool.Count).Select(id => pool[id].Text));
+        pool.IndexTexts(() => false);
         Assert.Equal(expected.IndexOf(string.Empty), pool.Intern(string.Empty));
     }
 
@@ -398,5 +403,85 @@ public sealed class StringPoolTests
 
         await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(Read, TestContext.Current.CancellationToken)).Append(writer));
         Assert.Equal(Rounds * PerRound, pool.Count);
+    }
+
+    [Fact]
+    public void TheIndexIsMadeInPieces()
+    {
+        var pool = new StringPool();
+        for (var i = 0; i < 10_000; i++)
+        {
+            pool.AddPlain($"text {i % 9_000}");
+        }
+
+        pool.AddRich("rich", "<r><t>rich</t></r>");
+        Assert.False(pool.IsIndexed);
+
+        // It goes on where it was, so each piece brings it nearer to the end.
+        var pieces = 0;
+        for (var looks = 0; !pool.IndexTexts(() => looks++ > 0); looks = 0)
+        {
+            Assert.False(pool.IsIndexed);
+            Assert.True(++pieces < 100, "it is never done");
+        }
+
+        Assert.True(pieces > 3, $"{pieces} pieces");
+        Assert.True(pool.IsIndexed);
+        Assert.True(pool.IndexTexts(() => true));
+
+        // The first of equal texts, and never a formatted one.
+        Assert.Equal((5, 8_999), (pool.Intern("text 5"), pool.Intern("text 8999")));
+        Assert.Equal(10_001, pool.Intern("rich"));
+        Assert.True(pool.IsIndexed);
+        pool.AddPlain("late");
+        Assert.False(pool.IsIndexed);
+        Assert.True(pool.IndexTexts(() => false));
+        Assert.Equal(10_002, pool.Intern("late"));
+    }
+
+    [Fact]
+    public void ANewTextDoesNotWaitForTheIndex()
+    {
+        var pool = new StringPool();
+        for (var i = 0; i < 100_000; i++)
+        {
+            pool.AddPlain($"text {i}");
+        }
+
+        // It is there twice now, but only once more, however often it comes.
+        pool.Intern("warm");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal((100_001, 100_002, 100_001), (pool.Intern("text 7"), pool.Intern("new"), pool.Intern("text 7")));
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 64 * 1024, "the index of all texts was made");
+        Assert.False(pool.IsIndexed);
+
+        // In the middle of the index too: "text 3" is known by then, "text 90000" is not.
+        var looks = 0;
+        Assert.False(pool.IndexTexts(() => looks++ > 1));
+        Assert.Equal((3, 100_003, 100_003), (pool.Intern("text 3"), pool.Intern("text 90000"), pool.Intern("text 90000")));
+
+        // Each text has one id from then on, and the same as before.
+        Assert.True(pool.IndexTexts(() => false));
+        Assert.Equal((100_001, 100_002, 100_003, 8), (pool.Intern("text 7"), pool.Intern("new"), pool.Intern("text 90000"), pool.Intern("text 8")));
+        Assert.Equal((100_004, true), (pool.Count, pool.IsIndexed));
+        Assert.Equal((pool.TextOf(7), pool.TextOf(90_000)), (pool.TextOf(100_001), pool.TextOf(100_003)));
+    }
+
+    // Growing means to put every text into its place again, which one that is typed must not have to wait for.
+    [Fact]
+    public void TheIndexHasRoomForTheTextsThatAreTypedNext()
+    {
+        // A table of 2^17 places is full with these.
+        const int Texts = (1 << 17) / 4 * 3;
+        var pool = new StringPool();
+        for (var i = 0; i < Texts; i++)
+        {
+            pool.AddPlain($"text {i}");
+        }
+
+        pool.IndexTexts(() => false);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        pool.Intern("new");
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 64 * 1024, "the index has grown");
     }
 }

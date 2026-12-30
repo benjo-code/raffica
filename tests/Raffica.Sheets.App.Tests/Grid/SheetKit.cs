@@ -82,11 +82,12 @@ internal sealed class SheetKit
     {
         var sheet = GridSheet.Capture(_workbook, Sheet, loadedRows);
         _styles ??= new CellStyles(_workbook.Styles, null, CultureInfo.InvariantCulture);
+        _styles.Take();
         var rules = new ConditionalRules(sheet, _styles, new DateOnly(2026, 12, 25));
         rules.Prepare(CancellationToken.None);
 
         // As a session does it: the links come with the end of the sheet.
-        return new SheetScene(sheet, _styles, rules, sheet.IsComplete ? [.. Sheet.Hyperlinks] : []);
+        return new SheetScene(sheet, _styles, rules, sheet.IsComplete ? [.. Sheet.Hyperlinks] : [], Sheet.Formulas.Snapshot(), ViewFacts.None, 0);
     }
 
     /// <summary>A frame without a view.</summary>

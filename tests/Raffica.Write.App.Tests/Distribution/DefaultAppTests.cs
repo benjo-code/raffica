@@ -7,6 +7,7 @@ using Raffica.Distribution;
 using Raffica.Distribution.Platform;
 using Raffica.Distribution.Platform.MacOS;
 using Raffica.Hosting;
+using Raffica.Hosting.Recovery;
 using Raffica.Write.Commands;
 using Raffica.Write.Recovery;
 using Raffica.Write.Settings;
@@ -86,7 +87,7 @@ public sealed class DefaultAppTests
     {
         var (fixture, fake) = With();
         using var _ = fixture;
-        var store = new RecoveryStore(RecoveryStore.FolderFor(fixture.SettingsFile));
+        var store = new RecoveryStore(AppFiles.Write.RecoveryFolderFor(fixture.SettingsFile), ".docx");
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
         File.Copy(WindowFixture.Poi, store.DocxPathOf(id));

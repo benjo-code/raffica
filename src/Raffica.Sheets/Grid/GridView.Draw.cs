@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
+using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Grid;
 
@@ -15,6 +16,9 @@ internal readonly record struct FrameCost(double BuildMs, double PaintMs)
 
     /// <summary>The end of the painting, as <see cref="Stopwatch.GetTimestamp"/> gives it.</summary>
     public long PaintedAt { get; init; }
+
+    /// <summary>The number of the workbook that the frame shows (<see cref="SheetScene.State"/>).</summary>
+    public long State { get; init; }
 }
 
 // The frame of what is in view, and its way to the render thread.
@@ -60,6 +64,12 @@ internal sealed partial class GridView
     /// </summary>
     internal int MeasuredFrames { get; private set; }
 
+    /// <summary>
+    /// Told with each new frame which cells of the sheet are in view, without the frozen ones, and maybe one more at an edge. This is a render pass: whoever is told must not
+    /// touch the view.
+    /// </summary>
+    internal Action<CellRange>? InView { get; set; }
+
     /// <summary>Counts the frames that could not be painted.</summary>
     internal GridPaintGuard PaintGuard { get; } = new();
 
@@ -98,15 +108,16 @@ internal sealed partial class GridView
                 OnPaintFailed(losses);
             },
             FrameMeasured is null ? null : TimeFrame()));
+        DrawChosen(context);
     }
 
     /// <summary>What the render thread calls with the start and the end of the painting of this frame.</summary>
     private Action<long, long> TimeFrame()
     {
-        var (number, buildMs) = (++MeasuredFrames, _buildMs);
+        var (number, buildMs, state) = (++MeasuredFrames, _buildMs, Scene!.State);
         _buildMs = 0;
         return (from, to) => _dispatcher.Post(
-            () => FrameMeasured?.Invoke(new FrameCost(buildMs, Stopwatch.GetElapsedTime(from, to).TotalMilliseconds) { Number = number, PaintedAt = to }));
+            () => FrameMeasured?.Invoke(new FrameCost(buildMs, Stopwatch.GetElapsedTime(from, to).TotalMilliseconds) { Number = number, PaintedAt = to, State = state }));
     }
 
     // On the render thread, as OnDrawn is.
@@ -145,17 +156,29 @@ internal sealed partial class GridView
     private GridFrame CurrentFrame()
     {
         var (viewport, scaling) = WantedFrame();
-        if (LastFrame is { } last && !_isSelectionStale && IsInPlace(viewport, scaling))
+        var isInPlace = LastFrame is not null && _plain is not null && !_isSelectionStale && IsInPlace(viewport, scaling);
+        if (isInPlace && !_arePendingStale)
         {
-            return last;
+            return LastFrame!;
         }
 
         var from = FrameMeasured is null ? 0 : Stopwatch.GetTimestamp();
-        _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
-        LastFrame = _builder.Build(viewport, _selection);
+        if (!isInPlace)
+        {
+            _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
+            _plain = _builder.Build(viewport, _selection);
+        }
+
+        LastFrame = WithPending(_plain!);
         _buildMs = from == 0 ? 0 : _buildMs + Stopwatch.GetElapsedTime(from).TotalMilliseconds;
+        if (isInPlace)
+        {
+            return LastFrame;
+        }
+
         (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
         FrameBuilds++;
+        InView?.Invoke(CellsIn(viewport));
         if (Scene!.Rules.SkippedRules is var skipped && skipped != _losses.SkippedRules)
         {
             // Rules are also left out where too many meet. This is a render pass, so nobody may hear of it yet.
@@ -164,6 +187,22 @@ internal sealed partial class GridView
         }
 
         return LastFrame;
+    }
+
+    private CellRange CellsIn(in GridViewport viewport)
+    {
+        var (sheet, rows, columns) = (Scene!.Sheet, _geometry!.Rows, _geometry.Columns);
+        var (top, bottom) = Lines(rows, sheet.FrozenFrom.Row, sheet.FrozenTo.Row, viewport.ScrollY, viewport.Height);
+        var (left, right) = Lines(columns, sheet.FrozenFrom.Col, sheet.FrozenTo.Col, viewport.ScrollX, viewport.Width);
+        return new CellRange(new CellRef(top, left), new CellRef(bottom, right));
+
+        static (int First, int Last) Lines(AxisIndex axis, int frozenFrom, int frozenTo, double scroll, double room)
+        {
+            var behind = axis.Offset(Math.Min(frozenTo, axis.Count));
+            var first = Math.Max(0, axis.IndexAt(behind + scroll));
+            var end = axis.Offset(Math.Min(frozenFrom, axis.Count)) + scroll + room;
+            return (first, Math.Max(first, axis.IndexAt(end)));
+        }
     }
 
     /// <summary>The frame that says what is where now, also before it is drawn; null while there is nothing to see.</summary>

@@ -16,21 +16,21 @@ internal sealed class MoveElements(MovePlaces places, Worksheet sheet)
     /// <summary>Whether the filter of the sheet stays where it is, and with it the name that Excel has for its range.</summary>
     public bool KeepsFilter { get; private set; }
 
-    /// <summary>The elements afterwards, the same objects for those that stay as they are. False when one cannot be followed.</summary>
-    public bool TryFollow(out List<UnknownElement> elements)
+    /// <summary>Finds the elements afterwards, the same objects for those that stay as they are, or what cannot be followed.</summary>
+    public MoveObstacle Follow(out List<UnknownElement> elements)
     {
         elements = [];
         foreach (var element in sheet.Unknown.Elements)
         {
             if (!KeptXml.TryParse(element.Xml, out var root) || root.Name.Namespace != KeptXml.Main)
             {
-                return false;
+                return ElementFollower.ObstacleOf(element);
             }
 
             switch (Follow(root))
             {
                 case Followed.Refused:
-                    return false;
+                    return ElementFollower.ObstacleOf(element);
                 case Followed.Kept:
                     elements.Add(KeptXml.TextOf(root) is var xml && xml != element.Xml ? element with { Xml = xml } : element);
                     break;
@@ -39,7 +39,7 @@ internal sealed class MoveElements(MovePlaces places, Worksheet sheet)
             }
         }
 
-        return true;
+        return MoveObstacle.None;
     }
 
     /// <summary>Moves a filter with all its cells. False when rows that it hides stay behind.</summary>
@@ -59,7 +59,7 @@ internal sealed class MoveElements(MovePlaces places, Worksheet sheet)
             return Followed.Kept;
         }
 
-        if (root.Descendants(KeptXml.Main + "ext").Any())
+        if (ExtensionRules.MayHavePlaces(root))
         {
             return Followed.Refused;
         }

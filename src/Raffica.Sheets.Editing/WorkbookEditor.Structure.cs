@@ -89,7 +89,7 @@ public sealed partial class WorkbookEditor
 
         var shift = new Shift(sheet, ShiftKind.Move, source, toSheet, to);
         var plan = new MovePlan(workbook, shift);
-        if (plan.Make() is var refusal and not EditRefusal.None)
+        if (plan.Make() is { IsRefused: true } refusal)
         {
             return EditOutcome.Refused(refusal);
         }
@@ -97,7 +97,7 @@ public sealed partial class WorkbookEditor
         var (cells, blocks) = plan.Room();
         var moved = Moved(shift, new Shift(toSheet, ShiftKind.Move, plan.Target, sheet, source.First), plan.Told);
         return !HasRoom(target, plan.Target, cells, Math.Min(blocks, BlocksOf(plan.Target))) ? EditOutcome.Refused(EditRefusal.TooLarge)
-            : !CanFollow(moved) ? EditOutcome.Refused(EditRefusal.CannotMove)
+            : AskFile(moved) is { IsRefused: true } reason ? EditOutcome.Refused(reason)
             : Edit([(sheet, source), (toSheet, plan.Target)], plan.Sheets, plan.Apply, moved);
     }
 
@@ -118,7 +118,7 @@ public sealed partial class WorkbookEditor
         }
 
         var plan = new ShiftPlan(workbook, shift);
-        if (plan.Make() is var refusal and not EditRefusal.None)
+        if (plan.Make() is { IsRefused: true } refusal)
         {
             return EditOutcome.Refused(refusal);
         }
@@ -126,28 +126,38 @@ public sealed partial class WorkbookEditor
         var (cells, blocks) = plan.Room();
         var moved = Moved(shift, ShiftPlaces.Inverse(shift), plan.Told);
         return !HasRoom(worksheet, places.Region, cells, blocks) ? EditOutcome.Refused(EditRefusal.TooLarge)
-            : !CanFollow(moved) ? EditOutcome.Refused(EditRefusal.CannotMove)
+            : AskFile(moved) is { IsRefused: true } reason ? EditOutcome.Refused(reason)
             : Edit([(sheet, places.Area)], plan.Sheets, plan.Apply, moved);
     }
 
     // Notes, pictures and charts of the file. What cannot be saved afterwards is not done: once its step has left the history, nothing would bring the work into a file.
-    private bool CanFollow(MovedCells moved) => workbook.CanFollow?.Invoke(moved.Done) ?? true;
+    private Reason AskFile(MovedCells moved)
+    {
+        try
+        {
+            return workbook.ObstacleTo?.Invoke(moved.Done) ?? MoveObstacle.None;
+        }
+        catch (IOException)
+        {
+            return EditRefusal.FileNotReadable;
+        }
+    }
 
     /// <summary>
     /// A shift and what takes it back, also for the parts of a file that the model does not hold. In their formulas a range is always meant as a whole.
     /// </summary>
-    private MovedCells Moved(Shift shift, Shift back, IReadOnlyList<(int Sheet, CellRange Range)> told)
+    private static MovedCells Moved(Shift shift, Shift back, IReadOnlyList<(int Sheet, CellRange Range)> told)
     {
         var edit = new object();
         return new MovedCells(Recorded(shift), Recorded(back), told);
 
         RecordedShift Recorded(Shift each) => new(
             each,
-            (text, home) =>
+            (text, home, saved) =>
             {
                 var references = new List<Token>();
                 return FormulaFollower.TryReferences(text, references) && (home is not null || references.TrueForAll(reference => reference.Sheet is not null))
-                    && ReferenceRewrite.TryRewrite(text, home ?? -1, each, workbook, out var now, isArray: true) ? now : null;
+                    && ReferenceRewrite.TryRewrite(text, home ?? -1, each, saved, out var now, isArray: true) ? now : null;
             },
             edit);
     }

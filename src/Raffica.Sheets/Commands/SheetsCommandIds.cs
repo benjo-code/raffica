@@ -4,9 +4,12 @@ namespace Raffica.Sheets.Commands;
 internal static class SheetsCommandIds
 {
     public const string Open = "file.open";
+    public const string Save = "file.save";
     public const string CloseTab = "file.closeTab";
     public const string Settings = "app.settings";
     public const string About = "app.about";
+    public const string Undo = "edit.undo";
+    public const string Redo = "edit.redo";
     public const string GoTo = "go.to";
     public const string PreviousSheet = "go.previousSheet";
     public const string NextSheet = "go.nextSheet";

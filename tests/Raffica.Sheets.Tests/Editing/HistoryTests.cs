@@ -208,6 +208,93 @@ public sealed class HistoryTests
     }
 
     [Fact]
+    public void TheStateNumberReturnsWithUndo()
+    {
+        var book = Sample();
+        var seen = new List<long> { book.Editor.State };
+        for (var i = 1; i <= 4; i++)
+        {
+            Done(i == 3 ? book.Editor.Insert(0, Range("A1:A1"), ShiftKind.InsertRows) : book.Set("K1", i));
+            seen.Add(book.Editor.State);
+        }
+
+        Assert.Equal(seen.Count, seen.Distinct().Count());
+        for (var round = 0; round < 2; round++)
+        {
+            for (var i = 3; i >= 0; i--)
+            {
+                Done(book.Editor.Undo());
+                Assert.Equal(seen[i], book.Editor.State);
+            }
+
+            Assert.Equal((EditRefusal.Nothing, seen[0]), (book.Editor.Undo().Refusal, book.Editor.State));
+            for (var i = 1; i <= 4; i++)
+            {
+                Done(book.Editor.Redo());
+                Assert.Equal(seen[i], book.Editor.State);
+            }
+
+            Assert.Equal((EditRefusal.Nothing, seen[4]), (book.Editor.Redo().Refusal, book.Editor.State));
+        }
+
+        // Another edit from an earlier state is another state, also when the cells say the same.
+        Done(book.Editor.Undo());
+        Done(book.Set("K1", 4));
+        Assert.DoesNotContain(book.Editor.State, seen);
+        Done(book.Editor.Undo());
+        Assert.Equal(seen[3], book.Editor.State);
+    }
+
+    [Fact]
+    public void ARefusedEditLeavesTheStateNumber()
+    {
+        var book = Sample();
+        Done(book.Set("K1", 1));
+        var state = book.Editor.State;
+
+        Assert.Equal(EditRefusal.Nothing, book.Set("K1", 1).Refusal);
+        book.Editor.Options = new EditOptions(MaxBytes: 1);
+        Assert.Equal(EditRefusal.DoesNotFitHistory, book.Set("K1", 2).Refusal);
+
+        Assert.Equal(state, book.Editor.State);
+    }
+
+    [Fact]
+    public void AnUnrecordedEditHasAStateNumberOfItsOwn()
+    {
+        var book = Sample();
+        var seen = new List<long> { book.Editor.State };
+        Done(book.Set("K1", 1));
+        seen.Add(book.Editor.State);
+        book.Editor.Options = new EditOptions(MaxBytes: 1, AllowUnrecorded: true);
+
+        Done(book.Set("K1", 2));
+
+        Assert.False(book.Editor.CanUndo);
+        Assert.DoesNotContain(book.Editor.State, seen);
+        seen.Add(book.Editor.State);
+        book.Editor.Options = new EditOptions();
+        Done(book.Set("K1", 3));
+        Assert.DoesNotContain(book.Editor.State, seen);
+        Done(book.Editor.Undo());
+        Assert.Equal(seen[^1], book.Editor.State);
+    }
+
+    [Fact]
+    public void ARedoThatIsNotRecordedReturnsToItsStateNumber()
+    {
+        var book = Sample();
+        Done(book.Clear("A1:I9", ClearWhat.All));
+        var cleared = book.Editor.State;
+        Done(book.Editor.Undo());
+        book.Editor.Options = new EditOptions(MaxBytes: 1, AllowUnrecorded: true);
+
+        Done(book.Editor.Redo());
+
+        Assert.Equal((false, cleared), (book.Editor.CanUndo, book.Editor.State));
+    }
+
+    [Fact]
     public void OldStepsFallOutAt1000()
     {
         var book = Sample();

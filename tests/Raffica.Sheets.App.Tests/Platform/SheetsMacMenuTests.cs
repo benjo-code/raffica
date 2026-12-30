@@ -112,7 +112,7 @@ public sealed class SheetsMacMenuTests
             {
                 // The key of the menu is the one that the window reads as this command, and the one a tooltip shows.
                 Assert.Equal(command.Id, SheetsCommandCatalog.Find(gesture.Key, gesture.KeyModifiers, KeyModifiers.Meta)?.Id);
-                Assert.Equal(KeyNames.Parse(command.Shortcut!.Text(macOs: true)), gesture);
+                Assert.Equal(KeyNames.Parse(command.ShortcutFor(macOs: true)!.Text(macOs: true)), gesture);
             }
         }
     }

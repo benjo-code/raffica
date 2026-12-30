@@ -158,7 +158,7 @@ public sealed class ShiftedSaveTests : IDisposable
 
         if (chart is null)
         {
-            await AssertRefused(file, book, Make);
+            await AssertRefused(file, book, MoveObstacle.Picture, Make);
             return;
         }
 
@@ -247,7 +247,7 @@ public sealed class ShiftedSaveTests : IDisposable
         saved.AssertHolds(file.Workbook);
 
         // To another sheet it does not go.
-        await AssertRefused(file, book, () => book.Editor.Move(0, Range("E7"), 1, At("C3")));
+        await AssertRefused(file, book, MoveObstacle.Notes, () => book.Editor.Move(0, Range("E7"), 1, At("C3")));
         Assert.Equal(["E7", "H1"], Refs(await Save(file), Comments, "comment"));
     }
 
@@ -348,70 +348,70 @@ public sealed class ShiftedSaveTests : IDisposable
         Assert.Equal(["B3", "H2"], Refs(await Save(reopened), Comments, "comment"));
     }
 
-    public static TheoryData<string, string, ShiftKind, string, string, string> Refusals => new()
+    public static TheoryData<string, string, ShiftKind, string, string, string, MoveObstacle> Refusals => new()
     {
         // A part that cannot be read, or says something else than it should.
-        { "A2", "", ShiftKind.InsertRows, Comments, "</comments>", "" },
-        { "A2", "", ShiftKind.InsertRows, Comments, "<comments ", "<!DOCTYPE x><comments " },
-        { "A2", "", ShiftKind.InsertRows, Comments, "ref=\"B2\"", "ref=\"B2:B3\"" },
-        { "A2", "", ShiftKind.InsertRows, Comments, "ref=\"B2\"", "ref=\"$B$2\"" },
-        { "A2", "", ShiftKind.InsertRows, Comments, "ref=\"H1\"", "" },
-        { "A2", "", ShiftKind.InsertRows, Comments, "</t></r></text>", "</t></r></text><commentPr><anchor/></commentPr>" },
-        { "A2", "", ShiftKind.InsertRows, Threads, " ref=\"B2\" dT=\"2026-01-01T00:00:01\"", "" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "</v:textbox>", "<br></v:textbox>" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row>0</x:Row><x:Row>0</x:Row>" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row>1048576</x:Row>" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row><b>0</b></x:Row>" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "2, 15, 1, 2, 4, 31, 5, 1", "2, 15, 1, 2" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:row>2</xdr:row>", "" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:row>2</xdr:row>", "<xdr:row>x</xdr:row>" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:row>22</xdr:row>", "<xdr:row>3</xdr:row>" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "</xdr:wsDr>", "<xdr:otherAnchor/></xdr:wsDr>" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:wsDr ", "<xdr:other/><xdr:wsDr " },
-        { "A2", "", ShiftKind.InsertRows, Chart, "</c:chartSpace>", "" },
+        { "A2", "", ShiftKind.InsertRows, Comments, "</comments>", "", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Comments, "<comments ", "<!DOCTYPE x><comments ", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Comments, "ref=\"B2\"", "ref=\"B2:B3\"", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Comments, "ref=\"B2\"", "ref=\"$B$2\"", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Comments, "ref=\"H1\"", "", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Comments, "</t></r></text>", "</t></r></text><commentPr><anchor/></commentPr>", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Threads, " ref=\"B2\" dT=\"2026-01-01T00:00:01\"", "", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "</v:textbox>", "<br></v:textbox>", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row>0</x:Row><x:Row>0</x:Row>", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row>1048576</x:Row>", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row><b>0</b></x:Row>", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "2, 15, 1, 2, 4, 31, 5, 1", "2, 15, 1, 2", MoveObstacle.Notes },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:row>2</xdr:row>", "", MoveObstacle.Picture },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:row>2</xdr:row>", "<xdr:row>x</xdr:row>", MoveObstacle.Picture },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:row>22</xdr:row>", "<xdr:row>3</xdr:row>", MoveObstacle.Picture },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "</xdr:wsDr>", "<xdr:otherAnchor/></xdr:wsDr>", MoveObstacle.Picture },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "<xdr:wsDr ", "<xdr:other/><xdr:wsDr ", MoveObstacle.Picture },
+        { "A2", "", ShiftKind.InsertRows, Chart, "</c:chartSpace>", "", MoveObstacle.Chart },
 
         // Controls, whose links to cells are in other places too.
-        { "A2", "", ShiftKind.InsertRows, Shapes, "ObjectType=\"Note\">\n", "ObjectType=\"Checkbox\">\n" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row>0</x:Row><x:FmlaLink>$A$1</x:FmlaLink>" },
-        { "A2", "", ShiftKind.InsertRows, Shapes, "<v:shape id=\"_x0000_s1026\" type=\"#_x0000_t202\"><x:ClientData ObjectType=\"Note\">", "<v:shape id=\"_x0000_s1026\"/><v:shape><x:ClientData ObjectType=\"Note\">" },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "ObjectType=\"Note\">\n", "ObjectType=\"Checkbox\">\n", MoveObstacle.Controls },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "<x:Row>0</x:Row>", "<x:Row>0</x:Row><x:FmlaLink>$A$1</x:FmlaLink>", MoveObstacle.Controls },
+        { "A2", "", ShiftKind.InsertRows, Shapes, "<v:shape id=\"_x0000_s1026\" type=\"#_x0000_t202\"><x:ClientData ObjectType=\"Note\">", "<v:shape id=\"_x0000_s1026\"/><v:shape><x:ClientData ObjectType=\"Note\">", MoveObstacle.Controls },
 
         // A picture of which all rows go, one of fixed size of which some go or come, one that does not move, and one that single cells would pull along.
-        { "A3", "", ShiftKind.DeleteRows, Drawing, "", "" },
-        { "A1:A30", "", ShiftKind.DeleteRows, Drawing, "", "" },
-        { "A10", "", ShiftKind.InsertRows, Drawing, "", "" },
-        { "A10", "", ShiftKind.DeleteRows, Drawing, "", "" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "editAs=\"oneCell\"", "editAs=\"absolute\"" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "editAs=\"oneCell\"", "editAs=\"other\"" },
-        { "H1", "", ShiftKind.InsertCellsDown, Drawing, "", "" },
-        { "A9", "", ShiftKind.InsertCellsRight, Drawing, "", "" },
-        { "H1", "", ShiftKind.DeleteCellsUp, Drawing, "", "" },
-        { "A15:B16", "Sheet2!M40", ShiftKind.Move, Drawing, "", "" },
-        { "G3:M30", "K40", ShiftKind.Move, Drawing, "", "" },
-        { "H3", "M40", ShiftKind.Move, Drawing, "", "" },
+        { "A3", "", ShiftKind.DeleteRows, Drawing, "", "", MoveObstacle.Chart },
+        { "A1:A30", "", ShiftKind.DeleteRows, Drawing, "", "", MoveObstacle.Chart },
+        { "A10", "", ShiftKind.InsertRows, Drawing, "", "", MoveObstacle.Picture },
+        { "A10", "", ShiftKind.DeleteRows, Drawing, "", "", MoveObstacle.Picture },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "editAs=\"oneCell\"", "editAs=\"absolute\"", MoveObstacle.Picture },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "editAs=\"oneCell\"", "editAs=\"other\"", MoveObstacle.Picture },
+        { "H1", "", ShiftKind.InsertCellsDown, Drawing, "", "", MoveObstacle.Picture },
+        { "A9", "", ShiftKind.InsertCellsRight, Drawing, "", "", MoveObstacle.Picture },
+        { "H1", "", ShiftKind.DeleteCellsUp, Drawing, "", "", MoveObstacle.Picture },
+        { "A15:B16", "Sheet2!M40", ShiftKind.Move, Drawing, "", "", MoveObstacle.Picture },
+        { "G3:M30", "K40", ShiftKind.Move, Drawing, "", "", MoveObstacle.Picture },
+        { "H3", "M40", ShiftKind.Move, Drawing, "", "", MoveObstacle.Picture },
 
         // A note under a cell that is moved there, and one that leaves its sheet.
-        { "A5", "H1", ShiftKind.Move, Comments, "", "" },
-        { "B2", "Sheet2!C3", ShiftKind.Move, Comments, "", "" },
+        { "A5", "H1", ShiftKind.Move, Comments, "", "", MoveObstacle.Notes },
+        { "B2", "Sheet2!C3", ShiftKind.Move, Comments, "", "", MoveObstacle.Notes },
 
         // A formula whose cells are all gone, or that does not say on which sheet they are.
-        { "A2:A6", "", ShiftKind.DeleteRows, Chart, "", "" },
-        { "A2", "", ShiftKind.InsertRows, Chart, "Sheet1!$A$2:$A$5", "$A$2:$A$5" },
-        { "A2", "", ShiftKind.InsertRows, Chart, "Sheet1!$A$2:$A$5", "SUM(" },
-        { "A2", "", ShiftKind.InsertRows, Chart, "aName", "<b/>" },
-        { "A2", "", ShiftKind.InsertRows, Drawing, "textlink=\"Sheet1!$B$3\"", "textlink=\"SUM(\"" },
-        { "A3", "", ShiftKind.DeleteColumns, Chart, "", "" },
+        { "A2:A6", "", ShiftKind.DeleteRows, Chart, "", "", MoveObstacle.Chart },
+        { "A2", "", ShiftKind.InsertRows, Chart, "Sheet1!$A$2:$A$5", "$A$2:$A$5", MoveObstacle.Chart },
+        { "A2", "", ShiftKind.InsertRows, Chart, "Sheet1!$A$2:$A$5", "SUM(", MoveObstacle.Chart },
+        { "A2", "", ShiftKind.InsertRows, Chart, "aName", "<b/>", MoveObstacle.Chart },
+        { "A2", "", ShiftKind.InsertRows, Drawing, "textlink=\"Sheet1!$B$3\"", "textlink=\"SUM(\"", MoveObstacle.Picture },
+        { "A3", "", ShiftKind.DeleteColumns, Chart, "", "", MoveObstacle.Chart },
     };
 
     [Theory]
     [MemberData(nameof(Refusals))]
-    public async Task WhatCannotBeMovedIsNotDone(string area, string to, ShiftKind kind, string part, string old, string text)
+    public async Task WhatCannotBeMovedIsNotDone(string area, string to, ShiftKind kind, string part, string old, string text, MoveObstacle obstacle)
     {
         using var file = OpenBook(old.Length == 0 ? [s_noFilter] : [s_noFilter, (part, old, text)]);
         var book = new EditBook(file.Workbook);
         var target = to.Split('!');
 
-        await AssertRefused(file, book, () => kind switch
+        await AssertRefused(file, book, obstacle, () => kind switch
         {
             ShiftKind.Move => book.Editor.Move(0, Range(area), target.Length - 1, At(target[^1])),
             ShiftKind.InsertRows or ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight => book.Editor.Insert(0, Range(area), kind),
@@ -436,7 +436,7 @@ public sealed class ShiftedSaveTests : IDisposable
 
         var book = new EditBook(file.Workbook);
 
-        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        await AssertRefused(file, book, MoveObstacle.Controls, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
     }
 
     [Fact]
@@ -448,7 +448,7 @@ public sealed class ShiftedSaveTests : IDisposable
 
         var book = new EditBook(file.Workbook);
 
-        await AssertRefused(file, book, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        await AssertRefused(file, book, MoveObstacle.Picture, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
     }
 
     // A reference without a sheet is about the sheet with the drawing, that of the chart for a shape in a chart. The cells of another one are nothing to it.
@@ -494,7 +494,7 @@ public sealed class ShiftedSaveTests : IDisposable
             using var once = XlsxFile.Open(await File.ReadAllBytesAsync(BookPath, Token));
             once.ReadAll(Token);
             var (book, twin) = (new EditBook(file.Workbook, options), new EditBook(once.Workbook, options));
-            once.Workbook.CanFollow = null;
+            once.Workbook.ObstacleTo = null;
             for (var step = 0; step < 25; step++)
             {
                 var edit = NextEdit(random);
@@ -933,16 +933,16 @@ public sealed class ShiftedSaveTests : IDisposable
     }
 
     /// <summary>The edit is refused and changes nothing. Made all the same, as if nobody had asked the file, it cannot be saved.</summary>
-    private async Task AssertRefused(XlsxFile file, EditBook book, Func<EditOutcome> edit)
+    private async Task AssertRefused(XlsxFile file, EditBook book, MoveObstacle obstacle, Func<EditOutcome> edit)
     {
-        var (marks, shifts, ask) = (book.Marks(), file.Workbook.Shifts.Count, file.Workbook.CanFollow);
+        var (marks, shifts, ask) = (book.Marks(), file.Workbook.Shifts.Count, file.Workbook.ObstacleTo);
         var outcome = edit();
-        Assert.Equal((EditRefusal.CannotMove, 0), (outcome.Refusal, outcome.Changed.Count));
+        Assert.Equal((EditRefusal.CannotMove, obstacle, 0), (outcome.Refusal, outcome.Obstacle, outcome.Changed.Count));
         Assert.Equal((marks, shifts), (book.Marks(), file.Workbook.Shifts.Count));
 
-        file.Workbook.CanFollow = null;
+        file.Workbook.ObstacleTo = null;
         Done(edit());
-        file.Workbook.CanFollow = ask;
+        file.Workbook.ObstacleTo = ask;
         await AssertNotSaved(file);
         Done(book.Editor.Undo());
     }

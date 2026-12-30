@@ -17,6 +17,11 @@ internal sealed class MergeIndex
     {
         merges = MergeFilter.Disjoint(merges);
         Merges = Array.AsReadOnly(merges);
+        foreach (var merge in merges)
+        {
+            End = (Math.Max(End.Rows, merge.Last.Row + 1), Math.Max(End.Columns, merge.Last.Col + 1));
+        }
+
         var lists = new Dictionary<int, List<Stretch>>();
 
         // Merges in one node share its rows, so by first column their stretches are in order.
@@ -41,6 +46,9 @@ internal sealed class MergeIndex
             _nodes.Add(node, [.. stretches]);
         }
     }
+
+    /// <summary>One past the last row and column that belongs to a merge.</summary>
+    public (int Rows, int Columns) End { get; }
 
     /// <summary>The merges of the file without those outside the sheet and those that overlap an earlier one: a cell belongs to one merge at most.</summary>
     public IReadOnlyList<CellRange> Merges { get; }

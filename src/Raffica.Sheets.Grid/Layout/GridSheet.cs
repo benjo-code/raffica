@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Grid;
@@ -8,24 +7,24 @@ public sealed class GridSheet
 {
     private const int DefaultBaseColumnWidth = 8;
 
+    // The merges of the model, which the index was made from.
+    private readonly IReadOnlyList<CellRange> _allMerges;
     private readonly MergeIndex _merges;
+
+    // Of the capture before, until this one has its own.
+    private readonly GridGeometry? _linesBefore;
     private GridGeometry? _lines;
 
-    private GridSheet(Workbook workbook, Worksheet sheet, int loadedRows)
+    private GridSheet(Workbook workbook, Worksheet sheet, int loadedRows, GridSheet? before)
     {
         Cells = sheet.Cells.Snapshot();
         LoadedRows = loadedRows;
-
-        var rows = new SortedList<int, RowInfo>(sheet.RowInfos.Count);
-        foreach (var (row, info) in sheet.RowInfos)
-        {
-            rows.Add(row, info);
-        }
-
-        Rows = new ReadOnlyDictionary<int, RowInfo>(rows);
-        Columns = Array.AsReadOnly(sheet.Columns.ToArray());
-        _merges = new MergeIndex([.. sheet.Merges]);
-        ConditionalFormats = Array.AsReadOnly(sheet.ConditionalFormats.ToArray());
+        Rows = sheet.SnapshotRows();
+        Columns = sheet.Columns.Snapshot();
+        ConditionalFormats = sheet.ConditionalFormats.Snapshot();
+        _allMerges = sheet.Merges.Snapshot();
+        _merges = before is not null && ReferenceEquals(before._allMerges, _allMerges) ? before._merges : new MergeIndex([.. _allMerges]);
+        _linesBefore = before?._lines ?? before?._linesBefore;
 
         var view = sheet.View;
         var from = InSheet(view.FrozenFrom) ?? default;
@@ -50,14 +49,7 @@ public sealed class GridSheet
         DefaultColumnWidth = format?.Number("defaultColWidth") is >= 0 and var width ? width : null;
         BaseColumnWidth = Math.Clamp(format?.Integer("baseColWidth") ?? DefaultBaseColumnWidth, 0, 255);
 
-        var (usedRows, usedColumns) = (sheet.Cells.RowCount, sheet.Cells.ColumnCount);
-        foreach (var merge in Merges)
-        {
-            usedRows = Math.Max(usedRows, merge.Last.Row + 1);
-            usedColumns = Math.Max(usedColumns, merge.Last.Col + 1);
-        }
-
-        (UsedRows, UsedColumns) = (usedRows, usedColumns);
+        (UsedRows, UsedColumns) = (Math.Max(sheet.Cells.RowCount, _merges.End.Rows), Math.Max(sheet.Cells.ColumnCount, _merges.End.Columns));
     }
 
     public CellSnapshot Cells { get; }
@@ -114,18 +106,19 @@ public sealed class GridSheet
     /// <summary>
     /// The sizes at zoom 1, for what asks only which rows and columns are shown. Made on first use; two threads at once make it twice, which does no harm.
     /// </summary>
-    internal GridGeometry Lines => _lines ??= GridGeometry.Of(this, 1, 7);
+    internal GridGeometry Lines => _lines ??= GridGeometry.Of(this, 1, 7, _linesBefore);
 
     /// <summary>
     /// Call on the thread that owns the file, between reads. <paramref name="loadedRows"/>: rows with a smaller index were read;
-    /// <see cref="int.MaxValue"/> when the sheet is loaded.
+    /// <see cref="int.MaxValue"/> when the sheet is loaded. The rows, columns, merges and colour rules that did not change since the capture <paramref name="before"/> of the
+    /// same sheet are the same objects, so that a capture after an edit costs what the edit changed.
     /// </summary>
-    public static GridSheet Capture(Workbook workbook, Worksheet sheet, int loadedRows)
+    public static GridSheet Capture(Workbook workbook, Worksheet sheet, int loadedRows, GridSheet? before = null)
     {
         ArgumentNullException.ThrowIfNull(workbook);
         ArgumentNullException.ThrowIfNull(sheet);
         ArgumentOutOfRangeException.ThrowIfNegative(loadedRows);
-        return new GridSheet(workbook, sheet, loadedRows);
+        return new GridSheet(workbook, sheet, loadedRows, before);
     }
 
     /// <summary>The cell format of a cell that was read: its own one, else that of its row, else that of its column.</summary>

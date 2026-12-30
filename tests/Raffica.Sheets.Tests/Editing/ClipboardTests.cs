@@ -27,7 +27,7 @@ public sealed class ClipboardTests
     private static readonly CultureInfo s_german = CultureInfo.GetCultureInfo("de-DE");
 
     // What is refused of cells from the same workbook, with the book it is pasted into.
-    private static readonly Dictionary<string, (EditRefusal Refusal, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (Reason Reason, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
     {
         ["sheet not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Workbook.Sheets[1].IsLoaded = false), book => PasteHere(book, "A2", "K2", toSheet: 1)),
         ["past the last row"] = (EditRefusal.TooLarge, () => Sample(), book => PasteHere(book, "A2:B3", "A1048576")),
@@ -35,15 +35,15 @@ public sealed class ClipboardTests
         ["onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => PasteHere(book, "A2", "D2")),
         ["onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => PasteHere(book, "A5:B6", "F2")),
         ["onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => PasteHere(book, "B6", "B1")),
-        ["a whole table"] = (EditRefusal.CannotMove, WithTable, book => PasteHere(book, "A1:B4", "F1")),
+        ["a whole table"] = (MoveObstacle.Table, WithTable, book => PasteHere(book, "A1:B4", "F1")),
         ["lost formulas"] = (EditRefusal.LostFormulas, () => With(book => book.Sheet.HasLostFormulas = true), book => PasteHere(book, "A2", "K2", PasteWhat.Values)),
         ["a value that waits"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A8", 80))), book => PasteHere(book, "B8", "K2", PasteWhat.Values)),
         ["a value that an array formula fills in"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A4", 3))), book => PasteHere(book, "C2", "K2", PasteWhat.Values)),
         ["rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => PasteHere(book, "K1:K6", "A1", PasteWhat.Values, 1)),
         ["several times onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => PasteHere(book, "A8", "K3:K4")),
         ["history"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => PasteHere(book, "A1:H8", "K1")),
-        ["a formula with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithName(book, 0); Done(book.Formula("J5", "Rate*2")); }), book => PasteHere(book, "J5", "A1", toSheet: 1)),
-        ["formulas whose cells have moved"] = (EditRefusal.CannotMove, () => Sample(), book => PasteAfterAShift(book)),
+        ["a formula with a name of its sheet"] = (MoveObstacle.Formula, () => With(book => { WithName(book, 0); Done(book.Formula("J5", "Rate*2")); }), book => PasteHere(book, "J5", "A1", toSheet: 1)),
+        ["formulas whose cells have moved"] = (MoveObstacle.Formula, () => Sample(), book => PasteAfterAShift(book)),
         ["what is there already"] = (EditRefusal.Nothing, () => Sample(), book => PasteHere(book, "E3", "E3")),
         ["a text where the sheet ends"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(0, At("XFD1"), "1\t2", s_english)),
         ["a text past the last row"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(0, At("A1048576"), "1\n2", s_english)),
@@ -58,24 +58,24 @@ public sealed class ClipboardTests
     };
 
     // What cannot come from another workbook.
-    private static readonly Dictionary<string, (Action<EditBook> Change, PasteWhat What, EditRefusal Refusal)> s_foreign = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (Action<EditBook> Change, PasteWhat What, Reason Reason)> s_foreign = new(StringComparer.Ordinal)
     {
-        ["another sheet"] = (book => Done(book.Formula("K1", "Sheet2!A1")), PasteWhat.All, EditRefusal.CannotMove),
-        ["its own sheet"] = (book => Done(book.Formula("K1", "Sheet1!A1")), PasteWhat.Formulas, EditRefusal.CannotMove),
-        ["a name"] = (book => { WithName(book, null); Done(book.Formula("K1", "Rate*2")); }, PasteWhat.Formulas, EditRefusal.CannotMove),
-        ["a name that is called"] = (book => { WithName(book, null); Done(book.Formula("K1", "Rate(2)")); }, PasteWhat.All, EditRefusal.CannotMove),
-        ["a link to a third workbook"] = (book => book.Sheet.SetFormula(At("K1"), "[1]Sheet1!A1"), PasteWhat.All, EditRefusal.CannotMove),
-        ["a table"] = (book => book.Sheet.SetFormula(At("K1"), "SUM(Table1[Qty])"), PasteWhat.All, EditRefusal.CannotMove),
-        ["several sheets"] = (book => book.Sheet.SetFormula(At("K1"), "SUM(Sheet1:Sheet2!A1)"), PasteWhat.All, EditRefusal.CannotMove),
-        ["a list on another sheet"] = (book => book.Sheet.Validations.Add(new DataValidation([Range("K1")], "list", null, "Sheet2!A1:A3", null, [])), PasteWhat.All, EditRefusal.CannotMove),
-        ["results that spill"] = (book => Done(book.Editor.Copy(0, Range("C1"), 0, Range("K1"), PasteWhat.All)), PasteWhat.All, EditRefusal.CannotMove),
-        ["a day of another calendar"] = (book => { book.Workbook.Date1904 = true; Done(book.Set("K1", 45_000)); Done(book.Style("K1", DateStyle(book))); }, PasteWhat.Values, EditRefusal.CannotMove),
+        ["another sheet"] = (book => Done(book.Formula("K1", "Sheet2!A1")), PasteWhat.All, MoveObstacle.Formula),
+        ["its own sheet"] = (book => Done(book.Formula("K1", "Sheet1!A1")), PasteWhat.Formulas, MoveObstacle.Formula),
+        ["a name"] = (book => { WithName(book, null); Done(book.Formula("K1", "Rate*2")); }, PasteWhat.Formulas, MoveObstacle.Formula),
+        ["a name that is called"] = (book => { WithName(book, null); Done(book.Formula("K1", "Rate(2)")); }, PasteWhat.All, MoveObstacle.Formula),
+        ["a link to a third workbook"] = (book => book.Sheet.SetFormula(At("K1"), "[1]Sheet1!A1"), PasteWhat.All, MoveObstacle.Formula),
+        ["a table"] = (book => book.Sheet.SetFormula(At("K1"), "SUM(Table1[Qty])"), PasteWhat.All, MoveObstacle.Formula),
+        ["several sheets"] = (book => book.Sheet.SetFormula(At("K1"), "SUM(Sheet1:Sheet2!A1)"), PasteWhat.All, MoveObstacle.Formula),
+        ["a list on another sheet"] = (book => book.Sheet.Validations.Add(new DataValidation([Range("K1")], "list", null, "Sheet2!A1:A3", null, [])), PasteWhat.All, MoveObstacle.Rule),
+        ["results that spill"] = (book => Done(book.Editor.Copy(0, Range("C1"), 0, Range("K1"), PasteWhat.All)), PasteWhat.All, MoveObstacle.Formula),
+        ["a day of another calendar"] = (book => { book.Workbook.Date1904 = true; Done(book.Set("K1", 45_000)); Done(book.Style("K1", DateStyle(book))); }, PasteWhat.Values, MoveObstacle.Other),
         ["a colour of a palette of its own"] = (book =>
         {
             book.Workbook.Styles.Unknown.Elements.Add(new UnknownElement("colors", $"<colors xmlns=\"{Main}\"><indexedColors><rgbColor rgb=\"00FF00FF\"/></indexedColors></colors>"));
             Done(book.Style("K1", StyleWith(book, fill: "<fill><patternFill patternType=\"solid\"><fgColor indexed=\"8\"/></patternFill></fill>")));
-        }, PasteWhat.Formats, EditRefusal.CannotMove),
-        ["a number format that cannot be read"] = (book => Done(book.Style("K1", book.Workbook.Styles.AddCellFormat(new CellFormat(book.Workbook.Styles.AddNumberFormat("[[["), 0, 0, 0, 0, "<xf/>")))), PasteWhat.All, EditRefusal.CannotMove),
+        }, PasteWhat.Formats, MoveObstacle.Other),
+        ["a number format that cannot be read"] = (book => Done(book.Style("K1", book.Workbook.Styles.AddCellFormat(new CellFormat(book.Workbook.Styles.AddNumberFormat("[[["), 0, 0, 0, 0, "<xf/>")))), PasteWhat.All, MoveObstacle.Other),
     };
 
     public static TheoryData<string> Refusals() => [.. s_refused.Keys];

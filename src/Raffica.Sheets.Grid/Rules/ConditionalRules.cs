@@ -6,7 +6,8 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Grid;
 
 /// <summary>
-/// The colour rules of a captured sheet. <see cref="Prepare"/> may run on any thread; everything else belongs to the thread that builds the frames.
+/// The colour rules of a sheet, for one capture and those after it in which the rules are the same (<see cref="For"/>). That and <see cref="Prepare"/> belong to the
+/// thread that captures; everything else belongs to the thread that builds the frames.
 /// </summary>
 public sealed class ConditionalRules
 {
@@ -24,8 +25,11 @@ public sealed class ConditionalRules
     /// <summary>For a number that has reached no icon of a set that hides the values.</summary>
     private static readonly CellDecoration s_hidden = new(null, null, 0, null) { HidesValue = true };
 
-    private readonly GridSheet _sheet;
     private readonly CellStyles _styles;
+    private readonly DateOnly _today;
+
+    // The newest capture. Of the thread that captures, as what the groups below know of its cells.
+    private GridSheet _sheet;
 
     /// <summary>All rules that can be applied, the most important first.</summary>
     private readonly List<Rule> _rules = [];
@@ -62,9 +66,10 @@ public sealed class ConditionalRules
         ArgumentNullException.ThrowIfNull(styles);
         _sheet = sheet;
         _styles = styles;
+        _today = today;
 
         var formats = sheet.ConditionalFormats
-            .Select(f => (Ranges: InSheet(f.Ranges), f.Rules))
+            .Select(f => (Ranges: InSheet(f.Ranges), Rules: f.Rules))
             .Where(f => f.Ranges.Count > 0 && f.Rules.Count > 0)
             .ToList();
         var numbers = formats.ConvertAll(_ => new List<int>());
@@ -105,7 +110,7 @@ public sealed class ConditionalRules
             {
                 if (!statistics.TryGetValue(format, out var group))
                 {
-                    statistics.Add(format, group = new StatisticGroup(ranges, [], []));
+                    statistics.Add(format, group = new StatisticGroup(formats[format].Rules, ranges));
                 }
 
                 result = _statisticCount++;
@@ -160,6 +165,32 @@ public sealed class ConditionalRules
     }
 
     /// <summary>
+    /// The rules of a capture. The object of the capture <paramref name="before"/> goes on when the rules are the same, and what it found out with it. What
+    /// <see cref="Prepare"/> found out about a rule is used on until it runs again, also when the cells of the rule were moved.
+    /// </summary>
+    public static ConditionalRules For(GridSheet sheet, CellStyles styles, DateOnly today, ConditionalRules? before)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+        if (before is not null && ReferenceEquals(before._styles, styles) && before._today == today && before._sheet.Date1904 == sheet.Date1904
+            && ReferenceEquals(before._sheet.ConditionalFormats, sheet.ConditionalFormats))
+        {
+            before._sheet = sheet;
+            return before;
+        }
+
+        var rules = new ConditionalRules(sheet, styles, today);
+        if (before is not null && ReferenceEquals(before._styles, styles))
+        {
+            rules.TakeOver(before);
+        }
+
+        return rules;
+    }
+
+    /// <summary>Whether there is nothing for <see cref="Prepare"/> to do: what it found out belongs to the cells of the newest capture.</summary>
+    public bool IsPrepared => _statistics.Count == 0 || !_sheet.IsComplete || _statistics.TrueForAll(IsUpToDate);
+
+    /// <summary>
     /// The rules that are not applied, at least not everywhere: those of an unknown type or icon set or with a
     /// formula, and those that cannot be calculated or are too many. It can grow with
     /// <see cref="Prepare"/>, and in a sheet with hundreds of rules for one cell or
@@ -167,32 +198,86 @@ public sealed class ConditionalRules
     /// </summary>
     public int SkippedRules => _skipped + (Volatile.Read(ref _results)?.Skipped ?? 0) + Volatile.Read(ref _crowdedOutCount);
 
-    /// <summary>The cells that <see cref="Prepare"/> has looked at.</summary>
+    /// <summary>The cells that <see cref="Prepare"/> has looked at, all its calls together.</summary>
     internal long PreparedCells => Volatile.Read(ref _results)?.Cells ?? 0;
 
     /// <summary>
     /// Works out what the rules about duplicates, top values, averages and scales need to know of all their cells. Until then, and for a sheet that is not read
-    /// to its end, they colour nothing. Slow; the result is there at once when it is done.
+    /// to its end, they colour nothing. Slow; the result is there at once when it is done. Rules about ranges in which no value has changed since the last time are not
+    /// gone through again. What was done before a cancellation counts.
     /// </summary>
     public void Prepare(CancellationToken token)
     {
-        if (_statisticCount == 0 || !_sheet.IsComplete || Volatile.Read(ref _results) is not null)
+        if (IsPrepared)
         {
             return;
         }
 
         var statistics = new RuleStatistics(_sheet, _styles.Culture, token);
-        var tests = new RuleTest?[_statisticCount];
+        var isDone = false;
+        try
+        {
+            foreach (var group in _statistics.Where(group => !IsUpToDate(group)))
+            {
+                (group.Tests, group.Of) = (statistics.TestsOf(group.Ranges, group.Rules), _sheet.Cells);
+                isDone = true;
+            }
+        }
+        finally
+        {
+            if (isDone)
+            {
+                PublishResults(PreparedCells + statistics.Cells);
+            }
+        }
+    }
+
+    private bool IsUpToDate(StatisticGroup group)
+    {
+        if (group.Of is not { } cells || (!ReferenceEquals(cells, _sheet.Cells) && !group.Ranges.TrueForAll(range => _sheet.Cells.HasSameValues(cells, range))))
+        {
+            return false;
+        }
+
+        // The next comparison starts from here.
+        group.Of = _sheet.Cells;
+        return true;
+    }
+
+    // Of the same rules at another place, or beside others, until they are prepared.
+    private void TakeOver(ConditionalRules before)
+    {
+        var known = new Dictionary<IReadOnlyList<ConditionalRule>, StatisticGroup>(ReferenceEqualityComparer.Instance);
+        before._statistics.ForEach(group => known.TryAdd(group.Source, group));
+        var isTaken = false;
         foreach (var group in _statistics)
         {
-            var found = statistics.TestsOf(group.Ranges, group.Rules);
-            for (var i = 0; i < found.Length; i++)
+            if (known.GetValueOrDefault(group.Source) is { Tests: { } tests } old && old.Rules.Count == group.Rules.Count)
             {
-                tests[group.Results[i]] = found[i];
+                (group.Tests, group.Of) = (tests, old.Ranges.SequenceEqual(group.Ranges) ? old.Of : null);
+                isTaken = true;
             }
         }
 
-        Volatile.Write(ref _results, new Results(tests, tests.Count(t => t is null), statistics.Cells));
+        if (isTaken)
+        {
+            PublishResults(before.PreparedCells);
+        }
+    }
+
+    private void PublishResults(long cells)
+    {
+        var (tests, skipped) = (new RuleTest?[_statisticCount], 0);
+        foreach (var group in _statistics)
+        {
+            for (var i = 0; group.Tests is { } found && i < found.Length; i++)
+            {
+                tests[group.Results[i]] = found[i];
+                skipped += found[i] is null ? 1 : 0;
+            }
+        }
+
+        Volatile.Write(ref _results, new Results(tests, skipped, cells));
     }
 
     /// <summary>
@@ -521,7 +606,23 @@ public sealed class ConditionalRules
     }
 
     /// <summary>The rules of a format that need all values of its ranges, and the places of their tests.</summary>
-    private sealed record StatisticGroup(IReadOnlyList<CellRange> Ranges, List<StatisticRule> Rules, List<int> Results);
+    private sealed class StatisticGroup(IReadOnlyList<ConditionalRule> source, List<CellRange> ranges)
+    {
+        /// <summary>All rules of the format, as the model has them.</summary>
+        public IReadOnlyList<ConditionalRule> Source { get; } = source;
+
+        public List<CellRange> Ranges { get; } = ranges;
+
+        public List<StatisticRule> Rules { get; } = [];
+
+        public List<int> Results { get; } = [];
+
+        /// <summary>What <see cref="Prepare"/> made of the rules, null before.</summary>
+        public RuleTest?[]? Tests { get; set; }
+
+        /// <summary>The cells the tests are of, null when they are those of other places.</summary>
+        public CellSnapshot? Of { get; set; }
+    }
 
     private sealed record Results(RuleTest?[] Tests, int Skipped, long Cells);
 

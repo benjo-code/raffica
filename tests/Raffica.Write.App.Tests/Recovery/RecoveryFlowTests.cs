@@ -3,6 +3,11 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Raffica.Hosting.Cards;
+using Raffica.Hosting.Recovery;
+using Raffica.Hosting.Saving;
+using Raffica.Shell.Localization;
+using Raffica.TestSupport;
 using Raffica.Write;
 using Raffica.Write.Dialogs;
 using Raffica.Write.Documents;
@@ -31,7 +36,7 @@ public sealed class RecoveryFlowTests
         }
     }
 
-    private sealed class FakeUi(RecoveryChoice choice) : IRecoveryUi
+    private sealed class FakeUi(RecoveryChoice choice) : IRecoveryUi<WriteTab>
     {
         public List<IReadOnlyList<RecoveryEntry>> Asked { get; } = [];
 
@@ -73,7 +78,7 @@ public sealed class RecoveryFlowTests
 
     private static string Original(WindowFixture fixture, string name) => Path.Combine(fixture.Folder, "work", name);
 
-    private static RecoveryStore StoreIn(string folder) => new(Path.Combine(folder, "recovery"));
+    private static RecoveryStore StoreIn(string folder) => new(Path.Combine(folder, "recovery"), ".docx");
 
     private static string[] IdsOf(RecoveryStore store) => [.. store.List().Entries.Select(e => e.Id).Order(StringComparer.Ordinal)];
 
@@ -89,7 +94,7 @@ public sealed class RecoveryFlowTests
         await AddCopyAsync(store, "c.docx", null, minutesAgo: 1);
         var ui = new FakeUi(RecoveryChoice.Later);
 
-        await new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
 
         var asked = Assert.Single(ui.Asked);
         Assert.Equal(["c.docx", "b.docx", "a.docx"], asked.Select(e => e.Title));
@@ -105,7 +110,7 @@ public sealed class RecoveryFlowTests
         var before = IdsOf(store);
         var ui = new FakeUi(RecoveryChoice.Later);
 
-        await new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(before, IdsOf(store));
         Assert.Empty(ui.Opened);
@@ -122,7 +127,7 @@ public sealed class RecoveryFlowTests
         await File.WriteAllTextAsync(Path.Combine(store.Folder, "notes.txt"), "mine", TestContext.Current.CancellationToken);
         var ui = new FakeUi(RecoveryChoice.Discard);
 
-        await new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal([live.Id], IdsOf(store));
         Assert.True(File.Exists(Path.Combine(store.Folder, "notes.txt")));
@@ -138,7 +143,7 @@ public sealed class RecoveryFlowTests
         var own = await AddCopyAsync(store, "own.docx", null, pid: SelfPid);
         var ui = new FakeUi(RecoveryChoice.Discard);
 
-        await new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
 
         // This process's own copies are offered (a copy of this very process is not "another instance"), the live other one is not.
         Assert.Equal([own.Id], Assert.Single(ui.Asked).Select(e => e.Id));
@@ -147,7 +152,7 @@ public sealed class RecoveryFlowTests
         var only = StoreIn(Path.Combine(fixture.Folder, "second"));
         var other = await AddCopyAsync(only, "live.docx", null, pid: LivePid);
         var quiet = new FakeUi(RecoveryChoice.Restore);
-        await new RecoveryFlow(only, new MapProbe(), quiet, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(only, new MapProbe(), quiet, SelfPid).RunAsync(TestContext.Current.CancellationToken);
         Assert.Empty(quiet.Asked);
         Assert.Equal([other.Id], IdsOf(only));
     }
@@ -159,7 +164,7 @@ public sealed class RecoveryFlowTests
         var store = StoreIn(fixture.Folder);
         var ui = new FakeUi(RecoveryChoice.Restore);
 
-        await new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Empty(ui.Asked);
         Assert.False(Directory.Exists(store.Folder));
@@ -174,7 +179,7 @@ public sealed class RecoveryFlowTests
         await AddCopyAsync(store, "b.docx", null);
         var ui = new FakeUi(RecoveryChoice.Restore);
 
-        await new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
 
         // The fake opens nothing (null): every copy is tried, every one is reported, none is deleted.
         Assert.Equal(2, ui.Opened.Count);
@@ -197,7 +202,7 @@ public sealed class RecoveryFlowTests
         await File.WriteAllTextAsync(Path.Combine(store.Folder, "notes.txt"), "mine", TestContext.Current.CancellationToken);
         var ui = new FakeUi(RecoveryChoice.Discard);
 
-        await new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
+        await new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(50, Assert.Single(ui.Asked).Count);
         Assert.Equal([live.Id], IdsOf(store));
@@ -213,7 +218,7 @@ public sealed class RecoveryFlowTests
         await AddCopyAsync(store, "b.docx", null);
         var ui = new FakeUi(RecoveryChoice.Restore) { Throw = new OperationCanceledException() };
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => new RecoveryFlow(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => new RecoveryFlow<WriteTab>(store, new MapProbe(), ui, SelfPid).RunAsync(TestContext.Current.CancellationToken));
 
         Assert.Single(ui.Opened);
         Assert.Empty(ui.Errors);
@@ -269,7 +274,7 @@ public sealed class RecoveryFlowTests
         var window = fixture.Show();
         await SaveHarness.WaitForCardAsync(window);
 
-        Assert.Equal(WriteStrings.RecoveryTitle, window.Host.ActiveDialog!.Title);
+        Assert.Equal(ShellStrings.RecoveryTitle, window.Host.ActiveDialog!.Title);
         SaveHarness.Click(window, "PART_Cancel");
         await SaveHarness.AwaitAsync(window.RecoveryOfferTask!);
         Assert.Single(store.List().Entries);
@@ -321,7 +326,7 @@ public sealed class RecoveryFlowTests
         // The card came after the first sharp page, and the folder was not read before it.
         Assert.True(sharp);
         Assert.Equal(0, callsAtSharpPage);
-        Assert.Equal(WriteStrings.RecoveryTitle, window.Host.ActiveDialog!.Title);
+        Assert.Equal(ShellStrings.RecoveryTitle, window.Host.ActiveDialog!.Title);
     }
 
     [AvaloniaFact]
@@ -397,7 +402,7 @@ public sealed class RecoveryFlowTests
         Assert.All(tabs, t => Assert.True(t.IsUntitled));
         Assert.All(tabs, t => Assert.True(t.Tab.IsDirty));
         Assert.Contains(tabs, t => t.Title == "report.docx" && t.SuggestedSavePath == Original(fixture, "report.docx"));
-        Assert.Contains(tabs, t => t.Title == WriteStrings.UntitledName && t.SuggestedSavePath is null);
+        Assert.Contains(tabs, t => t.Title == ShellStrings.UntitledName && t.SuggestedSavePath is null);
     }
 
     [AvaloniaFact]
@@ -541,7 +546,7 @@ public sealed class RecoveryFlowTests
         await WindowFixture.WaitAsync(() => window.Host.IsOpen);
         Assert.Equal(WriteStrings.ErrorTitle, window.Host.ActiveDialog!.Title);
         SaveHarness.Click(window, "PART_Ok");
-        await WindowFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == WriteStrings.RecoveryTitle);
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == ShellStrings.RecoveryTitle);
         SaveHarness.Click(window, "PART_Cancel");
         await SaveHarness.AwaitAsync(window.RecoveryOfferTask!);
 
@@ -598,7 +603,7 @@ public sealed class RecoveryFlowTests
 
         var list = (StackPanel)window.Host.ActiveDialog!.GetLogicalDescendants().OfType<StackPanel>().Single(p => p.Name == "PART_List");
         Assert.Equal(RecoveryCard.MaxListed + 1, list.Children.Count);
-        Assert.Equal(WriteStrings.Fill(WriteStrings.RecoveryMoreFormat, 30), Assert.IsType<TextBlock>(list.Children[^1]).Text);
+        Assert.Equal(ShellStrings.RecoveryMore(30), Assert.IsType<TextBlock>(list.Children[^1]).Text);
         Assert.Equal("… and 30 more", Assert.IsType<TextBlock>(list.Children[^1]).Text);
         Assert.StartsWith("doc49.docx", Assert.IsType<TextBlock>(list.Children[0]).Text, StringComparison.Ordinal);
 

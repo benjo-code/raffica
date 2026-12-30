@@ -86,6 +86,14 @@ internal static class ExcelText
         return order != 0 ? order : string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Has the system read how the culture orders texts, which it does with the first comparison and which takes 10 ms and more.</summary>
+    public static void Prepare(CultureInfo culture)
+    {
+        // One comparison for each of the two ways in which it is asked.
+        Compare("a", "b", culture);
+        Compare("a b", "a c", culture);
+    }
+
     // As the culture orders two texts, but with the signs where Excel has them: first the letters and signs alone, then the accents.
     private static int CompareWithSigns(string a, string b, CompareInfo culture)
     {

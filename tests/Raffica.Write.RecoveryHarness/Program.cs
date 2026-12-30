@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using Raffica.Hosting.Recovery;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
 using Raffica.Write.Model;
@@ -33,7 +34,7 @@ internal static class Program
 
         using var docx = DocxFile.Open(BlankDocument.Create(PaperSize.A4));
         var subject = new Subject(docx, uiThread);
-        var store = new RecoveryStore(folder);
+        var store = new RecoveryStore(folder, ".docx");
         using var clock = new ThreadTimerClock(context, TimeSpan.FromMilliseconds(intervalMs));
         using var scheduler = new AutosaveScheduler(store, clock, () => true);
         scheduler.Track(subject);
@@ -180,7 +181,7 @@ internal static class Program
     private sealed class Subject(DocxFile docx, int uiThread) : IRecoverySubject
     {
         private readonly object _counts = new();
-        private (int Revision, int Paragraphs) _lastWritten;
+        private (long Revision, int Paragraphs) _lastWritten;
 
         public SemaphoreSlim TypeLock { get; } = new(1, 1);
 
@@ -192,12 +193,14 @@ internal static class Program
 
         public DocxFile Docx { get; } = docx;
 
+        public object File => Docx;
+
         public bool IsDirty => true;
 
         public SnapshotSkip? CannotSnapshotNow => null;
 
         /// <summary>The revision of the model. A read off the "UI thread" is the snapshot's read inside the lease: the revision and the paragraph count of what is written are taken together.</summary>
-        public int Revision
+        public long Revision
         {
             get
             {
@@ -215,7 +218,7 @@ internal static class Program
             }
         }
 
-        public (int Revision, int Paragraphs) LastWritten
+        public (long Revision, int Paragraphs) LastWritten
         {
             get
             {
@@ -225,6 +228,9 @@ internal static class Program
                 }
             }
         }
+
+        public Task<SnapshotWrite> WriteAsync(string path, CancellationToken token) =>
+            DocxRecoverySnapshot.WriteAsync(Docx, TakeModelLease, static () => null, () => Revision, path, token);
 
         public IDisposable TakeModelLease()
         {

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using Raffica.Sheets.Csv;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Formats;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
@@ -136,7 +137,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         var workbook = await ReadAsync(Workbook(Texts(half), Texts(half, first: half + 1)));
 
         // Answered after what follows the last step.
-        await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
+        await AskAsync(workbook, 0).WaitAsync(s_patience, Token);
         Assert.Equal((0, true), (workbook.Compactions, workbook.HasReadAll));
     }
 
@@ -148,7 +149,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         var small = await ReadAsync(Text(Records(3_000)));
         await small.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
         var workbook = await ReadAsync(Workbook(Numbers(3_000)));
-        await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
+        await AskAsync(workbook, 0).WaitAsync(s_patience, Token);
 
         Assert.Equal((0, 0), (small.Compactions, workbook.Compactions));
         Assert.True(small.HasReadAll && workbook.HasReadAll);
@@ -201,43 +202,32 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AFormulaIsAnsweredWhileALargeSheetIsRead()
+    public async Task AFormulaIsThereWhileALargeSheetIsRead()
     {
         _rest.Reset();
         var session = await OpenAsync(Workbook(Formulas(30_000)));
         await UntilStepAsync((0, 2_000));
 
-        Assert.Equal("A5*2", await session.FormulaAsync(0, new CellRef(4, 1)).WaitAsync(s_patience, Token));
-        Assert.Null(await session.FormulaAsync(0, new CellRef(4, 0)).WaitAsync(s_patience, Token));
-        Assert.Null(await session.FormulaAsync(0, new CellRef(4, 9)).WaitAsync(s_patience, Token));
+        Assert.Equal(("A5*2", null, null), (FormulaOf(session, 0, 4, 1), FormulaOf(session, 0, 4, 0), FormulaOf(session, 0, 4, 9)));
         Assert.Equal(200, session.Scene(0)!.Sheet.LoadedRows);
 
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
         Assert.Equal([(0, 200), (0, 2_000), (0, 20_000), (0, 200_000)], _steps.Distinct());
-        Assert.Equal("A30000*2", await session.FormulaAsync(0, new CellRef(29_999, 1)).WaitAsync(s_patience, Token));
+        Assert.Equal("A30000*2", FormulaOf(session, 0, 29_999, 1));
     }
 
     [Fact]
-    public async Task AFormulaOfARowThatIsNotReadWaitsForItsRow()
+    public async Task AFormulaComesWithItsRow()
     {
         _rest.Reset();
         var session = await OpenAsync(Workbook(Formulas(3_000), Formulas(1)));
-        var formula = session.FormulaAsync(0, new CellRef(1_999, 1));
-        var behindTheLastRow = session.FormulaAsync(0, new CellRef(500_000, 1));
-        var ofASheetNotBegun = session.FormulaAsync(1, new CellRef(0, 1));
-
-        var behindEverySheet = session.FormulaAsync(0, new CellRef(int.MaxValue, 1));
-
-        // It is behind them in the queue and does not wait for them.
-        Assert.Equal("A1*2", await session.FormulaAsync(0, new CellRef(0, 1)).WaitAsync(s_patience, Token));
-        Assert.False(formula.IsCompleted || behindTheLastRow.IsCompleted || ofASheetNotBegun.IsCompleted);
+        Assert.Equal(("A1*2", null), (FormulaOf(session, 0, 0, 1), FormulaOf(session, 0, 1_999, 1)));
+        Assert.Null(session.Scene(1));
 
         _rest.Set();
-        Assert.Equal("A2000*2", await formula.WaitAsync(s_patience, Token));
-        Assert.Null(await behindTheLastRow.WaitAsync(s_patience, Token));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => behindEverySheet.WaitAsync(s_patience, Token));
-        Assert.Equal("A1*2", await ofASheetNotBegun.WaitAsync(s_patience, Token));
+        await UntilAsync(session, () => session.Outline.IsComplete);
+        Assert.Equal(("A2000*2", null, "A1*2"), (FormulaOf(session, 0, 1_999, 1), FormulaOf(session, 0, 500_000, 1), FormulaOf(session, 1, 0, 1)));
     }
 
     [Fact]
@@ -251,7 +241,9 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Set();
         while (!session.Outline.IsComplete)
         {
-            Assert.Equal("A3*2", await session.FormulaAsync(0, new CellRef(2, 1)).WaitAsync(s_patience, Token));
+            // What needs no sheet is done at once.
+            await session.SetManualAsync(false).WaitAsync(s_patience, Token);
+            Assert.Equal("A3*2", FormulaOf(session, 0, 2, 1));
         }
 
         // A step that was begun again was interrupted while it read.
@@ -264,20 +256,25 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         Assert.Equal($"D{Rows - 1}:E{Rows}", Assert.Single(sheet.Merges).ToString());
         foreach (var row in new[] { 1, 1_999, 2_000, 19_999, 20_000, Rows })
         {
-            Assert.Equal($"A{row}+1", await session.FormulaAsync(0, new CellRef(row - 1, 2)).WaitAsync(s_patience, Token));
+            Assert.Equal($"A{row}+1", FormulaOf(session, 0, row - 1, 2));
         }
     }
 
     [Fact]
-    public async Task ATextFileHasNoFormulas()
+    public async Task AnEditDoesNotDisturbTheReadOfATextFile()
     {
         _rest.Reset();
         var session = await OpenAsync(Text(Records(1_000)));
         await UntilStepAsync((0, int.MaxValue));
 
-        Assert.Null(await session.FormulaAsync(0, new CellRef(900, 0)).WaitAsync(s_patience, Token));
+        var edit = AskAsync(session, 0);
+        await Task.Delay(100, Token);
+        Assert.False(edit.IsCompleted);
+        _rest.Set();
+        await edit.WaitAsync(s_patience, Token);
+        Assert.Null(FormulaOf(session, 0, 900, 0));
 
-        // The read would have to start again.
+        // The read would have had to start again.
         Assert.Equal([(0, 200), (0, int.MaxValue)], _steps);
     }
 
@@ -345,7 +342,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     public async Task AFileThatEndsEarlyKeepsWhatIsShownAndSaysSo()
     {
         var session = await OpenAsync(Workbook(Numbers(1_000) + "<row r=\"1001\"><c r=\"A1001\" t=\"s\"><v>99</v></c></row>" + Numbers(5, first: 1_002), Numbers(7)), hold: true);
-        var waiting = session.FormulaAsync(0, new CellRef(1_500, 0));
+        var waiting = AskAsync(session, 0);
         _rest.Set();
 
         // The other sheet can be read, and is.
@@ -359,12 +356,12 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         Assert.False(session.Outline.IsComplete);
         Assert.Same(error, await Assert.ThrowsAsync<XlsxFormatException>(() => waiting.WaitAsync(s_patience, Token)));
 
-        // What was read still gives answers, and nothing tries the damaged sheet again.
-        Assert.Null(await session.FormulaAsync(0, new CellRef(5, 0)).WaitAsync(s_patience, Token));
-        Assert.Same(error, await Assert.ThrowsAsync<XlsxFormatException>(() => session.FormulaAsync(0, new CellRef(200, 0)).WaitAsync(s_patience, Token)));
+        // The other sheet can be worked with, and nothing tries the damaged one again.
+        await AskAsync(session, 1).WaitAsync(s_patience, Token);
+        Assert.Same(error, await Assert.ThrowsAsync<XlsxFormatException>(() => AskAsync(session, 0).WaitAsync(s_patience, Token)));
         var steps = _steps.Count;
         session.Activate(0);
-        Assert.Null(await session.FormulaAsync(0, new CellRef(5, 0)).WaitAsync(s_patience, Token));
+        await AskAsync(session, 1).WaitAsync(s_patience, Token);
         Assert.Equal(steps, _steps.Count);
     }
 
@@ -387,7 +384,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
                 isChanged.Wait(s_patience, CancellationToken.None);
             }
         }));
-        var waiting = session.FormulaAsync(0, new CellRef(1_200, 0));
+        var waiting = AskAsync(session, 0);
         await using (var other = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
         {
             if (isCutOff)
@@ -514,8 +511,6 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     {
         var session = await OpenAsync(Workbook(Numbers(5_000)), restHold: s_hold);
 
-        // A job that can end is answered all the same, and it starts no read.
-        Assert.Null(await session.FormulaAsync(0, default).WaitAsync(s_beforeTheHold, Token));
         await Task.Delay(200, Token);
         Assert.Equal([(0, 200)], _steps);
 
@@ -525,14 +520,14 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task AnotherSheetOrAQuestionEndsTheWait()
+    public async Task AnotherSheetOrAnEditEndsTheWait()
     {
         var switched = await OpenAsync(Workbook(Numbers(300), Numbers(300)), restHold: s_hold);
         switched.Activate(1);
         await UntilStepAsync((1, 200), s_beforeTheHold);
 
         var asked = await OpenAsync(Workbook(Numbers(5_000)), restHold: s_hold);
-        Assert.Null(await asked.FormulaAsync(0, new CellRef(5_000, 0)).WaitAsync(s_beforeTheHold, Token));
+        await AskAsync(asked, 0).WaitAsync(s_beforeTheHold, Token);
     }
 
     [Fact]
@@ -650,13 +645,13 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     {
         var workbook = await OpenAsync(Workbook(Formulas(3_000)), hold: true);
         var text = await OpenAsync(Text(Records(1_000)), hold: true);
-        Task[] waiting = [workbook.FormulaAsync(0, new CellRef(2_500, 1)), text.SetColumnTypeAsync(0, ColumnType.Text)];
+        Task[] waiting = [AskAsync(workbook, 0), text.SetColumnTypeAsync(0, ColumnType.Text)];
         Assert.All(waiting, task => Assert.False(task.IsCompleted));
 
         workbook.Dispose();
         text.Dispose();
 
-        foreach (var task in waiting.Concat([workbook.FormulaAsync(0, default), text.SetColumnTypeAsync(0, ColumnType.Text)]))
+        foreach (var task in waiting.Concat([AskAsync(workbook, 0), text.SetColumnTypeAsync(0, ColumnType.Text)]))
         {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task.WaitAsync(s_patience, Token));
             Assert.True(task.IsCanceled);
@@ -672,13 +667,13 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     {
         var path = Workbook(Formulas(3_000));
         var session = await OpenAsync(path, hold: true);
-        var waiting = session.FormulaAsync(0, new CellRef(2_999, 1));
+        var waiting = AskAsync(session, 0);
         session.Changed += () => throw new InvalidOperationException("a broken handler");
         _rest.Set();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(s_patience, Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.Stopped.WaitAsync(s_patience, Token));
-        Assert.True(session.FormulaAsync(0, default).IsCanceled);
+        Assert.True(AskAsync(session, 0).IsCanceled);
         File.Delete(path);
     }
 
@@ -700,15 +695,17 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     [Fact]
     public async Task OnlyAJobThatChangedSomethingIsRaised()
     {
-        var workbook = await OpenAsync(Workbook(Formulas(3)));
+        var workbook = await ReadAsync(Workbook(Formulas(3)));
+        await AskAsync(workbook, 0).WaitAsync(s_patience, Token);
+        await UntilAsync(workbook, () => workbook.IsIdle);
         var text = await OpenAsync(Text("id;name\n1;a\n"));
         var (ofWorkbook, ofText) = (0, 0);
         workbook.Changed += () => ofWorkbook++;
         text.Changed += () => ofText++;
 
         // Each one is over with its event when the next one is answered.
-        await workbook.FormulaAsync(0, new CellRef(0, 1)).WaitAsync(s_patience, Token);
-        await workbook.FormulaAsync(0, new CellRef(1, 1)).WaitAsync(s_patience, Token);
+        await AskAsync(workbook, 0).WaitAsync(s_patience, Token);
+        await AskAsync(workbook, 0).WaitAsync(s_patience, Token);
         Assert.Equal(0, ofWorkbook);
 
         await text.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
@@ -752,7 +749,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             sheets.Outline.Sheets);
         Assert.Equal(3, sheets.FirstSheet);
         Assert.Null(sheets.Scene(4));
-        Assert.Null(await sheets.FormulaAsync(4, default).WaitAsync(s_patience, Token));
+        Assert.Equal(EditRefusal.SheetNotLoaded, (await AskAsync(sheets, 4).WaitAsync(s_patience, Token)).Outcome.Refusal);
 
         var objects = (await ReadAsync(Corpus("generated-objects"))).Outline;
         Assert.Equal([(0, "Zones", "A1:C6"), (0, "Plain", "E1:F3")], objects.Tables.Select(t => (t.Sheet, t.Name, t.Range.ToString())));
@@ -869,7 +866,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     public async Task ReadingLeavesNoDirtyWorkbook()
     {
         var workbook = await ReadAsync(Corpus("generated-objects"));
-        await workbook.FormulaAsync(0, default).WaitAsync(s_patience, Token);
+        await AskAsync(workbook, 0).WaitAsync(s_patience, Token);
         var text = await ReadAsync(Text(Records(1_000)));
         await text.SetColumnTypeAsync(0, ColumnType.Date).WaitAsync(s_patience, Token);
         foreach (var session in new[] { workbook, text })
@@ -882,6 +879,12 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             Assert.False(model.IsDirty || model.Styles.IsDirty || model.ChangedCells || model.Sheets.Any(s => s.IsDirty));
         }
     }
+
+    private static string? FormulaOf(WorkbookSession session, int sheet, int row, int column) =>
+        session.Scene(sheet)! is var scene ? scene.Formulas.TextAt(scene.Sheet.Cells.Formula(row, column), new CellRef(row, column)) : null;
+
+    /// <summary>An edit of a sheet that finds nothing to change.</summary>
+    private static Task<EditReply> AskAsync(WorkbookSession session, int sheet) => session.EditAsync(sheet, static _ => new EditOutcome(EditRefusal.Nothing, []));
 
     private static string Numbers(int count, int first = 1) => string.Concat(Enumerable.Range(first, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>")));
 

@@ -9,6 +9,7 @@ using Raffica.Core.Updates;
 using Raffica.Distribution;
 using Raffica.Distribution.Updating;
 using Raffica.Hosting.Cards;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.WriteApp.Tests.Documents;
 using Xunit;
@@ -81,8 +82,8 @@ internal sealed class WriteUpdateKit : IDisposable
     /// <summary>Waits for the "Save changes?" card of the document <paramref name="title"/> and answers it.</summary>
     public static async Task AnswerAsync(WriteWindow window, string title, string button)
     {
-        await WindowFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == WriteStrings.UnsavedTitle
-            && WindowFixture.CardTexts(window).Contains(WriteStrings.Fill(WriteStrings.UnsavedMessageFormat, title)));
+        await WindowFixture.WaitAsync(() => window.Host.IsOpen && window.Host.ActiveDialog!.Title == ShellStrings.UnsavedTitle
+            && WindowFixture.CardTexts(window).Contains(ShellStrings.UnsavedMessage(title)));
         SaveHarness.Click(window, button);
     }
 

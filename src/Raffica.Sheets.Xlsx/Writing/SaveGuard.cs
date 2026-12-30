@@ -17,7 +17,9 @@ internal sealed class SaveGuard : IDisposable
 
     private readonly SavePlan _plan;
     private readonly SaveSource _before;
-    private readonly SaveSource _after;
+
+    // The written file as the reader sees it, null for a copy, which is not read back.
+    private readonly PackageIndex? _afterPackage;
     private readonly EntryNames _beforeNames;
     private readonly EntryNames _afterNames;
     private readonly ZipArchive _beforeZip;
@@ -31,11 +33,11 @@ internal sealed class SaveGuard : IDisposable
     private readonly HashSet<string> _sheets;
     private readonly HashSet<string> _sheetRelationships;
 
-    private SaveGuard(SavePlan plan, SaveSource before, SaveSource after, CancellationToken token)
+    private SaveGuard(SavePlan plan, SaveSource before, ZipArchive after, PackageIndex? afterPackage, CancellationToken token)
     {
-        (_plan, _before, _after, _token) = (plan, before, after, token);
-        (_beforeNames, _afterNames) = (new EntryNames(before.Bytes), new EntryNames(after.Bytes));
-        (_beforeZip, _afterZip) = (PackageWriter.OpenRead(before.Bytes), PackageWriter.OpenRead(after.Bytes));
+        (_plan, _before, _afterZip, _afterPackage, _token) = (plan, before, after, afterPackage, token);
+        (_beforeZip, _afterNames) = (PackageWriter.OpenRead(before.Bytes), new EntryNames(after));
+        _beforeNames = new EntryNames(_beforeZip);
         _workbook = _beforeNames.Of(before.Package.Workbook);
         _workbookRelationships = _beforeNames.RelationshipsOf(before.Package.Workbook).Name;
         _styles = before.Package.Styles is { } styles ? _beforeNames.Of(styles) : plan.FirstStyles;
@@ -51,17 +53,37 @@ internal sealed class SaveGuard : IDisposable
     /// <exception cref="XlsxSaveException">The written file is not what the save was to write.</exception>
     public static void Check(SavePlan plan, SaveSource before, SaveSource after, Workbook workbook, CancellationToken token)
     {
-        using var guard = new SaveGuard(plan, before, after, token);
-        guard.CheckOrder();
-        foreach (var entry in guard._afterZip.Entries)
-        {
-            token.ThrowIfCancellationRequested();
-            Guarded(XlsxSaveProblem.PartsChanged, entry.FullName, () => guard.CheckEntry(entry));
-        }
+        using var guard = new SaveGuard(plan, before, PackageWriter.OpenRead(after.Bytes), after.Package, token);
+        guard.CheckEntries();
+        guard.CheckModel(workbook, after);
+    }
 
-        Guarded(XlsxSaveProblem.PartsChanged, EntryNames.ContentTypes, guard.CheckContentTypes);
-        guard.CheckTargets();
-        guard.CheckModel(workbook);
+    /// <summary>
+    /// The check of a copy, which is made again and again beside the work of the user: all of <see cref="Check"/> but for what a reader makes of the written file. Of
+    /// the parts that are written from the workbook it finds that they are whole and well-formed.
+    /// </summary>
+    /// <param name="plan">What was to be written.</param>
+    /// <param name="before">The file it started from.</param>
+    /// <param name="written">The written file; is read from its beginning and stays open.</param>
+    /// <param name="token">Asked between two pieces of the work.</param>
+    /// <exception cref="XlsxSaveException">The written file is not what was to be written.</exception>
+    public static void CheckCopy(SavePlan plan, SaveSource before, Stream written, CancellationToken token)
+    {
+        written.Position = 0;
+        SaveGuard? guard = null;
+        try
+        {
+            Guarded(XlsxSaveProblem.PartsChanged, string.Empty, () => guard = new SaveGuard(plan, before, new ZipArchive(written, ZipArchiveMode.Read, leaveOpen: true), null, token));
+            guard!.CheckEntries();
+            foreach (var entry in guard._afterZip.Entries.Where(entry => plan.Replace.ContainsKey(entry.FullName) && guard.IsModelPart(entry.FullName)))
+            {
+                Guarded(XlsxSaveProblem.ModelNotReadable, entry.FullName, () => guard.ReadToEnd(entry));
+            }
+        }
+        finally
+        {
+            guard?.Dispose();
+        }
     }
 
     public void Dispose()
@@ -82,6 +104,31 @@ internal sealed class SaveGuard : IDisposable
         catch (Exception ex) when (ex is XlsxFormatException or XlsxLimitException or InvalidDataException or XmlException)
         {
             throw new XlsxSaveException(problem, entry);
+        }
+    }
+
+    private void CheckEntries()
+    {
+        CheckOrder();
+        foreach (var entry in _afterZip.Entries)
+        {
+            _token.ThrowIfCancellationRequested();
+            Guarded(XlsxSaveProblem.PartsChanged, entry.FullName, () => CheckEntry(entry));
+        }
+
+        Guarded(XlsxSaveProblem.PartsChanged, EntryNames.ContentTypes, CheckContentTypes);
+        CheckTargets();
+    }
+
+    private void ReadToEnd(ZipArchiveEntry entry)
+    {
+        using var reader = LimitedReader.CreateReader(entry.Open(), entry.FullName, new NameTable(), _before.Limits);
+        for (var nodes = 1; reader.Read(); nodes++)
+        {
+            if (nodes % 4096 == 0)
+            {
+                _token.ThrowIfCancellationRequested();
+            }
         }
     }
 
@@ -164,10 +211,13 @@ internal sealed class SaveGuard : IDisposable
     /// <summary>A sheet that was only selected or not: a reader finds just that in the view of the first window, and every other byte is the one of the file.</summary>
     private void CheckSelected(ZipArchiveEntry entry, SelectedCopy copy)
     {
-        var head = SheetHead.Read(_after.Package, copy.Part, _after.Limits);
-        if (head is null || head.IsSelected != copy.IsSelected || !head.OtherAttributes.SequenceEqual(copy.Head.OtherAttributes))
+        if (_afterPackage is not null)
         {
-            throw Changed(entry.FullName);
+            var head = SheetHead.Read(_afterPackage, copy.Part, _before.Limits);
+            if (head is null || head.IsSelected != copy.IsSelected || !head.OtherAttributes.SequenceEqual(copy.Head.OtherAttributes))
+            {
+                throw Changed(entry.FullName);
+            }
         }
 
         using var part = _before.Package.OpenPart(copy.Part);
@@ -201,7 +251,7 @@ internal sealed class SaveGuard : IDisposable
     /// </summary>
     private void CheckChildren(string name, Func<Child, bool> isGone, Func<Child, bool> mayBeAdded)
     {
-        using var after = Children(_afterZip.GetEntry(name)!, _after.Limits).GetEnumerator();
+        using var after = Children(_afterZip.GetEntry(name)!, _before.Limits).GetEnumerator();
         var ids = new HashSet<string>(StringComparer.Ordinal);
         if (_beforeZip.GetEntry(name) is { } old)
         {
@@ -259,12 +309,12 @@ internal sealed class SaveGuard : IDisposable
     /// <summary>Every entry has the content type it had, and an added one that of styles, which the workbook leads to, or else that of relationships.</summary>
     private void CheckContentTypes()
     {
-        if (_plan.FirstStyles is { } styles && (_after.Package.Styles is not { } part || _afterNames.Of(part) != styles))
+        if (_plan.FirstStyles is { } styles && _afterPackage is not null && (_afterPackage.Styles is not { } part || _afterNames.Of(part) != styles))
         {
             throw Changed(_workbookRelationships);
         }
 
-        var (before, after) = (new ContentTypeMap(_beforeZip, _before.Limits), new ContentTypeMap(_afterZip, _after.Limits));
+        var (before, after) = (new ContentTypeMap(_beforeZip, _before.Limits), new ContentTypeMap(_afterZip, _before.Limits));
         foreach (var entry in _afterZip.Entries)
         {
             var expected = _beforeZip.GetEntry(entry.FullName) is not null ? before.TypeOf(entry.FullName)
@@ -297,7 +347,7 @@ internal sealed class SaveGuard : IDisposable
 
             try
             {
-                foreach (var child in Children(entry, _after.Limits).Where(c => c.Name == "Relationship" && !c.Relationship.IsExternal))
+                foreach (var child in Children(entry, _before.Limits).Where(c => c.Name == "Relationship" && !c.Relationship.IsExternal))
                 {
                     if (Uri.TryCreate(source, child.Relationship.Target, out var target) && _afterNames.Find(target.AbsolutePath) is null && _beforeNames.Find(target.AbsolutePath) is not null)
                     {
@@ -313,7 +363,7 @@ internal sealed class SaveGuard : IDisposable
     }
 
     /// <summary>Reads what was written from the workbook and compares it. One sheet at a time, and a few of its rows at a time: a sheet can have millions of them.</summary>
-    private void CheckModel(Workbook workbook)
+    private void CheckModel(Workbook workbook, SaveSource after)
     {
         var writesWorkbook = _plan.Replace.ContainsKey(_workbook);
         var writesStyles = _styles is not null && _plan.Replace.ContainsKey(_styles);
@@ -325,7 +375,7 @@ internal sealed class SaveGuard : IDisposable
         XlsxFile? written = null;
         try
         {
-            Guarded(XlsxSaveProblem.ModelNotReadable, _workbook, () => written = XlsxFile.Open(_after.Bytes, _after.Limits));
+            Guarded(XlsxSaveProblem.ModelNotReadable, _workbook, () => written = XlsxFile.Open(after.Bytes, after.Limits));
             var actual = written!.Workbook;
             if (writesWorkbook && WorkbookComparer.WorkbookDiffers(workbook, actual))
             {

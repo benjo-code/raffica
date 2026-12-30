@@ -53,6 +53,8 @@ public sealed class EntryTests
 
     private static EditOutcome Enter(EditBook book, string cell, string typed) => book.Editor.Enter(0, At(cell), typed, s_german);
 
+    private static EditOutcome Convert(EditBook book, string cell, string typed) => book.Editor.EnterNumber(0, At(cell), typed, s_german);
+
     private static string? CodeOf(EditBook book, string cell)
     {
         var id = book.Workbook.Styles.CellFormats[book.StyleOf(cell)].NumberFormatId;
@@ -572,6 +574,94 @@ public sealed class EntryTests
         Assert.Equal(EditRefusal.DoesNotFitHistory, Enter(book, "J1", "12,345 €").Refusal);
         Assert.Equal((marks, styles), (book.Marks(), StylesOf(book)));
         AssertSame(Sample().Workbook, book.Workbook);
+    }
+
+    // What a user gets who was told that the text was kept, and wants the number.
+    [Theory]
+    [InlineData("1,50", 1.5)]
+    [InlineData("0443", 443)]
+    [InlineData("-007", -7)]
+    [InlineData("0,10", 0.1)]
+    [InlineData("01%", 0.01)]
+    [InlineData("1 2/4", 1.5)]
+    [InlineData("1000000000000000", 1e15)]
+    public void ConvertGivesTheNumberThatWasTyped(string typed, double number)
+    {
+        var book = Sample();
+        Assert.True(Enter(book, "J1", typed).KeptAsText);
+        var steps = book.Editor.HistorySteps;
+
+        var outcome = Convert(book, "J1", typed);
+
+        Assert.Equal((EditRefusal.None, false), (outcome.Refusal, outcome.KeptAsText));
+        Assert.Equal((CellValue.Num(number), "General", steps + 1), (book["J1"], CodeOf(book, "J1"), book.Editor.HistorySteps));
+        Done(book.Editor.Undo());
+        Assert.Equal(CellValue.Str(typed), book["J1"]);
+    }
+
+    // A date is no number that somebody typed, and one with more digits than Excel keeps would become another one.
+    [Theory]
+    [InlineData("3.4.10")]
+    [InlineData("24.12.26")]
+    [InlineData("24.12.2026")]
+    [InlineData("2/4")]
+    [InlineData("1:2")]
+    [InlineData("1.5")]
+    [InlineData("1234567890123456")]
+    [InlineData("0,12345678901234567")]
+    [InlineData("WAHR")]
+    [InlineData("TRUE")]
+    [InlineData("#N/A")]
+    [InlineData("abc")]
+    [InlineData("'0443")]
+    [InlineData("=1+1")]
+    [InlineData("")]
+    public void WhatIsNoNumberIsNotConverted(string typed)
+    {
+        var book = Sample();
+        Done(book.Set("J1", "before"));
+        var marks = book.Marks();
+
+        Assert.Equal(EditRefusal.Nothing, Convert(book, "J1", typed).Refusal);
+        Assert.Equal((marks, CellValue.Str("before")), (book.Marks(), book["J1"]));
+    }
+
+    [Fact]
+    public void ConvertReadsTheNumberInTheLanguageItWasTypedIn()
+    {
+        var book = Sample();
+        Done(book.Editor.EnterNumber(0, At("J1"), "1.50", s_american));
+        Assert.Equal(CellValue.Num(1.5), book["J1"]);
+    }
+
+    // The format of the cell stays, but not the mark that says its text was typed behind an apostrophe. A cell for texts takes no number.
+    [Fact]
+    public void ConvertKeepsTheFormatOfTheCell()
+    {
+        var book = Sample();
+        var styles = book.Workbook.Styles;
+        var day = styles.AddCellFormat(new CellFormat(14, 1, 0, 0, 0, "<xf numFmtId=\"14\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" quotePrefix=\"1\"/>"));
+        var text = styles.AddCellFormat(new CellFormat(49, 0, 0, 0, 0, "<xf numFmtId=\"49\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"));
+        Done(book.Style("J1", day));
+        Done(book.Style("J2", text));
+
+        Done(Convert(book, "J1", "0443"));
+        Assert.Equal(EditRefusal.Nothing, Convert(book, "J2", "0443").Refusal);
+
+        var now = styles.CellFormats[book.StyleOf("J1")];
+        Assert.Equal((CellValue.Num(443), 14, 1), (book["J1"], now.NumberFormatId, now.FontId));
+        Assert.DoesNotContain("quotePrefix", now.Xml, StringComparison.Ordinal);
+        Assert.Equal((default, text), (book["J2"], book.StyleOf("J2")));
+    }
+
+    [Fact]
+    public void ConvertIsRefusedWhereAnEntryIs()
+    {
+        var book = Sample();
+        book.Workbook.AddSheet("Unread").IsLoaded = false;
+        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.EnterNumber(book.Workbook.Sheets.Count - 1, At("A1"), "0443", s_german).Refusal);
+        Assert.Throws<ArgumentNullException>(() => book.Editor.EnterNumber(0, At("A1"), null!, s_german));
+        Assert.Throws<ArgumentNullException>(() => book.Editor.EnterNumber(0, At("A1"), "1", null!));
     }
 
     [Fact]

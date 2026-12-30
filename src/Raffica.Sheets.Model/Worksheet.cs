@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace Raffica.Sheets.Model;
 
 /// <summary>What an edit of a cell did.</summary>
@@ -17,18 +19,28 @@ public enum CellChange
 public sealed partial class Worksheet : IChangeOwner
 {
     private readonly Workbook _workbook;
-    private readonly SortedDictionary<int, RowInfo> _rows = [];
+    private SortedDictionary<int, RowInfo> _rows = [];
+
+    // Whether a frozen sheet, the one it was made of, or a snapshot has the same rows: whoever writes first makes a copy.
+    private bool _areRowsShared;
+    private IReadOnlyDictionary<int, RowInfo>? _rowSnapshot;
     private readonly CellExtras _extras;
     private SheetView _view = new(0, 0, 100, true, false, null);
     private long _cleanRevision;
     private long _cleanFormulaRevision;
 
     internal Worksheet(Workbook workbook, int index, string name)
+        : this(workbook, index, name, new CellStore(workbook.Strings), new FormulaTable())
+    {
+    }
+
+    private Worksheet(Workbook workbook, int index, string name, CellStore cells, FormulaTable formulas)
     {
         _workbook = workbook;
         Index = index;
         Name = name;
-        Cells = new CellStore(workbook.Strings);
+        Cells = cells;
+        Formulas = formulas;
         Columns = new TrackedList<ColumnInfo>(this);
         Merges = new TrackedList<CellRange>(new InputOwner(this, workbook));
         ConditionalFormats = new TrackedList<ConditionalFormat>(this);
@@ -66,17 +78,27 @@ public sealed partial class Worksheet : IChangeOwner
     public bool HasLostFormulas { get; internal set; }
 
     /// <summary>
-    /// Whether the file has something with places on this sheet that no edit can move: a pivot table that stands here or takes its data from here, cells of an XML map,
-    /// or a part that is not known.
+    /// What the file has with places on this sheet that no edit can move: a pivot table that stands here or takes its data from here, cells of an XML map, or a part that is
+    /// not known. <see cref="MoveObstacle.None"/> when there is nothing like that.
     /// </summary>
-    internal bool HasFixedParts { get; set; }
+    internal MoveObstacle FixedParts { get; set; }
 
     public CellStore Cells { get; }
 
-    public FormulaTable Formulas { get; } = new();
+    public FormulaTable Formulas { get; }
 
     /// <summary>The rows that have something of their own, by zero-based index in ascending order. <see cref="SetRow"/> changes them.</summary>
     public IReadOnlyDictionary<int, RowInfo> RowInfos => _rows;
+
+    /// <summary>
+    /// <see cref="RowInfos"/> as they are now, for other threads too: a dictionary that never changes. Nothing is copied before the next change of a row, and until then
+    /// it is the same object, so who has it can tell.
+    /// </summary>
+    public IReadOnlyDictionary<int, RowInfo> SnapshotRows()
+    {
+        _areRowsShared = true;
+        return _rowSnapshot ??= new ReadOnlyDictionary<int, RowInfo>(_rows);
+    }
 
     public TrackedList<ColumnInfo> Columns { get; }
 
@@ -226,6 +248,11 @@ public sealed partial class Worksheet : IChangeOwner
     internal void FillRow(int row, RowInfo? info)
     {
         _capture?.KeepRow(row, RowInfos.GetValueOrDefault(row));
+        if (_areRowsShared)
+        {
+            (_rows, _areRowsShared, _rowSnapshot) = (new SortedDictionary<int, RowInfo>(_rows), false, null);
+        }
+
         if (info is null)
         {
             _rows.Remove(row);

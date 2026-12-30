@@ -106,18 +106,18 @@ public sealed partial class WorkbookEditor
         var (contents, formats) = (what != ClearWhat.Formats, what != ClearWhat.Contents);
         var unseen = FilteredRows.Unseen(worksheet, range);
         int[] unseenInOrder = [.. unseen.Order()];
-        var refusal = !worksheet.IsLoaded ? EditRefusal.SheetNotLoaded : contents ? RefusalForContents(worksheet, range) : EditRefusal.None;
-        if (refusal == EditRefusal.None && contents && unseen.Count > 0 && worksheet.ArrayRanges().Any(array => IsSeenInPart(array.Range)))
+        Reason refusal = !worksheet.IsLoaded ? EditRefusal.SheetNotLoaded : contents ? RefusalForContents(worksheet, range) : EditRefusal.None;
+        if (!refusal.IsRefused && contents && unseen.Count > 0 && worksheet.ArrayRanges().Any(array => IsSeenInPart(array.Range)))
         {
             refusal = EditRefusal.PartOfArray;
         }
 
         var parts = formats ? SeenParts(range, unseen) : [];
-        if (refusal == EditRefusal.None && formats)
+        if (!refusal.IsRefused && formats)
         {
             refusal = parts is null ? EditRefusal.HiddenByFilter
                 : worksheet.Merges.Any(merge => merge.Overlaps(range) && (!range.Contains(merge) || IsSeenInPart(merge))) ? EditRefusal.SplitsMerge
-                : ExtensionRules.HasIn(worksheet, range) ? EditRefusal.CannotMove
+                : ExtensionRules.HasIn(worksheet, range) ? MoveObstacle.NewerRules
                 : !HasRoomForStyle(worksheet, range, parts, 0) ? EditRefusal.TooLarge
                 : EditRefusal.None;
         }
@@ -127,7 +127,7 @@ public sealed partial class WorkbookEditor
         bool IsSeen(CellRange cells) => UnseenIn(cells) < cells.Rows;
         bool IsSeenInPart(CellRange cells) => cells.Overlaps(range) && UnseenIn(cells) is > 0 and var count && count < cells.Rows;
 
-        return refusal != EditRefusal.None ? EditOutcome.Refused(refusal) : Edit([(sheet, range)], [sheet], () =>
+        return refusal.IsRefused ? EditOutcome.Refused(refusal) : Edit([(sheet, range)], [sheet], () =>
         {
             if (contents)
             {

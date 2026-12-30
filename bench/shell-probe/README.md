@@ -200,7 +200,7 @@ milestone 4.9's. A miss of the engine limit is a finding for the owner, never a 
 
 ## Measuring the Sheets app (milestone 5.2.3)
 
-The Sheets app has the switches `--measure-startup`, `--measure-second`, `--measure-scroll`, `--measure-jump` and `--measure-memory` (each needs `--settings-file` and a file; the script gives each run a settings folder of its
+The Sheets app has the switches `--measure-startup`, `--measure-second`, `--measure-scroll`, `--measure-jump`, `--measure-edit`, `--measure-edit-early` and `--measure-memory` (each needs `--settings-file` and a file; the script gives each run a settings folder of its
 own). The first page is the first painted frame with cells of the file. `--target sheets` has these cases; the CSV column `mode` is `sheets`:
 
 | Case | What | Runs / warm-ups / pause |
@@ -211,14 +211,22 @@ own). The first page is the first painted frame with cells of the file. `--targe
 | `second-csv-1m`, `second-xlsx-1m` | The same with a file of 1,000,000 rows, handed to an instance that shows the small one. | 10 / 2 / 500 ms |
 | `scroll-csv`, `scroll-xlsx` | 600 wheel steps down a file of 1,000,000 rows: the cost of a frame. Rows `<case>/p95`, `p99`, `max`, `gap-p99`, `gen2`, `gc-pause`. | 5 / 1 / 500 ms |
 | `jump-csv`, `jump-xlsx` | 20 jumps to the last cell and back, on a file read to its end. Rows `<case>/end`, `home`, `max`, `latency`. | 5 / 1 / 500 ms |
+| `edit-1m`, `edit-50k` | A number typed into a cell that formulas read, on a workbook read to its end and prepared (`formulas-1m.xlsx`, `formulas-50k.xlsx`): the first entry, then the median of 20 more, each undone outside the timing. Rows `<case>/first` and `few` and their parts (`first-key`, `-worker`, `-rest`, `-build`, `-paint`, `-gap`). | 10 / 1 / 500 ms |
+| `edit-early-1m`, `edit-early-50k` | The same entry typed as soon as the first page is there, while the file is still read. Rows `<case>/early` and its parts. | 5 / 1 / 500 ms |
 | `memory-csv`, `memory-xlsx` | The memory two seconds after a file of 1,000,000 rows was read to its end. | 10 / 0 / 500 ms |
 
 The three hand-over cases also write the rows `<case>-cells` (`second-cells ms=` of the app): the time to the end of the painting that first showed cells of the second file. `second-page` ends two animation frames later, as
 in the other apps. The rows are recorded and never judged.
 
+An entry costs the wall time of the key handler, of the edit on the worker up to the state it publishes (`worker`), of what the worker does behind that until it has nothing left to do
+(`rest`: an edit is shown after 8 ms at the latest, and the formulas that are left are calculated behind it), and of the build and the painting of the frames up to the one that shows the result (two: the typed text, then the
+result). `gap`, the time from the key to the last of these frames, holds the waits for the screen too; it is recorded and never judged, and so are the parts and the early cases (the `rest` of an early entry
+holds the reading of the formulas and the index of the texts too). The run ends an entry once the worker is idle: it indexes the texts of the workbook when the first entry is opened, which takes less time than a
+user types (about 0.4 s for 1,000,000 rows) and is in no figure. A calculation with a fault and a workbook that is calculated by hand end the run without a figure.
+
 The script waits 45 s for a startup case and 165 s for every other, above the watchdog of the app (30 s and 150 s), so that the app says itself why a run did not end.
 
-**Two folders of test files.** The small files are those of `testdata/sheets-corpus`, so run the script from the repository root. The files of 1,000,000 rows (`firewall-1m.csv` and `formulas-1m.xlsx`) are not in the
+**Two folders of test files.** The small files are those of `testdata/sheets-corpus`, so run the script from the repository root. The large files (`firewall-1m.csv`, `formulas-1m.xlsx` and `formulas-50k.xlsx`) are not in the
 repository; `--testdata <folder>` names their folder, by default `artifacts/sheets-corpus`, where this command makes them:
 
 ```
@@ -237,12 +245,13 @@ dotnet run bench/shell-probe/measure.cs -- check --target sheets --platform wind
 | `second-csv`, `second-xlsx` | `second-csv-1m`, `second-xlsx-1m` | 100 ms, fixed |
 | `scroll-p95`, `scroll-p99` | the worse of the two scroll cases | 16 ms and 25 ms, fixed |
 | `jump` | the worst of `end` and `home` of both jump cases | 50 ms, fixed |
+| `edit` | the worst of `first` and `few` of `edit-1m` and `edit-50k` | 16 ms, fixed |
 | `memory-csv`, `memory-xlsx` | the case, in MiB | budget x 1.25 |
 | `size`, `zip` | the published folder (main file `RafficaSheets`) | budget x 1.25 |
 
 A metric whose parts are not all there is `missing`, so half a run never passes. The limit table is `s_sheetsBudgets` in `CheckCommand` of `measure.cs`
 (`Docs/DECISIONS.md`, "Raffica Sheets: speed and memory budgets (M5.2c)"). It holds the app budgets of Windows, Linux and macOS, medians of the runs in
-`Docs/measurements/sheets-app-2026-12-26/`, and **the fixed limits for Linux only**: Windows and macOS list those five as `not judged`. The time and memory
+`Docs/measurements/sheets-app-2026-12-26/` (from before the edit cases, so those of Linux lack `edit`), and **the fixed limits for Linux only**: Windows and macOS list those six as `not judged`. The time and memory
 budgets bind the machine they were measured on (the Linux laptop on mains, the Windows PC, the Intel Mac). CI judges the size alone
 (`size --check <rid> --target sheets`).
 

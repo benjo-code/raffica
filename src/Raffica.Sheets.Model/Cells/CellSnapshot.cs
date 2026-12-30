@@ -45,6 +45,48 @@ public sealed class CellSnapshot
     public bool IsFilled(int row, int col) => CellGrid.BlockOf(_columns, row, col) is { } block && IsFilled(block, row & CellBlock.Mask);
 
     /// <summary>
+    /// Whether the cells of a range have the same values here as in another snapshot of the same store: what <see cref="VisitColumn"/> gives. It costs what was written
+    /// since the older one. False too for an equal text that was written anew.
+    /// </summary>
+    public bool HasSameValues(CellSnapshot other, CellRange range)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        CellGrid.CheckCell(range.First.Row, range.First.Col);
+        CellGrid.CheckCell(range.Last.Row, range.Last.Col);
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (!ReferenceEquals(_strings, other._strings))
+        {
+            return false;
+        }
+
+        var lastColumn = Math.Min(range.Last.Col, Math.Max(ColumnCount, other.ColumnCount) - 1);
+        for (var col = range.First.Col; col <= lastColumn; col++)
+        {
+            var (mine, others) = (ColumnAt(col), other.ColumnAt(col));
+            if (ReferenceEquals(mine, others))
+            {
+                continue;
+            }
+
+            var lastBlock = Math.Min(range.Last.Row >> CellBlock.Shift, Math.Max(mine?.Blocks.Length ?? 0, others?.Blocks.Length ?? 0) - 1);
+            for (var i = range.First.Row >> CellBlock.Shift; i <= lastBlock; i++)
+            {
+                var top = i << CellBlock.Shift;
+                if (!HaveSameValues(mine?.BlockAt(i), others?.BlockAt(i), Math.Max(0, range.First.Row - top), Math.Min(range.Last.Row - top, CellBlock.Mask)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// The first row from <paramref name="from"/> towards <paramref name="to"/>, up or down and both included, whose cell is filled (<see cref="IsFilled(int, int)"/>)
     /// or, without <paramref name="filled"/>, is not. -1 for none. Stretches that were never written cost nothing.
     /// </summary>
@@ -137,6 +179,31 @@ public sealed class CellSnapshot
         }
 
         return looked;
+    }
+
+    private static bool HaveSameValues(CellBlock? one, CellBlock? other, int first, int last)
+    {
+        for (var index = first; index <= last && !ReferenceEquals(one, other); index++)
+        {
+            var kind = one?.Kinds[index] ?? 0;
+            if (kind != (other?.Kinds[index] ?? 0))
+            {
+                return false;
+            }
+
+            var isSame = (CellKind)kind switch
+            {
+                CellKind.Empty => (one?.FormulaAt(index) >= 0) == (other?.FormulaAt(index) >= 0),
+                CellKind.Number or CellKind.Bool => one!.Numbers![index].Equals(other!.Numbers![index]),
+                _ => one!.Codes![index] == other!.Codes![index],
+            };
+            if (!isSame)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsFilled(CellBlock block, int index) => block.Kinds[index] != (byte)CellKind.Empty || block.FormulaAt(index) >= 0;

@@ -1,5 +1,8 @@
 using Avalonia.Headless.XUnit;
 using Raffica.Core.Saving;
+using Raffica.Hosting.Cards;
+using Raffica.Hosting.Saving;
+using Raffica.Shell.Localization;
 using Raffica.Write;
 using Raffica.Write.Commands;
 using Raffica.Write.Dialogs;
@@ -160,8 +163,8 @@ public sealed class SaveFlowTests
 
             var texts = WindowFixture.CardTexts(window);
             Assert.Contains(WriteStrings.ForSaveFailure(SaveFailureReason.NotWritable), texts);
-            Assert.Contains(WriteStrings.SaveErrorKept, texts);
-            Assert.Equal(WriteStrings.SaveErrorTitle, window.Host.ActiveDialog!.Title);
+            Assert.Contains(ShellStrings.SaveErrorKept, texts);
+            Assert.Equal(ShellStrings.SaveErrorTitle, window.Host.ActiveDialog!.Title);
             SaveHarness.Click(window, "PART_Ok");
             var outcome = await SaveHarness.AwaitAsync(task);
 
@@ -209,8 +212,8 @@ public sealed class SaveFlowTests
 
         var task = window.SaveActiveAsync();
         await SaveHarness.WaitForCardAsync(window);
-        Assert.Equal(WriteStrings.ChangedTitle, window.Host.ActiveDialog!.Title);
-        Assert.Contains(WriteStrings.Fill(WriteStrings.ChangedMessageFormat, "doc.docx"), WindowFixture.CardTexts(window));
+        Assert.Equal(ShellStrings.ChangedTitle, window.Host.ActiveDialog!.Title);
+        Assert.Contains(ShellStrings.ChangedMessage("doc.docx"), WindowFixture.CardTexts(window));
 
         // Overwrite is never the default; Save as is.
         Assert.True(SaveHarness.ButtonOf(window, "PART_SaveAs").IsDefault);
@@ -338,7 +341,7 @@ public sealed class SaveFlowTests
 
         var task = window.SaveAsActiveAsync();
         await SaveHarness.WaitForCardAsync(window);
-        Assert.Equal(WriteStrings.ChangedTitle, window.Host.ActiveDialog!.Title);
+        Assert.Equal(ShellStrings.ChangedTitle, window.Host.ActiveDialog!.Title);
         SaveHarness.Click(window, "PART_Cancel");
         Assert.IsType<SaveCancelled>(await SaveHarness.AwaitAsync(task));
         Assert.Equal(external, File.ReadAllBytes(path));
@@ -687,7 +690,7 @@ public sealed class SaveFlowTests
         tab.Docx.BeforeModelRead = () => throw new InvalidOperationException("after the lease");
         var failing = window.SaveActiveAsync();
         await SaveHarness.WaitForCardAsync(window);
-        Assert.Equal(WriteStrings.SaveErrorTitle, window.Host.ActiveDialog!.Title);
+        Assert.Equal(ShellStrings.SaveErrorTitle, window.Host.ActiveDialog!.Title);
         SaveHarness.Click(window, "PART_Ok");
         Assert.IsType<SaveFailed>(await SaveHarness.AwaitAsync(failing));
         tab.Docx.BeforeModelRead = null;

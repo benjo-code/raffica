@@ -1,4 +1,7 @@
 using Avalonia.Headless.XUnit;
+using Raffica.Hosting;
+using Raffica.Hosting.Recovery;
+using Raffica.TestSupport;
 using Raffica.Write;
 using Raffica.Write.Documents;
 using Raffica.Write.Docx;
@@ -27,7 +30,7 @@ public sealed class AutosaveSchedulerWindowTests
         await SaveHarness.AwaitAsync(window.Autosave!.WhenIdleAsync());
     }
 
-    private static RecoveryStore StoreOf(WriteWindow window) => new(window.RecoveryFolder);
+    private static RecoveryStore StoreOf(WriteWindow window) => new(window.RecoveryFolder, ".docx");
 
     [AvaloniaFact]
     public async Task TheFirstEditCreatesTheSchedulerAndStartsTheClock()
@@ -51,7 +54,7 @@ public sealed class AutosaveSchedulerWindowTests
         using var fixture = new WindowFixture();
         var (window, clock) = Show(fixture);
         var (tab, _) = await SaveHarness.OpenCopyAsync(fixture, window);
-        Assert.Equal(RecoveryStore.FolderFor(fixture.SettingsFile), window.RecoveryFolder);
+        Assert.Equal(AppFiles.Write.RecoveryFolderFor(fixture.SettingsFile), window.RecoveryFolder);
         Assert.StartsWith(fixture.Folder, window.RecoveryFolder, StringComparison.Ordinal);
 
         SaveHarness.Edit(tab);
@@ -293,7 +296,7 @@ public sealed class AutosaveSchedulerWindowTests
         Assert.Equal(SnapshotSkip.Prefix, subject.CannotSnapshotNow);
         Assert.Equal(SnapshotSkip.Prefix, subject.CannotSnapshotInLease);
         var clock = new ManualRecoveryClock();
-        var store = new RecoveryStore(Path.Combine(fixture.Folder, "prefix-recovery"));
+        var store = new RecoveryStore(Path.Combine(fixture.Folder, "prefix-recovery"), ".docx");
         using var scheduler = new AutosaveScheduler(store, clock, () => true);
         scheduler.Track(subject);
 
@@ -305,7 +308,7 @@ public sealed class AutosaveSchedulerWindowTests
     }
 
     // A subject that lets the UI thread act between the early check and the lease: the pool thread waits before it takes the lease.
-    private sealed class SlowLease(WriteTabRecoverySubject inner, ManualResetEventSlim leaseRequested, ManualResetEventSlim proceed) : IRecoverySubject, IInLeaseSnapshotCheck
+    private sealed class SlowLease(WriteTabRecoverySubject inner, ManualResetEventSlim leaseRequested, ManualResetEventSlim proceed) : IRecoverySubject
     {
         public string Id => inner.Id;
 
@@ -313,22 +316,21 @@ public sealed class AutosaveSchedulerWindowTests
 
         public string? OriginalPath => inner.OriginalPath;
 
-        public DocxFile Docx => inner.Docx;
+        public object File => inner.File;
 
-        public int Revision => inner.Revision;
+        public long Revision => inner.Revision;
 
         public bool IsDirty => inner.IsDirty;
 
         public SnapshotSkip? CannotSnapshotNow => inner.CannotSnapshotNow;
 
-        public SnapshotSkip? CannotSnapshotInLease => inner.CannotSnapshotInLease;
-
-        public IDisposable TakeModelLease()
-        {
-            leaseRequested.Set();
-            Assert.True(proceed.Wait(TimeSpan.FromSeconds(10)));
-            return inner.TakeModelLease();
-        }
+        public Task<SnapshotWrite> WriteAsync(string path, CancellationToken token) =>
+            inner.WriteAsync(path, () =>
+            {
+                leaseRequested.Set();
+                Assert.True(proceed.Wait(TimeSpan.FromSeconds(10)));
+                return inner.TakeModelLease();
+            }, token);
     }
 
     [AvaloniaFact]
@@ -341,7 +343,7 @@ public sealed class AutosaveSchedulerWindowTests
         using var requested = new ManualResetEventSlim();
         using var proceed = new ManualResetEventSlim();
         var subject = new SlowLease(new WriteTabRecoverySubject(tab), requested, proceed);
-        var store = new RecoveryStore(Path.Combine(fixture.Folder, "late-recovery"));
+        var store = new RecoveryStore(Path.Combine(fixture.Folder, "late-recovery"), ".docx");
 
         // The early check passes on this thread; the pool thread then waits for its lease while the save begins here.
         Assert.Null(subject.CannotSnapshotNow);

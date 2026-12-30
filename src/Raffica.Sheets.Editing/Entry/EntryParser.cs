@@ -75,7 +75,8 @@ public static class EntryParser
             return Text(typed, MayBeADate(typed, culture) || IsGermanWord(typed, culture));
         }
 
-        if (HasMoreDigitsThanANumber(typed))
+        // Also when the last ones are 0: an id is not shown as a number.
+        if (DigitsOf(typed).Count > MaxDigits)
         {
             return Text(typed, true);
         }
@@ -91,21 +92,35 @@ public static class EntryParser
         return code is null ? Text(typed, true) : new TypedEntry(value, null, code, false);
     }
 
+    /// <summary>
+    /// The number that was typed, for a text that <see cref="Parse"/> kept because a cell would show the number otherwise: 443 for "0443". False for everything that is
+    /// not written as a number, a date or a time too, and for one that Excel cannot keep with all its digits.
+    /// </summary>
+    /// <param name="typed">The text as it was typed.</param>
+    /// <param name="culture">How numbers are written.</param>
+    /// <param name="number">The number.</param>
+    public static bool TryNumber(string typed, CultureInfo culture, out double number)
+    {
+        ArgumentNullException.ThrowIfNull(typed);
+        ArgumentNullException.ThrowIfNull(culture);
+        return Coercion.TryQuantity(typed, culture, out number) && DigitsOf(typed).UpToLast <= MaxDigits;
+    }
+
     private static TypedEntry Text(string text, bool isKept) => new(CellValue.Str(text), null, null, isKept);
 
     /// <summary>Whether a cell shows what was typed, besides the room that a format leaves at the sides.</summary>
     private static bool Shows(NumberFormat format, CellValue value, string typed, in FormatContext context) =>
         format.Format(value, context) is { IsOverflow: false } shown && (shown.FillAt < 0 || shown.FillChar == ' ') && shown.Text.AsSpan().Trim(' ').SequenceEqual(typed);
 
-    /// <summary>Whether a number was typed with more digits than Excel keeps, also when the last ones are 0: an id is not shown as one. A time has its digits in parts.</summary>
-    private static bool HasMoreDigitsThanANumber(string typed)
+    /// <summary>The digits a number was typed with from the first that is not 0, and how many of them there are up to the last that is not 0. None for a time, which has its digits in parts.</summary>
+    private static (int Count, int UpToLast) DigitsOf(string typed)
     {
-        var digits = 0;
+        var (digits, last) = (0, 0);
         foreach (var c in typed)
         {
             if (c == ':')
             {
-                return false;
+                return default;
             }
 
             // The exponent does not count. In front of the digits it is a letter of the currency.
@@ -115,9 +130,10 @@ public static class EntryParser
             }
 
             digits += char.IsAsciiDigit(c) && (digits > 0 || c != '0') ? 1 : 0;
+            last = c is >= '1' and <= '9' ? digits : last;
         }
 
-        return digits > MaxDigits;
+        return (digits, last);
     }
 
     private static bool IsGermanWord(string typed, CultureInfo culture) =>

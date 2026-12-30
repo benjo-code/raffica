@@ -23,8 +23,8 @@ internal sealed record SheetsOptions
     public string? PrintString { get; init; }
 
     /// <summary>
-    /// The measurement of this run (<c>--measure-startup</c>, <c>--measure-second</c>, <c>--measure-scroll</c>, <c>--measure-jump</c> or <c>--measure-memory</c>), or null; see
-    /// <see cref="Measurement"/>.
+    /// The measurement of this run (<c>--measure-startup</c>, <c>--measure-second</c>, <c>--measure-scroll</c>, <c>--measure-jump</c>, <c>--measure-edit</c>, <c>--measure-edit-early</c> or
+    /// <c>--measure-memory</c>), or null; see <see cref="Measurement"/>.
     /// </summary>
     public string? MeasureSwitch { get; init; }
 
@@ -75,7 +75,7 @@ internal sealed record SheetsOptions
                 case "--print-string":
                     options = options with { PrintString = Value(args, ref i) };
                     break;
-                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-jump" or "--measure-memory":
+                case "--measure-startup" or "--measure-second" or "--measure-scroll" or "--measure-jump" or "--measure-edit" or "--measure-edit-early" or "--measure-memory":
                     var measure = args[i];
                     if (options.MeasureSwitch is { } first)
                     {

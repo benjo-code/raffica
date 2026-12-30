@@ -23,7 +23,15 @@ internal enum ShortcutBase
 /// <param name="AnyShift">Whether Shift is accepted but not required (Ctrl and the plus key is Ctrl+Shift+= on an English keyboard).</param>
 /// <param name="Alternates">Keys that do the same as <paramref name="Key"/> (the number pad).</param>
 /// <param name="AllowsRepeat">Whether holding the key repeats the command; every other shortcut runs once per press.</param>
-internal sealed record SheetsShortcut(Key Key, string Token, ShortcutBase Base = ShortcutBase.Command, bool AnyShift = false, Key[]? Alternates = null, bool AllowsRepeat = false)
+/// <param name="Shift">Whether Shift is part of it.</param>
+internal sealed record SheetsShortcut(
+    Key Key,
+    string Token,
+    ShortcutBase Base = ShortcutBase.Command,
+    bool AnyShift = false,
+    Key[]? Alternates = null,
+    bool AllowsRepeat = false,
+    bool Shift = false)
 {
     private const KeyModifiers Relevant = KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta;
 
@@ -33,10 +41,10 @@ internal sealed record SheetsShortcut(Key Key, string Token, ShortcutBase Base =
     /// <summary>The shortcut written with English names, the way the shell reads them (<c>Ctrl+O</c>, <c>Meta+O</c> on macOS, <c>F5</c>).</summary>
     public string Text(bool macOs) => Base switch
     {
-        ShortcutBase.None => Token,
-        ShortcutBase.Command when macOs => "Meta+" + Token,
-        _ => "Ctrl+" + Token,
-    };
+        ShortcutBase.None => string.Empty,
+        ShortcutBase.Command when macOs => "Meta+",
+        _ => "Ctrl+",
+    } + (Shift ? "Shift+" : string.Empty) + Token;
 
     /// <summary>The key equivalent in the menu bar of macOS.</summary>
     public KeyGesture MacGesture => new(Key, ModifiersOf(KeyModifiers.Meta));
@@ -53,7 +61,7 @@ internal sealed record SheetsShortcut(Key Key, string Token, ShortcutBase Base =
         ShortcutBase.None => KeyModifiers.None,
         ShortcutBase.Control => KeyModifiers.Control,
         _ => command,
-    };
+    } | (Shift ? KeyModifiers.Shift : KeyModifiers.None);
 }
 
 /// <summary>A ribbon tab of the catalog; <paramref name="Letter"/> is its field-code letter.</summary>
@@ -90,6 +98,7 @@ internal enum CatalogKind
 /// <param name="Kind">What the command is in the ribbon.</param>
 /// <param name="Size">The size of its button.</param>
 /// <param name="DescriptionKey">The string key of the long wording, or null.</param>
+/// <param name="MacShortcut">The shortcut on macOS where it is another key, or null.</param>
 internal sealed record CatalogCommand(
     string Id,
     string NameKey,
@@ -98,11 +107,14 @@ internal sealed record CatalogCommand(
     SheetsShortcut? Shortcut = null,
     CatalogKind Kind = CatalogKind.Button,
     CommandSize Size = CommandSize.Small,
-    string? DescriptionKey = null)
+    string? DescriptionKey = null,
+    SheetsShortcut? MacShortcut = null)
 {
     public string Name => SheetsStrings.Get(NameKey);
 
     public string? Description => DescriptionKey is null ? null : SheetsStrings.Get(DescriptionKey);
+
+    public SheetsShortcut? ShortcutFor(bool macOs) => macOs && MacShortcut is not null ? MacShortcut : Shortcut;
 }
 
 /// <summary>
@@ -123,17 +135,23 @@ internal static class SheetsCommandCatalog
             new("GroupFile", "1",
             [
                 new(SheetsCommandIds.Open, "CmdOpen", "FolderOpen", "11", new(Key.O, "O"), Size: CommandSize.Large),
-                new(SheetsCommandIds.CloseTab, "CmdCloseTab", "X", "12", new(Key.W, "W")),
-                new(SheetsCommandIds.Settings, "CmdSettings", "Settings", "13", new(Key.OemComma, ",")),
-                new(SheetsCommandIds.About, "CmdAbout", "Info", "14", DescriptionKey: "DescAbout"),
+                new(SheetsCommandIds.Save, "CmdSave", "Save", "12", new(Key.S, "S")),
+                new(SheetsCommandIds.CloseTab, "CmdCloseTab", "X", "13", new(Key.W, "W")),
+                new(SheetsCommandIds.Settings, "CmdSettings", "Settings", "14", new(Key.OemComma, ",")),
+                new(SheetsCommandIds.About, "CmdAbout", "Info", "15", DescriptionKey: "DescAbout"),
             ]),
-            new("GroupGoTo", "2",
+            new("GroupEdit", "2",
             [
-                new(SheetsCommandIds.GoTo, "CmdGoTo", "CornerDownRight", "21", new(Key.F5, "F5", ShortcutBase.None), Size: CommandSize.Large, DescriptionKey: "DescGoTo"),
-                new(SheetsCommandIds.PreviousSheet, "CmdPreviousSheet", "ArrowLeftToLine", "22", new(Key.PageUp, "PageUp", ShortcutBase.Control, AllowsRepeat: true)),
-                new(SheetsCommandIds.NextSheet, "CmdNextSheet", "ArrowRightToLine", "23", new(Key.PageDown, "PageDown", ShortcutBase.Control, AllowsRepeat: true)),
-                new(SheetsCommandIds.SelectAll, "CmdSelectAll", "TextSelect", "24", new(Key.A, "A"), DescriptionKey: "DescSelectAll"),
-                new(SheetsCommandIds.OpenLink, "CmdOpenLink", "ExternalLink", "25", DescriptionKey: "DescOpenLink"),
+                new(SheetsCommandIds.Undo, "CmdUndo", "Undo2", "21", new(Key.Z, "Z", AllowsRepeat: true), DescriptionKey: "DescUndo"),
+                new(SheetsCommandIds.Redo, "CmdRedo", "Redo2", "22", new(Key.Y, "Y", AllowsRepeat: true), DescriptionKey: "DescRedo", MacShortcut: new(Key.Z, "Z", AllowsRepeat: true, Shift: true)),
+            ]),
+            new("GroupGoTo", "3",
+            [
+                new(SheetsCommandIds.GoTo, "CmdGoTo", "CornerDownRight", "31", new(Key.F5, "F5", ShortcutBase.None), Size: CommandSize.Large, DescriptionKey: "DescGoTo"),
+                new(SheetsCommandIds.PreviousSheet, "CmdPreviousSheet", "ArrowLeftToLine", "32", new(Key.PageUp, "PageUp", ShortcutBase.Control, AllowsRepeat: true)),
+                new(SheetsCommandIds.NextSheet, "CmdNextSheet", "ArrowRightToLine", "33", new(Key.PageDown, "PageDown", ShortcutBase.Control, AllowsRepeat: true)),
+                new(SheetsCommandIds.SelectAll, "CmdSelectAll", "TextSelect", "34", new(Key.A, "A"), DescriptionKey: "DescSelectAll"),
+                new(SheetsCommandIds.OpenLink, "CmdOpenLink", "ExternalLink", "35", DescriptionKey: "DescOpenLink"),
             ]),
         ]),
         new("TabData", DataLetter,
@@ -166,5 +184,5 @@ internal static class SheetsCommandCatalog
 
     /// <summary>The command a key press stands for, or null.</summary>
     public static CatalogCommand? Find(Key key, KeyModifiers modifiers, KeyModifiers command) =>
-        Commands.FirstOrDefault(c => c.Shortcut?.Matches(key, modifiers, command) == true);
+        Commands.FirstOrDefault(c => c.ShortcutFor(command == KeyModifiers.Meta)?.Matches(key, modifiers, command) == true);
 }

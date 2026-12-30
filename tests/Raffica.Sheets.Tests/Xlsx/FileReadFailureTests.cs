@@ -139,9 +139,9 @@ public sealed class FileReadFailureTests : IDisposable
         Assert.Equal("text", file.Workbook.Sheets[0].Cells.Get(0, 0).Text);
     }
 
-    // Nobody can say what is in a file that cannot be read, and it cannot be saved either. An edit that moves nothing goes on.
+    // Nobody can say what is in a file that cannot be read, and it cannot be saved either, but nothing in it is known to be in the way. An edit that moves nothing goes on.
     [Fact]
-    public void CellsDoNotMoveInAFileThatCannotBeRead()
+    public void AnUnreadableFileIsNoObstacle()
     {
         var noise = new byte[4 * FileImage.PieceBytes];
         new Random(1).NextBytes(noise);
@@ -150,7 +150,13 @@ public sealed class FileReadFailureTests : IDisposable
         file.ReadAll(Token);
         var book = new EditBook(file.Workbook);
 
-        Assert.Equal(EditRefusal.CannotMove, book.Editor.Insert(0, EditBook.Range("A1"), ShiftKind.InsertRows).Refusal);
+        var marks = book.Marks();
+        foreach (var outcome in (EditOutcome[])[book.Editor.Insert(0, EditBook.Range("A1"), ShiftKind.InsertRows), book.Editor.Move(0, EditBook.Range("A1"), 0, EditBook.At("B2"))])
+        {
+            Assert.Equal((EditRefusal.FileNotReadable, MoveObstacle.None, 0), (outcome.Refusal, outcome.Obstacle, outcome.Changed.Count));
+        }
+
+        Assert.Equal((marks, 0), (book.Marks(), book.Editor.Failures));
         Assert.Empty(file.Workbook.Shifts);
         EditBook.Done(book.Set("A1", 8));
     }

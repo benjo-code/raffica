@@ -38,22 +38,60 @@ internal sealed class PastedText(Workbook workbook, Worksheet sheet, CultureInfo
 
             HasKeptText |= entry.KeptAsText;
             formulas += entry.Formula is null ? 0 : 1;
-            int? other = null;
-            if (entry.NumberFormatCode is not null || (isQuoted && entry.Formula is null && entry.Value.Kind != CellKind.Text))
+            if (!TryStyle(style, isQuoted, entry, out var other))
             {
-                other = With(style, entry.NumberFormatCode);
-
-                // Without room for one more, a number has the mark of a quoted text, which says nothing there.
-                if (other is null && entry.NumberFormatCode is not null)
-                {
-                    return false;
-                }
+                return false;
             }
 
             entries.Add((at, entry.Value, entry.Formula, other));
         }
 
         return formulas <= MostFormulas;
+    }
+
+    /// <summary>
+    /// Reads one text that was typed for all of these cells, each with the format it has. A formula is that of the cell <paramref name="from"/> and follows from there.
+    /// </summary>
+    public EditRefusal ReadTyped(IEnumerable<CellRef> cells, CellRef from, string typed, out List<(CellRef At, CellValue Value, string? Formula, int? Style)> entries)
+    {
+        entries = [];
+        var read = new Dictionary<int, (TypedEntry Entry, int? Style)>();
+        foreach (var at in cells)
+        {
+            var style = StyleOf(at);
+            if (!read.TryGetValue(style, out var known))
+            {
+                var (format, isQuoted) = FormatOf(style);
+                var entry = EntryParser.Parse(typed, culture, format, workbook.Date1904);
+                if (entry.Problem != FormulaProblem.None || (entry.Formula is not null && !TypedReferences.CanBeWritten(entry.Formula, workbook)))
+                {
+                    return entry.Problem == FormulaProblem.TooLong ? EditRefusal.TooLarge : EditRefusal.BadFormula;
+                }
+
+                if (entry.Value.TextLength > SheetLimits.MaxText || !TryStyle(style, isQuoted, entry, out var other))
+                {
+                    return EditRefusal.TooLarge;
+                }
+
+                HasKeptText |= entry.KeptAsText;
+                read[style] = known = (entry, other);
+            }
+
+            var formula = known.Entry.Formula is { } text ? FormulaShift.Shift(text, at.Row - from.Row, at.Col - from.Col) : null;
+            entries.Add((at, known.Entry.Value, formula, known.Style));
+        }
+
+        return EditRefusal.None;
+    }
+
+    /// <summary>The style that an entry needs instead of the one its cell has, null for none. False when there is no room for one more.</summary>
+    private bool TryStyle(int style, bool isQuoted, TypedEntry entry, out int? other)
+    {
+        // Without room a number has the mark of a quoted text, which says nothing there.
+        other = entry.NumberFormatCode is not null || (isQuoted && entry.Formula is null && entry.Value.Kind is not (CellKind.Text or CellKind.Empty))
+            ? With(style, entry.NumberFormatCode)
+            : null;
+        return other is not null || entry.NumberFormatCode is null;
     }
 
     private int StyleOf(CellRef at) => sheet.Cells.Contains(at.Row, at.Col) ? sheet.Cells.Style(at.Row, at.Col)

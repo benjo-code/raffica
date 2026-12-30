@@ -7,6 +7,8 @@ namespace Raffica.Sheets.Grid;
 public sealed class AxisIndex
 {
     private readonly double _default;
+
+    // Of an axis that was made shorter, or is to grow, there can be items behind its end.
     private readonly int[] _indices;
     private readonly double[] _sizes;
 
@@ -40,9 +42,22 @@ public sealed class AxisIndex
         Total = Offset(count);
     }
 
+    private AxisIndex(int count, AxisIndex other)
+    {
+        (Count, _default, _indices, _sizes, _before) = (count, other._default, other._indices, other._sizes, other._before);
+        Total = Offset(count);
+    }
+
     public int Count { get; }
 
     public double Total { get; }
+
+    /// <summary>The same sizes for another number of items. Nothing is copied, so it costs the same however many differ. The items behind the end are the caller's to know.</summary>
+    internal AxisIndex WithCount(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        return count == Count ? this : new AxisIndex(count, this);
+    }
 
     /// <summary>Where an item starts; <see cref="Count"/> gives <see cref="Total"/>.</summary>
     public double Offset(int index)
@@ -117,7 +132,7 @@ public sealed class AxisIndex
         for (int k = 0, index = 0; index < Count; k++)
         {
             // The items up to the next exception have the default size.
-            var next = k < _indices.Length ? _indices[k] : Count;
+            var next = k < _indices.Length ? Math.Min(_indices[k], Count) : Count;
             if (_default > 0 && first < 0 && index < next)
             {
                 first = index;

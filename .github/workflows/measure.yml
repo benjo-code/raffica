@@ -1198,6 +1198,22 @@ jobs:
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case jump-xlsx --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/jump-xlsx.csv
 
+      - name: Entries into cells, workbook of 1,000,000 rows (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case edit-1m --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/edit-1m.csv
+
+      - name: Entries into cells, workbook of 50,000 rules (sheets)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case edit-50k --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/edit-50k.csv
+
+      - name: Entry while the workbook of 1,000,000 rows is read (sheets, recorded)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case edit-early-1m --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/edit-early-1m.csv
+
+      - name: Entry while the workbook of 50,000 rules is read (sheets, recorded)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case edit-early-50k --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/edit-early-50k.csv
+
       - name: Memory with the CSV of 1,000,000 rows open (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-csv --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/memory-csv.csv
@@ -1211,7 +1227,7 @@ jobs:
         run: dotnet run bench/shell-probe/measure.cs -- size --target sheets --machine ${{ inputs.platform }} --publish-dir out/app --fonts-dir ${{ env.MEASURED_PREFIX }}${{ env.FONTS }} --out ${{ env.OUT }}/size.csv
 
       # The verdict against the limits of the Sheets app (s_sheetsBudgets in measure.cs, Docs/DECISIONS.md, "Raffica Sheets: speed and memory budgets (M5.2c)"; the library bench above judges its own): the app budgets on all
-      # three platforms, and for Linux only also the fixed limits of milestone 5.2 (the second file with 1,000,000 rows, the scroll frames and the jump), which Windows and macOS list as "not judged".
+      # three platforms, and for Linux only also the fixed limits of milestone 5.2 (the second file with 1,000,000 rows, the scroll frames and the jump) and of milestone 5.3 (an entry into a cell), which Windows and macOS list as "not judged".
       - name: Check against the limits (sheets, Windows)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' && runner.os == 'Windows' }}
         shell: powershell

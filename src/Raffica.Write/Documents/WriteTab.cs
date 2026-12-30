@@ -1,3 +1,4 @@
+using Raffica.Hosting.Saving;
 using Raffica.Shell.Frame;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;
@@ -12,7 +13,7 @@ namespace Raffica.Write.Documents;
 /// draws with and a token that ends when the tab closes. The tab owns what it holds and lets go of it in <see cref="Dispose"/>; the font catalog belongs
 /// to the process and stays. The file is a prefix of the document (<see cref="DocxFile.IsPrefix"/>) until the full open has replaced it.
 /// </summary>
-internal sealed class WriteTab : IDisposable
+internal sealed class WriteTab : IDisposable, IClosableDocument
 {
     private readonly PackageImageSource _images;
     private readonly ImageCache _pictures;
@@ -44,7 +45,7 @@ internal sealed class WriteTab : IDisposable
     }
 
     /// <summary>
-    /// A new document that belongs to no file yet: <see cref="Path"/> is null and <paramref name="untitledTitle"/> is the name (see <see cref="UntitledNames"/>). Save is Save as
+    /// A new document that belongs to no file yet: <see cref="Path"/> is null and <paramref name="untitledTitle"/> is the name (see <see cref="Raffica.Hosting.Saving.UntitledNames"/>). Save is Save as
     /// until the first save has bound the tab to a path (<see cref="Rebind"/>).
     /// </summary>
     public WriteTab(OpenedDocument opened, string untitledTitle)
@@ -104,6 +105,9 @@ internal sealed class WriteTab : IDisposable
 
     /// <summary>Whether the document has changes the file on disk does not have (the revision of the model is not the saved one). False for a prefix: it cannot be edited.</summary>
     public bool IsDirty => Docx.Model.Edits.IsDirty;
+
+    /// <summary>The revision of the model (what the close questions compare).</summary>
+    public long Revision => Docx.Model.Edits.Revision;
 
     /// <summary>Gives the model of the title bar the dirty state of the document (the tab shows its mark and says "unsaved changes"). UI thread.</summary>
     internal void UpdateDirty()

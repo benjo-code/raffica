@@ -53,6 +53,7 @@ internal sealed partial class SheetsWindow
     {
         _shownOfCell = StateOfCell();
         Ribbon.RefreshCommandStates();
+        Bar.RefreshCommandStates();
         LeftIndex.RefreshStates();
         NavigatorHost.RefreshStates();
         Status.RefreshStates();
@@ -75,6 +76,10 @@ internal sealed partial class SheetsWindow
     {
         Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
         Actions[SheetsCommandIds.CloseTab] = _ => CloseTab();
+        // It is off for every file (ReasonOfCells).
+        Actions[SheetsCommandIds.Save] = static _ => { };
+        Actions[SheetsCommandIds.Undo] = _ => StepBack(static entries => entries.Undo());
+        Actions[SheetsCommandIds.Redo] = _ => StepBack(static entries => entries.Redo());
         Actions[SheetsCommandIds.GoTo] = _ => FocusNameBox();
         Actions[SheetsCommandIds.PreviousSheet] = _ => StepSheet(-1);
         Actions[SheetsCommandIds.NextSheet] = _ => StepSheet(1);
@@ -209,16 +214,16 @@ internal sealed partial class SheetsWindow
         }
 
         if (SheetsCommandCatalog.Find(e.Key, e.KeyModifiers, command) is not { } found
-            || (found.Id == SheetsCommandIds.SelectAll && focused is TextBox)
+            || (focused is TextBox && IsOfText(found.Id))
             || (found.Id == SheetsCommandIds.CloseTab && focused is DocumentTabItem))
         {
-            // Not a key of the window, or one the focused control has itself: a text box selects its own text, a chip closes its own document.
+            // Not a key of the window, or one the focused control has itself: a text box selects its own text and takes back what was typed, a chip closes its own document.
             return;
         }
 
         // A command that is off still takes its key.
         e.Handled = true;
-        if (repeat && found.Shortcut?.AllowsRepeat != true)
+        if (repeat && found.ShortcutFor(command == KeyModifiers.Meta)?.AllowsRepeat != true)
         {
             return;
         }
@@ -233,7 +238,10 @@ internal sealed partial class SheetsWindow
         }
     }
 
-    // A bare Alt shows the letters of the ribbon tabs, then the codes of the commands; S is File (Start), Q the command search and 6 the left side.
+    /// <summary>Whether a text box that has the keyboard does this with its text.</summary>
+    private static bool IsOfText(string id) => id is SheetsCommandIds.SelectAll or SheetsCommandIds.Undo or SheetsCommandIds.Redo;
+
+    // A bare Alt shows the letters of the ribbon tabs, then the codes of the commands; S is File (Start), 1 to 3 are the buttons of quick access, Q the command search and 6 the left side.
     private void AttachKeyTips()
     {
         if (!HasKeyTips)
@@ -242,11 +250,18 @@ internal sealed partial class SheetsWindow
         }
 
         FieldCodeBadge.SetCode(Ribbon.FileTab!, StartKeyTip);
+        var buttons = Bar.QuickAccess.Children.OfType<Button>().ToList();
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            FieldCodeBadge.SetCode(buttons[i], QuickAccessKeyTip(i));
+        }
+
         FieldCodeTarget[] targets =
         [
             new(SearchKeyTip, Bar.Search.FocusAndSelect),
             PaneFocus.SideTarget(LeftSideKeyTip, NavigatorHost, LeftIndex),
             new(StartKeyTip, ShowStart),
+            .. buttons.Select((_, i) => new FieldCodeTarget(QuickAccessKeyTip(i), () => RunQuickAccess(i))),
         ];
         _keyTips = FieldCodeInput.Attach(this, new FieldCodeSession(Ribbon.Definition!), Ribbon, Status, targets);
     }

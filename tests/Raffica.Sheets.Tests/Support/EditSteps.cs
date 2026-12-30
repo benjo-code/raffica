@@ -42,6 +42,7 @@ internal enum StepKind
     PasteCellsOfAnotherWorkbook,
     PasteText,
     RenameHeader,
+    EntryInRanges,
 }
 
 /// <summary>One edit. <paramref name="Make"/> does the same in every workbook with the same content. <paramref name="Where"/> has places and no content.</summary>
@@ -106,6 +107,10 @@ internal sealed class EditSteps(EditBook book, Random random)
             case StepKind.Entry:
                 var (typed, culture) = (random.Next(3) == 0 ? "=" + Formula(sheet, sheets) : One(s_entries), One(s_cultures));
                 return Step($"{at}", each => each.Editor.Enter(index, at, typed, culture));
+            case StepKind.EntryInRanges:
+                var (everywhere, reading) = (random.Next(3) == 0 ? "=" + Formula(sheet, sheets) : One(s_entries), One(s_cultures));
+                CellRange[] ranges = random.Next(2) == 0 ? [area] : [small, area];
+                return Step($"{string.Join(' ', ranges)} from {at}", each => each.Editor.Enter(index, ranges, at, everywhere, reading));
             case StepKind.Formula:
                 var text = Formula(sheet, sheets);
                 return Step($"{at}", each => each.Editor.SetFormula(index, at, text));

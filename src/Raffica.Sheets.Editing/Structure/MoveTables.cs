@@ -9,7 +9,7 @@ namespace Raffica.Sheets.Editing.Structure;
 internal sealed class MoveTables(FormulaFollower follower, MovePlaces places, Worksheet sheet)
 {
     /// <summary>Says why a move cannot be made for a table.</summary>
-    public EditRefusal Check()
+    public Reason Check()
     {
         foreach (var table in sheet.Tables)
         {
@@ -19,7 +19,7 @@ internal sealed class MoveTables(FormulaFollower follower, MovePlaces places, Wo
                 // A table cannot be given to another sheet: it is a part of the file that belongs to the one it is on.
                 if (places.LeavesSheet)
                 {
-                    return EditRefusal.CannotMove;
+                    return MoveObstacle.Table;
                 }
 
                 if (sheet.Tables.Any(other => !places.Source.Contains(other.Range) && other.Range.Overlaps(places.Moved(table.Range))))

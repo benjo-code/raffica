@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Raffica.Hosting.Crash;
@@ -9,8 +10,8 @@ using Raffica.Shell.Localization;
 namespace Raffica.Sheets;
 
 /// <summary>
-/// Start and the title bar. Start stands in the document slot when the window opens and whenever File or the spine label is chosen; the ribbon, the side index with its pane and the status bar leave with the
-/// document, the chips stay as the way back. There is no new workbook yet, so Start has no tile and "+" opens a file.
+/// Start and the title bar. Start stands in the document slot when the window opens and whenever File or the spine label is chosen; the ribbon, quick access, the side index with its pane and the status bar leave with
+/// the document, the chips stay as the way back. There is no new workbook yet, so Start has no tile and "+" opens a file.
 /// </summary>
 internal sealed partial class SheetsWindow
 {
@@ -75,6 +76,7 @@ internal sealed partial class SheetsWindow
     private void ShowParts()
     {
         var document = !IsStartShown;
+        Bar.ShowQuickAccess = document;
         Frame.TabRow = document ? Ribbon.TabRow : null;
         Frame.Band = document ? Ribbon.Band : null;
         Frame.LeftIndex = document ? LeftIndex : null;
@@ -121,11 +123,23 @@ internal sealed partial class SheetsWindow
         Bar.Spine.AppName = SheetsStrings.SpineName;
         Bar.Spine.Click += (_, _) => ShowStart();
         Tabs.NewButtonLabel = SheetsStrings.OpenFileButton;
+        Bar.QuickAccess.Commands = [DefinitionOf(SheetsCommandIds.Save), DefinitionOf(SheetsCommandIds.Undo), DefinitionOf(SheetsCommandIds.Redo)];
         Tabs.NewRequested += () => RunCommand(SheetsCommandIds.Open);
 
         Ribbon.FileTabName = ShellStrings.RibbonFile;
         Ribbon.FileRequested += ShowStart;
         Ribbon.IsTabsOnly = settings.TabsOnly;
         Ribbon.TabsOnlyChanged += _settings.SaveTabsOnly;
+    }
+
+    /// <summary>The key tip of a button of quick access: 1, 2 and 3.</summary>
+    private static string QuickAccessKeyTip(int index) => (index + 1).ToString(CultureInfo.InvariantCulture);
+
+    private void RunQuickAccess(int index)
+    {
+        if (Bar.ShowQuickAccess)
+        {
+            RunCommand(Bar.QuickAccess.Commands[index].Id);
+        }
     }
 }

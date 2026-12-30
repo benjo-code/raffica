@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Xml;
 using Raffica.Core.Saving;
 using Raffica.Sheets.Model;
@@ -24,11 +25,29 @@ public enum CachedValues
     Current,
 }
 
+/// <summary>Which file is the opened one after a save.</summary>
+public enum SaveBinding
+{
+    /// <summary>The one that was. A save to another place is a copy; only a new workbook gets its file by its first save.</summary>
+    WhenOpened,
+
+    /// <summary>The target, whatever it was before ("Save as"). The file that was open is one like any other then, but a save over it is asked for.</summary>
+    Target,
+}
+
 /// <summary>How a workbook is saved.</summary>
-/// <param name="OverwriteChangedOriginal">Whether the opened file is replaced although another program changed it since it was opened.</param>
+/// <param name="OverwriteChangedOriginal">
+/// Whether the opened file is replaced although another program changed it since it was opened, and one that was open before a save with
+/// <see cref="SaveBinding.Target"/> is replaced at all.
+/// </param>
 /// <param name="CachedValues">What the caller knows of the results. An untouched workbook is saved unchanged whatever this says.</param>
 /// <param name="RewriteAll">Whether every sheet, the styles and the workbook part are written from the model, changed or not. Reads the whole file first.</param>
-public sealed record XlsxSaveOptions(bool OverwriteChangedOriginal = false, CachedValues CachedValues = CachedValues.NotCalculated, bool RewriteAll = false);
+/// <param name="Binding">Which file is the opened one afterwards.</param>
+public sealed record XlsxSaveOptions(
+    bool OverwriteChangedOriginal = false,
+    CachedValues CachedValues = CachedValues.NotCalculated,
+    bool RewriteAll = false,
+    SaveBinding Binding = SaveBinding.WhenOpened);
 
 /// <summary>What a save did.</summary>
 /// <param name="Rewritten">The entries of the package that were written anew or added, in the order of the package. Every other one has the content it had.</param>
@@ -60,14 +79,15 @@ public sealed partial class XlsxFile
     /// Saves the workbook. Only the parts that changed are written from the model, everything else is copied from the opened file as it is. The file is written next to
     /// the target and then takes its place, so the target is the old file or the new one and never a part of it.
     /// A save over the opened file, by whatever name, makes it the file that is open; after a save to another place the workbook is still changed against the opened one.
-    /// The first save of a new workbook makes its target the opened file, wherever it is.
+    /// The first save of a new workbook makes its target the opened file, wherever it is, and so does every save with <see cref="SaveBinding.Target"/>.
     /// Another file than the opened one is replaced only when it is empty or a zip package, see <see cref="XlsxSaveProblem.TargetIsNoWorkbook"/>.
     /// Before that the written file is compared with the opened one and with the workbook, see <see cref="XlsxSaveException"/>.
     /// The file and its workbook must not be used until the task is done.
     /// </summary>
     /// <exception cref="SaveFailureException">
-    /// The file could not be written, the opened one could not be read, or (<see cref="SaveFailureReason.OriginalChanged"/>) the opened file was changed or removed by another program and
-    /// <see cref="XlsxSaveOptions.OverwriteChangedOriginal"/> is not set. The target is as it was.
+    /// The file could not be written, the opened one could not be read, or (<see cref="SaveFailureReason.OriginalChanged"/>) the opened file was changed or removed by another program, or the
+    /// target is a file that was the opened one before a save under another name, and <see cref="XlsxSaveOptions.OverwriteChangedOriginal"/> is not set. The target is as
+    /// it was.
     /// </exception>
     /// <exception cref="NotSupportedException">A sheet or table was added.</exception>
     /// <exception cref="XlsxSaveException">
@@ -79,6 +99,26 @@ public sealed partial class XlsxFile
     public Task<XlsxSaveReport> SaveAsync(string path, XlsxSaveOptions? options = null, CancellationToken token = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        CheckCanSave();
+        var target = System.IO.Path.GetFullPath(path);
+        Interlocked.Increment(ref _runningSaves);
+        return RunAsync();
+
+        async Task<XlsxSaveReport> RunAsync()
+        {
+            try
+            {
+                return await Task.Run(() => Save(target, options ?? new XlsxSaveOptions(), token), token).ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _runningSaves);
+            }
+        }
+    }
+
+    private void CheckCanSave()
+    {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         if (Workbook.IsTruncated)
         {
@@ -90,9 +130,6 @@ public sealed partial class XlsxFile
         {
             throw new InvalidOperationException("A workbook that was not read to its end cannot be saved.");
         }
-
-        var target = System.IO.Path.GetFullPath(path);
-        return Task.Run(() => Save(target, options ?? new XlsxSaveOptions(), token), token);
     }
 
     private XlsxSaveReport Save(string target, XlsxSaveOptions options, CancellationToken token)
@@ -101,7 +138,7 @@ public sealed partial class XlsxFile
 
         // The file can have other names (a linked folder, a \\?\ or 8.3 form, a hard link). One the system cannot judge counts as the opened file: a needless question
         // costs less than the changes of another program.
-        var isSame = _fullPath is null ? false : PathRules.AreEqual(AtomicFile.ResolveLink(_fullPath), resolved) ? true : FileIdentity.AreSameFile(_fullPath, resolved);
+        var isSame = _fullPath is null ? false : AreSame(_fullPath, resolved);
         var isOrigin = isSame != false;
         CheckOriginal();
         var calc = Workbook.Calc;
@@ -137,11 +174,11 @@ public sealed partial class XlsxFile
             CheckTarget();
             AtomicFile.MoveIntoPlace(temporary, resolved);
             metadata.AfterReplace(resolved);
-            if (_isNew)
+            if (_isNew || options.Binding == SaveBinding.Target)
             {
                 Take(next, stamp, plan);
                 next = null;
-                (Path, _fullPath, _isNew, _isConverted) = (target, target, false, false);
+                Bind(target, resolved);
             }
             else if (isOrigin)
             {
@@ -183,35 +220,70 @@ public sealed partial class XlsxFile
 
         void CheckOriginal()
         {
-            if (isOrigin && !options.OverwriteChangedOriginal && (FileStamp.Of(resolved) is not { } now || now != Stamp))
+            if (options.OverwriteChangedOriginal)
+            {
+                return;
+            }
+
+            if (isOrigin && (FileStamp.Of(resolved) is not { } now || now != Stamp))
             {
                 throw new SaveFailureException(SaveFailureReason.OriginalChanged, "The file was changed or removed since it was opened.");
+            }
+
+            // The user has left that file as it was. The workbook has gone another way since.
+            if (!isOrigin && File.Exists(resolved) && _formerPaths.Exists(former => AreSame(former, resolved) != false))
+            {
+                throw new SaveFailureException(SaveFailureReason.OriginalChanged, "The file is another one since the workbook was saved under a new name.");
             }
         }
     }
 
-    private XlsxSaveReport WritePackage(string temporary, SavePlan plan, AtomicFile.TargetMetadata metadata, CancellationToken token)
+    // Null when the system cannot judge.
+    private static bool? AreSame(string path, string resolved) => PathRules.AreEqual(AtomicFile.ResolveLink(path), resolved) ? true : FileIdentity.AreSameFile(path, resolved);
+
+    // The file that was open is only left when it still is another one: a save over it by another name replaced it.
+    private void Bind(string target, string resolved)
     {
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.None };
-        if (metadata.UnixMode is { } mode && !OperatingSystem.IsWindows())
+        _formerPaths.RemoveAll(former => AreSame(former, resolved) == true);
+        if (_fullPath is { } former && AreSame(former, resolved) != true)
         {
-            // Created with the permissions of the replaced file, so a private file is never readable by others, not even briefly.
-            options.UnixCreateMode = mode;
+            _formerPaths.Add(former);
         }
 
-        using var stream = new FileStream(temporary, options);
+        (Path, _fullPath, _isNew, _isConverted) = (target, target, false, false);
+    }
+
+    private static FileStream CreateTemporary(string temporary, UnixFileMode? mode)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.None };
+        if (mode is { } wanted && !OperatingSystem.IsWindows())
+        {
+            // Created with the permissions of the replaced file, so a private file is never readable by others, not even briefly.
+            options.UnixCreateMode = wanted;
+        }
+
+        return new FileStream(temporary, options);
+    }
+
+    private static void WriteEntries(SaveSource source, Stream stream, SavePlan plan, CompressionLevel compression, Func<string, Stream, Stream>? wrap, CancellationToken token)
+    {
         try
         {
-            PackageWriter.Write(_source.Bytes, stream, plan.Replace, plan.Remove, WrapPartWrite, token);
+            PackageWriter.Write(source.Bytes, stream, plan.Replace, plan.Remove, compression, wrap, token);
         }
         catch (Exception ex) when (ex is XmlException or InvalidDataException or ArgumentException)
         {
             // Data of the opened file that does not inflate, or something in the model that is no XML. The exception has no inner one, whose message could hold content.
             throw new SaveFailureException(SaveFailureReason.WriteFailed, "The workbook could not be written.");
         }
+    }
 
+    private XlsxSaveReport WritePackage(string temporary, SavePlan plan, AtomicFile.TargetMetadata metadata, CancellationToken token)
+    {
+        using var stream = CreateTemporary(temporary, metadata.UnixMode);
+        WriteEntries(_source, stream, plan, CompressionLevel.Optimal, WrapPartWrite, token);
         stream.Position = 0;
-        using var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
         return new XlsxSaveReport([.. zip.Entries.Select(e => e.FullName).Where(plan.Replace.ContainsKey)], [.. plan.Remove], plan.FullCalcOnLoad);
     }
 

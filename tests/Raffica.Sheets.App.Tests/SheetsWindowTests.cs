@@ -37,18 +37,6 @@ public sealed class SheetsWindowTests
     }
 
     [AvaloniaFact]
-    public void QuickAccessIsHidden()
-    {
-        using var fixture = new WindowFixture();
-        var window = fixture.Show();
-        Assert.False(window.Bar.ShowQuickAccess);
-        Assert.False(window.Bar.QuickAccess.IsEffectivelyVisible);
-        window.HideStart();
-        Layout(window);
-        Assert.False(window.Bar.QuickAccess.IsEffectivelyVisible);
-    }
-
-    [AvaloniaFact]
     public void F6RunsThroughIndexDocumentAndStatusBar()
     {
         using var fixture = new WindowFixture();
@@ -302,12 +290,5 @@ public sealed class SheetsWindowTests
         window.HideStart();
         TapAlt(window);
         Assert.False(window.Ribbon.ShowFieldCodes);
-    }
-
-    private static void TapAlt(SheetsWindow window)
-    {
-        window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
-        window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
-        Pump();
     }
 }

@@ -13,6 +13,7 @@ using Raffica.Distribution.Platform;
 using Raffica.Distribution.Platform.Windows;
 using Raffica.Distribution.Updating;
 using Raffica.Hosting;
+using Raffica.Hosting.Recovery;
 using Raffica.Shell;
 using Raffica.Shell.Frame;
 using Raffica.Shell.Localization;

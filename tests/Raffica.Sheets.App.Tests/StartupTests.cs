@@ -3,6 +3,7 @@ using System.Reflection.PortableExecutable;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Distribution.About;
 using Raffica.Sheets;
@@ -73,6 +74,28 @@ public sealed class StartupTests
         Assert.Equal((0, false), (opened, window.HasShaper));
         await window.OpenFilesAsync([fixture.NewFile("b.csv")]);
         Assert.Equal((1, true), (opened, window.HasShaper));
+    }
+
+    // Looking at cells, moving and scrolling makes nothing of what typing needs. The first character makes it.
+    [AvaloniaFact]
+    public async Task StartupCreatesNoEditorWork()
+    {
+        using var fixture = new WindowFixture();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx"));
+        var tab = window.Workspace.Active!;
+        await WaitAsync(() => tab.View.Cells.Scene is { Sheet.IsComplete: true } && tab.View.Cells.IsFocused);
+        window.CaptureRenderedFrame()?.Dispose();
+        foreach (var key in new[] { PhysicalKey.ArrowDown, PhysicalKey.Enter, PhysicalKey.Tab, PhysicalKey.PageDown, PhysicalKey.Escape })
+        {
+            Press(window, key);
+        }
+
+        window.CaptureRenderedFrame()?.Dispose();
+        Assert.Equal((null, null, null, null), (tab.EntriesIfMade, tab.View.Cells.EntryBox, tab.View.Cells.Note, window.Status.Message));
+
+        window.KeyTextInput("1");
+        Pump();
+        Assert.Equal(("1", "1"), (tab.EntriesIfMade?.Edit?.Text, tab.View.Cells.EntryBox?.Text));
     }
 
     // The bars above the cells: a workbook with nothing to say has none, and the one of a text file is empty until its cells were drawn.

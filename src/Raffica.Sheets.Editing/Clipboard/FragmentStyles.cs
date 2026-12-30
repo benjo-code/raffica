@@ -170,7 +170,7 @@ internal static class FragmentStyles
     /// of its new workbook, but a number format, fill or border that it has goes along, or a value would be shown as another one. What was added before a refusal is for the
     /// caller to take back.
     /// </summary>
-    public static EditRefusal AddTo(StyleTable styles, List<FragmentStyle> wanted, out int[] ids)
+    public static Reason AddTo(StyleTable styles, List<FragmentStyle> wanted, out int[] ids)
     {
         ids = new int[wanted.Count];
         var isUsualPlain = Of(styles, [0]) is [var usual] && usual.IsPlain;
@@ -211,7 +211,7 @@ internal static class FragmentStyles
 
             if (NumberFormatIn(styles, style) is not { } number)
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Other;
             }
 
             var numbers = (number, PlaceOf(fonts, style.Font, styles.AddFont), PlaceOf(fills, style.Fill, styles.AddFill), PlaceOf(borders, style.Border, styles.AddBorder));

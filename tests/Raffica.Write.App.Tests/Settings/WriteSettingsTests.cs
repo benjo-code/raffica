@@ -4,6 +4,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using Raffica.Core.Viewing;
 using Raffica.Hosting;
+using Raffica.Hosting.Recovery;
+using Raffica.TestSupport;
 using Raffica.Write;
 using Raffica.Write.Settings;
 using Raffica.WriteApp.Tests.Documents;
@@ -205,14 +207,14 @@ public sealed class WriteSettingsTests : IDisposable
     public async Task TurningItOffStopsTheSchedulerWithoutDeletingCopies()
     {
         using var fixture = new WindowFixture();
-        var clock = new Raffica.WriteApp.Tests.Recovery.ManualRecoveryClock();
+        var clock = new ManualRecoveryClock();
         var window = fixture.Show();
         window.RecoveryClockFactory = () => clock;
         var (tab, _) = await SaveHarness.OpenCopyAsync(fixture, window);
         SaveHarness.Edit(tab);
         clock.Fire();
         await SaveHarness.AwaitAsync(window.Autosave!.WhenIdleAsync());
-        var store = new Raffica.Write.Recovery.RecoveryStore(window.RecoveryFolder);
+        var store = new RecoveryStore(window.RecoveryFolder, ".docx");
         var entries = Assert.Single(store.List().Entries);
 
         OpenSettings(window);

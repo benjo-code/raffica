@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Raffica.Hosting.Cards;
+using Raffica.Hosting.Saving;
 using Raffica.Write.Commands;
 using Raffica.Write.Dialogs;
 using Raffica.Write.Documents;
@@ -100,7 +102,7 @@ internal sealed partial class WriteWindow
     Task ISaveInteraction.ShowErrorAsync(WriteTab tab, SaveProblem problem)
     {
         ShowTab(tab);
-        return Dialogs.ShowAsync<bool>(done => SaveErrorCard.Create(tab.Title, problem, () => done(true)));
+        return Dialogs.ShowAsync<bool>(done => SaveErrorCard.Create(tab.Title, problem.Text, () => done(true)));
     }
 
     void ISaveInteraction.Note(string text)

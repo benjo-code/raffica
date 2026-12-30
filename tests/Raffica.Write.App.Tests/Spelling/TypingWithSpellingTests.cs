@@ -3,6 +3,7 @@ using System.IO.Compression;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Raffica.Hosting.Recovery;
 using Raffica.Write;
 using Raffica.Write.Documents;
 using Raffica.Write.Layout;
@@ -311,10 +312,10 @@ public sealed class TypingWithSpellingTests
         }
 
         // The recovery copy first (a save marks the tab clean and would stop the copy), then the save.
-        var store = new Raffica.Write.Recovery.RecoveryStore(Path.Combine(fixture.Folder, "recovery"));
-        var subject = new Raffica.Write.Recovery.WriteTabRecoverySubject(tab, Raffica.Write.Recovery.RecoveryStore.NewId());
-        var result = await SaveHarness.AwaitAsync(Raffica.Write.Recovery.RecoverySnapshot.WriteAsync(subject, store, CancellationToken.None));
-        Assert.IsType<Raffica.Write.Recovery.SnapshotResult.Written>(result);
+        var store = new RecoveryStore(Path.Combine(fixture.Folder, "recovery"), ".docx");
+        var subject = new Raffica.Write.Recovery.WriteTabRecoverySubject(tab, RecoveryStore.NewId());
+        var result = await SaveHarness.AwaitAsync(RecoverySnapshot.WriteAsync(subject, store, CancellationToken.None));
+        Assert.IsType<SnapshotResult.Written>(result);
         var copyPath = Path.Combine(store.Folder, Assert.Single(store.List().Entries).Id + ".docx");
         var copy = MainPart(copyPath);
 

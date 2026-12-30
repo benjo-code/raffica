@@ -17,11 +17,14 @@ public sealed class StringPool : ITextList
     private const int ChunkShift = 11;
     private const int ChunkSize = 1 << ChunkShift;
 
+    // So many new texts find room in the index, which would have to put every text into its place again otherwise.
+    private const int IndexRoom = 65_536;
+
     private readonly TextArena _arena = new();
     private readonly RecentTexts _recent = new();
 
     // Plain texts only: a formatted text must never stand in for an unformatted one. Used by the writer alone.
-    // Filled up to _indexed by the first Intern that needs it, so a reader that only adds shared texts pays nothing for it.
+    // IndexTexts fills it up to _indexed; what Intern adds is in it at once. So who only looks at a file pays nothing for the texts that a reader adds.
     private readonly TextIndex _plain = new();
     private int _indexed;
 
@@ -60,7 +63,35 @@ public sealed class StringPool : ITextList
     /// <summary><see cref="PooledText.SharedIndex"/> of an entry. As <see cref="SpanOf"/>, for any thread and without an allocation.</summary>
     internal int SharedIndexOf(int id) => ChunkOf(id).SharedIndexAt(id & (ChunkSize - 1));
 
-    /// <summary>The id of an unformatted text; an equal unformatted text of the file is reused.</summary>
+    /// <summary>Whether <see cref="Intern(string)"/> knows every text; otherwise it can add one that is there already.</summary>
+    public bool IsIndexed => _indexed == _count;
+
+    /// <summary>
+    /// Makes the texts known to <see cref="Intern(string)"/>, for a workbook that is edited, as it costs 10 to 22 bytes for each of them. When <paramref name="pause"/> gives true it
+    /// stops and goes on there the next time; true at the end. For the writer.
+    /// </summary>
+    public bool IndexTexts(Func<bool> pause)
+    {
+        ArgumentNullException.ThrowIfNull(pause);
+        while (!IsIndexed)
+        {
+            if (pause())
+            {
+                return false;
+            }
+
+            // At once for all, because each time the table grows every text in it is put into its place again.
+            _plain.Reserve(_count + Math.Min(_count, IndexRoom));
+            IndexPlainTexts(Math.Min(_count, _indexed + ChunkSize));
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The id of an unformatted text: that of an equal one which came from here before or was reached by <see cref="IndexTexts"/>, else a new one. It never looks through
+    /// the others, so equal texts can have different ids, as they can in a file: compare the texts and not the ids.
+    /// </summary>
     public int Intern(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -70,14 +101,13 @@ public sealed class StringPool : ITextList
     /// <summary><see cref="Intern(string)"/> of characters in a buffer.</summary>
     internal int Intern(ReadOnlySpan<char> text)
     {
-        IndexPlainTexts();
         var hash = TextIndex.HashOf(text);
         var id = _plain.Find(this, text, hash);
         if (id < 0)
         {
             id = Add(text, null, -1);
             _plain.Add(id, hash);
-            _indexed = _count;
+            _indexed += _indexed == id ? 1 : 0;
         }
 
         return id;
@@ -99,7 +129,7 @@ public sealed class StringPool : ITextList
         return Add(text, richXml, -1);
     }
 
-    /// <summary>Adds an unformatted text without looking for an equal one, for a reader that brings each of its texts once. The first <see cref="Intern(string)"/> pays for the index.</summary>
+    /// <summary>Adds an unformatted text without looking for an equal one, for a reader that brings each of its texts once.</summary>
     internal int AddPlain(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -126,9 +156,9 @@ public sealed class StringPool : ITextList
         return first;
     }
 
-    private void IndexPlainTexts()
+    private void IndexPlainTexts(int end)
     {
-        for (; _indexed < _count; _indexed++)
+        for (; _indexed < end; _indexed++)
         {
             if (RichXmlOf(_indexed) is null)
             {

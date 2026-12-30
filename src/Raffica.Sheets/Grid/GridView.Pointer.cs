@@ -125,9 +125,9 @@ internal sealed partial class GridView
     // The drag is over. The cells on its way were not said, the range is.
     private void FinishDrag()
     {
-        var hasMoved = _drag is { HasMoved: true };
+        var (hasMoved, choosesReference) = (_drag is { HasMoved: true }, _drag is { ChoosesReference: true });
         EndDrag();
-        if (hasMoved)
+        if (hasMoved && !choosesReference)
         {
             Announce(_selection);
         }
@@ -145,15 +145,37 @@ internal sealed partial class GridView
         }
 
         e.Handled = true;
+        Acts++;
         if (_hasFollowedLink && e.ClickCount > 1)
         {
             return;
         }
 
         _hasFollowedLink = false;
-        if (PressAt(point.Position, e.KeyModifiers) is not GridHitKind.None and var kind && HitFrame() is { } frame)
+        HideNote();
+        var choosesReference = _entry?.Edit.WantsReference == true;
+        if (!choosesReference && !MayLeave())
         {
-            _drag = new Drag(e.Pointer, kind, point.Position);
+            return;
+        }
+
+        var input = _selection.Input;
+        var kind = choosesReference ? ChooseAt(point.Position, e.KeyModifiers) : PressAt(point.Position, e.KeyModifiers);
+        if (kind == GridHitKind.Cell && e.ClickCount == 2 && e.KeyModifiers == KeyModifiers.None && !choosesReference && _selection.Input == input)
+        {
+            EntryRequested?.Invoke(null);
+            return;
+        }
+
+        if (_entry is not null && !choosesReference)
+        {
+            // The cell has an entry that was refused, and its box is open now.
+            return;
+        }
+
+        if (kind != GridHitKind.None && HitFrame() is { } frame)
+        {
+            _drag = new Drag(e.Pointer, kind, point.Position) { ChoosesReference = choosesReference };
             _drag.Over = Over(frame, _drag);
             e.Pointer.Capture(this);
         }
@@ -249,7 +271,15 @@ internal sealed partial class GridView
 
         drag.Over = over;
         drag.HasMoved = true;
-        Select(GridPointer.Drag(Scene!.Sheet, _selection, drag.Kind, drag.Kind == GridHitKind.Cell ? FirstOf(Scene, over) : over), static () => { }, isSaid: false);
+        var cell = drag.Kind == GridHitKind.Cell ? FirstOf(Scene!, over) : over;
+        if (!drag.ChoosesReference)
+        {
+            Select(GridPointer.Drag(Scene!.Sheet, _selection, drag.Kind, cell), static () => { }, isSaid: false);
+        }
+        else if (_entry is { } entry)
+        {
+            Choose(entry, GridPointer.Drag(Scene!.Sheet, ChosenFrom(), drag.Kind, cell));
+        }
     }
 
     private void UpdateDragScroll(Drag drag)
@@ -368,5 +398,8 @@ internal sealed partial class GridView
         public CellRef? Over { get; set; }
 
         public bool HasMoved { get; set; }
+
+        /// <summary>The cells go into the formula that is typed and are not selected.</summary>
+        public bool ChoosesReference { get; init; }
     }
 }

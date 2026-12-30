@@ -6,14 +6,14 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Raffica.Sheets.Documents;
+using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
-using Raffica.Sheets.Reading;
 
 namespace Raffica.Sheets.Bars;
 
 /// <summary>
-/// The name box and the content of the cell that has the input: its formula, else its whole value. The content cannot be changed yet, but selected and copied. Enter and
-/// Esc in either box give the keyboard back to the cells.
+/// The name box and the content of the cell that has the input: its formula, else its whole value. Whoever goes into the content edits it, with the keys that an entry has in
+/// the cell. Enter and Esc in the name box give the keyboard back to the cells.
 /// </summary>
 internal sealed class FormulaBar : UserControl
 {
@@ -35,13 +35,9 @@ internal sealed class FormulaBar : UserControl
     private string _address = string.Empty;
 
     // The whole content, and what will bring it in when only its beginning is shown.
-    private string _content = string.Empty;
+    private string? _content = string.Empty;
     private IDisposable? _whole;
 
-    // The formula that is wanted, and the last answer. The worker is asked one question at a time, so a held arrow key asks for the cells it passes only as often as answers come.
-    private Question? _wanted;
-    private Answer? _answer;
-    private bool _isAsking;
     private bool _isClickFirst;
 
     /// <param name="goTo">Goes to what was typed; false when it is no place that can be shown, which the caller says.</param>
@@ -58,7 +54,7 @@ internal sealed class FormulaBar : UserControl
         NameBox.Bind(FontFamilyProperty, this.GetResourceObservable("Raffica.Font.Index"));
         AutomationProperties.SetName(NameBox, SheetsStrings.NameBoxName);
         AutomationProperties.SetHelpText(NameBox, SheetsStrings.NameBoxHelp);
-        ContentBox = new TextBox { Text = _content, IsReadOnly = true, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
+        ContentBox = new EntryTextBox { Text = _content, IsReadOnly = true, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(ContentBox, SheetsStrings.FormulaBarName);
         Avalonia.Controls.Grid.SetColumn(ContentBox, 1);
 
@@ -75,26 +71,34 @@ internal sealed class FormulaBar : UserControl
 
         NameBox.AddHandler(PointerPressedEvent, (_, _) => _isClickFirst = !NameBox.IsFocused, RoutingStrategies.Tunnel);
         NameBox.AddHandler(PointerReleasedEvent, OnNameReleased, RoutingStrategies.Bubble, handledEventsToo: true);
-        ContentBox.GotFocus += (_, _) =>
+        NameBox.GotFocus += (_, _) => EndEntry();
+        ContentBox.GotFocus += OnContentFocused;
+        ContentBox.TextEntered += text => tab.Entries.Begin(text, inBar: true);
+        ContentBox.Asked += action =>
         {
-            ShowContent();
-            ShowWhole();
+            if (tab.EntriesIfMade is { Edit: not null } entries)
+            {
+                entries.Do(action);
+            }
+            else
+            {
+                leave();
+            }
         };
 
         var cells = tab.View.Cells;
         cells.SelectionChanged += () => Show(evenWhatWasTyped: false);
         cells.GotFocus += (_, _) => Show(evenWhatWasTyped: true);
         tab.Changed += () => Show(evenWhatWasTyped: false);
+        tab.EntriesMade += () => tab.Entries.Changed += ShowContent;
         Show(evenWhatWasTyped: true);
     }
 
     /// <summary>The address of the cell that has the input, and where a place is typed to go to.</summary>
     internal TextBox NameBox { get; }
 
-    internal TextBox ContentBox { get; }
-
-    /// <summary>How often the worker was asked for a formula.</summary>
-    internal int Questions { get; private set; }
+    /// <summary>Shows the entry that is open, whichever box it is typed in, and opens one when it takes the keyboard.</summary>
+    internal EntryTextBox ContentBox { get; }
 
     /// <summary>The name box takes the keyboard, and what is typed replaces the address.</summary>
     /// <param name="method">How the user asked for it: only the keyboard shows a ring.</param>
@@ -122,6 +126,35 @@ internal sealed class FormulaBar : UserControl
 
         ShowAddress(evenWhatWasTyped: true);
         _leave();
+    }
+
+    // The content is edited as soon as somebody is in it, as in Excel. With Tab the whole of it is selected, as in every other box.
+    private void OnContentFocused(object? sender, FocusChangedEventArgs e)
+    {
+        ShowContent();
+        ShowWhole();
+        if (ContentBox.IsReadOnly)
+        {
+            return;
+        }
+
+        if (_tab.EntriesIfMade is { Edit: not null } entries)
+        {
+            entries.EnterBar();
+        }
+        else if (_tab.Entries.Begin(null, inBar: true) && e.NavigationMethod == NavigationMethod.Tab)
+        {
+            ContentBox.SelectAll();
+        }
+    }
+
+    // Going to another place ends the entry. When it cannot, the keyboard goes back to it.
+    private void EndEntry()
+    {
+        if (_tab.EntriesIfMade is { Edit: not null } entries && !entries.TryLeave())
+        {
+            entries.Focus();
+        }
     }
 
     // The first click selects the address, as in Excel; one that drags over a part of it keeps that.
@@ -165,89 +198,58 @@ internal sealed class FormulaBar : UserControl
 
     private void ShowContent()
     {
-        _wanted = null;
         var cells = _tab.View.Cells;
+        var entries = _tab.EntriesIfMade;
+        ContentBox.Edit = entries?.Edit;
+        if (ContentBox.Edit is not null)
+        {
+            // Whatever shows afterwards is something else.
+            _content = null;
+            _whole?.Dispose();
+            _whole = null;
+            Say(SheetsStrings.FormulaBarHelp, isReadOnly: false);
+            return;
+        }
+
         if (cells.Scene is not { } scene)
         {
-            Set(string.Empty, _tab.View.Statement ?? SheetsStrings.FormulaBarLoading);
+            Set(string.Empty, _tab.View.Statement ?? SheetsStrings.FormulaBarLoading, isReadOnly: true);
             return;
         }
 
-        var (sheet, cell) = (scene.Sheet, cells.Position.Selection.Input);
-        if (!sheet.IsComplete && cell.Row >= sheet.LoadedRows)
+        var cell = cells.Position.Selection.Input;
+        if ((entries?.Pending.TextAt(_tab.ActiveSheet, cell) ?? CellContent.ToEdit(scene, cell)) is { } text)
         {
-            Set(string.Empty, _tab.Session.FailureOf(_tab.ActiveSheet) is null ? SheetsStrings.FormulaBarLoading : SheetsStrings.FormulaBarNotRead);
-            return;
-        }
-
-        if (sheet.Cells.Formula(cell.Row, cell.Col) < 0)
-        {
-            Set(CellContent.Of(sheet, scene.Styles, cell), SheetsStrings.FormulaBarReadOnly);
-            return;
-        }
-
-        var question = new Question(_tab.Session, _tab.ActiveSheet, cell);
-        if (_answer is not { } answer || answer.To != question)
-        {
-            Set(string.Empty, SheetsStrings.FormulaBarLoading);
-            _wanted = question;
-            _ = AskAsync();
-        }
-        else if (answer.IsLost)
-        {
-            Set(string.Empty, SheetsStrings.FormulaBarNotRead);
+            Set(CellContent.OneLine(text), SheetsStrings.FormulaBarHelp, isReadOnly: false);
         }
         else
         {
-            Set(answer.Formula is { } formula ? "=" + CellContent.OneLine(formula) : CellContent.Of(sheet, scene.Styles, cell), SheetsStrings.FormulaBarReadOnly);
+            Set(string.Empty, _tab.Session.FailureOf(_tab.ActiveSheet) is null ? SheetsStrings.FormulaBarLoading : SheetsStrings.FormulaBarNotRead, isReadOnly: true);
         }
     }
 
-    private async Task AskAsync()
-    {
-        if (_isAsking)
-        {
-            return;
-        }
-
-        _isAsking = true;
-        while (_wanted is { } question)
-        {
-            Questions++;
-            try
-            {
-                _answer = new Answer(question, await question.Session.FormulaAsync(question.Sheet, question.Cell), IsLost: false);
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                // The sheet is damaged in front of the row, or the file was closed.
-                _answer = new Answer(question, null, IsLost: true);
-            }
-
-            if (_wanted == question)
-            {
-                ShowContent();
-            }
-        }
-
-        _isAsking = false;
-    }
-
-    private void Set(string text, string help)
+    private void Set(string text, string help, bool isReadOnly)
     {
         if (_content != text)
         {
             _content = text;
             _whole?.Dispose();
             _whole = null;
-            ContentBox.Text = ContentBox.IsFocused ? text : CellContent.Cut(text, QuickLength);
+            var shown = ContentBox.IsFocused ? text : CellContent.Cut(text, QuickLength);
+            ContentBox.Show(shown);
             ContentBox.CaretIndex = 0;
-            if (ContentBox.Text.Length < text.Length)
+            if (shown.Length < text.Length)
             {
                 _whole = _runLater(ShowWhole, s_rest);
             }
         }
 
+        Say(help, isReadOnly);
+    }
+
+    private void Say(string help, bool isReadOnly)
+    {
+        ContentBox.IsReadOnly = isReadOnly;
         AutomationProperties.SetHelpText(ContentBox, help);
     }
 
@@ -260,15 +262,11 @@ internal sealed class FormulaBar : UserControl
 
             // Tab into the box selected all that was there.
             var isAllSelected = ContentBox.Text is { Length: > 0 } text && ContentBox.SelectedText.Length == text.Length;
-            ContentBox.Text = _content;
+            ContentBox.Show(_content ?? string.Empty);
             if (isAllSelected)
             {
                 ContentBox.SelectAll();
             }
         }
     }
-
-    private sealed record Question(WorkbookSession Session, int Sheet, CellRef Cell);
-
-    private sealed record Answer(Question To, string? Formula, bool IsLost);
 }

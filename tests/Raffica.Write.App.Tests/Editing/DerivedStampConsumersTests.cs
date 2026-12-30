@@ -1,4 +1,6 @@
 using Avalonia.Headless.XUnit;
+using Raffica.Hosting.Recovery;
+using Raffica.TestSupport;
 using Raffica.Write.Documents;
 using Raffica.Write.Editing;
 using Raffica.Write.Layout;
@@ -136,7 +138,7 @@ public sealed class DerivedStampConsumersTests
         try
         {
             var clock = new ManualRecoveryClock();
-            var store = new RecoveryStore(Path.Combine(folder, "recovery"));
+            var store = new RecoveryStore(Path.Combine(folder, "recovery"), ".docx");
             using var scheduler = new AutosaveScheduler(store, clock, () => true);
             var subject = new WriteTabRecoverySubject(tab);
             var session = tab.EnsureEditor();

@@ -97,6 +97,8 @@ internal sealed partial class GridView
         _vertical.Measure(availableSize);
         _horizontal.Measure(availableSize);
         _liveRegion?.Measure(availableSize);
+        _boxFrame?.Measure(new Size(Math.Max(1, _view.Width), double.PositiveInfinity));
+        _note?.Measure(availableSize);
         return new Size(double.IsFinite(availableSize.Width) ? availableSize.Width : 0, double.IsFinite(availableSize.Height) ? availableSize.Height : 0);
     }
 
@@ -121,6 +123,8 @@ internal sealed partial class GridView
             }
         }
 
+        ArrangeBox();
+        ArrangeNote();
         return finalSize;
     }
 
@@ -238,6 +242,7 @@ internal sealed partial class GridView
         {
             (_shownX, _shownY) = shown;
             InvalidateVisual();
+            PlaceBox();
         }
 
         UpdateBars(geometry, sheet);

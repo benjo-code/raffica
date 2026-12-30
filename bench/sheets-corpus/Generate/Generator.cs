@@ -25,6 +25,7 @@ internal static class Generator
         Workbook("generated-styles", LayoutBooks.Styles),
         Workbook("generated-conditions", LayoutBooks.Conditions),
         Workbook("generated-extensions", LayoutBooks.Extensions),
+        Workbook("generated-excel-mac-view", LayoutBooks.ExcelForMac),
         Workbook("generated-sheets", LayoutBooks.Sheets),
         Workbook("generated-objects", ObjectBooks.Objects),
         Workbook("generated-notes-chart-filter", ObjectBooks.OnFilteredRows),

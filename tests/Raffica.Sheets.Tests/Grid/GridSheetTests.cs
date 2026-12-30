@@ -148,6 +148,94 @@ public sealed class GridSheetTests
         Assert.Equal((default(CellRef), new CellRef(3, 0), null, null), (sheet.FrozenFrom, sheet.FrozenTo, sheet.ScrollStart, sheet.ActiveCell));
     }
 
+    [Fact]
+    public void ACaptureAfterOneCellReusesTheRows()
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("S");
+        sheet.SetRow(2, new RowInfo(30, true, false, null, 0, false, []));
+        sheet.Columns.Add(new ColumnInfo(0, 0, 20, true, false, 0, []));
+        sheet.Merges.Add(Range("A1:B2"));
+        sheet.SetValue(new CellRef(9, 3), CellValue.Num(1));
+        var before = GridSheet.Capture(workbook, sheet, int.MaxValue);
+        var former = GridGeometry.Of(before, 1, 7);
+
+        sheet.SetValue(new CellRef(4, 1), CellValue.Num(5));
+        var after = GridSheet.Capture(workbook, sheet, int.MaxValue, before);
+        var geometry = GridGeometry.Of(after, 1, 7, former);
+
+        Assert.Equal((false, 5.0), (before.Cells.Contains(4, 1), after.Cells.Get(4, 1).Number));
+        Assert.Same(before.Rows, after.Rows);
+        Assert.Same(before.Columns, after.Columns);
+        Assert.Same(before.Merges, after.Merges);
+        Assert.Same(before.ConditionalFormats, after.ConditionalFormats);
+        Assert.Same(former.Rows, geometry.Rows);
+        Assert.Same(former.Columns, geometry.Columns);
+    }
+
+    [Fact]
+    public void ACaptureAfterAnotherChangeHasThatChange()
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("S");
+        sheet.SetRow(2, new RowInfo(30, true, false, null, 0, false, []));
+        sheet.Merges.Add(Range("A1:B2"));
+        var first = GridSheet.Capture(workbook, sheet, int.MaxValue);
+
+        sheet.SetRow(3, new RowInfo(40, true, false, null, 0, false, []));
+        sheet.Merges.Add(Range("D1:E2"));
+        sheet.Columns.Add(new ColumnInfo(0, 0, 20, true, false, 0, []));
+        var second = GridSheet.Capture(workbook, sheet, int.MaxValue, first);
+
+        Assert.Equal((false, 40), (first.Rows.ContainsKey(3), second.Rows[3].Height));
+        Assert.Equal((null, Range("D1:E2")), (first.MergeAt(new CellRef(1, 4)), second.MergeAt(new CellRef(1, 4))));
+        Assert.Equal((0, 1), (first.Columns.Count, second.Columns.Count));
+    }
+
+    [Fact]
+    public void TheGeometryAfterAnEditIsThatOfAFreshOne()
+    {
+        var workbook = new Workbook();
+        var sheet = workbook.AddSheet("S");
+        var random = new Random(4242);
+        for (var row = 0; row < 400; row += 3)
+        {
+            sheet.SetRow(row, new RowInfo(random.Next(4) == 0 ? null : random.Next(5, 60), true, random.Next(5) == 0, null, 0, false, []));
+        }
+
+        sheet.Columns.Add(new ColumnInfo(2, 30, 20, true, false, 0, []));
+        sheet.Columns.Add(new ColumnInfo(40, 45, 5, true, true, 0, []));
+        sheet.SetValue(default, CellValue.Num(1));
+        var capture = GridSheet.Capture(workbook, sheet, int.MaxValue);
+        var geometry = GridGeometry.Of(capture, 1.3, 7);
+
+        // Further down, past the rows with a height, and back up again.
+        foreach (var cell in new CellRef[] { new(20, 3), new(150, 41), new(600, 60), new(601, 2) })
+        {
+            sheet.SetValue(cell, CellValue.Num(1));
+            capture = GridSheet.Capture(workbook, sheet, int.MaxValue, capture);
+            geometry = GridGeometry.Of(capture, 1.3, 7, geometry);
+            AssertSame(GridGeometry.Of(GridSheet.Capture(workbook, sheet, int.MaxValue), 1.3, 7), geometry);
+        }
+
+        sheet.SetValue(new CellRef(601, 2), default);
+        sheet.SetValue(new CellRef(600, 60), default);
+        capture = GridSheet.Capture(workbook, sheet, int.MaxValue, capture);
+        AssertSame(GridGeometry.Of(GridSheet.Capture(workbook, sheet, int.MaxValue), 1.3, 7), GridGeometry.Of(capture, 1.3, 7, geometry));
+        AssertSame(GridGeometry.Of(capture, 2, 7), GridGeometry.Of(capture, 2, 7, geometry));
+    }
+
+    private static void AssertSame(GridGeometry expected, GridGeometry actual)
+    {
+        foreach (var (one, other) in new[] { (expected.Rows, actual.Rows), (expected.Columns, actual.Columns) })
+        {
+            Assert.Equal((one.Count, one.Total), (other.Count, other.Total));
+            Assert.Equal(Enumerable.Range(0, one.Count + 1).Select(one.Offset), Enumerable.Range(0, one.Count + 1).Select(other.Offset));
+            Assert.Equal(Enumerable.Range(0, (int)one.Total + 3).Select(at => one.IndexAt(at)), Enumerable.Range(0, (int)one.Total + 3).Select(at => other.IndexAt(at)));
+            Assert.Equal(Enumerable.Range(0, one.Count).Select(at => one.Size(at)), Enumerable.Range(0, one.Count).Select(at => other.Size(at)));
+        }
+    }
+
     [Theory]
     [InlineData(int.MaxValue)]
     [InlineData(0)]

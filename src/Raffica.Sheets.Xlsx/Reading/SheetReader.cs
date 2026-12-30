@@ -139,7 +139,7 @@ internal sealed partial class SheetReader : IDisposable
                 continue;
             }
 
-            _sheet.HasFixedParts = _package.FixedParts.Has(_package.Sheets[_sheet.Index]);
+            _sheet.FixedParts = _package.FixedParts.On(_package.Sheets[_sheet.Index]);
             Dispose();
             _stage = Stage.Done;
             _sheet.IsLoaded = true;

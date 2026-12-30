@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Raffica.Core.Saving;
+using Raffica.Hosting.Recovery;
 using Raffica.Write;
 using Raffica.Write.Documents;
 using Raffica.Write.Docx;
@@ -25,7 +26,7 @@ public sealed class RecoverySnapshotTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
-    private RecoveryStore Store => new(Path.Combine(_root, "recovery"));
+    private RecoveryStore Store => new(Path.Combine(_root, "recovery"), ".docx");
 
     private (Subject Subject, string Origin) OpenSubject()
     {
@@ -60,7 +61,9 @@ public sealed class RecoverySnapshotTests : IDisposable
 
         public bool RevisionReadInsideLease { get; private set; }
 
-        public int Revision
+        public object File => Docx;
+
+        public long Revision
         {
             get
             {
@@ -78,6 +81,9 @@ public sealed class RecoverySnapshotTests : IDisposable
         public int Taken { get; private set; }
 
         public int Released { get; private set; }
+
+        public Task<SnapshotWrite> WriteAsync(string path, CancellationToken token) =>
+            DocxRecoverySnapshot.WriteAsync(Docx, TakeModelLease, () => CannotSnapshotNow, () => Revision, path, token);
 
         public IDisposable TakeModelLease()
         {
@@ -232,7 +238,7 @@ public sealed class RecoverySnapshotTests : IDisposable
         var blocker = Path.Combine(_root, "blocker");
         await File.WriteAllTextAsync(blocker, "a file where the folder should be", TestContext.Current.CancellationToken);
 
-        var result = await RecoverySnapshot.WriteAsync(subject, new RecoveryStore(Path.Combine(blocker, "recovery")), TestContext.Current.CancellationToken);
+        var result = await RecoverySnapshot.WriteAsync(subject, new RecoveryStore(Path.Combine(blocker, "recovery"), ".docx"), TestContext.Current.CancellationToken);
 
         Assert.IsType<SnapshotResult.Failed>(result);
         Assert.Equal(0, subject.Taken);
@@ -434,13 +440,16 @@ public sealed class RecoverySnapshotTests : IDisposable
 
         public DocxFile Docx => tab.Docx;
 
-        public int Revision => tab.Docx.Model.Edits.Revision;
+        public object File => Docx;
+
+        public long Revision => tab.Docx.Model.Edits.Revision;
 
         public bool IsDirty => tab.Docx.Model.Edits.IsDirty;
 
         public SnapshotSkip? CannotSnapshotNow => null;
 
-        public IDisposable TakeModelLease() => tab.Runner.PauseForEdit();
+        public Task<SnapshotWrite> WriteAsync(string path, CancellationToken token) =>
+            DocxRecoverySnapshot.WriteAsync(Docx, tab.Runner.PauseForEdit, static () => null, () => Revision, path, token);
     }
 
     [AvaloniaFact]
@@ -454,7 +463,7 @@ public sealed class RecoverySnapshotTests : IDisposable
         tab.Runner.LeaseWaitTimeout = TimeSpan.FromSeconds(20);
         Assert.Null(docx.BeforeModelRead);
         Assert.Null(docx.AfterModelRead);
-        var store = new RecoveryStore(Path.Combine(fixture.Folder, "recovery"));
+        var store = new RecoveryStore(Path.Combine(fixture.Folder, "recovery"), ".docx");
         var subject = new TabSubject(tab);
 
         using var reached = new ManualResetEventSlim();

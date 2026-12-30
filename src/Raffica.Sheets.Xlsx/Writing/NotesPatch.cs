@@ -42,6 +42,14 @@ internal static class NotesPatch
     /// <summary>Whether a shape of any sheet is a control that takes its values from cells or gives them one.</summary>
     public static bool HasLink(PlacedItem shape) => shape.Places.Any(place => place.Name == Link && !string.IsNullOrWhiteSpace(place.Text));
 
+    /// <summary>What a shape is that is not followed. A picture of the old kind says so; one that says nothing is taken for a control, as most of the kinds are.</summary>
+    public static MoveObstacle ObstacleOf(PlacedItem shape) => (shape.TryGet(Type, out var type) ? type?.Trim() : null) switch
+    {
+        "Note" => MoveObstacle.Notes,
+        "Pict" => MoveObstacle.Picture,
+        _ => MoveObstacle.Controls,
+    };
+
     private static bool TryNumber(string? text, int limit, out int number)
     {
         number = 0;

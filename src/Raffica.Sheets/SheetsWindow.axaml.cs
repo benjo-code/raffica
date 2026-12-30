@@ -49,9 +49,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         Title = SheetsStrings.WindowTitle;
 
         Frame = new AppFrame();
-
-        // Sheets has no Save, Undo and Redo yet, so quick access stays hidden.
-        Bar = new TitleBar { ShowQuickAccess = false };
+        Bar = new TitleBar();
         Ribbon = CreateRibbon(deferRibbon);
         DocumentPane = new Pane { IsDocument = true, PaneName = ShellStrings.PaneDocument };
         (LeftIndex, NavigatorHost) = CreateLeftSide();

@@ -23,6 +23,41 @@ public static class ShellStrings
     public static string Close => Table.Get("Close");
     public static string Cancel => Table.Get("Cancel");
     public static string Ok => Table.Get("Ok");
+
+    // The cards of saving, closing and recovery (shared by Write and Sheets).
+    public static string Save => Table.Get("Save");
+    public static string SaveAs => Table.Get("SaveAs");
+    public static string UnsavedTitle => Table.Get("UnsavedTitle");
+    public static string UnsavedDontSave => Table.Get("UnsavedDontSave");
+    public static string ChangedTitle => Table.Get("ChangedTitle");
+    public static string ChangedOverwrite => Table.Get("ChangedOverwrite");
+    public static string SaveErrorTitle => Table.Get("SaveErrorTitle");
+    public static string SaveErrorKept => Table.Get("SaveErrorKept");
+    public static string RecoveryTitle => Table.Get("RecoveryTitle");
+    public static string RecoveryRestore => Table.Get("RecoveryRestore");
+    public static string RecoveryDiscard => Table.Get("RecoveryDiscard");
+    public static string RecoveryLater => Table.Get("RecoveryLater");
+
+    /// <summary>The question about the unsaved changes of <paramref name="fileName"/>.</summary>
+    public static string UnsavedMessage(string fileName) => Table.Get("UnsavedMessageFormat").Replace("{0}", fileName, StringComparison.Ordinal);
+
+    /// <summary>The question about <paramref name="fileName"/>, changed by another program.</summary>
+    public static string ChangedMessage(string fileName) => Table.Get("ChangedMessageFormat").Replace("{0}", fileName, StringComparison.Ordinal);
+
+    /// <summary>The text of the recovery card of the app called <paramref name="appName"/>.</summary>
+    public static string RecoveryBody(string appName) => string.Format(Culture, Table.Get("RecoveryBodyFormat"), appName);
+
+    /// <summary>One copy of the recovery card: its title and when it was written.</summary>
+    public static string RecoveryEntry(string title, string written) => string.Format(Culture, Table.Get("RecoveryEntryFormat"), title, written);
+
+    /// <summary>"… and {0} more" copies.</summary>
+    public static string RecoveryMore(int count) => string.Format(Culture, Table.Get("RecoveryMoreFormat"), count);
+
+    /// <summary>The title of the untitled document with this number (the first has none).</summary>
+    public static string Untitled(int number) => number == 1 ? Table.Get("UntitledName") : string.Format(Culture, Table.Get("UntitledNumberedFormat"), number);
+
+    /// <summary>The title of the first untitled document.</summary>
+    public static string UntitledName => Untitled(1);
     public static string NotificationInfo => Table.Get("NotificationInfo");
     public static string NotificationWarning => Table.Get("NotificationWarning");
     public static string NotificationError => Table.Get("NotificationError");
