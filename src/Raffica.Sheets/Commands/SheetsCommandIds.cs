@@ -10,6 +10,10 @@ internal static class SheetsCommandIds
     public const string About = "app.about";
     public const string Undo = "edit.undo";
     public const string Redo = "edit.redo";
+    public const string Cut = "edit.cut";
+    public const string Copy = "edit.copy";
+    public const string Paste = "edit.paste";
+    public const string PasteSpecial = "edit.pasteSpecial";
     public const string EditCell = "edit.cell";
     public const string ClearContents = "edit.clear";
     public const string FillDown = "edit.fillDown";

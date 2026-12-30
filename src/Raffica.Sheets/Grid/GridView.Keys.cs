@@ -102,6 +102,10 @@ internal sealed partial class GridView
         {
             // Its box is about to take the keyboard back.
         }
+        else if (e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None })
+        {
+            e.Handled = Escaped?.Invoke() == true;
+        }
         else if (EntryKeys.Opens(e.Key, e.KeyModifiers, e.KeySymbol, MacOsKeys) is { } opening)
         {
             e.Handled = true;

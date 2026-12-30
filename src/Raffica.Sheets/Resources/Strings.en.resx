@@ -822,4 +822,94 @@
   <data name="CannotUndoContinue" xml:space="preserve">
     <value>Continue</value>
   </data>
+  <data name="GroupClipboard" xml:space="preserve">
+    <value>Clipboard</value>
+  </data>
+  <data name="CmdCut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="DescCut" xml:space="preserve">
+    <value>Takes the selected cells to where they are pasted next</value>
+  </data>
+  <data name="CmdCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="DescCopy" xml:space="preserve">
+    <value>Copies the selected cells to the clipboard</value>
+  </data>
+  <data name="CmdPaste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="DescPaste" xml:space="preserve">
+    <value>Pastes what is on the clipboard, from the selected cell on</value>
+  </data>
+  <data name="CmdPasteSpecial" xml:space="preserve">
+    <value>Paste special</value>
+  </data>
+  <data name="DescPasteSpecial" xml:space="preserve">
+    <value>Pastes only the values, formulas or formats of copied cells, or turns their rows into columns</value>
+  </data>
+  <data name="ChoicePasteValues" xml:space="preserve">
+    <value>Values</value>
+  </data>
+  <data name="ChoicePasteFormulas" xml:space="preserve">
+    <value>Formulas</value>
+  </data>
+  <data name="ChoicePasteFormats" xml:space="preserve">
+    <value>Formats</value>
+  </data>
+  <data name="ChoicePasteTransposed" xml:space="preserve">
+    <value>Transposed</value>
+  </data>
+  <data name="NoteNotCopied" xml:space="preserve">
+    <value>The cells could not be copied to the clipboard.</value>
+  </data>
+  <data name="NoteCopyMissing" xml:space="preserve">
+    <value>The cells were not copied, so nothing was pasted.</value>
+  </data>
+  <data name="NoteCopiedTextOnly" xml:space="preserve">
+    <value>These are too many cells to copy with their formulas and formats: other workbooks and programs get only their text.</value>
+  </data>
+  <data name="NoteCopiedNoText" xml:space="preserve">
+    <value>Some of these formulas have no current result, so other programs get no text of these cells.</value>
+  </data>
+  <data name="NoteCopiedLongText" xml:space="preserve">
+    <value>These cells would make too long a text, so other programs get none of them.</value>
+  </data>
+  <data name="NoteCopiedHereOnly" xml:space="preserve">
+    <value>These cells can be pasted only into this workbook, and only as long as nothing in it is changed.</value>
+  </data>
+  <data name="NoteClipboardNotRead" xml:space="preserve">
+    <value>The clipboard could not be read.</value>
+  </data>
+  <data name="NoteNothingToPaste" xml:space="preserve">
+    <value>There is nothing on the clipboard that can be pasted here.</value>
+  </data>
+  <data name="NotePasteOnlyText" xml:space="preserve">
+    <value>The clipboard has only text, without formulas and formats.</value>
+  </data>
+  <data name="NotePastedAsText" xml:space="preserve">
+    <value>Only the text of the cells was pasted.</value>
+  </data>
+  <data name="NotePastedKeptAsText" xml:space="preserve">
+    <value>Some of what was pasted was kept as text.</value>
+  </data>
+  <data name="NoteCopiedNotMoved" xml:space="preserve">
+    <value>The cells were copied and not moved.</value>
+  </data>
+  <data name="NoteLeftOut" xml:space="preserve">
+    <value>Not pasted with the cells: {0}.</value>
+  </data>
+  <data name="LeftOutColorRules" xml:space="preserve">
+    <value>color rules</value>
+  </data>
+  <data name="LeftOutLinks" xml:space="preserve">
+    <value>links</value>
+  </data>
+  <data name="LeftOutProtectedRanges" xml:space="preserve">
+    <value>ranges that some people may change</value>
+  </data>
+  <data name="LeftOutTextFormats" xml:space="preserve">
+    <value>formats inside of texts</value>
+  </data>
 </root>

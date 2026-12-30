@@ -58,6 +58,23 @@ internal sealed partial class GridView
     /// <summary>What was chosen for the formula, null when nothing is.</summary>
     internal CellRange? Chosen => _entry?.Edit.Mode == EntryMode.Point && _chosen is { } chosen ? RangeOf(chosen) : null;
 
+    /// <summary>The cells of the sheet that is shown that were copied or cut, with a dashed outline; null for none.</summary>
+    public CellRange? Copied
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>Asked for Esc when it has no other meaning in the cells: whether there was something to end.</summary>
+    public Func<bool>? Escaped { get; set; }
+
     /// <summary>Shows the box for an entry, or keeps it when its cell is on another sheet than the one shown.</summary>
     /// <param name="isHere">Whether the cell of the entry is on the sheet that is shown.</param>
     public void ShowEntry(IOpenEntry entry, bool isHere)
@@ -297,9 +314,10 @@ internal sealed partial class GridView
         }
     }
 
-    private void DrawChosen(DrawingContext context)
+    // Around the cells that are chosen for a formula, or were copied.
+    private void DrawDashed(DrawingContext context, CellRange? dashed)
     {
-        if (Chosen is not { } range)
+        if (dashed is not { } range)
         {
             return;
         }

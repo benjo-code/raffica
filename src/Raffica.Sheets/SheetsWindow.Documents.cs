@@ -101,6 +101,7 @@ internal sealed partial class SheetsWindow
         tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab), (run, after) => RunLater(run, after));
         AttachCells(tab);
         AttachEntries(tab);
+        AttachClipboard(tab);
         AttachStatus(tab);
         AttachFixBar(tab);
         AttachNotes(tab);
@@ -139,7 +140,9 @@ internal sealed partial class SheetsWindow
                 HideStart();
                 break;
             case NotifyCollectionChangedAction.Remove:
-                Tabs.Items.Remove(((SheetsTab)e.OldItems![0]!).Chip);
+                var closed = (SheetsTab)e.OldItems![0]!;
+                Tabs.Items.Remove(closed.Chip);
+                Clips?.Forget(closed);
                 break;
             case NotifyCollectionChangedAction.Move:
                 Tabs.Items.Move(e.OldStartingIndex, e.NewStartingIndex);

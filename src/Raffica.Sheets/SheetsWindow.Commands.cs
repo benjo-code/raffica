@@ -105,6 +105,10 @@ internal sealed partial class SheetsWindow
         Actions[SheetsCommandIds.EditCell] = _ => EditCell(static _ => null);
         Actions[SheetsCommandIds.Today] = _ => EditCell(static culture => EditCommands.TextOf(SheetsCommandIds.Today, culture));
         Actions[SheetsCommandIds.TimeNow] = _ => EditCell(static culture => EditCommands.TextOf(SheetsCommandIds.TimeNow, culture));
+        Actions[SheetsCommandIds.Cut] = _ => TakeCells(isCut: true);
+        Actions[SheetsCommandIds.Copy] = _ => TakeCells(isCut: false);
+        Actions[SheetsCommandIds.Paste] = _ => PasteCells(PasteWhat.All);
+        Actions[SheetsCommandIds.PasteSpecial] = value => PasteCells(EditCommands.WhatOf(value as string));
         foreach (var id in SheetsCommandCatalog.Commands.Select(c => c.Id).Where(id => EditCommands.ChangesCells(id) && !Actions.ContainsKey(id)))
         {
             Actions[id] = value => ChangeCells(id, value as string);
@@ -273,7 +277,8 @@ internal sealed partial class SheetsWindow
     }
 
     /// <summary>Whether a text box that has the keyboard does this with its text.</summary>
-    private static bool IsOfText(string id) => id is SheetsCommandIds.SelectAll or SheetsCommandIds.Undo or SheetsCommandIds.Redo;
+    private static bool IsOfText(string id) => id is SheetsCommandIds.SelectAll or SheetsCommandIds.Undo or SheetsCommandIds.Redo
+        or SheetsCommandIds.Cut or SheetsCommandIds.Copy or SheetsCommandIds.Paste;
 
     // A bare Alt shows the letters of the ribbon tabs, then the codes of the commands; S is File (Start), 1 to 3 are the buttons of quick access, Q the command search and 6 the left side.
     private void AttachKeyTips()

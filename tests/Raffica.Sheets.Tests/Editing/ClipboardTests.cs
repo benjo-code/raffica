@@ -113,6 +113,22 @@ public sealed class ClipboardTests
         Assert.Equal(text, TabText.Write(book.Workbook, 0, Range("H2:K4"), s_english));
     }
 
+    // Bytes can say of themselves that they come from this workbook, and what they hold could mean something else there.
+    [Fact]
+    public void AFragmentThatIsNotTrustedIsOfAnotherWorkbook()
+    {
+        var book = Sample();
+        Done(book.Formula("K1", "Sheet2!A1"));
+        Done(book.Formula("K2", "A1+1"));
+        var fragment = Fragment(book, Range("K1"));
+        var plain = Fragment(book, Range("K2"));
+
+        Assert.Equal(MoveObstacle.Formula, book.Editor.Paste(0, At("L5"), fragment.AsForeign(), PasteWhat.All).Obstacle);
+        Done(book.Editor.Paste(0, At("L5"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(0, At("L6"), plain.AsForeign(), PasteWhat.All));
+        Assert.Equal(("Sheet2!B5", "B5+1"), (book.FormulaOf("L5"), book.FormulaOf("L6")));
+    }
+
     [Theory]
     [InlineData("", "")]
     [InlineData("a", "a")]

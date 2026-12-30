@@ -99,6 +99,9 @@ internal sealed partial class SheetsTab : IDisposable
     /// <summary>Whether more of the file is still to come. False too when what is missing cannot be read.</summary>
     public bool IsReading { get; private set; }
 
+    /// <summary>Whether the tab is closed.</summary>
+    public bool IsClosed => _isDisposed;
+
     /// <summary>What is typed into the cells. It is made for the first entry.</summary>
     public EntryController Entries
     {

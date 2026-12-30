@@ -71,6 +71,15 @@ internal sealed partial class SheetsWindow : ISheetsMenuWindow
                 case SheetsCommandIds.Redo:
                     box.Redo();
                     break;
+                case SheetsCommandIds.Cut:
+                    box.Cut();
+                    break;
+                case SheetsCommandIds.Copy:
+                    box.Copy();
+                    break;
+                case SheetsCommandIds.Paste:
+                    box.Paste();
+                    break;
                 default:
                     box.SelectAll();
                     break;

@@ -291,6 +291,36 @@ internal static class SheetsStrings
     public static string CannotUndoTitle => Table.Get("CannotUndoTitle");
     public static string CannotUndoMessage => Table.Get("CannotUndoMessage");
     public static string CannotUndoContinue => Table.Get("CannotUndoContinue");
+    public static string GroupClipboard => Table.Get("GroupClipboard");
+    public static string CmdCut => Table.Get("CmdCut");
+    public static string DescCut => Table.Get("DescCut");
+    public static string CmdCopy => Table.Get("CmdCopy");
+    public static string DescCopy => Table.Get("DescCopy");
+    public static string CmdPaste => Table.Get("CmdPaste");
+    public static string DescPaste => Table.Get("DescPaste");
+    public static string CmdPasteSpecial => Table.Get("CmdPasteSpecial");
+    public static string DescPasteSpecial => Table.Get("DescPasteSpecial");
+    public static string ChoicePasteValues => Table.Get("ChoicePasteValues");
+    public static string ChoicePasteFormulas => Table.Get("ChoicePasteFormulas");
+    public static string ChoicePasteFormats => Table.Get("ChoicePasteFormats");
+    public static string ChoicePasteTransposed => Table.Get("ChoicePasteTransposed");
+    public static string NoteNotCopied => Table.Get("NoteNotCopied");
+    public static string NoteCopyMissing => Table.Get("NoteCopyMissing");
+    public static string NoteCopiedTextOnly => Table.Get("NoteCopiedTextOnly");
+    public static string NoteCopiedNoText => Table.Get("NoteCopiedNoText");
+    public static string NoteCopiedLongText => Table.Get("NoteCopiedLongText");
+    public static string NoteCopiedHereOnly => Table.Get("NoteCopiedHereOnly");
+    public static string NoteClipboardNotRead => Table.Get("NoteClipboardNotRead");
+    public static string NoteNothingToPaste => Table.Get("NoteNothingToPaste");
+    public static string NotePasteOnlyText => Table.Get("NotePasteOnlyText");
+    public static string NotePastedAsText => Table.Get("NotePastedAsText");
+    public static string NotePastedKeptAsText => Table.Get("NotePastedKeptAsText");
+    public static string NoteCopiedNotMoved => Table.Get("NoteCopiedNotMoved");
+    public static string NoteLeftOut => Table.Get("NoteLeftOut");
+    public static string LeftOutColorRules => Table.Get("LeftOutColorRules");
+    public static string LeftOutLinks => Table.Get("LeftOutLinks");
+    public static string LeftOutProtectedRanges => Table.Get("LeftOutProtectedRanges");
+    public static string LeftOutTextFormats => Table.Get("LeftOutTextFormats");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

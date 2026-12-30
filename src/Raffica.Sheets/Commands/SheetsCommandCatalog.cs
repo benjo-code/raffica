@@ -171,6 +171,13 @@ internal static class SheetsCommandCatalog
                 new(SheetsCommandIds.Today, "CmdToday", "CalendarDays", "27", new(Key.OemSemicolon, ";", Symbol: ";"), DescriptionKey: "DescToday", MacShortcut: new(Key.OemSemicolon, ";", ShortcutBase.Control, Symbol: ";")),
                 new(SheetsCommandIds.TimeNow, "CmdTimeNow", "Clock", "28", new(Key.OemSemicolon, ":", Shift: true, Symbol: ":"), DescriptionKey: "DescTimeNow", MacShortcut: new(Key.OemSemicolon, ";", Symbol: ";")),
             ], IconsOnly: true),
+            new("GroupClipboard", "5",
+            [
+                new(SheetsCommandIds.Cut, "CmdCut", "Scissors", "51", new(Key.X, "X"), DescriptionKey: "DescCut"),
+                new(SheetsCommandIds.Copy, "CmdCopy", "Copy", "52", new(Key.C, "C"), DescriptionKey: "DescCopy"),
+                new(SheetsCommandIds.Paste, "CmdPaste", "ClipboardPaste", "53", new(Key.V, "V"), DescriptionKey: "DescPaste"),
+                new(SheetsCommandIds.PasteSpecial, "CmdPasteSpecial", "ClipboardList", "54", Kind: CatalogKind.Picker, DescriptionKey: "DescPasteSpecial", Compact: CompactPlacement.Overflow),
+            ], IconsOnly: true),
             new("GroupGoTo", "3",
             [
                 new(SheetsCommandIds.GoTo, "CmdGoTo", "CornerDownRight", "31", new(Key.F5, "F5", ShortcutBase.None), Size: CommandSize.Large, DescriptionKey: "DescGoTo"),

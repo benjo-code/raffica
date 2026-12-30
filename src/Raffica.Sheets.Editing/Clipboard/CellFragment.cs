@@ -114,6 +114,12 @@ public sealed class CellFragment
         return fragment is not null;
     }
 
+    /// <summary>
+    /// The same cells as if they came from another workbook. For bytes that only say where they come from: what means something in the workbook alone, a name or another
+    /// sheet in a formula, is refused then.
+    /// </summary>
+    public CellFragment AsForeign() => With(FragmentFlags.None, Guid.Empty);
+
     private static CellFragment? Of(Workbook workbook, Calculator calculator, Worksheet sheet, CellRange range)
     {
         var copied = new CopiedCells(sheet, range);
@@ -207,10 +213,10 @@ public sealed class CellFragment
         static bool IsOther(CellExtra extra) => extra is not { CellMetadata: null, ValueMetadata: null, RawType: null, RawValue: null };
     }
 
-    private CellFragment With(FragmentFlags flag) => new()
+    private CellFragment With(FragmentFlags flag, Guid? source = null) => new()
     {
         Range = Range,
-        Source = Source,
+        Source = source ?? Source,
         Places = Places,
         SheetName = SheetName,
         Flags = Flags | flag,

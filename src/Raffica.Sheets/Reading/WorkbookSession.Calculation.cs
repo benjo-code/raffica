@@ -212,13 +212,18 @@ internal sealed partial class WorkbookSession
         }
         catch (Exception)
         {
-            // A fault of the engine must not cost the user the workbook. It begins anew, and as long as nobody asks again the values are said to wait.
-            _faultsBefore++;
-            _calculator?.Reset();
-            _calculator?.MarkAll();
-            (_isViewDue, _isRestDue, _isAsked, _hasGivenUp) = (true, true, false, true);
+            GiveUpCalculation();
             return true;
         }
+    }
+
+    // A fault of the engine must not cost the user the workbook. It begins anew, and as long as nobody asks again the values are said to wait.
+    private void GiveUpCalculation()
+    {
+        _faultsBefore++;
+        _calculator?.Reset();
+        _calculator?.MarkAll();
+        (_isViewDue, _isRestDue, _isAsked, _hasGivenUp) = (true, true, false, true);
     }
 
     // Behind the calculation, whose values they go by. The sheet in view comes first.

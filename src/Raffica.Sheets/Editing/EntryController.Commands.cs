@@ -16,6 +16,15 @@ internal sealed record CellCommand(int Sheet, Func<WorkbookEditor, EditOutcome> 
     /// <summary>What is selected afterwards when the user is still there, null to leave the selection.</summary>
     public CellRange? Selects { get; init; }
 
+    /// <summary>Whether the last range that the edit changed is selected afterwards, as <see cref="Selects"/> is.</summary>
+    public bool SelectsChanged { get; init; }
+
+    /// <summary>What the edit waits for, and whatever comes behind it too. It gives the reason why nothing is to be made after all, or null, and never throws.</summary>
+    public Task<string?>? Ready { get; init; }
+
+    /// <summary>What is said about the outcome in place of the refusal, or besides an edit that was made; null for nothing. Not asked when the edit was not even tried.</summary>
+    public Func<EditOutcome, string?>? Tells { get; init; }
+
     /// <summary>Whether cells get another place.</summary>
     public bool Shifts { get; init; }
 
@@ -36,6 +45,9 @@ internal sealed partial class EntryController
     // The edits on their way that take longer than that, and whether it was said while cells are moved: it holds until they are shown at their places.
     private int _slow;
     private bool _isShiftSlow;
+
+    // Ends when everything before was given to the worker, which then does it in this order. It never fails.
+    private Task _line = Task.CompletedTask;
 
     /// <summary>
     /// Asks the user whether to make a change that is too large to be undone. Null when there is nobody to ask; it is refused then.
@@ -88,6 +100,49 @@ internal sealed partial class EntryController
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Has the worker copy cells as they are behind everything that was entered before. Null when that failed, or was given up with <paramref name="token"/>: at once then.
+    /// </summary>
+    public async Task<ClipContent?> CopyAsync(int sheet, CellRange range, CancellationToken token)
+    {
+        using var watch = new Watch(this);
+        try
+        {
+            var session = _tab.Session;
+            return await InLineAsync(() => session.CopyOutAsync(sheet, range, token)).WaitAsync(token);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The workbook is closed, the sheet is damaged, or there is a fault.
+            return null;
+        }
+    }
+
+    // Behind an edit that waits for the clipboard everything else waits too: it would come before it otherwise.
+    private Task<T> InLineAsync<T>(Func<Task<T>> send, Task? ready = null)
+    {
+        return ready is null && _line.IsCompleted ? send() : SendBehindAsync();
+
+        async Task<T> SendBehindAsync()
+        {
+            var (before, isSent) = (_line, new TaskCompletionSource());
+            _line = isSent.Task;
+            Task<T> sent;
+            try
+            {
+                await before;
+                await (ready ?? Task.CompletedTask);
+                sent = send();
+            }
+            finally
+            {
+                isSent.SetResult();
+            }
+
+            return await sent;
+        }
+    }
+
     private async Task MakeAsync(CellCommand command, PendingEntry pending, List<PendingEntry> typed)
     {
         var moment = Now();
@@ -101,7 +156,8 @@ internal sealed partial class EntryController
                     pending.IsSkipped = typed.Exists(static each => !each.IsMade);
                     return pending.IsSkipped ? new EditOutcome(EditRefusal.Nothing, []) : command.Edit(editor);
                 },
-                command.Needs);
+                command.Needs,
+                command.Ready);
         }
         finally
         {
@@ -119,20 +175,27 @@ internal sealed partial class EntryController
             _waiting.RemoveAll(each => each.Sheet == command.Sheet && command.Cleared.Any(range => range.Contains(each.Cell)));
         }
 
-        if (made.Reply is { Outcome.IsDone: true })
+        var note = made.Reply is { } reply && !made.IsGivenUp && !pending.IsSkipped ? command.Tells?.Invoke(reply.Outcome) : null;
+        if (made.Reply is { Outcome: { IsDone: true } outcome })
         {
-            Show(command, isThere: Now() == moment && _edit is null);
+            Show(command, outcome, isThere: Now() == moment && _edit is null);
         }
         else if (!made.IsGivenUp && !pending.IsSkipped && !(made.IsDone && command.IsSilent))
         {
-            Say(made.Reason);
+            note ??= made.Reason;
+        }
+
+        if (note is not null)
+        {
+            // Behind the selection, which takes back what was said before.
+            Say(note);
         }
 
         Changed?.Invoke();
     }
 
     // Whoever went on since then keeps his place, and has heard of that.
-    private void Show(CellCommand command, bool isThere)
+    private void Show(CellCommand command, EditOutcome outcome, bool isThere)
     {
         var cells = _tab.View.Cells;
         if (!isThere || cells.Scene is null)
@@ -140,7 +203,7 @@ internal sealed partial class EntryController
             return;
         }
 
-        if (command.Selects is { } range)
+        if ((command.SelectsChanged && outcome.Changed is [.., var last] && last.Sheet == command.Sheet ? last.Range : command.Selects) is { } range)
         {
             cells.SelectRange(range);
             return;
@@ -158,10 +221,10 @@ internal sealed partial class EntryController
     /// only as long as nothing is behind it, which would lose its undo too.
     /// </summary>
     /// <returns>What became of it. Null when the workbook is closed or another one: nobody is to be told then.</returns>
-    private async Task<Made?> MakeAsync(PendingEntry pending, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs)
+    private async Task<Made?> MakeAsync(PendingEntry pending, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs, Task<string?>? ready = null)
     {
         var session = _tab.Session;
-        var made = await SendAsync(session, pending, edit, needs);
+        var made = await SendAsync(session, pending, edit, needs, ready);
         if (made?.Reply is { Outcome.Refusal: EditRefusal.DoesNotFitHistory } && AskUnrecorded is { } ask && IsLast(pending))
         {
             var isWanted = await ask();
@@ -209,12 +272,12 @@ internal sealed partial class EntryController
         }
     }
 
-    private async Task<Made?> SendAsync(WorkbookSession session, PendingEntry pending, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs)
+    private async Task<Made?> SendAsync(WorkbookSession session, PendingEntry pending, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs, Task<string?>? ready = null)
     {
         using var watch = new Watch(this);
         try
         {
-            var reply = await session.EditAsync(
+            var reply = await InLineAsync<EditReply?>(async () => ready is not null && await ready is not null ? null : await session.EditAsync(
                 pending.Sheet,
                 editor =>
                 {
@@ -222,8 +285,8 @@ internal sealed partial class EntryController
                     pending.IsMade = !pending.IsSkipped && outcome.Refusal is EditRefusal.None or EditRefusal.Nothing;
                     return outcome;
                 },
-                needs);
-            return new Made(reply, RefusalText.Of(reply.Outcome));
+                needs), ready);
+            return reply is null ? new Made(null, (await ready!)!) : new Made(reply, RefusalText.Of(reply.Outcome));
         }
         catch (OperationCanceledException)
         {

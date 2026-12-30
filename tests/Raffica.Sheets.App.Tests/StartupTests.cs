@@ -92,6 +92,7 @@ public sealed class StartupTests
 
         window.CaptureRenderedFrame()?.Dispose();
         Assert.Equal((null, null, null, null), (tab.EntriesIfMade, tab.View.Cells.EntryBox, tab.View.Cells.Note, window.Status.Message));
+        Assert.Null(window.Clips);
 
         window.KeyTextInput("1");
         Pump();

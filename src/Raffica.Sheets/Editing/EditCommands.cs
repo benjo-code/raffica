@@ -20,16 +20,21 @@ internal static class EditCommands
     private const string Right = "right";
     private const string Up = "up";
     private const string Left = "left";
+    private const string Values = "values";
+    private const string Formulas = "formulas";
+    private const string Formats = "formats";
+    private const string Transposed = "transposed";
 
     /// <summary>What time it is (tests replace it).</summary>
     public static Func<DateTime> Clock { get; set; } = static () => DateTime.Now;
 
-    /// <summary>Whether a command changes cells or opens an entry in one.</summary>
-    public static bool ChangesCells(string id) => id is SheetsCommandIds.EditCell or SheetsCommandIds.ClearContents or SheetsCommandIds.FillDown or SheetsCommandIds.FillRight
+    /// <summary>Whether a command changes cells, copies them or opens an entry in one.</summary>
+    public static bool ChangesCells(string id) => id is SheetsCommandIds.Cut or SheetsCommandIds.Copy or SheetsCommandIds.Paste or SheetsCommandIds.PasteSpecial
+        or SheetsCommandIds.EditCell or SheetsCommandIds.ClearContents or SheetsCommandIds.FillDown or SheetsCommandIds.FillRight
         or SheetsCommandIds.Today or SheetsCommandIds.TimeNow or SheetsCommandIds.InsertCells or SheetsCommandIds.DeleteCells or SheetsCommandIds.HideRows or SheetsCommandIds.ShowRows
         or SheetsCommandIds.HideColumns or SheetsCommandIds.ShowColumns;
 
-    /// <summary>What there is to choose for inserting or deleting; null for every other command.</summary>
+    /// <summary>What there is to choose for inserting, deleting or pasting a part; null for every other command.</summary>
     public static IReadOnlyList<PickerItem>? ItemsOf(string id) => id switch
     {
         SheetsCommandIds.InsertCells =>
@@ -45,6 +50,13 @@ internal static class EditCommands
             new(Columns, SheetsStrings.ChoiceColumns),
             new(Up, SheetsStrings.ChoiceCellsUp),
             new(Left, SheetsStrings.ChoiceCellsLeft),
+        ],
+        SheetsCommandIds.PasteSpecial =>
+        [
+            new(Values, SheetsStrings.ChoicePasteValues),
+            new(Formulas, SheetsStrings.ChoicePasteFormulas),
+            new(Formats, SheetsStrings.ChoicePasteFormats),
+            new(Transposed, SheetsStrings.ChoicePasteTransposed),
         ],
         _ => null,
     };
@@ -96,6 +108,17 @@ internal static class EditCommands
         }
     }
 
+    /// <summary>What of the cells is pasted; null for a value that the list does not have.</summary>
+    /// <param name="value">What was chosen in the list of <see cref="SheetsCommandIds.PasteSpecial"/>.</param>
+    public static PasteWhat? WhatOf(string? value) => value switch
+    {
+        Values => PasteWhat.Values,
+        Formulas => PasteWhat.Formulas,
+        Formats => PasteWhat.Formats,
+        Transposed => PasteWhat.Transposed,
+        _ => null,
+    };
+
     /// <summary>What a drag does.</summary>
     public static CellCommand Of(SheetsTab tab, CellDrag drag)
     {
@@ -129,6 +152,13 @@ internal static class EditCommands
     {
         ArgumentNullException.ThrowIfNull(tab);
         return tab.EntriesIfMade?.IsSlowlyShifting == true ? SheetsStrings.ReasonStillWorking : null;
+    }
+
+    /// <summary>Why cells that were cut cannot be pasted yet, or null. What the clipboard has can be something else by now, so a sheet that cannot be read is for the edit to say.</summary>
+    public static string? ReasonOfMove(SheetsTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        return tab.IsReading ? SheetsStrings.ReasonAllSheets : tab.EntriesIfMade?.WaitingReason;
     }
 
     // All sheets have to be there, and an entry that waits would come back at another cell.

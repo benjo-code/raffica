@@ -108,7 +108,8 @@ internal sealed partial class GridView
                 OnPaintFailed(losses);
             },
             FrameMeasured is null ? null : TimeFrame()));
-        DrawChosen(context);
+        DrawDashed(context, Copied);
+        DrawDashed(context, Chosen);
         DrawHandles(context);
     }
 

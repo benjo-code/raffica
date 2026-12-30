@@ -636,3 +636,36 @@ pwsh tools/excel-open-check.ps1 <folder>/*-after.xlsx
 ```
 
 Every difference is to be explained here or fixed. The deliberate ones that are known are in the tables of `testdata/sheets-copies/README.md`, `sheets-structure`, `sheets-shifts` and `sheets-series`.
+
+## The clipboard (5.3c)
+
+What programs put on the clipboard for copied cells, and what Excel takes. Asked on 2026-12-30 on the Windows PC with a script that drives Excel 16.0 (build 20625, German) and reads the clipboard; the clipboard was empty before and was emptied afterwards. **Open:** LibreOffice (it is not on this PC) and every program on Linux and macOS.
+
+**What Excel offers for a copied range:** a picture (`EnhancedMetafile`, `MetaFilePict`, `Bitmap`), its own forms (`Biff12`, `Biff8`, `Biff5`, `XML Spreadsheet`, `SymbolicLink`, `DataInterchangeFormat`), `HTML Format`, `Rich Text Format`, `Csv`, text (`UnicodeText`, `Text`) and links to the file. Sheets reads the text only.
+
+| The text of a copied range | Excel |
+|---|---|
+| Between two cells, and at the end of a row | a tab; CR LF, behind the last row too, so one cell is `plain` and CR LF |
+| A cell | what it shows (`50%`, `1234,5`, `WAHR`, `#DIV/0!`); an empty one is an empty field |
+| A cell with a tab or a line break | in quotation marks, with the break it has itself (LF or CR LF) |
+| A quotation mark inside of a cell (`say "hi"`) | as it is, and the field gets no quotation marks |
+| A no-break space, an emoji | as they are; `Csv` loses the emoji, as it has the code page of the system |
+| Cells that were cut | the same text |
+| After an edit elsewhere in the workbook, made by the script | the text is still there, and Excel is still in its copy mode; not asked with real keys |
+| After the copy mode has ended (Esc) | nothing is there |
+
+| A text that is pasted into Excel | What becomes of it |
+|---|---|
+| Rows that end with CR LF, with LF or with CR, with and without one behind the last | the same cells |
+| LF or CR LF inside of quotation marks | stays in the cell as it is |
+| A tab inside of quotation marks, doubled quotation marks | a character of the cell; one quotation mark |
+
+**The text boxes of Windows** stand for a text editor here (the plain and the rich one of Windows Forms, not Notepad): both take the tabs. The plain one offers `UnicodeText` and `Text` with the line ends as they were given, LF too; the rich one makes CR LF of them and offers `Rich Text Format` besides.
+
+So Sheets writes CR LF behind every row and reads all three line ends (`TabText`). What is different on purpose:
+
+- **Esc** ends the dashed outline, and a cut with it, but the cells stay on the clipboard, as with a text editor.
+- **An edit** ends the outline too, a paste among them, where Excel keeps its copy mode. What was copied can be pasted again all the same: it is what stood there at the copy, also when the cells have changed since.
+- **Cut cells** that are pasted into another workbook or program are copies, and the source stays. Excel moves them to another workbook that it has open. Sheets says so.
+
+**What Sheets offers** beside the text are two formats of its own, `application/x-raffica-sheets-cells` and `application/x-raffica-sheets-source`. On the Windows PC the code of the app wrote all three with the real clipboard, and another process read them back equal after the first had ended (2026-12-30). On Linux and macOS this is open.

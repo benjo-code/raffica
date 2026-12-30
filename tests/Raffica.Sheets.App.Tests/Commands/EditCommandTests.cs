@@ -436,7 +436,7 @@ public sealed class EditCommandTests
         using var fixture = new WindowFixture();
         var sheet = await OpenAsync(fixture);
         string[] ids = [.. SheetsCommandCatalog.Commands.Select(c => c.Id).Where(EditCommands.ChangesCells)];
-        Assert.Equal(12, ids.Length);
+        Assert.Equal(16, ids.Length);
         Assert.All(ids, id => Assert.Null(ReasonOf(sheet, id)));
         sheet.GoTo("A2:A3");
         sheet.Press(PhysicalKey.F2);

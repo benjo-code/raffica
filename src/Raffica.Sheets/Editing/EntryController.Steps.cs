@@ -62,8 +62,8 @@ internal sealed partial class EntryController
         using var watch = new Watch(this);
         try
         {
-            reply = await session.EditAsync(editor =>
-                entry is { IsMade: false } ? new EditOutcome(EditRefusal.Nothing, []) : isUndo ? editor.Undo() : editor.Redo());
+            reply = await InLineAsync(() => session.EditAsync(editor =>
+                entry is { IsMade: false } ? new EditOutcome(EditRefusal.Nothing, []) : isUndo ? editor.Undo() : editor.Redo()));
         }
         catch (OperationCanceledException)
         {

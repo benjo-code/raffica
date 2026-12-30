@@ -822,4 +822,94 @@
   <data name="CannotUndoContinue" xml:space="preserve">
     <value>Fortfahren</value>
   </data>
+  <data name="GroupClipboard" xml:space="preserve">
+    <value>Zwischenablage</value>
+  </data>
+  <data name="CmdCut" xml:space="preserve">
+    <value>Ausschneiden</value>
+  </data>
+  <data name="DescCut" xml:space="preserve">
+    <value>Verschiebt die ausgewählten Zellen dorthin, wo sie als Nächstes eingefügt werden</value>
+  </data>
+  <data name="CmdCopy" xml:space="preserve">
+    <value>Kopieren</value>
+  </data>
+  <data name="DescCopy" xml:space="preserve">
+    <value>Kopiert die ausgewählten Zellen in die Zwischenablage</value>
+  </data>
+  <data name="CmdPaste" xml:space="preserve">
+    <value>Einfügen</value>
+  </data>
+  <data name="DescPaste" xml:space="preserve">
+    <value>Fügt den Inhalt der Zwischenablage ab der ausgewählten Zelle ein</value>
+  </data>
+  <data name="CmdPasteSpecial" xml:space="preserve">
+    <value>Inhalte einfügen</value>
+  </data>
+  <data name="DescPasteSpecial" xml:space="preserve">
+    <value>Fügt nur die Werte, Formeln oder Formate kopierter Zellen ein oder macht aus ihren Zeilen Spalten</value>
+  </data>
+  <data name="ChoicePasteValues" xml:space="preserve">
+    <value>Werte</value>
+  </data>
+  <data name="ChoicePasteFormulas" xml:space="preserve">
+    <value>Formeln</value>
+  </data>
+  <data name="ChoicePasteFormats" xml:space="preserve">
+    <value>Formate</value>
+  </data>
+  <data name="ChoicePasteTransposed" xml:space="preserve">
+    <value>Transponiert</value>
+  </data>
+  <data name="NoteNotCopied" xml:space="preserve">
+    <value>Die Zellen ließen sich nicht in die Zwischenablage kopieren.</value>
+  </data>
+  <data name="NoteCopyMissing" xml:space="preserve">
+    <value>Die Zellen wurden nicht kopiert, deshalb wurde nichts eingefügt.</value>
+  </data>
+  <data name="NoteCopiedTextOnly" xml:space="preserve">
+    <value>Das sind zu viele Zellen, um sie mit Formeln und Formaten zu kopieren: Andere Arbeitsmappen und Programme erhalten nur ihren Text.</value>
+  </data>
+  <data name="NoteCopiedNoText" xml:space="preserve">
+    <value>Einige dieser Formeln haben kein aktuelles Ergebnis, deshalb erhalten andere Programme keinen Text dieser Zellen.</value>
+  </data>
+  <data name="NoteCopiedLongText" xml:space="preserve">
+    <value>Der Text dieser Zellen wäre zu lang, deshalb erhalten andere Programme keinen.</value>
+  </data>
+  <data name="NoteCopiedHereOnly" xml:space="preserve">
+    <value>Diese Zellen lassen sich nur in diese Arbeitsmappe einfügen, und nur solange nichts darin geändert wird.</value>
+  </data>
+  <data name="NoteClipboardNotRead" xml:space="preserve">
+    <value>Die Zwischenablage ließ sich nicht lesen.</value>
+  </data>
+  <data name="NoteNothingToPaste" xml:space="preserve">
+    <value>In der Zwischenablage ist nichts, was sich hier einfügen lässt.</value>
+  </data>
+  <data name="NotePasteOnlyText" xml:space="preserve">
+    <value>In der Zwischenablage ist nur Text, ohne Formeln und Formate.</value>
+  </data>
+  <data name="NotePastedAsText" xml:space="preserve">
+    <value>Es wurde nur der Text der Zellen eingefügt.</value>
+  </data>
+  <data name="NotePastedKeptAsText" xml:space="preserve">
+    <value>Ein Teil des Eingefügten wurde als Text übernommen.</value>
+  </data>
+  <data name="NoteCopiedNotMoved" xml:space="preserve">
+    <value>Die Zellen wurden kopiert und nicht verschoben.</value>
+  </data>
+  <data name="NoteLeftOut" xml:space="preserve">
+    <value>Nicht mit eingefügt: {0}.</value>
+  </data>
+  <data name="LeftOutColorRules" xml:space="preserve">
+    <value>Farbregeln</value>
+  </data>
+  <data name="LeftOutLinks" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="LeftOutProtectedRanges" xml:space="preserve">
+    <value>Bereiche, die einige Personen ändern dürfen</value>
+  </data>
+  <data name="LeftOutTextFormats" xml:space="preserve">
+    <value>Formate innerhalb von Texten</value>
+  </data>
 </root>

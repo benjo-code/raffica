@@ -38,6 +38,9 @@ public sealed class SheetsCommandTests
     [InlineData(SheetsCommandIds.Settings, "Ctrl+,", "Meta+,")]
     [InlineData(SheetsCommandIds.Undo, "Ctrl+Z", "Meta+Z")]
     [InlineData(SheetsCommandIds.Redo, "Ctrl+Y", "Meta+Shift+Z")]
+    [InlineData(SheetsCommandIds.Cut, "Ctrl+X", "Meta+X")]
+    [InlineData(SheetsCommandIds.Copy, "Ctrl+C", "Meta+C")]
+    [InlineData(SheetsCommandIds.Paste, "Ctrl+V", "Meta+V")]
     [InlineData(SheetsCommandIds.GoTo, "F5", "F5")]
     [InlineData(SheetsCommandIds.PreviousSheet, "Ctrl+PageUp", "Ctrl+PageUp")]
     [InlineData(SheetsCommandIds.NextSheet, "Ctrl+PageDown", "Ctrl+PageDown")]
@@ -79,7 +82,7 @@ public sealed class SheetsCommandTests
     public void NoShortcutIsReservedOnMacOs()
     {
         var audited = SheetsCommandCatalog.Commands.Where(c => c.Shortcut is not null).ToList();
-        Assert.Equal(19, audited.Count);
+        Assert.Equal(22, audited.Count);
         Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.ShortcutFor(macOs: true)!.Matches(r.Key, r.Modifiers, Meta)));
         foreach (var mac in new[] { false, true })
         {

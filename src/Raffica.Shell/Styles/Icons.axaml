@@ -211,4 +211,5 @@
   <StreamGeometry x:Key="Raffica.Icon.UnfoldHorizontal">M16 12h6 M8 12H2 M12 2v2 M12 8v2 M12 14v2 M12 20v2 M19 15l3 -3 -3 -3 M5 9l-3 3 3 3</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.ArrowDownFromLine">M19 3H5 M12 21V7 M6 15l6 6 6 -6</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.ArrowRightFromLine">M3 5v14 M21 12H7 M15 18l6 -6 -6 -6</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.ClipboardList">M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1H9a1 1 0 0 1 -1 -1V3a1 1 0 0 1 1 -1z M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H6a2 2 0 0 1 -2 -2V6a2 2 0 0 1 2 -2h2 M12 11h4 M12 16h4 M8 11h.01 M8 16h.01</StreamGeometry>
 </ResourceDictionary>

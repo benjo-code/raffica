@@ -18,7 +18,7 @@ internal sealed partial class FoundationsSection : UserControl
         "Check", "ChevronDown", "ChevronRight", "X", "Search", "Plus", "Minus", "Info", "TriangleAlert", "OctagonAlert",
         "Bold", "Italic", "Underline", "Undo", "Redo", "AlignLeft", "AlignCenter", "AlignRight",
         "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "BookCopy", "BookOpen", "Brush", "ChevronLeft", "ChevronsLeft",
-        "ChevronsRight", "Circle", "CircleHelp", "CircleX", "ClipboardPaste", "Copy", "CopyPlus", "CornerDownLeft", "CornerDownRight", "CornerLeftUp",
+        "ChevronsRight", "Circle", "CircleHelp", "CircleX", "ClipboardList", "ClipboardPaste", "Copy", "CopyPlus", "CornerDownLeft", "CornerDownRight", "CornerLeftUp",
         "CornerRightDown", "Eraser", "EyeOff", "File", "FileInput", "FileOutput", "FilePlus", "FileX", "FolderOpen",
         "GalleryVertical", "Highlighter", "Image", "ImageDown", "Languages", "LayoutGrid", "ListChecks", "ListTree", "LogOut", "Maximize",
         "Moon", "MousePointer", "MoveDown", "MoveHorizontal", "MoveUp", "MoveUpRight", "OctagonX", "PanelLeft", "PanelRight",

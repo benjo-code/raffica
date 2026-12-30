@@ -20,7 +20,7 @@ internal sealed partial class SheetsWindow
     private bool _isStateOfCellPosted;
 
     // What the shown buttons and lists say about the active cell.
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert) _shownOfCell;
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste) _shownOfCell;
 
     private void AttachCells(SheetsTab tab)
     {
@@ -63,7 +63,7 @@ internal sealed partial class SheetsWindow
     }
 
     // One for each group of commands that go on and off together.
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert) StateOfCell() => (
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste) StateOfCell() => (
         ReasonOfCells(SheetsCommandIds.OpenLink),
         Workspace.Active?.Choices?.LabelOf(SheetsCommandIds.CsvColumnType),
         ReasonOfCells(SheetsCommandIds.CsvColumnType),
@@ -71,7 +71,8 @@ internal sealed partial class SheetsWindow
         ReasonOfCells(SheetsCommandIds.Redo),
         ReasonOfCells(SheetsCommandIds.EditCell),
         ReasonOfCells(SheetsCommandIds.FillDown),
-        ReasonOfCells(SheetsCommandIds.InsertCells));
+        ReasonOfCells(SheetsCommandIds.InsertCells),
+        ReasonOfCells(SheetsCommandIds.Paste));
 
     private void SelectAllCells()
     {
@@ -95,6 +96,7 @@ internal sealed partial class SheetsWindow
     {
         SheetsCommandIds.Save => SheetsStrings.ReasonCannotSave,
         SheetsCommandIds.Undo or SheetsCommandIds.Redo => EntryController.ReasonOf(tab, id),
+        SheetsCommandIds.Paste => EditCommands.ReasonOf(tab, id) ?? (Clips?.WouldMove(tab) == true ? EditCommands.ReasonOfMove(tab) : null),
         _ when EditCommands.ChangesCells(id) => EditCommands.ReasonOf(tab, id),
         SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
         SheetsCommandIds.PreviousSheet or SheetsCommandIds.NextSheet => ReasonOfStep(tab, id),
