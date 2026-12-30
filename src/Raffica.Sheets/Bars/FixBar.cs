@@ -74,7 +74,9 @@ internal sealed class FixBar : UserControl
     /// <param name="pending">What the file is being read again with, or null.</param>
     /// <param name="change">What the last change of a type did, or null.</param>
     /// <param name="pendingType">The type the column is being given, or null.</param>
-    public void Show(CsvDetails csv, int activeColumn, bool isBroken = false, CsvOptions? pending = null, ColumnChange? change = null, ColumnType? pendingType = null)
+    /// <param name="isEdited">Whether anything was entered into the cells.</param>
+    public void Show(
+        CsvDetails csv, int activeColumn, bool isBroken = false, CsvOptions? pending = null, ColumnChange? change = null, ColumnType? pendingType = null, bool isEdited = false)
     {
         ArgumentNullException.ThrowIfNull(csv);
         if (_text is null)
@@ -93,7 +95,7 @@ internal sealed class FixBar : UserControl
             ToolTip.SetTip(_text, sentence);
         }
 
-        _choices = new CsvChoices(csv, activeColumn, isBroken, pending, pendingType);
+        _choices = new CsvChoices(csv, activeColumn, isBroken, pending, pendingType, isEdited);
         Show(Separators!, _choices, SheetsCommandIds.CsvSeparator);
         Show(DecimalMarks!, _choices, SheetsCommandIds.CsvDecimalMark);
         Show(Types!, _choices, SheetsCommandIds.CsvColumnType);

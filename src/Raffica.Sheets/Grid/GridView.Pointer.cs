@@ -145,6 +145,7 @@ internal sealed partial class GridView
         }
 
         e.Handled = true;
+        Acts++;
         if (_hasFollowedLink && e.ClickCount > 1)
         {
             return;
@@ -163,6 +164,12 @@ internal sealed partial class GridView
         if (kind == GridHitKind.Cell && e.ClickCount == 2 && e.KeyModifiers == KeyModifiers.None && !choosesReference && _selection.Input == input)
         {
             EntryRequested?.Invoke(null);
+            return;
+        }
+
+        if (_entry is not null && !choosesReference)
+        {
+            // The cell has an entry that was refused, and its box is open now.
             return;
         }
 

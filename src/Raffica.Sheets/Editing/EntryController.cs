@@ -12,13 +12,15 @@ namespace Raffica.Sheets.Editing;
 
 /// <summary>
 /// The entries of a tab: the one that is open, and those that the worker has not made yet. No key waits for the worker: what was entered shows at once, and comes back into
-/// the box when it is refused. It belongs to the UI thread.
+/// the box when it is refused: at once when the user has done nothing since, else when he goes to its cell or the entries are committed. It belongs to the UI thread.
 /// </summary>
-internal sealed class EntryController(SheetsTab tab) : IOpenEntry
+internal sealed class EntryController : IOpenEntry
 {
-    // In their order. The first one opens as soon as no other entry is.
-    private readonly Queue<Refused> _refused = new();
-    private readonly List<Task<bool>> _running = [];
+    private readonly SheetsTab _tab;
+
+    // What was refused while the user did something else, in the order of the refusals, one for a cell.
+    private readonly List<Refused> _waiting = [];
+    private readonly List<Task> _running = [];
 
     private CellEdit? _edit;
     private EntryTextBox? _box;
@@ -35,6 +37,26 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
     // The keyboard goes to the cells and not back into the box.
     private bool _isClosing;
 
+    // The selection is brought to an entry that opens, which is no way of the user to a cell.
+    private bool _isOpening;
+
+    // The sheet that the cells show.
+    private int _sheet;
+
+    // How many entries were opened: with what is done in the cells it tells whether the user did anything since a moment.
+    private int _opened;
+
+    // Why the entry that is open was refused, and what was said last.
+    private string? _reason;
+    private string? _said;
+
+    public EntryController(SheetsTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        (_tab, _sheet) = (tab, tab.ActiveSheet);
+        tab.View.Cells.SelectionChanged += OpenHere;
+    }
+
     /// <summary>An entry was opened or closed, or what is on its way is something else.</summary>
     public event Action? Changed;
 
@@ -46,8 +68,11 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
     /// <summary>What was entered and is in no scene yet.</summary>
     public PendingEntries Pending { get; } = new();
 
-    /// <summary>Why the entry that is open was refused, null when it was not.</summary>
-    public string? Reason { get; private set; }
+    /// <summary>Whether there is anything typed that is in no workbook: an open entry, one on its way or one that was refused.</summary>
+    public bool HasAny => _edit is not null || !Pending.IsEmpty || _waiting.Count > 0;
+
+    /// <summary>Why the entry that is open was refused, else which cell has one that was refused and waits. Null when there is neither.</summary>
+    public string? Reason => _reason ?? (_waiting.Count > 0 ? WaitingText(_waiting[^1]) : null);
 
     /// <summary>Opens an entry for the cell that has the input. False when there is none, or when its content is not known and was asked for, which is said.</summary>
     /// <param name="typed">What takes the place of the content, null to edit the content.</param>
@@ -60,26 +85,34 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             return true;
         }
 
-        if (tab.View.Cells.Scene is not { } scene)
+        if (_tab.View.Cells.Scene is not { } scene)
         {
             return false;
         }
 
-        var selection = tab.View.Cells.Position.Selection;
+        var selection = _tab.View.Cells.Position.Selection;
         var cell = scene.Sheet.MergeAt(selection.Input)?.First ?? selection.Input;
-        var content = Pending.TextAt(tab.ActiveSheet, cell) ?? CellContent.ToEdit(scene, cell);
+        if (typed is null && WaitingAt(_tab.ActiveSheet, cell) is { } refused)
+        {
+            _waiting.Remove(refused);
+            Reopen(refused, selection, inBar, takesFocus: true);
+            return true;
+        }
+
+        var content = Pending.TextAt(_tab.ActiveSheet, cell) ?? CellContent.ToEdit(scene, cell);
         if (typed is null && content is null)
         {
-            tab.Note(tab.Session.FailureOf(tab.ActiveSheet) is null ? SheetsStrings.FormulaBarLoading : SheetsStrings.FormulaBarNotRead);
+            _tab.Note(_tab.Session.FailureOf(_tab.ActiveSheet) is null ? SheetsStrings.FormulaBarLoading : SheetsStrings.FormulaBarNotRead);
             return false;
         }
 
-        Open(new CellEdit(tab.ActiveSheet, cell, content, typed ?? content!, typed is null ? EntryMode.Edit : EntryMode.Enter), selection, inBar, takesFocus: true);
+        Open(new CellEdit(_tab.ActiveSheet, cell, content, typed ?? content!, typed is null ? EntryMode.Edit : EntryMode.Enter), selection, inBar, takesFocus: true);
         return true;
     }
 
     /// <summary>
-    /// Ends the entry that is open and waits until everything that was entered is in the workbook. False when something was refused: its box is open then, with its text.
+    /// Ends the entry that is open and waits until everything that was entered is in the workbook. False when something was refused, now or before: its box is open then, with
+    /// its text. Of several it is the first one.
     /// </summary>
     public async Task<bool> CommitAsync(EntryEnd end)
     {
@@ -88,8 +121,19 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             return false;
         }
 
-        var isMade = await Task.WhenAll(_running);
-        return Array.TrueForAll(isMade, static each => each);
+        while (_running.RemoveAll(static each => each.IsCompleted) >= 0 && _running.Count > 0)
+        {
+            await Task.WhenAll(_running);
+        }
+
+        if (_edit is null && _waiting.Count > 0)
+        {
+            var refused = _waiting[0];
+            _waiting.RemoveAt(0);
+            BringBack(refused);
+        }
+
+        return _edit is null;
     }
 
     public bool TryLeave()
@@ -99,8 +143,8 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             return true;
         }
 
-        var sheet = tab.ActiveSheet;
-        return Close(EntryEnd.Stay) && _edit is null && tab.ActiveSheet == sheet;
+        var sheet = _tab.ActiveSheet;
+        return Close(EntryEnd.Stay) && _edit is null && _tab.ActiveSheet == sheet;
     }
 
     /// <summary>Whether another sheet can be shown. A formula that wants a reference is taken along; everything else ends.</summary>
@@ -114,14 +158,14 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             return;
         }
 
-        var sheet = tab.ActiveSheet == edit.Sheet ? null : tab.Session.Outline.Sheets[tab.ActiveSheet].Name;
+        var sheet = _tab.ActiveSheet == edit.Sheet ? null : _tab.Session.Outline.Sheets[_tab.ActiveSheet].Name;
         if (ReferencePointer.Of(range, sheet) is { } reference)
         {
             edit.Point(reference);
         }
         else
         {
-            tab.Note(SheetsStrings.RefusedOther);
+            _tab.Note(SheetsStrings.RefusedOther);
         }
     }
 
@@ -135,16 +179,15 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
         switch (action.Step)
         {
             case EntryStep.Cancel:
-                tab.Note(null);
                 Return(edit);
                 Hide();
-                OpenRefused();
+                SayStanding();
                 break;
             case EntryStep.End:
                 Close(action.End);
                 break;
             case EntryStep.Move when edit.WantsReference:
-                tab.View.Cells.ChooseBy(action.Move);
+                _tab.View.Cells.ChooseBy(action.Move);
                 break;
             case EntryStep.Move:
                 Close(EntryEnd.Stay, action.Move);
@@ -159,7 +202,7 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             return;
         }
 
-        if ((_isInBar || !IsHere) && tab.View.FormulaBar is FormulaBar bar)
+        if ((_isInBar || !IsHere) && _tab.View.FormulaBar is FormulaBar bar)
         {
             bar.ContentBox.Focus();
         }
@@ -182,10 +225,12 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
     /// <summary>The tab shows another sheet, or the first rows of one.</summary>
     public void FollowSheet()
     {
-        var cells = tab.View.Cells;
-        cells.ShowPending(Pending, tab.ActiveSheet);
+        var cells = _tab.View.Cells;
+        _sheet = _tab.ActiveSheet;
+        cells.ShowPending(Pending, _tab.ActiveSheet);
         if (_edit is null)
         {
+            OpenHere();
             return;
         }
 
@@ -205,21 +250,22 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
     /// <summary>The workbook is another one, or the tab is closed: nothing of what was entered goes anywhere.</summary>
     public void Drop()
     {
-        _refused.Clear();
+        _waiting.Clear();
         _untold = null;
         Hide();
         Pending.Clear();
     }
 
-    private bool IsHere => _edit?.Sheet == tab.ActiveSheet && tab.View.Cells.Scene is not null;
+    private bool IsHere => _edit?.Sheet == _tab.ActiveSheet && _tab.View.Cells.Scene is not null;
 
-    private bool HasFocus => _box is { IsFocused: true } || tab.View.FormulaBar is FormulaBar { ContentBox.IsFocused: true };
+    private bool HasFocus => _box is { IsFocused: true } || _tab.View.FormulaBar is FormulaBar { ContentBox.IsFocused: true };
 
     private void Open(CellEdit edit, GridSelection selection, bool inBar, bool takesFocus)
     {
-        var cells = tab.View.Cells;
-        (_edit, _selection, _isInBar, Reason) = (edit, selection, inBar, null);
-        cells.ShowPending(Pending, tab.ActiveSheet);
+        var cells = _tab.View.Cells;
+        _opened++;
+        (_edit, _selection, _isInBar, _reason) = (edit, selection, inBar, null);
+        cells.ShowPending(Pending, _tab.ActiveSheet);
         cells.ShowEntry(this, IsHere);
         if (_box is null && cells.EntryBox is { } box)
         {
@@ -245,20 +291,20 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
         _isClosing = true;
         if (HasFocus)
         {
-            tab.View.Cells.Focus();
+            _tab.View.Cells.Focus();
         }
 
-        tab.View.Cells.HideEntry();
-        (_edit, _isClosing, Reason) = (null, false, null);
+        _tab.View.Cells.HideEntry();
+        (_edit, _isClosing, _reason) = (null, false, null);
         Changed?.Invoke();
     }
 
     // To the sheet of the entry, which another one can be shown in place of.
     private void Return(CellEdit edit)
     {
-        if (tab.ActiveSheet != edit.Sheet)
+        if (_tab.ActiveSheet != edit.Sheet)
         {
-            tab.ShowSheet(edit.Sheet);
+            _tab.ShowSheet(edit.Sheet);
         }
     }
 
@@ -266,18 +312,18 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
     /// <param name="move">Where the input goes with a key that <paramref name="end"/> has no word for.</param>
     private bool Close(EntryEnd end, GridMove? move = null, bool showsSheet = true)
     {
-        var (edit, cells) = (_edit!, tab.View.Cells);
+        var (edit, cells) = (_edit!, _tab.View.Cells);
         var text = CellContent.WithPlainBreaks(edit.Text);
         IReadOnlyList<CellRange> ranges = end == EntryEnd.Fill && (_selection.Others.Count > 0 || _selection.Primary.First != _selection.Primary.Last)
             ? [.. _selection.Others, _selection.Primary]
             : [new CellRange(edit.Cell, edit.Cell)];
         var isEdit = text != edit.Original || ranges.Count > 1 || ranges[0].First != ranges[0].Last;
-        var scene = tab.Session.Scene(edit.Sheet);
+        var scene = _tab.Session.Scene(edit.Sheet);
         if (isEdit && scene is not null && Parse(scene, edit.Cell, text).Problem != FormulaProblem.None)
         {
-            Reason = RefusalText.Of(EditRefusal.BadFormula);
+            _reason = RefusalText.Of(EditRefusal.BadFormula);
             edit.Set(edit.Text, FormulaText.Read(text).Position);
-            tab.Note(Reason);
+            Say(_reason);
             Focus();
             return false;
         }
@@ -289,8 +335,14 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
 
         var selection = _selection;
         var pending = isEdit && scene is not null ? Pending.Add(edit.Sheet, ranges, text) : null;
-        tab.Note(null);
+        if (pending is not null)
+        {
+            // Another text for the cell takes the place of the one that was refused.
+            _waiting.RemoveAll(each => (each.Sheet, each.Cell) == (edit.Sheet, edit.Cell));
+        }
+
         Hide();
+        SayStanding();
         if ((move ?? MoveOf(end)) is { } to && cells.Scene is not null)
         {
             if (pending is null)
@@ -309,7 +361,6 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             Run(pending, new Refused(edit.Sheet, edit.Cell, edit.Original, text, selection, string.Empty), editor => editor.Enter(edit.Sheet, ranges, edit.Cell, text, culture));
         }
 
-        OpenRefused();
         return true;
     }
 
@@ -333,9 +384,10 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
 
     /// <summary>Has the worker make an edit, which shows until then, and shows what became of it.</summary>
     /// <param name="entry">What is opened again when it is refused.</param>
-    private async Task<bool> SendAsync(PendingEntry pending, Refused entry, Func<WorkbookEditor, EditOutcome> edit)
+    private async Task SendAsync(PendingEntry pending, Refused entry, Func<WorkbookEditor, EditOutcome> edit)
     {
-        var session = tab.Session;
+        // The move that ends the entry is behind it.
+        var (session, moment) = (_tab.Session, Now());
         EditReply? reply = null;
         var reason = SheetsStrings.RefusedNotRead;
         try
@@ -346,7 +398,7 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
         catch (OperationCanceledException)
         {
             // The workbook is closed.
-            return false;
+            return;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -354,41 +406,48 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             reason = session.FailureOf(entry.Sheet) is null ? SheetsStrings.RefusedOther : reason;
         }
 
-        if (!ReferenceEquals(session, tab.Session))
+        if (!ReferenceEquals(session, _tab.Session))
         {
-            return false;
+            return;
         }
 
         // The scene with the edit first, or the old value would show in between.
-        tab.Refresh();
+        _tab.Refresh();
         Pending.Remove(pending);
-        var isMade = reply is { Outcome.Refusal: EditRefusal.None or EditRefusal.Nothing };
-        if (isMade)
+        if (reply is { Outcome.Refusal: EditRefusal.None or EditRefusal.Nothing })
         {
-            Tell(reply!, pending, entry);
+            Tell(reply, pending, entry);
+        }
+        else if (_edit is null && _tab.View.Cells.IsFocused && Now() == moment)
+        {
+            BringBack(entry with { Reason = reason });
         }
         else
         {
-            _refused.Enqueue(entry with { Reason = reason });
+            // The user is at something else: his keyboard and his place are his.
+            _waiting.RemoveAll(each => (each.Sheet, each.Cell) == (entry.Sheet, entry.Cell));
+            _waiting.Add(entry with { Reason = reason });
+            Say(WaitingText(_waiting[^1]));
         }
 
         Changed?.Invoke();
-        OpenRefused();
-        return isMade;
     }
+
+    // Another one afterwards tells that the user went to another place, pressed a key in the cells or began another entry.
+    private (int Sheet, GridSelection Selection, int Acts, int Opened) Now() => (_tab.ActiveSheet, _tab.View.Cells.Position.Selection, _tab.View.Cells.Acts, _opened);
 
     // Once for several entries that were typed one after the other: about the last one.
     private void Tell(EditReply reply, PendingEntry pending, Refused entry)
     {
-        var cells = tab.View.Cells;
+        var cells = _tab.View.Cells;
         string? note = null;
         if (reply.Reason == NotSupported.UnknownFunction)
         {
             note = SheetsStrings.NoteUnknownFunction;
-            tab.Note(note);
+            Say(note);
         }
 
-        if (!Pending.IsEmpty || _edit is not null || tab.ActiveSheet != entry.Sheet || cells.Scene is not { } scene)
+        if (!Pending.IsEmpty || _edit is not null || _tab.ActiveSheet != entry.Sheet || cells.Scene is not { } scene)
         {
             return;
         }
@@ -417,14 +476,14 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
             return;
         }
 
-        var cells = tab.View.Cells;
-        if (_edit is not null || !Pending.IsEmpty || tab.ActiveSheet != untold.Sheet || cells.Scene is not { } scene || cells.Position.Selection != untold.Selection)
+        var cells = _tab.View.Cells;
+        if (_edit is not null || !Pending.IsEmpty || _tab.ActiveSheet != untold.Sheet || cells.Scene is not { } scene || cells.Position.Selection != untold.Selection)
         {
             _untold = null;
             return;
         }
 
-        if (tab.Session.Status.Calculation.Phase == CalcPhase.Calculating && scene.Facts.Marks.TryGetValue(untold.Cell, out var mark) && mark == CellMark.Waiting)
+        if (_tab.Session.Status.Calculation.Phase == CalcPhase.Calculating && scene.Facts.Marks.TryGetValue(untold.Cell, out var mark) && mark == CellMark.Waiting)
         {
             return;
         }
@@ -434,24 +493,74 @@ internal sealed class EntryController(SheetsTab tab) : IOpenEntry
     }
 
     // It is edited where it was typed, with the cells selected that were then.
-    private void OpenRefused()
+    private void BringBack(Refused entry)
     {
-        if (_edit is not null || !_refused.TryDequeue(out var entry))
+        var cells = _tab.View.Cells;
+        _isOpening = true;
+        try
+        {
+            _tab.ShowSheet(entry.Sheet);
+            if (cells.Scene is not null)
+            {
+                cells.Restore(entry.Selection);
+            }
+        }
+        finally
+        {
+            _isOpening = false;
+        }
+
+        Reopen(entry, entry.Selection, inBar: false, takesFocus: true);
+    }
+
+    private void Reopen(Refused entry, GridSelection selection, bool inBar, bool takesFocus)
+    {
+        Open(new CellEdit(entry.Sheet, entry.Cell, entry.Original, entry.Text, EntryMode.Edit), selection, inBar, takesFocus);
+        _reason = entry.Reason;
+        Say(entry.Reason);
+    }
+
+    // The user came to a cell with an entry that was refused.
+    private void OpenHere()
+    {
+        // While a sheet is being shown this comes too early: the cells are to go to a place there.
+        if (_waiting.Count == 0 || _edit is not null || _isOpening || _sheet != _tab.ActiveSheet || _tab.View.Cells.Scene is not { } scene)
         {
             return;
         }
 
-        var cells = tab.View.Cells;
-        var takesFocus = cells.IsFocused;
-        tab.ShowSheet(entry.Sheet);
-        if (cells.Scene is not null)
+        var selection = _tab.View.Cells.Position.Selection;
+        if (WaitingAt(_sheet, scene.Sheet.MergeAt(selection.Input)?.First ?? selection.Input) is { } entry)
         {
-            cells.Restore(entry.Selection);
-        }
+            _waiting.Remove(entry);
 
-        Open(new CellEdit(entry.Sheet, entry.Cell, entry.Original, entry.Text, EntryMode.Edit), entry.Selection, inBar: false, takesFocus);
-        Reason = entry.Reason;
-        tab.Note(entry.Reason);
+            // From the name box or a list the keyboard comes to the cells by itself, and so to the box.
+            Reopen(entry, selection, inBar: false, takesFocus: _tab.View.Cells.IsFocused);
+        }
+    }
+
+    private Refused? WaitingAt(int sheet, CellRef cell) => _waiting.Find(each => (each.Sheet, each.Cell) == (sheet, cell));
+
+    private string WaitingText(Refused entry)
+    {
+        var sheet = entry.Sheet == _tab.ActiveSheet ? null : _tab.Session.Outline.Sheets[entry.Sheet].Name;
+        var cell = ReferencePointer.Of(new CellRange(entry.Cell, entry.Cell), sheet) ?? entry.Cell.ToString();
+        return SheetsStrings.Fill(SheetsStrings.NoteEntryWaits, cell).Replace("{1}", entry.Reason, StringComparison.Ordinal);
+    }
+
+    private void Say(string? text)
+    {
+        _said = text;
+        _tab.Note(text);
+    }
+
+    // What was said of the last entry is over. That another one waits still holds, and is not read out again.
+    private void SayStanding()
+    {
+        if (Reason is not { } text || text != _said)
+        {
+            Say(Reason);
+        }
     }
 
     private sealed record Refused(int Sheet, CellRef Cell, string? Original, string Text, GridSelection Selection, string Reason);

@@ -267,6 +267,9 @@
   <data name="NoteConvertName" xml:space="preserve">
     <value>Convert to number</value>
   </data>
+  <data name="NoteEntryWaits" xml:space="preserve">
+    <value>{0} was not changed. {1} Go to the cell to correct the entry.</value>
+  </data>
   <data name="NoteUnknownFunction" xml:space="preserve">
     <value>This function is not in Sheets yet.</value>
   </data>
@@ -578,6 +581,9 @@
   </data>
   <data name="ReasonMarkSeparates" xml:space="preserve">
     <value>This character already separates the columns.</value>
+  </data>
+  <data name="ReasonFileEdited" xml:space="preserve">
+    <value>This can only be chosen before anything is entered into the cells.</value>
   </data>
   <data name="ReasonTypeLoading" xml:space="preserve">
     <value>The type can be changed once the file has been read to the end.</value>

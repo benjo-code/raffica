@@ -267,6 +267,9 @@
   <data name="NoteConvertName" xml:space="preserve">
     <value>In Zahl umwandeln</value>
   </data>
+  <data name="NoteEntryWaits" xml:space="preserve">
+    <value>{0} wurde nicht geändert. {1} Gehen Sie zu der Zelle, um die Eingabe zu korrigieren.</value>
+  </data>
   <data name="NoteUnknownFunction" xml:space="preserve">
     <value>Diese Funktion gibt es in Sheets noch nicht.</value>
   </data>
@@ -578,6 +581,9 @@
   </data>
   <data name="ReasonMarkSeparates" xml:space="preserve">
     <value>Dieses Zeichen trennt schon die Spalten.</value>
+  </data>
+  <data name="ReasonFileEdited" xml:space="preserve">
+    <value>Das lässt sich nur wählen, solange noch nichts in die Zellen eingegeben wurde.</value>
   </data>
   <data name="ReasonTypeLoading" xml:space="preserve">
     <value>Der Typ lässt sich ändern, sobald die Datei bis zum Ende gelesen ist.</value>

@@ -106,6 +106,7 @@ internal static class SheetsStrings
     public static string NoteKeptAsText => Table.Get("NoteKeptAsText");
     public static string NoteConvert => Table.Get("NoteConvert");
     public static string NoteConvertName => Table.Get("NoteConvertName");
+    public static string NoteEntryWaits => Table.Get("NoteEntryWaits");
     public static string NoteUnknownFunction => Table.Get("NoteUnknownFunction");
     public static string RefusedPartOfArray => Table.Get("RefusedPartOfArray");
     public static string RefusedNotRead => Table.Get("RefusedNotRead");
@@ -210,6 +211,7 @@ internal static class SheetsStrings
     public static string NoteEntryWithoutCells => Table.Get("NoteEntryWithoutCells");
     public static string ReasonNoTextFile => Table.Get("ReasonNoTextFile");
     public static string ReasonMarkSeparates => Table.Get("ReasonMarkSeparates");
+    public static string ReasonFileEdited => Table.Get("ReasonFileEdited");
     public static string ReasonTypeLoading => Table.Get("ReasonTypeLoading");
     public static string ReasonTypeNotRead => Table.Get("ReasonTypeNotRead");
     public static string ReasonNoSuchColumn => Table.Get("ReasonNoSuchColumn");

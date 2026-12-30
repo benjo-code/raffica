@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
+using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Grid;
@@ -16,6 +17,7 @@ using Raffica.Sheets.Reading;
 using Raffica.Sheets.Tests.Support;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.SheetsApp.Tests.Grid;
+using Raffica.Shell.Frame;
 using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
 
@@ -464,34 +466,153 @@ public sealed class TypingTests
         Assert.Equal(("30", 0L), (sheet.Value("B3"), sheet.Tab.Session.Status.State));
     }
 
-    // The worker refuses later, when the user is somewhere else.
+    // A1:A3 are one array formula, so A2 and A3 cannot be changed alone. The app knows that only from the worker.
+    private static byte[] ArrayValues() => new XlsxBuilder().Sheet(
+        "<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">F1:F3</f><v>0</v></c></row><row r=\"2\"><c r=\"A2\"><v>0</v></c></row><row r=\"3\"><c r=\"A3\"><v>0</v></c></row>").Build();
+
+    private const string PartOfArray = "This cell belongs to an array formula or a data table, and a part of it cannot be changed.";
+
+    private static string Waiting(string cell) => $"{cell} was not changed. {PartOfArray} Go to the cell to correct the entry.";
+
     [AvaloniaFact]
     public async Task WhatTheWorkerRefusesComesBack()
     {
         using var fixture = new WindowFixture();
-        var content = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">F1:F3</f><v>0</v></c></row><row r=\"2\"><c r=\"A2\"><v>0</v></c></row><row r=\"3\"><c r=\"A3\"><v>0</v></c></row>").Build();
-        var sheet = await OpenAsync(fixture, content);
+        var sheet = await OpenAsync(fixture, ArrayValues());
+        sheet.GoTo("A2");
+        sheet.Type("5");
+        sheet.Press(PhysicalKey.Enter);
+        await WaitAsync(() => sheet.Entry is not null);
+        Assert.Equal(("5", SheetKit.Cell("A2"), SheetKit.Cell("A2"), true), (sheet.Box.Text, sheet.Entry!.Cell, sheet.Cells.Position.Selection.Input, sheet.Box.IsFocused));
+        Assert.Equal(PartOfArray, sheet.Window.Status.Message);
+        sheet.Press(PhysicalKey.Escape);
+        await sheet.SettleAsync();
+        Assert.Equal(("0", null), (sheet.Value("A2"), sheet.Window.Status.Message));
+
+        // It was given up, so nothing is left that a save or the end of the file would have to wait for.
+        Assert.True(await sheet.Window.CommitEntryAsync(EntryEnd.Stay));
+        Assert.Null(sheet.Entry);
+    }
+
+    // Whoever goes on typing keeps the keyboard and his place, also when a refusal comes in between.
+    [AvaloniaFact]
+    public async Task ARefusalTakesNothingFromWhoWentOn()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, ArrayValues());
+        using (var gate = new ManualResetEventSlim())
+        {
+            _ = sheet.HoldWorker(gate);
+            sheet.GoTo("A2");
+            sheet.Type("5");
+            sheet.Press(PhysicalKey.Tab);
+            sheet.Type("6");
+            gate.Set();
+            await WaitAsync(() => sheet.Tab.Entries.Pending.IsEmpty);
+        }
+
+        Assert.Equal(("6", SheetKit.Cell("B2"), SheetKit.Cell("B2"), true), (sheet.Box.Text, sheet.Entry!.Cell, sheet.Cells.Position.Selection.Input, sheet.Box.IsFocused));
+        Assert.Equal(Waiting("A2"), sheet.Window.Status.Message);
+        sheet.Type("1");
+        sheet.Press(PhysicalKey.Enter);
+        await sheet.SettleAsync();
+        Assert.Equal((null, "61", SheetKit.Cell("A3"), true), (sheet.Entry, sheet.Value("B2"), sheet.Cells.Position.Selection.Input, sheet.Cells.IsFocused));
+
+        // It is not forgotten, and what is wrong still stands there.
+        Assert.Equal(Waiting("A2"), sheet.Window.Status.Message);
+        sheet.Press(PhysicalKey.ArrowRight);
+        sheet.Press(PhysicalKey.ArrowUp);
+        Assert.Null(sheet.Entry);
+        sheet.Press(PhysicalKey.ArrowLeft);
+        Assert.Equal(("5", SheetKit.Cell("A2"), true), (sheet.Box.Text, sheet.Entry!.Cell, sheet.Box.IsFocused));
+        Assert.Equal(PartOfArray, sheet.Window.Status.Message);
+        sheet.Press(PhysicalKey.Escape);
+        Assert.Equal((null, null, SheetKit.Cell("A2")), (sheet.Entry, sheet.Window.Status.Message, sheet.Cells.Position.Selection.Input));
+
+        // Once: it was given up.
+        sheet.Press(PhysicalKey.ArrowRight);
+        sheet.Press(PhysicalKey.ArrowLeft);
+        Assert.Null(sheet.Entry);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("arrow")]
+    [InlineData("click")]
+    [InlineData("sheet")]
+    [InlineData("name box")]
+    public async Task ARefusalOpensNothingOverWhatTheUserDid(string deed)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">F1:F3</f><v>0</v></c></row>").Sheet("<row r=\"1\"><c r=\"A1\"><v>7</v></c></row>", name: "My data").Build());
+        await WaitAsync(() => sheet.Tab.Session.Scene(1) is { Sheet.IsComplete: true });
         using var gate = new ManualResetEventSlim();
         _ = sheet.HoldWorker(gate);
         sheet.GoTo("A2");
         sheet.Type("5");
-        sheet.Press(PhysicalKey.Tab);
-        sheet.Type("6");
-        sheet.Press(PhysicalKey.Tab);
-        sheet.Type("7");
+        sheet.Press(PhysicalKey.Enter);
+        switch (deed)
+        {
+            case "arrow":
+                sheet.Press(PhysicalKey.ArrowDown);
+                break;
+            case "click":
+                sheet.Click("C5");
+                break;
+            case "sheet":
+                sheet.Tab.ShowSheet(1);
+                break;
+            default:
+                ((FormulaBar)sheet.Tab.View.FormulaBar!).NameBox.Focus();
+                break;
+        }
+
+        Pump();
+        var before = (sheet.Tab.ActiveSheet, sheet.Cells.Position.Selection, sheet.Cells.IsFocused);
         gate.Set();
         await WaitAsync(() => sheet.Tab.Entries.Pending.IsEmpty);
+        Pump();
+        Assert.Null(sheet.Entry);
+        Assert.Equal(before, (sheet.Tab.ActiveSheet, sheet.Cells.Position.Selection, sheet.Cells.IsFocused));
+        Assert.Equal(Waiting(deed == "sheet" ? "Sheet1!A2" : "A2"), sheet.Window.Status.Message);
 
-        // Not while something else is typed.
-        Assert.Equal(("7", SheetKit.Cell("C2")), (sheet.Box.Text, sheet.Entry!.Cell));
+        // The way back is the same from everywhere.
+        sheet.Tab.GoTo(0, SheetKit.Range("A2"));
+        sheet.Cells.Focus();
+        Pump();
+        Assert.Equal(("5", true), (sheet.Box.Text, sheet.Box.IsFocused));
+    }
+
+    // Saving and closing ask for it: they must not go on without it, and must not be stopped by nothing.
+    [AvaloniaFact]
+    public async Task CommitOpensWhatWasRefusedOneAfterTheOther()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, ArrayValues());
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
+        sheet.GoTo("A2");
+        foreach (var text in new[] { "5", "6", "7" })
+        {
+            sheet.Type(text);
+            sheet.Press(PhysicalKey.Enter);
+        }
+
+        // Another entry for the same cell takes the place of the one before.
+        sheet.GoTo("A2");
+        sheet.Type("8");
         sheet.Press(PhysicalKey.Enter);
-        Assert.Equal(("5", SheetKit.Cell("A2"), SheetKit.Cell("A2"), true), (sheet.Box.Text, sheet.Entry!.Cell, sheet.Cells.Position.Selection.Input, sheet.Box.IsFocused));
-        Assert.Equal("This cell belongs to an array formula or a data table, and a part of it cannot be changed.", sheet.Window.Status.Message);
-        await WaitAsync(() => sheet.Tab.Entries.Pending.IsEmpty);
-        Assert.Equal(("6", "7"), (sheet.Value("B2"), sheet.Value("C2")));
+        sheet.GoTo("D9");
+        var commit = sheet.Window.CommitEntryAsync(EntryEnd.Stay);
+        gate.Set();
+        Assert.False(await commit);
+        Assert.Equal(("6", SheetKit.Cell("A3"), true, PartOfArray), (sheet.Box.Text, sheet.Entry!.Cell, sheet.Box.IsFocused, sheet.Window.Status.Message));
         sheet.Press(PhysicalKey.Escape);
-        await sheet.SettleAsync();
-        Assert.Equal("0", sheet.Value("A2"));
+        Assert.Equal((null, Waiting("A2")), (sheet.Entry, sheet.Window.Status.Message));
+        Assert.False(await sheet.Window.CommitEntryAsync(EntryEnd.Stay));
+        Assert.Equal(("8", SheetKit.Cell("A2")), (sheet.Box.Text, sheet.Entry!.Cell));
+        sheet.Press(PhysicalKey.Escape);
+        Assert.True(await sheet.Window.CommitEntryAsync(EntryEnd.Stay));
+        Assert.Equal((null, null, "7"), (sheet.Entry, sheet.Window.Status.Message, sheet.Value("A4")));
     }
 
     [AvaloniaFact]
@@ -729,20 +850,106 @@ public sealed class TypingTests
         Assert.Equal("42", sheet.Value("E1"));
     }
 
-    [AvaloniaFact]
-    public async Task ATextFileReadAgainForgetsTheEntry()
+    private const string TypedIn = "This can only be chosen before anything is entered into the cells.";
+
+    private static readonly string[] s_choices = [SheetsCommandIds.CsvSeparator, SheetsCommandIds.CsvDecimalMark, SheetsCommandIds.CsvColumnType];
+
+    private static async Task<Sheet> OpenTextAsync(WindowFixture fixture)
     {
-        using var fixture = new WindowFixture();
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv"));
         var sheet = new Sheet(window, window.Workspace.Active!);
-        await WaitAsync(() => sheet.Cells.Scene is { Sheet.IsComplete: true } && sheet.Cells.IsFocused);
-        sheet.Type("=1+");
-        await sheet.Tab.ReopenCsvAsync(sheet.Tab.Session.Csv!.Options with { Separator = ',' });
-        Layout(window);
-        Assert.Equal((null, true), (sheet.Entry, sheet.Cells.IsFocused));
-        Assert.Equal("id;name", sheet.Bar.Text);
+        await WaitAsync(() => sheet.Cells.Scene is { Sheet.IsComplete: true } && sheet.Cells.IsFocused && sheet.Tab.Session.IsIdle && !sheet.Tab.IsReading);
+        await WaitAsync(() => sheet.Tab.View.FixBar is FixBar { Separators: not null });
+        return sheet;
+    }
+
+    // Reading the file again would forget what was typed.
+    [AvaloniaFact]
+    public async Task AnEntryTurnsOffTheChoicesOfATextFile()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenTextAsync(fixture);
+        var bar = (FixBar)sheet.Tab.View.FixBar!;
+        sheet.Window.Ribbon.ActiveTab = sheet.Window.Ribbon.Definition!.Tabs.Single(t => t.Letter == SheetsCommandCatalog.DataLetter);
+        Layout(sheet.Window);
+        AssertAre(null);
+        sheet.Type("x");
+        AssertAre(TypedIn);
+        sheet.Press(PhysicalKey.Escape);
+        AssertAre(null);
+
+        // On its way, made, and taken back too, as it can be made again.
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
         sheet.Type("x");
         sheet.Press(PhysicalKey.Enter);
+        AssertAre(TypedIn);
+        gate.Set();
+        await sheet.SettleAsync();
+        AssertAre(TypedIn);
+        await sheet.Tab.Session.EditAsync(0, editor => editor.Undo());
+        await sheet.SettleAsync();
+        AssertAre(TypedIn);
+
+        // Whoever asks all the same, a menu that was open or an older choice, gets nothing but the reason.
+        var session = sheet.Tab.Session;
+        await sheet.Tab.ChooseAsync(SheetsCommandIds.CsvSeparator, ",");
+        await sheet.Tab.ReopenCsvAsync(session.Csv!.Options with { Separator = ',' });
+        Assert.Same(session, sheet.Tab.Session);
+        Assert.Equal(TypedIn, sheet.Window.Status.Message);
+
+        void AssertAre(string? reason)
+        {
+            foreach (var (id, box) in s_choices.Zip([bar.Separators!, bar.DecimalMarks!, bar.Types!]))
+            {
+                Assert.Equal((id, reason, reason is null), (id, sheet.Tab.Choices!.ReasonOf(id), box.IsEnabled));
+                var picker = sheet.Window.Ribbon.Band.GetVisualDescendants().OfType<RibbonPicker>().Single(each => each.Command.Id == id);
+                Assert.Equal((id, reason, reason is null), (id, picker.Command.CurrentDisabledReason, picker.IsEffectivelyEnabled));
+            }
+
+            // The bar itself can be hidden and shown whatever was typed.
+            Assert.Null(sheet.Tab.Choices!.ReasonOf(SheetsCommandIds.CsvBar));
+        }
+    }
+
+    // The choice came first and the file is being read again when somebody begins to type.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATextFileIsNotReadAgainOverAnEntry(bool isEnded)
+    {
+        using var fixture = new WindowFixture();
+        using var gate = new ManualResetEventSlim(initialState: true);
+        fixture.BeforeShow += window =>
+        {
+            var opener = window.Flow.Opener;
+            window.Flow.Opener = (path, isCsv, csv, token) =>
+            {
+                gate.Wait(TimeSpan.FromSeconds(60), CancellationToken.None);
+                return opener(path, isCsv, csv, token);
+            };
+        };
+        var sheet = await OpenTextAsync(fixture);
+        var session = sheet.Tab.Session;
+        gate.Reset();
+        var choosing = sheet.Tab.ChooseAsync(SheetsCommandIds.CsvSeparator, ",");
+        sheet.Window.KeyTextInput("x");
+        if (isEnded)
+        {
+            sheet.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        }
+
+        gate.Set();
+        await choosing;
+        Pump();
+        Assert.Same(session, sheet.Tab.Session);
+        Assert.Equal((TypedIn, ";", isEnded), (sheet.Window.Status.Message, sheet.Tab.Choices!.SelectedOf(SheetsCommandIds.CsvSeparator), sheet.Entry is null));
+        if (!isEnded)
+        {
+            Assert.Equal(("x", true), (sheet.Box.Text, sheet.Box.IsFocused));
+            sheet.Press(PhysicalKey.Enter);
+        }
+
         await sheet.SettleAsync();
         Assert.Equal("x", sheet.Value("A1"));
     }

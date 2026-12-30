@@ -28,8 +28,8 @@ internal sealed partial class SheetsWindow
                 return;
             }
 
-            // A refusal is about the cell of that moment.
-            Status.Message = null;
+            // A refusal is about the cell of that moment, but an entry that was refused and waits is said until it is put right.
+            Status.Message = tab.EntriesIfMade?.Reason;
             if (StateOfCell() != _shownOfCell)
             {
                 RefreshCommandStates();
@@ -102,7 +102,7 @@ internal sealed partial class SheetsWindow
 
     private void LeaveBar(SheetsTab tab)
     {
-        Status.Message = null;
+        Status.Message = tab.EntriesIfMade?.Reason;
         tab.View.Cells.Focus(_paneFocus.LastInput);
     }
 

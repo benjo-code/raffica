@@ -157,7 +157,7 @@ internal sealed partial class SheetsTab : IDisposable
 
     /// <summary>
     /// Reads the text file again with other options. What is shown stays until the first screen is there, and for good when the file cannot be read; of several calls
-    /// the last one counts.
+    /// the last one counts. Nothing that was entered is lost: when there is anything, now or when the file is read, the file stays as it is shown, and why is said.
     /// </summary>
     /// <param name="options">What the user chose: a change of the options in <see cref="CsvDetails"/>, never the format that was found.</param>
     /// <exception cref="InvalidOperationException">The file is no text file.</exception>
@@ -174,6 +174,12 @@ internal sealed partial class SheetsTab : IDisposable
             throw new InvalidOperationException("Only a text file can be read with other options.");
         }
 
+        if (IsEdited)
+        {
+            Note(SheetsStrings.ReasonFileEdited);
+            return;
+        }
+
         _reopening?.Cancel();
         using var stop = new CancellationTokenSource();
         (_reopening, _pending) = (stop, options);
@@ -188,6 +194,14 @@ internal sealed partial class SheetsTab : IDisposable
             }
 
             _pending = null;
+            if (IsEdited)
+            {
+                session.Dispose();
+                Note(SheetsStrings.ReasonFileEdited);
+                Changed?.Invoke();
+                return;
+            }
+
             Replace(session);
         }
         catch (Exception) when (token.IsCancellationRequested)

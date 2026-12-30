@@ -61,6 +61,9 @@ internal sealed partial class GridView
     /// <summary>Whether the keys and the wheel are those of a Mac (tests set it to run both on any system).</summary>
     internal bool MacOsKeys { get; set; } = OperatingSystem.IsMacOS();
 
+    /// <summary>How often a key or the pointer was pressed in the cells.</summary>
+    internal int Acts { get; private set; }
+
     /// <summary>Selects the filled cells around the active one, and when they are selected already the whole sheet. Nothing scrolls.</summary>
     public void SelectAll()
     {
@@ -86,6 +89,7 @@ internal sealed partial class GridView
             return;
         }
 
+        Acts++;
         OnFollowKey(e.Key, isHeld: true);
         HideNote();
         if (e.Key == Key.Escape && IsDragging)
@@ -116,6 +120,7 @@ internal sealed partial class GridView
         if (!e.Handled && _entry is null && e.Text is { Length: > 0 } text && !char.IsControl(text[0]))
         {
             e.Handled = true;
+            Acts++;
             HideNote();
             EntryRequested?.Invoke(text);
         }
