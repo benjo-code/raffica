@@ -10,6 +10,7 @@ using Raffica.Sheets;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Platform.MacOS;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Settings;
 using Raffica.Sheets.Tests.Support;
@@ -396,11 +397,29 @@ public sealed class MeasurementTests
         AssertIsSum(rig.Lines[1]);
     }
 
-    // Of a line of one entry: those of several have medians. Each of the five is rounded, and so is the whole.
+    // They turn on again behind the key and its frame, and the user waits for them too.
+    [AvaloniaFact]
+    public async Task TheButtonsThatAnEditTurnsOnArePartOfItsCost()
+    {
+        const int ButtonsMs = 20;
+        using var rig = new Rig("--measure-edit");
+        rig.Fixture.BeforeShow += window => ((ISheetsMenuWindow)window).StatesChanged += () => Thread.Sleep(ButtonsMs);
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", Doubled().Build()));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 3), (rig.Error, rig.Lines.Length));
+        Assert.All(rig.Lines[1..], line =>
+        {
+            Assert.InRange(Figure(line, "buttons-ms"), 0.9 * ButtonsMs, 100_000);
+            Assert.InRange(Figure(line, "ms"), Figure(line, "buttons-ms"), 100_000);
+        });
+        AssertIsSum(rig.Lines[1]);
+    }
+
+    // Of a line of one entry: those of several have medians. Each of the six is rounded, and so is the whole.
     private static void AssertIsSum(string line)
     {
-        string[] parts = ["key-ms", "worker-ms", "rest-ms", "build-ms", "paint-ms"];
-        Assert.Equal(parts.Sum(part => Figure(line, part)), Figure(line, "ms"), 0.031);
+        string[] parts = ["key-ms", "worker-ms", "rest-ms", "build-ms", "paint-ms", "buttons-ms"];
+        Assert.Equal(parts.Sum(part => Figure(line, part)), Figure(line, "ms"), 0.036);
     }
 
     // The worker gets ready while a user types, which takes longer than the few frames of the run.
@@ -642,7 +661,7 @@ public sealed class MeasurementTests
             [.. Directory.EnumerateFiles(fixture.Folder, "*.json").Order(StringComparer.Ordinal).Select(f => (Path.GetFileName(f), File.ReadAllText(f)))];
     }
 
-    private const string EditFigures = @" ms=\d+\.\d\d key-ms=\d+\.\d\d worker-ms=\d+\.\d\d rest-ms=\d+\.\d\d build-ms=\d+\.\d\d paint-ms=\d+\.\d\d gap-ms=\d+\.\d\d$";
+    private const string EditFigures = @" ms=\d+\.\d\d key-ms=\d+\.\d\d worker-ms=\d+\.\d\d rest-ms=\d+\.\d\d build-ms=\d+\.\d\d paint-ms=\d+\.\d\d buttons-ms=\d+\.\d\d gap-ms=\d+\.\d\d$";
 
     // The painter of the app, and some time.
     private const int SlowMs = 25;

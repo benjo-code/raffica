@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Threading;
 using Raffica.Core.Text;
 using Raffica.Hosting;
@@ -50,7 +51,10 @@ internal sealed partial class SheetsWindow
             () =>
             {
                 _isStateOfCellPosted = false;
-                if (StateOfCell() != _shownOfCell)
+                var from = Stopwatch.GetTimestamp();
+                var isAnother = StateOfCell() != _shownOfCell;
+                CommandStatesMeasured?.Invoke(Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+                if (isAnother)
                 {
                     RefreshCommandStates();
                 }

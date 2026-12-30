@@ -73,7 +73,14 @@ internal sealed class FormulaBar : UserControl
         NameBox.AddHandler(PointerReleasedEvent, OnNameReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         NameBox.GotFocus += (_, _) => EndEntry();
         ContentBox.GotFocus += OnContentFocused;
-        ContentBox.TextEntered += text => tab.Entries.Begin(text, inBar: true);
+        ContentBox.TextEntered += text =>
+        {
+            if (!tab.Entries.Begin(text, inBar: true))
+            {
+                // It is said why, and nothing was entered.
+                ContentBox.Show(_content ?? string.Empty);
+            }
+        };
         ContentBox.Asked += action =>
         {
             if (tab.EntriesIfMade is { Edit: not null } entries)

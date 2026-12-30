@@ -96,7 +96,7 @@ internal sealed partial class SheetsWindow
     // A drag asks nobody before it begins, so it is told at its end why nothing comes of it.
     private static void OnDragMade(SheetsTab tab, CellDrag drag)
     {
-        if (drag.Kind == CellDragKind.Move && EditCommands.ReasonOfShift(tab) is { } reason)
+        if (EditCommands.ReasonOf(tab, drag.Kind) is { } reason)
         {
             tab.Note(reason);
             return;

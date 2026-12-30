@@ -33,8 +33,9 @@ internal sealed partial class EntryController
     private int _shifts;
     private bool _hasShifted;
 
-    // The edits on their way that take longer than that.
+    // The edits on their way that take longer than that, and whether it was said while cells are moved: it holds until they are shown at their places.
     private int _slow;
+    private bool _isShiftSlow;
 
     /// <summary>
     /// Asks the user whether to make a change that is too large to be undone. Null when there is nobody to ask; it is refused then.
@@ -47,6 +48,12 @@ internal sealed partial class EntryController
     /// <summary>Whether an edit is on its way that moves cells, so that nobody knows yet what a cell will hold.</summary>
     public bool IsShifting => _shifts > 0 || (_hasShifted && _undos + _redos > 0);
 
+    /// <summary>
+    /// Whether that takes so long that it was said. The user sees by then that the cells are still at their old places and would aim at them, so nothing is taken that changes cells. Before
+    /// that he counts on what he asked for: what comes right behind an insert is meant for the cells as they will be.
+    /// </summary>
+    public bool IsSlowlyShifting => IsShifting && (_isShiftSlow || IsWorking);
+
     /// <summary>Which cell has an entry that was refused and waits, and why. Null when there is none.</summary>
     public string? WaitingReason => _waiting.Count > 0 ? WaitingText(_waiting[^1]) : null;
 
@@ -54,7 +61,7 @@ internal sealed partial class EntryController
     public void Make(CellCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (_edit is not null)
+        if (_edit is not null || IsSlowlyShifting)
         {
             return;
         }
@@ -72,6 +79,7 @@ internal sealed partial class EntryController
         var pending = Pending.Add(command.Sheet, command.Cleared, string.Empty, isCommand: true);
         if (command.Shifts)
         {
+            _isShiftSlow &= IsShifting;
             _shifts++;
             _hasShifted = true;
         }
@@ -82,7 +90,7 @@ internal sealed partial class EntryController
 
     private async Task MakeAsync(CellCommand command, PendingEntry pending, List<PendingEntry> typed)
     {
-        var (moment, isSkipped) = (Now(), false);
+        var moment = Now();
         Made? made;
         try
         {
@@ -90,8 +98,8 @@ internal sealed partial class EntryController
                 pending,
                 editor =>
                 {
-                    isSkipped = typed.Exists(static each => !each.IsMade);
-                    return isSkipped ? new EditOutcome(EditRefusal.Nothing, []) : command.Edit(editor);
+                    pending.IsSkipped = typed.Exists(static each => !each.IsMade);
+                    return pending.IsSkipped ? new EditOutcome(EditRefusal.Nothing, []) : command.Edit(editor);
                 },
                 command.Needs);
         }
@@ -115,7 +123,7 @@ internal sealed partial class EntryController
         {
             Show(command, isThere: Now() == moment && _edit is null);
         }
-        else if (!made.IsGivenUp && !isSkipped && !(made.IsDone && command.IsSilent))
+        else if (!made.IsGivenUp && !pending.IsSkipped && !(made.IsDone && command.IsSilent))
         {
             Say(made.Reason);
         }
@@ -211,7 +219,7 @@ internal sealed partial class EntryController
                 editor =>
                 {
                     var outcome = edit(editor);
-                    pending.IsMade = outcome.Refusal is EditRefusal.None or EditRefusal.Nothing;
+                    pending.IsMade = !pending.IsSkipped && outcome.Refusal is EditRefusal.None or EditRefusal.Nothing;
                     return outcome;
                 },
                 needs);
@@ -271,6 +279,7 @@ internal sealed partial class EntryController
             {
                 _isSlow = true;
                 _entries._slow++;
+                _entries._isShiftSlow |= _entries.IsShifting;
                 _entries.Changed?.Invoke();
             }
         }

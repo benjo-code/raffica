@@ -15,6 +15,7 @@ using Raffica.Sheets.Reading;
 using Raffica.Sheets.Tests.Support;
 using Raffica.SheetsApp.Tests.Editing;
 using Raffica.SheetsApp.Tests.Grid;
+using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
 using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
@@ -79,6 +80,13 @@ public sealed class EditCommandTests
             return new EditOutcome(EditRefusal.Nothing, []);
         });
         Pump();
+    }
+
+    private static async Task AnswerAsync(Dialog card, bool isContinued)
+    {
+        var button = Named<Button>(card, isContinued ? "PART_Continue" : "PART_Cancel");
+        await WaitAsync(() => button.IsEnabled);
+        Click(button);
     }
 
     [Fact]
@@ -185,7 +193,7 @@ public sealed class EditCommandTests
         var card = Card(sheet.Window);
         Assert.Equal("This cannot be undone", card.Title);
         Assert.Equal("1", sheet.Value("A1"));
-        Click(Named<Button>(card, isContinued ? "PART_Continue" : "PART_Cancel"));
+        await AnswerAsync(card, isContinued);
         await sheet.SettleAsync();
         await WaitAsync(() => sheet.Cells.IsFocused);
         Assert.False(sheet.Window.Host.IsOpen);
@@ -198,6 +206,27 @@ public sealed class EditCommandTests
         sheet.Press(PhysicalKey.Enter);
         await sheet.SettleAsync();
         Assert.Null(ReasonOf(sheet, SheetsCommandIds.Undo));
+    }
+
+    // The key was on its way before there was a question, so it is no answer that loses the history.
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Space)]
+    public async Task AKeyThatWasOnItsWayDoesNotLoseTheHistory(PhysicalKey key)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture);
+        sheet.GoTo("E1");
+        sheet.Type("keep");
+        sheet.Press(PhysicalKey.Enter);
+        await sheet.SettleAsync();
+        await ShrinkHistoryAsync(sheet);
+        sheet.GoTo("A1:A200");
+        sheet.Press(PhysicalKey.Delete);
+        await WaitAsync(() => sheet.Window.Host.IsOpen);
+        sheet.Press(key);
+        await sheet.SettleAsync();
+        Assert.Equal(("1", "200", "keep", true), (sheet.Value("A1"), sheet.Value("A200"), sheet.Value("E1"), sheet.Tab.Session.Status.CanUndo));
     }
 
     // Ctrl+Enter over many cells is the same question. Given up, the text is there again.
@@ -213,7 +242,7 @@ public sealed class EditCommandTests
         sheet.Type("5");
         sheet.Press(PhysicalKey.Enter, sheet.Command);
         await WaitAsync(() => sheet.Window.Host.IsOpen);
-        Click(Named<Button>(Card(sheet.Window), isContinued ? "PART_Continue" : "PART_Cancel"));
+        await AnswerAsync(Card(sheet.Window), isContinued);
         await sheet.SettleAsync();
         if (isContinued)
         {
@@ -452,33 +481,131 @@ public sealed class EditCommandTests
         Assert.Null(sheet.Window.Status.Hint);
         using var gate = new ManualResetEventSlim();
         _ = sheet.HoldWorker(gate);
-        sheet.GoTo("A5");
-        await ChooseWithoutWaitAsync(sheet, SheetsCommandIds.InsertCells, "rows");
+        sheet.GoTo("A5:A6");
+        sheet.Press(PhysicalKey.D, RawInputModifiers.Control);
         Assert.Null(sheet.Window.Status.Hint);
         await WaitAsync(() => sheet.Window.Status.Hint == Working);
         Assert.Equal(Working, sheet.Cells.Announcer.Last);
-        Assert.Equal(SheetsStrings.ReasonStillWorking, ReasonOf(sheet, SheetsCommandIds.InsertCells));
 
-        // The grid can be used, and what is entered is made behind it, at the cell where it was typed.
+        // No cell gets another place, so the grid can be used, and what is entered is made behind it.
+        Assert.Null(ReasonOf(sheet, SheetsCommandIds.InsertCells));
         sheet.GoTo("A9");
         sheet.Type("90");
         sheet.Press(PhysicalKey.Enter);
-        Assert.Equal(SheetKit.Range("A10"), sheet.Cells.Position.Selection.Primary);
-
-        // What stands in a cell now is not known, so it cannot be edited yet.
-        sheet.Press(PhysicalKey.F2);
-        Assert.Equal((null, SheetsStrings.ReasonStillWorking), (sheet.Entry, sheet.Window.Status.Message));
+        Assert.Equal((SheetKit.Range("A10"), null), (sheet.Cells.Position.Selection.Primary, sheet.Window.Status.Message));
+        sheet.Press(PhysicalKey.Delete);
         gate.Set();
         await sheet.SettleAsync();
         Pump();
-        Assert.Equal((null, "5", "90", null), (sheet.Window.Status.Hint, sheet.Value("A6"), sheet.Value("A9"), ReasonOf(sheet, SheetsCommandIds.InsertCells)));
+        Assert.Equal((null, "5", "90", string.Empty), (sheet.Window.Status.Hint, sheet.Value("A6"), sheet.Value("A9"), sheet.Value("A10")));
+    }
 
-        static Task ChooseWithoutWaitAsync(EditedSheet sheet, string id, string value)
+    // What the user sees is not where it will be, so nothing that he aims at a cell is taken any more. The cell that shows 9 holds the 8 afterwards, or the other way round.
+    [AvaloniaTheory]
+    [InlineData("insert", "8")]
+    [InlineData("delete", "10")]
+    [InlineData("move", "9")]
+    [InlineData("undo", "9")]
+    [InlineData("redo", "8")]
+    public async Task WhileCellsAreSlowlyMovedNothingChangesCells(string shift, string after)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture);
+        sheet.GoTo("A5");
+        if (shift is "undo" or "redo")
         {
-            CommandOf(sheet, id).Picker!.Chosen(value);
-            Pump();
-            return Task.CompletedTask;
+            await ChooseAsync(sheet, SheetsCommandIds.InsertCells, "rows");
         }
+
+        if (shift == "redo")
+        {
+            sheet.Press(PhysicalKey.Z, RawInputModifiers.Control);
+            await sheet.SettleAsync();
+        }
+
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
+        switch (shift)
+        {
+            case "insert":
+                CommandOf(sheet, SheetsCommandIds.InsertCells).Picker!.Chosen("rows");
+                break;
+            case "delete":
+                CommandOf(sheet, SheetsCommandIds.DeleteCells).Picker!.Chosen("rows");
+                break;
+            case "move":
+                sheet.Tab.Entries.Make(EditCommands.Of(sheet.Tab, new CellDrag(CellDragKind.Move, SheetKit.Range("A20:A21"), SheetKit.Range("H20:H21"))));
+                break;
+            default:
+                sheet.Press(shift == "undo" ? PhysicalKey.Z : PhysicalKey.Y, RawInputModifiers.Control);
+                break;
+        }
+
+        await WaitAsync(() => sheet.Window.Status.Hint == Working);
+        Pump();
+        sheet.GoTo("A9");
+        var shown = sheet.Value("A9");
+        string[] ids = [.. SheetsCommandCatalog.Commands.Select(c => c.Id).Where(EditCommands.ChangesCells)];
+        Assert.All(ids, id => Assert.Equal((id, SheetsStrings.ReasonStillWorking), (id, ReasonOf(sheet, id))));
+        Assert.All(
+            sheet.Window.Ribbon.Band.GetVisualDescendants().OfType<RibbonButton>().Where(b => EditCommands.ChangesCells(b.Definition.Id)),
+            button => Assert.False(button.IsEnabled));
+
+        // Every key says why, and so does a double click.
+        void SaysWhy(Action act)
+        {
+            sheet.Window.Status.Message = null;
+            act();
+            Pump();
+            Assert.Equal((null, SheetsStrings.ReasonStillWorking), (sheet.Entry, sheet.Window.Status.Message));
+        }
+
+        SaysWhy(() => sheet.Press(PhysicalKey.Delete));
+        SaysWhy(() => sheet.Press(PhysicalKey.D, RawInputModifiers.Control));
+        SaysWhy(() => sheet.Press(PhysicalKey.R, RawInputModifiers.Control));
+        SaysWhy(() => sheet.Press(PhysicalKey.F2));
+        SaysWhy(() => sheet.Press(PhysicalKey.Backspace));
+        SaysWhy(() => sheet.Type("7"));
+        SaysWhy(() =>
+        {
+            sheet.Click("A9");
+            sheet.Click("A9", isSecond: true);
+        });
+        SaysWhy(() => sheet.Window.RunCommand(SheetsCommandIds.HideRows));
+
+        // In the formula bar the content stays as well.
+        sheet.Bar.Focus();
+        SaysWhy(() => sheet.Type("7"));
+        Assert.Equal(shown, sheet.Bar.Text);
+        sheet.Cells.Focus();
+        gate.Set();
+        await sheet.SettleAsync();
+        Pump();
+        Assert.Equal((after, null, null), (sheet.Value("A9"), sheet.Window.Status.Hint, ReasonOf(sheet, SheetsCommandIds.ClearContents)));
+        Assert.True(Shows(sheet, RegionKind.RowHeaders, 8));
+        sheet.Press(PhysicalKey.Delete);
+        await sheet.SettleAsync();
+        Assert.Equal(string.Empty, sheet.Value("A9"));
+    }
+
+    // As long as nobody has said that it takes long, the user counts on what he asked for: what he does next is meant for the cells as they will be.
+    [AvaloniaFact]
+    public async Task RightBehindAnInsertTheNewCellsAreMeant()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture);
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
+        sheet.GoTo("A5");
+        CommandOf(sheet, SheetsCommandIds.InsertCells).Picker!.Chosen("rows");
+        sheet.GoTo("A9");
+        sheet.Type("90");
+        sheet.Press(PhysicalKey.Enter);
+        sheet.Press(PhysicalKey.Delete);
+        Assert.Null(sheet.Window.Status.Hint);
+        gate.Set();
+        await sheet.SettleAsync();
+        Assert.Equal(("7", "90", string.Empty, "10"), (sheet.Value("A8"), sheet.Value("A9"), sheet.Value("A10"), sheet.Value("A11")));
     }
 
     // The same text as before in a cell that the insert gives another content is an entry all the same.
@@ -517,6 +644,29 @@ public sealed class EditCommandTests
         Assert.Equal(("1", false), (sheet.Value("A1"), sheet.Tab.Session.Status.CanUndo));
         Assert.Contains("C2", ReasonOf(sheet, SheetsCommandIds.InsertCells), StringComparison.Ordinal);
         Assert.Contains("C2", sheet.Window.Status.Message, StringComparison.Ordinal);
+    }
+
+    // Such an insert was never made, so its undo has nothing to take back.
+    [AvaloniaFact]
+    public async Task UndoOfASkippedInsertTakesBackNothingElse()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture);
+        sheet.GoTo("E1");
+        sheet.Type("keep");
+        sheet.Press(PhysicalKey.Enter);
+        await sheet.SettleAsync();
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
+        sheet.GoTo("C2");
+        sheet.Type("7");
+        sheet.Press(PhysicalKey.Enter);
+        sheet.GoTo("A1");
+        CommandOf(sheet, SheetsCommandIds.InsertCells).Picker!.Chosen("rows");
+        sheet.Press(PhysicalKey.Z, RawInputModifiers.Control);
+        gate.Set();
+        await sheet.SettleAsync();
+        Assert.Equal(("keep", "1", true, false), (sheet.Value("E1"), sheet.Value("A1"), sheet.Tab.Session.Status.CanUndo, sheet.Tab.Session.Status.CanRedo));
     }
 
     // They are undone in the order in which they were made, also while the worker is behind.

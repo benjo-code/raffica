@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Distribution.About;
+using Raffica.Hosting.Cards;
 using Raffica.Sheets;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Dialogs;
@@ -65,20 +66,31 @@ public sealed class CardFooterTests
         }
     }
 
-    // Enter is the answer that the user asked for with his edit, and Esc leaves everything as it is.
+    // The card starts on Cancel, so Enter and Space are no way to lose the history, and Esc leaves everything as it is.
     [AvaloniaTheory]
     [InlineData("PART_Continue", true)]
     [InlineData("PART_Cancel", false)]
-    [InlineData("Enter", true)]
+    [InlineData("Enter", false)]
+    [InlineData("Space", false)]
     [InlineData("Escape", false)]
     public async Task TheQuestionAboutTheHistoryHasTwoAnswers(string answer, bool isContinued)
     {
+        var time = new Clock();
         using var fixture = new WindowFixture();
         var window = fixture.Show();
-        var closed = window.Dialogs.ShowAsync<bool>(done => CannotUndoCard.Create(() => done(true), () => done(false)));
+        var closed = window.Dialogs.ShowAsync<bool>(done => CannotUndoCard.Create(() => done(true), () => done(false), time));
         var card = Card(window);
         var buttons = Assert.IsType<StackPanel>(card.Footer).GetVisualDescendants().OfType<Button>().ToList();
         Assert.Equal([("PART_Continue", true, false), ("PART_Cancel", false, true)], buttons.Select(b => (b.Name, b.IsDefault, b.IsCancel)));
+        Assert.Equal((false, true), (buttons[0].IsEnabled, buttons[1].IsFocused));
+
+        // Not even a click that gets past the disabled button counts before the time is over.
+        time.Milliseconds = ArmingLock.DelayMilliseconds - 1;
+        Click(buttons[0]);
+        Assert.True(window.Host.IsOpen);
+        time.Milliseconds++;
+        await WaitAsync(() => buttons[0].IsEnabled);
+        Assert.True(buttons[1].IsFocused);
         if (Enum.TryParse<PhysicalKey>(answer, out var key))
         {
             Press(window, key);
@@ -90,6 +102,16 @@ public sealed class CardFooterTests
 
         Assert.False(window.Host.IsOpen);
         Assert.Equal(isContinued, await closed);
+    }
+
+    /// <summary>A clock that stands still.</summary>
+    private sealed class Clock : TimeProvider
+    {
+        public long Milliseconds { get; set; }
+
+        public override long TimestampFrequency => 1000;
+
+        public override long GetTimestamp() => Milliseconds;
     }
 
     [AvaloniaFact]

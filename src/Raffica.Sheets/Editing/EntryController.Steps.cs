@@ -49,6 +49,7 @@ internal sealed partial class EntryController
         _tab.View.Cells.HideNote();
         SayStanding();
         _place = Now();
+        _isShiftSlow &= IsShifting;
         _ = isUndo ? _undos++ : _redos++;
         Run(StepAsync(isUndo, entry));
         Changed?.Invoke();
@@ -98,6 +99,8 @@ internal sealed partial class EntryController
             Say(reply is null ? SheetsStrings.RefusedOther : RefusalText.Of(reply.Outcome));
         }
 
+        // Nothing was opened at a cell to which the user came while cells were moved.
+        OpenHere();
         Changed?.Invoke();
     }
 

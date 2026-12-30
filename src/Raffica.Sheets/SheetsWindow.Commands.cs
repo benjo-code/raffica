@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -44,8 +45,19 @@ internal sealed partial class SheetsWindow
     /// </summary>
     internal void RunCommand(string id, object? payload = null)
     {
-        if (IsClosing || !DefinitionOf(id).IsEnabled)
+        if (IsClosing)
         {
+            return;
+        }
+
+        if (!DefinitionOf(id).IsEnabled)
+        {
+            // Off for a moment only, which a key or a list that was open already does not show.
+            if (EditCommands.ChangesCells(id) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            {
+                tab.Note(reason);
+            }
+
             return;
         }
 
@@ -53,9 +65,13 @@ internal sealed partial class SheetsWindow
         Actions[id](payload);
     }
 
+    /// <summary>Called with what it cost, in milliseconds, to ask the commands again. For a measurement.</summary>
+    internal Action<double>? CommandStatesMeasured { get; set; }
+
     /// <summary>Asks the state of every command again wherever one is shown.</summary>
     internal void RefreshCommandStates()
     {
+        var from = Stopwatch.GetTimestamp();
         _shownOfCell = StateOfCell();
         Ribbon.RefreshCommandStates();
         Bar.RefreshCommandStates();
@@ -64,6 +80,7 @@ internal sealed partial class SheetsWindow
         Status.RefreshStates();
         Start.RefreshStates();
         _menuStatesChanged?.Invoke();
+        CommandStatesMeasured?.Invoke(Stopwatch.GetElapsedTime(from).TotalMilliseconds);
     }
 
     private CommandDefinition DefinitionOf(string id) => _definitions[id];

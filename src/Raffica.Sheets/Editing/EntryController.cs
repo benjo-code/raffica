@@ -93,6 +93,12 @@ internal sealed partial class EntryController : IOpenEntry
             return false;
         }
 
+        if (IsSlowlyShifting)
+        {
+            _tab.Note(SheetsStrings.ReasonStillWorking);
+            return false;
+        }
+
         var selection = _tab.View.Cells.Position.Selection;
         var cell = scene.Sheet.MergeAt(selection.Input)?.First ?? selection.Input;
         if (typed is null && WaitingAt(_tab.ActiveSheet, cell) is { } refused)
@@ -517,7 +523,7 @@ internal sealed partial class EntryController : IOpenEntry
     private void OpenHere()
     {
         // While a sheet is being shown this comes too early: the cells are to go to a place there.
-        if (_waiting.Count == 0 || _edit is not null || _isOpening || _sheet != _tab.ActiveSheet || _tab.View.Cells.Scene is not { } scene)
+        if (_waiting.Count == 0 || _edit is not null || _isOpening || IsSlowlyShifting || _sheet != _tab.ActiveSheet || _tab.View.Cells.Scene is not { } scene)
         {
             return;
         }

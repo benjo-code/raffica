@@ -56,6 +56,7 @@ internal static class EditCommands
         var cells = tab.View.Cells;
         return cells.Scene is null ? tab.View.Statement ?? SheetsStrings.SheetLoading
             : tab.EntriesIfMade?.Edit is not null ? SheetsStrings.ReasonEntryOpen
+            : ReasonOfSlowShift(tab) is { } working ? working
             : cells.Position.Selection.Others.Count > 0 && !TakesSeveralRanges(id) ? SheetsStrings.ReasonSeveralRanges
             : id is SheetsCommandIds.InsertCells or SheetsCommandIds.DeleteCells ? ReasonOfShift(tab)
             : null;
@@ -116,16 +117,27 @@ internal static class EditCommands
         };
     }
 
-    /// <summary>Why cells cannot be moved now, or null: all sheets have to be there, and an entry that waits would come back at another cell.</summary>
-    public static string? ReasonOfShift(SheetsTab tab)
+    /// <summary>Why nothing comes of a drag now, or null.</summary>
+    public static string? ReasonOf(SheetsTab tab, CellDragKind kind)
     {
         ArgumentNullException.ThrowIfNull(tab);
-        var entries = tab.EntriesIfMade;
+        return kind == CellDragKind.Move ? ReasonOfShift(tab) : ReasonOfSlowShift(tab);
+    }
+
+    /// <summary>Why no cell can be changed while others are moved, or null: what is seen is not where it will be.</summary>
+    public static string? ReasonOfSlowShift(SheetsTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        return tab.EntriesIfMade?.IsSlowlyShifting == true ? SheetsStrings.ReasonStillWorking : null;
+    }
+
+    // All sheets have to be there, and an entry that waits would come back at another cell.
+    private static string? ReasonOfShift(SheetsTab tab)
+    {
         return tab.IsReading ? SheetsStrings.ReasonAllSheets
             : tab.Session.Failure is not null ? SheetsStrings.RefusedNotRead
-            : entries?.WaitingReason is { } waiting ? waiting
-            : entries is { IsShifting: true, IsWorking: true } ? SheetsStrings.ReasonStillWorking
-            : null;
+            : tab.EntriesIfMade?.WaitingReason is { } waiting ? waiting
+            : ReasonOfSlowShift(tab);
     }
 
     /// <summary>The date of today or the time of now, as the user would type it.</summary>

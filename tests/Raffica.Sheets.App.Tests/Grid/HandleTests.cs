@@ -350,6 +350,35 @@ public sealed class HandleTests
         Assert.Equal((SheetsStrings.RefusedPartOfArray, SheetKit.Range("B2"), "10"), (sheet.Window.Status.Message, sheet.Cells.Position.Selection.Primary, sheet.Value("B2")));
     }
 
+    // The cells that are seen are not where they will be.
+    [AvaloniaTheory]
+    [InlineData(nameof(CellDragKind.Fill))]
+    [InlineData(nameof(CellDragKind.Copy))]
+    [InlineData(nameof(CellDragKind.Move))]
+    public async Task WhileCellsAreSlowlyMovedNoDragChangesCells(string kind)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, Rows());
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
+        sheet.GoTo("D8");
+        sheet.Window.RunCommand(SheetsCommandIds.InsertCells, "rows");
+        await WaitAsync(() => sheet.Tab.Entries.IsWorking);
+        sheet.GoTo("A2");
+        var modifiers = kind == nameof(CellDragKind.Copy) ? RawInputModifiers.Control : RawInputModifiers.None;
+        var place = sheet.PlaceOfAny("A2");
+        Point In(Point at) => sheet.Cells.TranslatePoint(at, sheet.Window)!.Value;
+        sheet.Window.MouseDown(In(kind == nameof(CellDragKind.Fill) ? place.BottomRight - new Point(1, 1) : place.TopLeft + new Point(1, 10)), MouseButton.Left);
+        sheet.Window.MouseMove(In(Middle(sheet, "A5")), RawInputModifiers.LeftMouseButton | modifiers);
+        Assert.NotNull(sheet.Cells.Outline);
+        sheet.Window.MouseUp(In(Middle(sheet, "A5")), MouseButton.Left, modifiers);
+        Pump();
+        Assert.Equal((SheetsStrings.ReasonStillWorking, SheetKit.Range("A2")), (sheet.Window.Status.Message, sheet.Cells.Position.Selection.Primary));
+        gate.Set();
+        await sheet.SettleAsync();
+        Assert.Equal((1L, "3", string.Empty), (sheet.Tab.Session.Status.State, sheet.Value("A2"), sheet.Value("A5")));
+    }
+
     // The user is somewhere else when the worker is done: his place is his.
     [AvaloniaFact]
     public async Task ALateDragLeavesTheUserWhereHeIs()

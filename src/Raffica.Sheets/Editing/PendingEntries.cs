@@ -9,6 +9,9 @@ internal sealed record PendingEntry(int Sheet, IReadOnlyList<CellRange> Ranges, 
     /// <summary>Whether nobody typed it: when it is refused there is nothing to be put right.</summary>
     public bool IsCommand { get; init; }
 
+    /// <summary>Whether it was not even tried, because something before it was refused. It belongs to the worker.</summary>
+    public bool IsSkipped { get; set; }
+
     /// <summary>Whether it is in the workbook. It belongs to the worker.</summary>
     public bool IsMade { get; set; }
 
