@@ -38,8 +38,9 @@ internal sealed partial class WorkbookSession
             CalculateRange(calculator, sheet, range, token);
         }
 
-        // A formula that reads itself has the value that it shows.
-        var hasOldResults = calculator.NotCurrentIn(sheet, range, allWait: _hasChanged && HasSheetsToRead).Values.Any(static state => state is CellState.Waiting or CellState.Stale);
+        // A formula that reads itself is 0, as in Excel, but not with iterative calculation.
+        var hasOldResults = calculator.HasUntoldIn(sheet, range)
+            || calculator.NotCurrentIn(sheet, range, allWait: _hasChanged && HasSheetsToRead).Values.Any(static state => state is CellState.Waiting or CellState.Stale);
         return new ClipContent(
             hasOldResults ? null : TabText.Write(_workbook, sheet, range, _culture), CellFragment.Write(_workbook, calculator, sheet, range), Guid.NewGuid())
         {

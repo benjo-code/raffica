@@ -618,6 +618,24 @@ public sealed class ClipboardTests
         Assert.Equal("Finish the entry in the cell first.", ReasonOf(sheet, SheetsCommandIds.Paste));
     }
 
+    [Fact]
+    public void EveryPartThatIsLeftOutHasWordsInBothLanguages()
+    {
+        LeftOut[] parts = [.. Enum.GetValues<LeftOut>().Where(part => part != LeftOut.None)];
+        var words = new List<string>();
+        foreach (var language in new[] { "en", "de" })
+        {
+            TestCulture.Use(language);
+            string[] own = [.. parts.Select(part => Assert.Single(CellPaste.WordsOf(part)))];
+            Assert.All(own, word => Assert.False(string.IsNullOrWhiteSpace(word)));
+            Assert.Equal(parts.Length, own.Distinct().Count());
+            Assert.Equal(own, CellPaste.WordsOf(parts.Aggregate((all, part) => all | part)));
+            words.Add(string.Join(", ", own));
+        }
+
+        Assert.NotEqual(words[0], words[1]);
+    }
+
     [AvaloniaFact]
     public async Task WhatIsLeftOutIsSaid()
     {

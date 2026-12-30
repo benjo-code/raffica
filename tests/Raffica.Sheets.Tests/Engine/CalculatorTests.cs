@@ -288,12 +288,14 @@ public sealed class CalculatorTests
         var book = new CalculatedBook("Lost", "Whole").Fill("A1", 1);
         book.Workbook.Sheets[0].HasLostFormulas = true;
         book.Open();
+        Assert.False(book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("A1:B2")));
 
         book.EditAndRun("A1", 5, 1);
 
         Assert.Equal(0, book.Calculator.NotCurrentCells);
         Assert.False(book.Calculator.CachedValuesAreCurrent);
         Assert.True(book.Calculator.HasUnknown);
+        Assert.Equal((true, false), (book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("A1:B2")), book.Calculator.HasUntoldIn(1, Editing.EditBook.Range("A1:B2"))));
     }
 
     // The way from the change to these formulas can go through a cell whose formula nobody knows.

@@ -422,6 +422,16 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     public bool HasNotCurrent => _waiting.Count + _cycles.Count + _stale.Count + _largeStale.Count + _doubts > 0 || (!IsPrepared && _hasChanged);
 
     /// <summary>
+    /// Whether a range can have old values that no state calls old, for who gives values away without their formulas. After any change these are all of a sheet with lost
+    /// formulas, as a result there looks like a value that was typed; and with iterative calculation those of a <see cref="CellState.Cycle"/>, which stay what they were.
+    /// </summary>
+    public bool HasUntoldIn(int sheet, CellRange range)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
+        return (_hasChanged && workbook.Sheets[sheet].HasLostFormulas) || (_isIterative && _cycles.Any(sheet, range));
+    }
+
+    /// <summary>
     /// What the value of a cell is worth; <see cref="CellState.Current"/> for one without a formula. After a change every formula waits until <see cref="Prepare"/> has
     /// found the ones that the change reaches.
     /// </summary>

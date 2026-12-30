@@ -1,6 +1,7 @@
 using Raffica.Sheets.Editing.Clipboard;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
+using Raffica.Sheets.Tests.Support;
 using Xunit;
 
 namespace Raffica.SheetsApp.Tests.Reading;
@@ -56,6 +57,40 @@ public sealed class SessionCopyTests : SessionFixture
 
         // Beside it everything is as it should be.
         Assert.Equal("2\r\n", (await session.CopyOutAsync(0, Range("A1"), Token).WaitAsync(Patience, Token)).Text);
+    }
+
+    // A result whose formula cannot be read looks like a number that somebody typed. After a change it can be of any age, and so can every number of its sheet.
+    [Fact]
+    public async Task AResultWithoutItsFormulaIsNotCopiedAsATextAfterAChange()
+    {
+        var session = await ReadAsync(Workbook(Rows(1, _ => "<c r=\"B1\"><f></f><v>5</v></c>"), Numbers(1)));
+        var before = await session.CopyOutAsync(0, Range("B1"), Token).WaitAsync(Patience, Token);
+        Assert.Equal(("5\r\n", false), (before.Text, before.HasOldResults));
+
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 2)));
+        var content = await session.CopyOutAsync(0, Range("B1"), Token).WaitAsync(Patience, Token);
+        Assert.Equal((null, true), (content.Text, content.HasOldResults));
+
+        // The other sheet has all its formulas.
+        Assert.Equal("1\r\n", (await session.CopyOutAsync(1, Range("A1"), Token).WaitAsync(Patience, Token)).Text);
+    }
+
+    // With iterations a circle keeps the value it had, which Excel would calculate anew. Without them it is 0, as in Excel.
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "0\r\n")]
+    public async Task ACircleIsCopiedAsATextOnlyWithoutIterations(bool iterates, string? expected)
+    {
+        var workbook = new XlsxBuilder().Sheet(Rows(1, _ => Formula("B1", "C1/2+A1", 2) + Formula("C1", "B1", 2) + Formula("D1", "A1+1", 2)))
+            .Workbook(after: iterates ? "<calcPr iterate=\"1\"/>" : string.Empty);
+        var session = await ReadAsync(Write(workbook.Build()));
+        Assert.Equal("2\r\n", (await session.CopyOutAsync(0, Range("B1"), Token).WaitAsync(Patience, Token)).Text);
+
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        var content = await session.CopyOutAsync(0, Range("B1"), Token).WaitAsync(Patience, Token);
+
+        Assert.Equal((expected, iterates), (content.Text, content.HasOldResults));
+        Assert.Equal("11\r\n", (await session.CopyOutAsync(0, Range("D1"), Token).WaitAsync(Patience, Token)).Text);
     }
 
     // What the range reads can be on a sheet that is still to come.

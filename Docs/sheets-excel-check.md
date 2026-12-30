@@ -660,6 +660,8 @@ What programs put on the clipboard for copied cells, and what Excel takes. Asked
 | LF or CR LF inside of quotation marks | stays in the cell as it is |
 | A tab inside of quotation marks, doubled quotation marks | a character of the cell; one quotation mark |
 
+**One text that is pasted into several selected cells** goes to the first cell only (`x` into B2:C4 gives B2, and B2 is selected afterwards), and two cells of a row are not repeated either (B2:E5, B2:D4). Asked with the script (`Worksheet.Paste`), not with real keys. Sheets does the same with a text.
+
 **The text boxes of Windows** stand for a text editor here (the plain and the rich one of Windows Forms, not Notepad): both take the tabs. The plain one offers `UnicodeText` and `Text` with the line ends as they were given, LF too; the rich one makes CR LF of them and offers `Rich Text Format` besides.
 
 So Sheets writes CR LF behind every row and reads all three line ends (`TabText`). What is different on purpose:

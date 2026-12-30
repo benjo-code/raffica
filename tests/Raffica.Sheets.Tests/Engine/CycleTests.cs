@@ -164,6 +164,7 @@ public sealed class CycleTests
         // The value of the formula that reads them is one of values that are too old.
         Assert.Equal("A1=1.9 Cycle, B1=1.8 Cycle, C1=6.9 Stale, D1=3 Current", book.Show("A1", "B1", "C1", "D1"));
         Assert.Equal(3, book.Calculator.NotCurrentCells);
+        Assert.Equal((true, false), (book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("A1:D1")), book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("C1:D1"))));
     }
 
     // Excel has 1 in D2 and 10 and 11 in the others: no circle. MEDIAN is not calculated.
