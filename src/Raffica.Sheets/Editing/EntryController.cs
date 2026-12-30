@@ -14,7 +14,7 @@ namespace Raffica.Sheets.Editing;
 /// The entries of a tab: the one that is open, and those that the worker has not made yet. No key waits for the worker: what was entered shows at once, and comes back into
 /// the box when it is refused: at once when the user has done nothing since, else when he goes to its cell or the entries are committed. It belongs to the UI thread.
 /// </summary>
-internal sealed class EntryController : IOpenEntry
+internal sealed partial class EntryController : IOpenEntry
 {
     private readonly SheetsTab _tab;
 
@@ -68,8 +68,11 @@ internal sealed class EntryController : IOpenEntry
     /// <summary>What was entered and is in no scene yet.</summary>
     public PendingEntries Pending { get; } = new();
 
-    /// <summary>Whether there is anything typed that is in no workbook: an open entry, one on its way or one that was refused.</summary>
-    public bool HasAny => _edit is not null || !Pending.IsEmpty || _waiting.Count > 0;
+    /// <summary>Whether there is anything of the user that is in no workbook: an entry that is open, on its way or refused, or an undo or redo on its way.</summary>
+    public bool HasAny => _edit is not null || IsUnderWay || _waiting.Count > 0;
+
+    /// <summary>What the last entry that was made cost the worker (<see cref="EditReply.WorkerMs"/>). For a measurement.</summary>
+    public double LastWorkerMs { get; private set; }
 
     /// <summary>Why the entry that is open was refused, else which cell has one that was refused and waits. Null when there is neither.</summary>
     public string? Reason => _reason ?? (_waiting.Count > 0 ? WaitingText(_waiting[^1]) : null);
@@ -376,10 +379,12 @@ internal sealed class EntryController : IOpenEntry
     private static TypedEntry Parse(SheetScene scene, CellRef cell, string text) =>
         EntryParser.Parse(text, scene.Styles.Culture, scene.Styles.Look(scene.Sheet.StyleAt(cell)).Format, scene.Sheet.Date1904);
 
-    private void Run(PendingEntry pending, Refused entry, Func<WorkbookEditor, EditOutcome> edit)
+    private void Run(PendingEntry pending, Refused entry, Func<WorkbookEditor, EditOutcome> edit) => Run(SendAsync(pending, entry, edit));
+
+    private void Run(Task sending)
     {
         _running.RemoveAll(static each => each.IsCompleted);
-        _running.Add(SendAsync(pending, entry, edit));
+        _running.Add(sending);
     }
 
     /// <summary>Has the worker make an edit, which shows until then, and shows what became of it.</summary>
@@ -392,7 +397,12 @@ internal sealed class EntryController : IOpenEntry
         var reason = SheetsStrings.RefusedNotRead;
         try
         {
-            reply = await session.EditAsync(entry.Sheet, edit);
+            reply = await session.EditAsync(entry.Sheet, editor =>
+            {
+                var outcome = edit(editor);
+                pending.IsMade = outcome.Refusal is EditRefusal.None or EditRefusal.Nothing;
+                return outcome;
+            });
             reason = RefusalText.Of(reply.Outcome.Refusal);
         }
         catch (OperationCanceledException)
@@ -414,6 +424,7 @@ internal sealed class EntryController : IOpenEntry
         // The scene with the edit first, or the old value would show in between.
         _tab.Refresh();
         Pending.Remove(pending);
+        LastWorkerMs = reply?.WorkerMs ?? 0;
         if (reply is { Outcome.Refusal: EditRefusal.None or EditRefusal.Nothing })
         {
             Tell(reply, pending, entry);

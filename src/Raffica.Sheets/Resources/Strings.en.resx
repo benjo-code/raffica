@@ -45,6 +45,9 @@
   <data name="GroupFile" xml:space="preserve">
     <value>File</value>
   </data>
+  <data name="GroupEdit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
   <data name="GroupGoTo" xml:space="preserve">
     <value>Go to</value>
   </data>
@@ -83,6 +86,21 @@
   </data>
   <data name="CmdNextSheet" xml:space="preserve">
     <value>Next sheet</value>
+  </data>
+  <data name="CmdSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="CmdUndo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="DescUndo" xml:space="preserve">
+    <value>Takes back the last change.</value>
+  </data>
+  <data name="CmdRedo" xml:space="preserve">
+    <value>Redo</value>
+  </data>
+  <data name="DescRedo" xml:space="preserve">
+    <value>Makes the change again that you took back.</value>
   </data>
   <data name="CmdSelectAll" xml:space="preserve">
     <value>Select all</value>
@@ -134,6 +152,18 @@
   </data>
   <data name="DescNavigator" xml:space="preserve">
     <value>Lists the sheets, names, tables and drawings of the workbook.</value>
+  </data>
+  <data name="ReasonCannotSave" xml:space="preserve">
+    <value>Raffica Sheets cannot save workbooks yet.</value>
+  </data>
+  <data name="ReasonEntryOpen" xml:space="preserve">
+    <value>Finish the entry in the cell first.</value>
+  </data>
+  <data name="ReasonNothingToUndo" xml:space="preserve">
+    <value>There is nothing to undo.</value>
+  </data>
+  <data name="ReasonNothingToRedo" xml:space="preserve">
+    <value>There is nothing to redo.</value>
   </data>
   <data name="ReasonNoWorkbook" xml:space="preserve">
     <value>No workbook is open.</value>

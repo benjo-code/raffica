@@ -62,6 +62,8 @@ public sealed class MeasurementTests
     [InlineData("--measure-second", @"^second-page ms=\d+\.\d\d$", @"^second-cells ms=\d+\.\d\d$")]
     [InlineData("--measure-scroll", @"^grid-scroll p95-ms=\d+\.\d\d p99-ms=\d+\.\d\d max-ms=\d+\.\d\d gap-p99-ms=\d+\.\d\d gen2=\d+ gc-pause-ms=\d+\.\d\d$")]
     [InlineData("--measure-jump", @"^grid-jump end-ms=\d+\.\d\d home-ms=\d+\.\d\d max-ms=\d+\.\d\d latency-ms=\d+\.\d\d$")]
+    [InlineData("--measure-edit", "^grid-edit case=first" + EditFigures, "^grid-edit case=few" + EditFigures)]
+    [InlineData("--measure-edit-early", "^grid-edit case=early" + EditFigures)]
     [InlineData("--measure-memory", @"^memory-bytes [1-9]\d+$")]
     public async Task EachSwitchPrintsItsLines(string name, params string[] lines)
     {
@@ -96,6 +98,8 @@ public sealed class MeasurementTests
     [InlineData("--measure-second")]
     [InlineData("--measure-scroll")]
     [InlineData("--measure-jump")]
+    [InlineData("--measure-edit")]
+    [InlineData("--measure-edit-early")]
     [InlineData("--measure-memory")]
     public void AMeasurementNeedsASettingsFile(string name)
     {
@@ -250,6 +254,7 @@ public sealed class MeasurementTests
     // It would wait for the end of the file until its watchdog.
     [AvaloniaTheory]
     [InlineData("--measure-jump")]
+    [InlineData("--measure-edit")]
     [InlineData("--measure-memory")]
     public async Task ARunOnAFileThatCannotBeReadToItsEndFails(string name)
     {
@@ -267,9 +272,12 @@ public sealed class MeasurementTests
     public Task TheMemoryRunWaitsForTheWholeFile() => WaitsForTheWholeFileAsync("--measure-memory");
 
     [AvaloniaFact]
+    public Task TheEditRunWaitsForTheWholeFile() => WaitsForTheWholeFileAsync("--measure-edit", lines: 3);
+
+    [AvaloniaFact]
     public Task TheJumpRunWaitsForTheWholeFile() => WaitsForTheWholeFileAsync("--measure-jump");
 
-    private static async Task WaitsForTheWholeFileAsync(string name)
+    private static async Task WaitsForTheWholeFileAsync(string name, int lines = 2)
     {
         using var files = new WindowFixture();
         using var rig = new Rig(name);
@@ -288,7 +296,7 @@ public sealed class MeasurementTests
 
         rest.Set();
         await rig.EndAsync();
-        Assert.Equal((string.Empty, 2, MeasurementRun.Success), (rig.Error, rig.Lines.Length, Assert.Single(rig.Exits)));
+        Assert.Equal((string.Empty, lines, MeasurementRun.Success), (rig.Error, rig.Lines.Length, Assert.Single(rig.Exits)));
         Assert.True(window.Workspace.Active!.Session.HasReadAll);
     }
 
@@ -316,6 +324,89 @@ public sealed class MeasurementTests
         Assert.Equal([default, .. Enumerable.Repeat<CellRef[]>([new CellRef(399, 1), default], 20).SelectMany(m => m)], moves);
     }
 
+    // A cell that a formula reads is typed over and restored, with the real keys, and the file is as it was read.
+    [AvaloniaFact]
+    public async Task TheEditRunUndoesWhatItTyped()
+    {
+        using var rig = new Rig("--measure-edit");
+        var file = new XlsxBuilder().Sheet(
+            "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>x</t></is></c><c r=\"B1\"><f>B2*2</f><v>14</v></c></row><row r=\"2\"><c r=\"B2\"><v>7</v></c></row>");
+        var states = new List<long>();
+        var seen = new HashSet<(double, double)>();
+        rig.Fixture.BeforeShow += window => window.Workspace.ActiveChanged += () =>
+        {
+            var tab = window.Workspace.Active!;
+            tab.Changed += () =>
+            {
+                var state = tab.Session.Status.State;
+                if (states.Count == 0 || states[^1] != state)
+                {
+                    states.Add(state);
+                }
+
+                if (tab.Session.Scene(0) is { Sheet: { IsComplete: true, Cells: var cells } })
+                {
+                    seen.Add((cells.Get(1, 1).Number, cells.Get(0, 1).Number));
+                }
+            };
+        };
+        var window = rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", file.Build()));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 3, MeasurementRun.Success), (rig.Error, rig.Lines.Length, Assert.Single(rig.Exits)));
+
+        // The first one and twenty more, each of them made and taken back.
+        Assert.Equal(21, states.Count(state => state != 0));
+        Assert.Equal([(7, 14), (8, 16)], seen.Order());
+        var tab = window.Workspace.Active!;
+        Assert.Equal((0L, false, true, false), (tab.Session.Status.State, tab.Session.Status.CanUndo, tab.Session.Status.CanRedo, tab.IsDirty));
+        Assert.Equal(default, tab.EntriesIfMade!.Edit);
+    }
+
+    // The part of the worker is what it says itself, and the time the user waits holds all the others.
+    [AvaloniaFact]
+    public async Task ThePartsOfAnEditAreItsCost()
+    {
+        using var rig = new Rig("--measure-edit");
+        rig.Fixture.Show(rig.Fixture.NewFile("a.csv", SampleFiles.Records(3000)));
+        await rig.EndAsync();
+        var first = rig.Lines[1];
+        string[] parts = ["key-ms", "worker-ms", "build-ms", "paint-ms"];
+        Assert.All(parts, part => Assert.True(Figure(first, part) > 0, first));
+        Assert.Equal(parts.Sum(part => Figure(first, part)), Figure(first, "ms"), 0.03);
+    }
+
+    // What is typed before the file was read to its end waits for the rest of its sheet.
+    [AvaloniaFact]
+    public async Task AnEarlyEditIsMadeWhileTheFileIsRead()
+    {
+        using var files = new WindowFixture();
+        using var rig = new Rig("--measure-edit-early");
+        using var rest = new ManualResetEventSlim();
+        rig.Fixture.HoldBack(rest);
+        var window = rig.Fixture.Show(files.NewFile("a.csv", SampleFiles.Records(3000)));
+        await WaitAsync(() => window.Workspace.Active?.EntriesIfMade is { Pending.IsEmpty: false });
+        Assert.False(window.Workspace.Active!.Session.HasReadAll);
+        await PassAsync();
+        Assert.Equal(["first-page"], rig.Lines);
+        rest.Set();
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 2), (rig.Error, rig.Lines.Length));
+        Assert.InRange(Figure(rig.Lines[1], "gap-ms"), 300, 100_000);
+        Assert.False(window.Workspace.Active!.IsDirty);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("--measure-edit")]
+    [InlineData("--measure-edit-early")]
+    public async Task ASheetWithoutANumberHasNoEdit(string name)
+    {
+        using var rig = new Rig(name);
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f>1+1</f><v>2</v></c></row>").Build()));
+        await rig.EndAsync();
+        Assert.Equal(["first-page"], rig.Lines);
+        Assert.Equal(("error: the sheet has no number to change\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+    }
+
     [AvaloniaFact]
     public async Task ASheetOfOneCellHasNoJump()
     {
@@ -330,6 +421,7 @@ public sealed class MeasurementTests
     [AvaloniaTheory]
     [InlineData("--measure-scroll")]
     [InlineData("--measure-jump")]
+    [InlineData("--measure-edit")]
     public async Task FramesThatCannotBePaintedGiveNoFigure(string name)
     {
         using var rig = new Rig(name);
@@ -345,14 +437,15 @@ public sealed class MeasurementTests
     [AvaloniaTheory]
     [InlineData("--measure-scroll", "p95-ms")]
     [InlineData("--measure-jump", "end-ms", "home-ms")]
+    [InlineData("--measure-edit", "ms", "paint-ms")]
     public async Task ThePaintingIsPartOfTheCostOfAStep(string name, params string[] figures)
     {
         using var rig = new Rig(name);
         rig.Fixture.BeforeShow += window => window.FirstCellsDrawn += () => PaintSlowly(window.Workspace.Active!.View.Cells);
         rig.Fixture.Show(rig.Fixture.NewFile("a.csv", SampleFiles.Records(3000)));
         await rig.EndAsync();
-        Assert.Equal((string.Empty, 2), (rig.Error, rig.Lines.Length));
-        Assert.All(figures, figure => Assert.InRange(Figure(rig.Lines[1], figure), SlowMs, 100 * SlowMs));
+        Assert.Equal((string.Empty, name == "--measure-edit" ? 3 : 2), (rig.Error, rig.Lines.Length));
+        Assert.All(rig.Lines.Skip(1), line => Assert.All(figures, figure => Assert.InRange(Figure(line, figure), SlowMs, 100 * SlowMs)));
     }
 
     // The word of a frame that was drawn before a step can come after it.
@@ -393,6 +486,8 @@ public sealed class MeasurementTests
     [InlineData("--measure-second", 150)]
     [InlineData("--measure-scroll", 150)]
     [InlineData("--measure-jump", 150)]
+    [InlineData("--measure-edit", 150)]
+    [InlineData("--measure-edit-early", 150)]
     [InlineData("--measure-memory", 150)]
     public void ARunThatWaitsForALargeFileHasMoreTime(string name, int seconds) =>
         Assert.Equal(TimeSpan.FromSeconds(seconds), Measurement.TimeoutOf(SheetsOptions.Parse([name, "--settings-file", "s.json", "a.csv"])));
@@ -476,6 +571,8 @@ public sealed class MeasurementTests
         List<(string, string)> Settings() =>
             [.. Directory.EnumerateFiles(fixture.Folder, "*.json").Order(StringComparer.Ordinal).Select(f => (Path.GetFileName(f), File.ReadAllText(f)))];
     }
+
+    private const string EditFigures = @" ms=\d+\.\d\d key-ms=\d+\.\d\d worker-ms=\d+\.\d\d build-ms=\d+\.\d\d paint-ms=\d+\.\d\d gap-ms=\d+\.\d\d$";
 
     // The painter of the app, and some time.
     private const int SlowMs = 25;

@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Editing;
 
@@ -12,9 +13,39 @@ internal sealed partial class SheetsWindow
     /// </summary>
     internal Task<bool> CommitEntryAsync(EntryEnd end) => Workspace.Active?.EntriesIfMade?.CommitAsync(end) ?? Task.FromResult(true);
 
+    // The keyboard is in the cells afterwards, whoever asked.
+    private void StepBack(Action<EntryController> step)
+    {
+        if (Workspace.Active is { } tab)
+        {
+            FocusDocument(evenFromAnotherPart: true);
+            step(tab.Entries);
+        }
+    }
+
     private void AttachEntries(SheetsTab tab)
     {
         tab.View.Cells.EntryRequested += typed => tab.Entries.Begin(typed, inBar: false);
+
+        // After the key: the first character of an entry turns undo off, and the key that ends it turns it on again.
+        var isPosted = false;
+        tab.EntriesMade += () => tab.Entries.Changed += () =>
+        {
+            if (!isPosted)
+            {
+                isPosted = true;
+                Dispatcher.Post(
+                    () =>
+                    {
+                        isPosted = false;
+                        if (ReferenceEquals(Workspace.Active, tab) && StateOfCell() != _shownOfCell)
+                        {
+                            RefreshCommandStates();
+                        }
+                    },
+                    DispatcherPriority.Background);
+            }
+        };
         tab.Noted += note =>
         {
             if (ReferenceEquals(Workspace.Active, tab))

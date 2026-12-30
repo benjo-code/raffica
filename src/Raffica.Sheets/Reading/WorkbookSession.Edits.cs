@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Engine.Formulas;
@@ -44,8 +45,16 @@ internal sealed partial class WorkbookSession
             : Add(new Job<EditReply>(sheet, () => Edit(sheet, edit)) { Needs = needs });
     }
 
+    /// <summary>The same for an edit that is for no sheet until it is made: an undo or a redo. It waits only for the edits before it.</summary>
+    public Task<EditReply> EditAsync(Func<WorkbookEditor, EditOutcome> edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        return Add(new Job<EditReply>(-1, () => Edit(-1, edit)));
+    }
+
     private EditReply Edit(int sheet, Func<WorkbookEditor, EditOutcome> edit)
     {
+        var from = Stopwatch.GetTimestamp();
         if (_workbook.IsTruncated)
         {
             return new EditReply(new EditOutcome(EditRefusal.Truncated, []), sheet, 0, NotSupported.None);
@@ -66,7 +75,7 @@ internal sealed partial class WorkbookSession
         CalculateUntil(_clock() + EditMs, all: !HasSheetsToRead);
         PublishChanged([sheet, .. changed.Select(each => each.Sheet)]);
         var reason = changed is [{ Range: var range }] && range.First == range.Last ? calculator.ReasonOf(sheet, range.First) : NotSupported.None;
-        return new EditReply(outcome, sheet, editor.State, reason);
+        return new EditReply(outcome, sheet, editor.State, reason) { WorkerMs = Stopwatch.GetElapsedTime(from).TotalMilliseconds };
     }
 
     /// <summary>Publishes the sheets that are others than their scenes, what is known of the cells in view, the outline and the status.</summary>

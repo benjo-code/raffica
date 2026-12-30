@@ -36,7 +36,7 @@ internal static class SheetsRibbon
             // The ribbon runs the action of a chosen command, and a picker reports its choice itself: a command with a list has no action here.
             command.Kind == CatalogKind.Picker ? null : () => run(command.Id),
             command.Size,
-            Shortcut: command.Shortcut?.Text(mac),
+            Shortcut: command.ShortcutFor(mac)?.Text(mac),
             Description: command.Description,
             EnabledWhen: () => rules.Allows(command.Id),
             DisabledReason: () => rules.ReasonFor(command.Id),

@@ -16,6 +16,9 @@ internal readonly record struct FrameCost(double BuildMs, double PaintMs)
 
     /// <summary>The end of the painting, as <see cref="Stopwatch.GetTimestamp"/> gives it.</summary>
     public long PaintedAt { get; init; }
+
+    /// <summary>The number of the workbook that the frame shows (<see cref="SheetScene.State"/>).</summary>
+    public long State { get; init; }
 }
 
 // The frame of what is in view, and its way to the render thread.
@@ -111,10 +114,10 @@ internal sealed partial class GridView
     /// <summary>What the render thread calls with the start and the end of the painting of this frame.</summary>
     private Action<long, long> TimeFrame()
     {
-        var (number, buildMs) = (++MeasuredFrames, _buildMs);
+        var (number, buildMs, state) = (++MeasuredFrames, _buildMs, Scene!.State);
         _buildMs = 0;
         return (from, to) => _dispatcher.Post(
-            () => FrameMeasured?.Invoke(new FrameCost(buildMs, Stopwatch.GetElapsedTime(from, to).TotalMilliseconds) { Number = number, PaintedAt = to }));
+            () => FrameMeasured?.Invoke(new FrameCost(buildMs, Stopwatch.GetElapsedTime(from, to).TotalMilliseconds) { Number = number, PaintedAt = to, State = state }));
     }
 
     // On the render thread, as OnDrawn is.

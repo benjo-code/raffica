@@ -43,19 +43,8 @@ public sealed class TypingTests
         _ => string.Empty,
     };
 
-    private static async Task<Sheet> OpenAsync(WindowFixture fixture, byte[]? content = null, string culture = "", bool isWhole = true)
-    {
-        fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) =>
-            WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.GetCultureInfo(culture), new DateOnly(2026, 12, 25), token);
-        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", content ?? Values()));
-        var tab = window.Workspace.Active!;
-        tab.View.Cells.MacOsKeys = false;
-        ((FormulaBar)tab.View.FormulaBar!).ContentBox.MacOsKeys = false;
-        await WaitAsync(() => tab.View.Cells.Scene is { } scene && (!isWhole || scene.Sheet.IsComplete));
-        Layout(window);
-        await WaitAsync(() => tab.View.Cells.IsFocused || window.Host.IsOpen);
-        return new Sheet(window, tab);
-    }
+    private static Task<EditedSheet> OpenAsync(WindowFixture fixture, byte[]? content = null, string culture = "", bool isWhole = true) =>
+        EditedSheet.OpenAsync(fixture, content ?? Values(), culture, isWhole);
 
     // ---- the keys ----
 
@@ -854,21 +843,12 @@ public sealed class TypingTests
 
     private static readonly string[] s_choices = [SheetsCommandIds.CsvSeparator, SheetsCommandIds.CsvDecimalMark, SheetsCommandIds.CsvColumnType];
 
-    private static async Task<Sheet> OpenTextAsync(WindowFixture fixture)
-    {
-        var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv"));
-        var sheet = new Sheet(window, window.Workspace.Active!);
-        await WaitAsync(() => sheet.Cells.Scene is { Sheet.IsComplete: true } && sheet.Cells.IsFocused && sheet.Tab.Session.IsIdle && !sheet.Tab.IsReading);
-        await WaitAsync(() => sheet.Tab.View.FixBar is FixBar { Separators: not null });
-        return sheet;
-    }
-
     // Reading the file again would forget what was typed.
     [AvaloniaFact]
     public async Task AnEntryTurnsOffTheChoicesOfATextFile()
     {
         using var fixture = new WindowFixture();
-        var sheet = await OpenTextAsync(fixture);
+        var sheet = await EditedSheet.OpenTextAsync(fixture);
         var bar = (FixBar)sheet.Tab.View.FixBar!;
         sheet.Window.Ribbon.ActiveTab = sheet.Window.Ribbon.Definition!.Tabs.Single(t => t.Letter == SheetsCommandCatalog.DataLetter);
         Layout(sheet.Window);
@@ -929,7 +909,7 @@ public sealed class TypingTests
                 return opener(path, isCsv, csv, token);
             };
         };
-        var sheet = await OpenTextAsync(fixture);
+        var sheet = await EditedSheet.OpenTextAsync(fixture);
         var session = sheet.Tab.Session;
         gate.Reset();
         var choosing = sheet.Tab.ChooseAsync(SheetsCommandIds.CsvSeparator, ",");
@@ -952,119 +932,5 @@ public sealed class TypingTests
 
         await sheet.SettleAsync();
         Assert.Equal("x", sheet.Value("A1"));
-    }
-
-    /// <summary>The page of a file, and what a user does there.</summary>
-    private sealed class Sheet(SheetsWindow window, SheetsTab tab)
-    {
-        public SheetsWindow Window { get; } = window;
-
-        public SheetsTab Tab { get; } = tab;
-
-        public GridView Cells => Tab.View.Cells;
-
-        public EntryTextBox Box => Cells.EntryBox!;
-
-        public Border Frame => (Border)Box.GetVisualParent()!;
-
-        public EntryTextBox Bar => ((FormulaBar)Tab.View.FormulaBar!).ContentBox;
-
-        public CellEdit? Entry => Tab.EntriesIfMade?.Edit;
-
-        public void GoTo(string range)
-        {
-            Cells.GoTo(SheetKit.Range(range));
-            Pump();
-        }
-
-        public void Type(string text)
-        {
-            foreach (var c in text)
-            {
-                Window.KeyTextInput(c.ToString());
-                Pump();
-            }
-        }
-
-        public void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None) => WindowFixture.Press(Window, key, modifiers);
-
-        /// <summary>Where a cell stands in the view of the cells.</summary>
-        public Rect PlaceOf(string cell)
-        {
-            Layout(Window);
-            Window.CaptureRenderedFrame()?.Dispose();
-            var bounds = BoxOf(cell).Bounds;
-            return new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
-        }
-
-        public string Drawn(string cell) => BoxOf(cell).Text;
-
-        public void Click(string cell, bool isSecond = false)
-        {
-            var at = PointIn(cell);
-            if (!isSecond)
-            {
-                // Two clicks soon after each other are a double click also when nobody meant it: those of a test come from elsewhere in between.
-                Window.MouseMove(new Point(1, 1));
-            }
-
-            Window.MouseDown(at, MouseButton.Left);
-            Window.MouseUp(at, MouseButton.Left);
-            Pump();
-        }
-
-        public void Drag(string from, string to)
-        {
-            Window.MouseDown(PointIn(from), MouseButton.Left);
-            Window.MouseMove(PointIn(to), RawInputModifiers.LeftMouseButton);
-            Pump();
-            Window.MouseUp(PointIn(to), MouseButton.Left);
-            Pump();
-        }
-
-        /// <summary>The worker does nothing until the gate is open.</summary>
-        public Task<EditReply> HoldWorker(ManualResetEventSlim gate) => Tab.Session.EditAsync(0, _ =>
-        {
-            gate.Wait(TimeSpan.FromSeconds(60));
-            return new EditOutcome(EditRefusal.Nothing, []);
-        });
-
-        /// <summary>Ends when everything that was entered is in the workbook and shown.</summary>
-        public async Task SettleAsync()
-        {
-            await WaitAsync(() => Tab.EntriesIfMade?.Pending.IsEmpty != false && Tab.Session.IsIdle);
-            Layout(Window);
-            Assert.Equal(0, Tab.Session.Faults);
-        }
-
-        public CellValue Cell(string cell) => Cells.Scene!.Sheet.Cells.Get(SheetKit.Cell(cell).Row, SheetKit.Cell(cell).Col);
-
-        public CellKind Kind(string cell) => Cell(cell).Kind;
-
-        public string Value(string cell) => Cell(cell) is { Kind: CellKind.Text } text ? text.Text! : Cell(cell).Kind == CellKind.Empty ? string.Empty : Cell(cell).Number.ToString(CultureInfo.InvariantCulture);
-
-        private Raffica.Sheets.Grid.CellBox BoxOf(string cell)
-        {
-            var frame = Cells.LastFrame!;
-            var body = frame.Regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.Body).SelectMany(region => region.Cells);
-            return body.Single(box => box.Cell == SheetKit.Cell(cell));
-        }
-
-        private Point PointIn(string cell)
-        {
-            var place = Headers(cell);
-            return Cells.TranslatePoint(place, Window)!.Value;
-        }
-
-        // An empty cell has no box, so its place is that of its headers.
-        private Point Headers(string cell)
-        {
-            Layout(Window);
-            Window.CaptureRenderedFrame()?.Dispose();
-            var (at, regions) = (SheetKit.Cell(cell), Cells.LastFrame!.Regions);
-            var column = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.ColumnHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Col == at.Col);
-            var row = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.RowHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Row == at.Row);
-            return new Point(column.Bounds.MidX, row.Bounds.MidY);
-        }
     }
 }

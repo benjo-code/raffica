@@ -3,6 +3,7 @@ using Raffica.Hosting;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets;
@@ -16,7 +17,7 @@ internal sealed partial class SheetsWindow
     private bool _isConfirmingLink;
 
     // What the shown buttons and lists say about the active cell.
-    private (string? Link, string? Type, string? TypeReason) _shownOfCell;
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo) _shownOfCell;
 
     private void AttachCells(SheetsTab tab)
     {
@@ -37,10 +38,12 @@ internal sealed partial class SheetsWindow
         };
     }
 
-    private (string? Link, string? Type, string? TypeReason) StateOfCell() => (
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo) StateOfCell() => (
         ReasonOfCells(SheetsCommandIds.OpenLink),
         Workspace.Active?.Choices?.LabelOf(SheetsCommandIds.CsvColumnType),
-        ReasonOfCells(SheetsCommandIds.CsvColumnType));
+        ReasonOfCells(SheetsCommandIds.CsvColumnType),
+        ReasonOfCells(SheetsCommandIds.Undo),
+        ReasonOfCells(SheetsCommandIds.Redo));
 
     private void SelectAllCells()
     {
@@ -62,6 +65,8 @@ internal sealed partial class SheetsWindow
     /// <summary>Why a command that acts on the cells cannot do anything with those of the active file, or null.</summary>
     private string? ReasonOfCells(string id) => Workspace.Active is not { } tab ? null : id switch
     {
+        SheetsCommandIds.Save => SheetsStrings.ReasonCannotSave,
+        SheetsCommandIds.Undo or SheetsCommandIds.Redo => EntryController.ReasonOf(tab, id),
         SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
         SheetsCommandIds.PreviousSheet or SheetsCommandIds.NextSheet => ReasonOfStep(tab, id),
         SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),

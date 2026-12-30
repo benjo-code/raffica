@@ -76,7 +76,7 @@ internal sealed class SheetsMacMenu
 
             // With a window its File menu has this line, and the key would be there twice.
             var catalog = CommandOf(SheetsCommandIds.Open);
-            var open = Item(catalog.Name, () => _current() is null, openWithoutWindow, catalog.Shortcut?.MacGesture);
+            var open = Item(catalog.Name, () => _current() is null, openWithoutWindow, catalog.ShortcutFor(macOs: true)?.MacGesture);
             _refreshes.Add(window => open.IsVisible = window is null);
             Menu.Items.Add(open);
             return;
@@ -88,9 +88,13 @@ internal sealed class SheetsMacMenu
             CommandItem(SheetsCommandIds.Open),
             new NativeMenuItem(SheetsStrings.MenuOpenRecent) { Menu = _recent },
             new NativeMenuItemSeparator(),
-            CommandItem(SheetsCommandIds.CloseTab));
+            CommandItem(SheetsCommandIds.CloseTab),
+            CommandItem(SheetsCommandIds.Save));
         AddMenu(
             SheetsStrings.MenuEdit,
+            CommandItem(SheetsCommandIds.Undo),
+            CommandItem(SheetsCommandIds.Redo),
+            new NativeMenuItemSeparator(),
             CommandItem(SheetsCommandIds.SelectAll),
             new NativeMenuItemSeparator(),
             CommandItem(SheetsCommandIds.GoTo),
@@ -184,7 +188,7 @@ internal sealed class SheetsMacMenu
     private NativeMenuItem CommandItem(string id)
     {
         var command = CommandOf(id);
-        var item = Item(command.Name, () => IsOffered(id), () => _current()?.RunCommand(id), command.Shortcut?.MacGesture);
+        var item = Item(command.Name, () => IsOffered(id), () => _current()?.RunCommand(id), command.ShortcutFor(macOs: true)?.MacGesture);
         if (command.Kind == CatalogKind.Switch)
         {
             item.ToggleType = MenuItemToggleType.CheckBox;

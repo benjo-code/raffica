@@ -4,7 +4,14 @@ namespace Raffica.Sheets.Editing;
 
 /// <summary>A text that was entered and that no scene shows yet.</summary>
 /// <param name="Ranges">Where it goes to.</param>
-internal sealed record PendingEntry(int Sheet, IReadOnlyList<CellRange> Ranges, string Text);
+internal sealed record PendingEntry(int Sheet, IReadOnlyList<CellRange> Ranges, string Text)
+{
+    /// <summary>Whether it is in the workbook. It belongs to the worker.</summary>
+    public bool IsMade { get; set; }
+
+    /// <summary>Whether an undo was sent behind it that takes it back.</summary>
+    public bool IsTaken { get; set; }
+}
 
 /// <summary>The entries that the worker has not made yet, in their order. The cells show them already. It belongs to the UI thread.</summary>
 internal sealed class PendingEntries
@@ -23,6 +30,14 @@ internal sealed class PendingEntries
         var entry = new PendingEntry(sheet, ranges, text);
         _entries.Add(entry);
         Changed?.Invoke();
+        return entry;
+    }
+
+    /// <summary>The last entry that no undo takes back yet: the next one does. Null when there is none.</summary>
+    public PendingEntry? TakeLast()
+    {
+        var entry = _entries.FindLast(static each => !each.IsTaken);
+        _ = entry?.IsTaken = true;
         return entry;
     }
 

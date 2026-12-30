@@ -43,9 +43,9 @@ internal sealed partial class SheetsWindow : ISheetsMenuWindow
 
     bool ISheetsMenuWindow.CanRun(string id, string? value) => id switch
     {
-        // Without a document it closes the window, and in a box it is the text that is selected.
+        // Without a document it closes the window, and in a box these are about its text.
         SheetsCommandIds.CloseTab => true,
-        SheetsCommandIds.SelectAll when FocusedElement() is TextBox => true,
+        _ when IsOfText(id) && FocusedElement() is TextBox => true,
         _ => DefinitionOf(id).IsEnabled && (value is null || Workspace.Active?.Choices?.ItemsOf(id).Any(i => i.Id == value && i.DisabledReason is null) == true),
     };
 
@@ -55,9 +55,20 @@ internal sealed partial class SheetsWindow : ISheetsMenuWindow
         {
             CloseTabOrWindow();
         }
-        else if (id == SheetsCommandIds.SelectAll && FocusedElement() is TextBox box)
+        else if (IsOfText(id) && FocusedElement() is TextBox box)
         {
-            box.SelectAll();
+            switch (id)
+            {
+                case SheetsCommandIds.Undo:
+                    box.Undo();
+                    break;
+                case SheetsCommandIds.Redo:
+                    box.Redo();
+                    break;
+                default:
+                    box.SelectAll();
+                    break;
+            }
         }
         else
         {

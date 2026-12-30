@@ -45,6 +45,9 @@
   <data name="GroupFile" xml:space="preserve">
     <value>Datei</value>
   </data>
+  <data name="GroupEdit" xml:space="preserve">
+    <value>Bearbeiten</value>
+  </data>
   <data name="GroupGoTo" xml:space="preserve">
     <value>Springen</value>
   </data>
@@ -83,6 +86,21 @@
   </data>
   <data name="CmdNextSheet" xml:space="preserve">
     <value>Nächstes Blatt</value>
+  </data>
+  <data name="CmdSave" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="CmdUndo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="DescUndo" xml:space="preserve">
+    <value>Nimmt die letzte Änderung zurück.</value>
+  </data>
+  <data name="CmdRedo" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="DescRedo" xml:space="preserve">
+    <value>Führt die zuletzt zurückgenommene Änderung erneut aus.</value>
   </data>
   <data name="CmdSelectAll" xml:space="preserve">
     <value>Alles auswählen</value>
@@ -134,6 +152,18 @@
   </data>
   <data name="DescNavigator" xml:space="preserve">
     <value>Listet die Blätter, Namen, Tabellen und Zeichnungen der Arbeitsmappe auf.</value>
+  </data>
+  <data name="ReasonCannotSave" xml:space="preserve">
+    <value>Raffica Sheets kann Arbeitsmappen noch nicht speichern.</value>
+  </data>
+  <data name="ReasonEntryOpen" xml:space="preserve">
+    <value>Schließen Sie zuerst die Eingabe in der Zelle ab.</value>
+  </data>
+  <data name="ReasonNothingToUndo" xml:space="preserve">
+    <value>Es gibt nichts zum Rückgängigmachen.</value>
+  </data>
+  <data name="ReasonNothingToRedo" xml:space="preserve">
+    <value>Es gibt nichts zum Wiederholen.</value>
   </data>
   <data name="ReasonNoWorkbook" xml:space="preserve">
     <value>Es ist keine Arbeitsmappe geöffnet.</value>

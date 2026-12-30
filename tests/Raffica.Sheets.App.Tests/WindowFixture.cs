@@ -162,6 +162,14 @@ internal sealed class WindowFixture : IDisposable
         Assert.True(condition(), "the condition was not met in time");
     }
 
+    /// <summary>Presses and releases a bare Alt, which shows the key tips.</summary>
+    public static void TapAlt(SheetsWindow window)
+    {
+        window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+        window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+        Pump();
+    }
+
     public static void Press(SheetsWindow window, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {
         window.KeyPressQwerty(key, modifiers);

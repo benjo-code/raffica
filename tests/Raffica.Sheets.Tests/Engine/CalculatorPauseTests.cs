@@ -121,6 +121,34 @@ public sealed class CalculatorPauseTests
         Assert.Equal(1_993, book.Calculator.WaitingCells);
     }
 
+    // The system reads the order with the first comparison, and that took longer than any formula an edit reaches.
+    [Fact]
+    public void TheOrderOfTextsIsReadBeforeTheFirstEdit()
+    {
+        var culture = new WatchedCulture();
+        var options = new CalcOptions(culture, () => new DateTime(2026, 6, 15));
+        Assert.True(new Calculator(new CalculatedBook().Fill("A1", 1).Open().Workbook, options).Prepare(() => false));
+        Assert.Equal(0, culture.Asked);
+
+        var workbook = new CalculatedBook().Fill("A1", 1).Fill("B1", "=A1+1", 2).Open().Workbook;
+        Assert.True(new Calculator(workbook, options).Prepare(() => false));
+        Assert.InRange(culture.Asked, 1, 10);
+    }
+
+    private sealed class WatchedCulture() : CultureInfo("en-US", useUserOverride: false)
+    {
+        public int Asked { get; private set; }
+
+        public override CompareInfo CompareInfo
+        {
+            get
+            {
+                Asked++;
+                return base.CompareInfo;
+            }
+        }
+    }
+
     [Fact]
     public void AnEditBeforePrepareIsDoneIsNotLost()
     {

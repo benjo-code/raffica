@@ -11,7 +11,7 @@ namespace Raffica.Sheets;
 /// <see cref="MeasurementRun"/>; <c>--measure-second</c> writes <c>second-cells ms=...</c> too, the time to the end of the painting that first showed cells of the second file, without the two
 /// animation frames <c>second-page</c> ends with. The first page is the first picture with cells of the file, so Start, an empty grid and the word that a sheet is loading are none; the second file is one that a
 /// second launch hands over; the memory is that of a file that was read to its end. <c>--measure-scroll</c> and <c>--measure-jump</c> tell what a frame of the grid costs (see
-/// <c>Measurement.Grid.cs</c>). A file that does not open or cannot be read to its end ends the run with <see cref="MeasurementRun.Failed"/>; a sheet without cells has no first page, and the
+/// <c>Measurement.Grid.cs</c>), <c>--measure-edit</c> and <c>--measure-edit-early</c> what an entry costs (<c>Measurement.Edit.cs</c>). A file that does not open or cannot be read to its end ends the run with <see cref="MeasurementRun.Failed"/>; a sheet without cells has no first page, and the
 /// watchdog ends the run. A normal run makes none of this.
 /// </summary>
 internal sealed partial class Measurement : MeasurementRun
@@ -66,6 +66,7 @@ internal sealed partial class Measurement : MeasurementRun
         _window.FileFailed -= OnFileFailed;
         _window.Workspace.Selected -= OnOpenFileSelected;
         _step?.Dispose();
+        _ = _editedCells?.FrameMeasured = null;
         base.Dispose();
     }
 
@@ -78,6 +79,12 @@ internal sealed partial class Measurement : MeasurementRun
                 break;
             case JumpSwitch:
                 OnceAllIsRead(StartJumps);
+                break;
+            case EditSwitch:
+                OnceAllIsRead(_ => StartEdits());
+                break;
+            case EarlyEditSwitch:
+                StartEdits();
                 break;
             case "--measure-memory":
                 OnceAllIsRead(_ => base.AfterFirstPage());

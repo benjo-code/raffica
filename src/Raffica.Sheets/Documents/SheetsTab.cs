@@ -33,7 +33,7 @@ internal sealed partial class SheetsTab : IDisposable
     private CellRange? _awaited;
 
     // What the last Changed was about.
-    private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, bool IsReading, CsvDetails? Csv) _told;
+    private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, bool IsReading, CsvDetails? Csv, bool CanUndo, bool CanRedo) _told;
     private bool _isFailureTold;
 
     // Set while the shown sheet is loading.
@@ -66,7 +66,7 @@ internal sealed partial class SheetsTab : IDisposable
     }
 
     /// <summary>
-    /// The scene, the sheet, the outline or what is known about the text file is another one, the rest of the sheet that is shown cannot be read, nothing is read any more,
+    /// The scene, the sheet, the outline, what is known about the text file or whether something can be undone or redone is another one, the rest of the sheet that is shown cannot be read, nothing is read any more,
     /// or a choice for the text file was made or taken back.
     /// </summary>
     public event Action? Changed;
@@ -291,7 +291,8 @@ internal sealed partial class SheetsTab : IDisposable
         var isLost = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
         var scene = ActiveSheet < 0 ? null : Session.Scene(ActiveSheet);
         IsReading = HasMoreToRead();
-        _told = (scene, isLost, Session.Outline, IsReading, Session.Csv);
+        _told = (scene, isLost, Session.Outline, IsReading, Session.Csv, Session.Status.CanUndo, Session.Status.CanRedo);
+        FollowDirty();
         var cells = View.Cells;
         var shown = _shown;
         if (scene is null)

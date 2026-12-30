@@ -1,4 +1,5 @@
 using Raffica.Sheets.Engine.Formulas;
+using Raffica.Sheets.Engine.Values;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Engine.Calculation;
@@ -189,6 +190,12 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
                     _next.Row += RowsPerCheck;
                 }
             }
+        }
+
+        // Here and not in the first formula that compares texts, which an edit would wait for.
+        if (_graph.RunCount > 0)
+        {
+            ExcelText.Prepare(options.Culture);
         }
 
         IsPrepared = true;

@@ -32,11 +32,13 @@ internal static class SheetsStrings
     public static string TabData => Table.Get("TabData");
     public static string TabView => Table.Get("TabView");
     public static string GroupFile => Table.Get("GroupFile");
+    public static string GroupEdit => Table.Get("GroupEdit");
     public static string GroupGoTo => Table.Get("GroupGoTo");
     public static string GroupTextFile => Table.Get("GroupTextFile");
     public static string GroupZoom => Table.Get("GroupZoom");
     public static string GroupPanes => Table.Get("GroupPanes");
     public static string CmdOpen => Table.Get("CmdOpen");
+    public static string CmdSave => Table.Get("CmdSave");
     public static string CmdCloseTab => Table.Get("CmdCloseTab");
     public static string CmdSettings => Table.Get("CmdSettings");
     public static string CmdAbout => Table.Get("CmdAbout");
@@ -45,6 +47,10 @@ internal static class SheetsStrings
     public static string DescGoTo => Table.Get("DescGoTo");
     public static string CmdPreviousSheet => Table.Get("CmdPreviousSheet");
     public static string CmdNextSheet => Table.Get("CmdNextSheet");
+    public static string CmdUndo => Table.Get("CmdUndo");
+    public static string DescUndo => Table.Get("DescUndo");
+    public static string CmdRedo => Table.Get("CmdRedo");
+    public static string DescRedo => Table.Get("DescRedo");
     public static string CmdSelectAll => Table.Get("CmdSelectAll");
     public static string DescSelectAll => Table.Get("DescSelectAll");
     public static string CmdOpenLink => Table.Get("CmdOpenLink");
@@ -62,6 +68,10 @@ internal static class SheetsStrings
     public static string CmdZoomReset => Table.Get("CmdZoomReset");
     public static string CmdNavigator => Table.Get("CmdNavigator");
     public static string DescNavigator => Table.Get("DescNavigator");
+    public static string ReasonCannotSave => Table.Get("ReasonCannotSave");
+    public static string ReasonEntryOpen => Table.Get("ReasonEntryOpen");
+    public static string ReasonNothingToUndo => Table.Get("ReasonNothingToUndo");
+    public static string ReasonNothingToRedo => Table.Get("ReasonNothingToRedo");
     public static string ReasonNoWorkbook => Table.Get("ReasonNoWorkbook");
     public static string ErrorTitle => Table.Get("ErrorTitle");
     public static string ErrorNotFound => Table.Get("ErrorNotFound");
