@@ -263,6 +263,16 @@ public sealed class SessionEditTests : SessionFixture
     }
 
     [Fact]
+    public async Task TheTextsAreIndexedWhileTheFirstEditIsStillTyped()
+    {
+        var session = await ReadAsync(Names(5_000));
+        session.ExpectEdit();
+        await UntilIdleAsync(session);
+        Assert.True(session.HasIndexedTexts);
+        Assert.Equal((0L, 0.0), (session.Status.State, session.RestMs));
+    }
+
+    [Fact]
     public async Task ATextTypedBeforeTheIndexIsThereIsAsGoodAsOneTypedLater()
     {
         // "name 2" is the text of A3.

@@ -267,6 +267,7 @@ internal sealed partial class EntryController : IOpenEntry
     {
         var cells = _tab.View.Cells;
         _opened++;
+        _tab.Session.ExpectEdit();
         (_edit, _selection, _isInBar, _reason) = (edit, selection, inBar, null);
         cells.ShowPending(Pending, _tab.ActiveSheet);
         cells.ShowEntry(this, IsHere);

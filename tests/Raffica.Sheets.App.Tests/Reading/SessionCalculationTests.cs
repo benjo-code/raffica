@@ -323,6 +323,37 @@ public sealed class SessionCalculationTests : SessionFixture
     }
 
     [Fact]
+    public async Task WhatFollowsAnEditIsCountedUntilNothingIsLeft()
+    {
+        // With this clock the piece of the edit is over at once, and the formulas are left for those behind it.
+        const int SlowMs = 100;
+        var session = await ReadAsync(Workbook(Rows(3, i => Formula($"B{i}", $"A{i}*2", 2 * i))));
+        Assert.Equal(0, session.RestMs);
+        Tick = 10;
+        var published = 0;
+        OnPublished = _ =>
+        {
+            published++;
+            Thread.Sleep(SlowMs);
+        };
+        var reply = await DoneAsync(session.EditAsync(0, Type(0, "A2", 10)));
+        await UntilIdleAsync(session);
+        Assert.Equal(CellValue.Num(20), ValueOf(session, 0, "B2"));
+        Assert.InRange(published, 2, 100);
+
+        // A sleep can end a little early.
+        Assert.InRange(session.RestMs, 0.9 * SlowMs * published, double.MaxValue);
+        Assert.InRange(reply.WorkerMs, 0.001, double.MaxValue);
+
+        // The next edit begins anew.
+        var before = session.RestMs;
+        OnPublished = null;
+        await DoneAsync(session.EditAsync(0, Type(0, "A2", 11)));
+        await UntilIdleAsync(session);
+        Assert.InRange(session.RestMs, 0.0001, before - 1);
+    }
+
+    [Fact]
     public async Task AFaultOfTheEngineCostsNoWorkbook()
     {
         // The clock is what the engine asks in the middle of its work, so it stands for any fault there.

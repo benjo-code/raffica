@@ -16,7 +16,7 @@ namespace Raffica.Sheets.Reading;
 /// </summary>
 /// <remarks>
 /// The worker does the first of these that there is (<see cref="Choose"/>): a job; what is known of the cells in view; the formulas in view, once an edit or a missing
-/// value asks for them; the next step of the read; the index of the texts, once something was edited; the rest of the calculation; the colour rules. See the other parts of
+/// value asks for them; the next step of the read; the index of the texts, once something was edited or an edit was begun; the rest of the calculation; the colour rules. See the other parts of
 /// this class.
 /// </remarks>
 internal sealed partial class WorkbookSession : IDisposable
@@ -70,6 +70,10 @@ internal sealed partial class WorkbookSession : IDisposable
     private int _wanted;
     private bool _isIdle;
     private bool _isDisposed;
+
+    // Written by the worker: from where on the time of its step is not counted yet, and what the steps behind the last edit took.
+    private long _countedFrom;
+    private double _restMs;
 
     // Until then, by Environment.TickCount64, no read is picked; 0, or a time gone by, holds nothing back.
     private long _heldUntil;
@@ -141,6 +145,21 @@ internal sealed partial class WorkbookSession : IDisposable
             lock (_gate)
             {
                 return _isIdle && _jobs.Count == 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// For a measurement, once the worker is idle: how long it was at work behind the scenes of the last edit (<see cref="EditReply.WorkerMs"/>) and because of it, in milliseconds
+    /// of wall time. What it read of the file meanwhile is not in it. 0 before the first edit.
+    /// </summary>
+    internal double RestMs
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _restMs;
             }
         }
     }
@@ -418,6 +437,7 @@ internal sealed partial class WorkbookSession : IDisposable
     {
         while (Next(out var step, out var job, out var sheet))
         {
+            _countedFrom = Stopwatch.GetTimestamp();
             try
             {
                 switch (step)
@@ -576,7 +596,7 @@ internal sealed partial class WorkbookSession : IDisposable
             : HasViewToTell() ? Step.TellAboutView
             : _isViewDue && MayCalculate ? Step.CalculateView
             : sheet >= 0 ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
-            : _isEdited && !_workbook.Strings.IsIndexed ? Step.IndexTexts
+            : (_isEdited || _isEditExpected) && !_workbook.Strings.IsIndexed ? Step.IndexTexts
             : HasFormulasToRead || (_isRestDue && MayCalculate) ? Step.CalculateAll
             : _rulesDue.Count > 0 ? Step.PrepareRules
             : Step.None;
@@ -586,6 +606,11 @@ internal sealed partial class WorkbookSession : IDisposable
     {
         lock (_gate)
         {
+            if (_isEdited && _step != Step.Read)
+            {
+                _restMs += Stopwatch.GetElapsedTime(_countedFrom).TotalMilliseconds;
+            }
+
             _interrupt?.Dispose();
             (_interrupt, _step, _reading) = (null, Step.None, -1);
         }

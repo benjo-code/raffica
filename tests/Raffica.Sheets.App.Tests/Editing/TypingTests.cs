@@ -98,6 +98,20 @@ public sealed class TypingTests
     }
 
     [AvaloniaFact]
+    public async Task TheWorkerGetsReadyForTheEditWhenAnEntryIsOpened()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().SharedStrings("<t>one</t>").Sheet("<row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c></row>").Build());
+        sheet.GoTo("A2");
+        await WaitAsync(() => sheet.Tab.Session is { HasReadAll: true, IsIdle: true });
+        Assert.False(sheet.Tab.Session.HasIndexedTexts);
+        sheet.Type("5");
+        await WaitAsync(() => sheet.Tab.Session.IsIdle);
+        Assert.True(sheet.Tab.Session.HasIndexedTexts);
+        Assert.NotNull(sheet.Entry);
+    }
+
+    [AvaloniaFact]
     public async Task EnterAfterTabsGoesBackToTheFirstColumn()
     {
         using var fixture = new WindowFixture();

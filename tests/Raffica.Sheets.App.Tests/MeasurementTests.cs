@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Raffica.Core.Hosting;
 using Raffica.Hosting;
@@ -45,6 +47,10 @@ public sealed class MeasurementTests
         public string[] Lines => _output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
         public string Error => _error.ToString();
+
+        /// <summary>The files are opened with these from now on.</summary>
+        public void Open(SessionSeams seams) => Fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) =>
+            WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), null, null, token, WorkbookSession.RestHold, seams);
 
         public Task EndAsync() => WaitAsync(() => Exits.Count > 0);
 
@@ -329,8 +335,6 @@ public sealed class MeasurementTests
     public async Task TheEditRunUndoesWhatItTyped()
     {
         using var rig = new Rig("--measure-edit");
-        var file = new XlsxBuilder().Sheet(
-            "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>x</t></is></c><c r=\"B1\"><f>B2*2</f><v>14</v></c></row><row r=\"2\"><c r=\"B2\"><v>7</v></c></row>");
         var states = new List<long>();
         var seen = new HashSet<(double, double)>();
         rig.Fixture.BeforeShow += window => window.Workspace.ActiveChanged += () =>
@@ -350,7 +354,7 @@ public sealed class MeasurementTests
                 }
             };
         };
-        var window = rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", file.Build()));
+        var window = rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", Doubled().Build()));
         await rig.EndAsync();
         Assert.Equal((string.Empty, 3, MeasurementRun.Success), (rig.Error, rig.Lines.Length, Assert.Single(rig.Exits)));
 
@@ -370,10 +374,76 @@ public sealed class MeasurementTests
         rig.Fixture.Show(rig.Fixture.NewFile("a.csv", SampleFiles.Records(3000)));
         await rig.EndAsync();
         var first = rig.Lines[1];
-        string[] parts = ["key-ms", "worker-ms", "build-ms", "paint-ms"];
-        Assert.All(parts, part => Assert.True(Figure(first, part) > 0, first));
-        Assert.Equal(parts.Sum(part => Figure(first, part)), Figure(first, "ms"), 0.03);
+        Assert.All(["key-ms", "worker-ms", "build-ms", "paint-ms"], part => Assert.True(Figure(first, part) > 0, first));
+        AssertIsSum(first);
     }
+
+    // An edit is shown before all of its formulas are calculated, and the work behind that belongs to it.
+    [AvaloniaFact]
+    public async Task WhatTheWorkerDoesBehindTheEditIsPartOfItsCost()
+    {
+        const int SlowMs = 20;
+        using var rig = new Rig("--measure-edit");
+        rig.Open(new SessionSeams { AfterPublish = _ => Thread.Sleep(SlowMs) });
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", Doubled().Build()));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 3), (rig.Error, rig.Lines.Length));
+        Assert.All(rig.Lines[1..], line =>
+        {
+            Assert.InRange(Figure(line, "rest-ms"), 0.9 * SlowMs, 100_000);
+            Assert.InRange(Figure(line, "ms"), Figure(line, "rest-ms"), 100_000);
+        });
+        AssertIsSum(rig.Lines[1]);
+    }
+
+    // Of a line of one entry: those of several have medians. Each of the five is rounded, and so is the whole.
+    private static void AssertIsSum(string line)
+    {
+        string[] parts = ["key-ms", "worker-ms", "rest-ms", "build-ms", "paint-ms"];
+        Assert.Equal(parts.Sum(part => Figure(line, part)), Figure(line, "ms"), 0.031);
+    }
+
+    // The worker gets ready while a user types, which takes longer than the few frames of the run.
+    [AvaloniaFact]
+    public async Task TheEditRunPressesEnterOnceTheWorkerIsReady()
+    {
+        using var rig = new Rig("--measure-edit");
+        var ready = new List<bool>();
+        rig.Fixture.BeforeShow += window => window.AddHandler(
+            InputElement.KeyDownEvent, (_, _) => ready.Add(window.Workspace.Active!.Session is { IsIdle: true, HasIndexedTexts: true }), RoutingStrategies.Tunnel, true);
+        rig.Fixture.Show(rig.Fixture.NewFile("a.csv", SampleFiles.Records(100_000)));
+        await rig.EndAsync();
+        Assert.Equal(string.Empty, rig.Error);
+        Assert.Equal(Enumerable.Repeat(true, 21), ready);
+    }
+
+    // Formulas that are not calculated cost nothing, so the figure would say nothing.
+    [AvaloniaTheory]
+    [InlineData("--measure-edit")]
+    [InlineData("--measure-edit-early")]
+    public async Task AWorkbookThatIsCalculatedByHandHasNoFigure(string name)
+    {
+        using var rig = new Rig(name);
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", Doubled().Workbook(after: "<calcPr calcMode=\"manual\"/>").Build()));
+        await rig.EndAsync();
+        Assert.Equal(["first-page"], rig.Lines);
+        Assert.Equal(("error: the formulas were not calculated\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+    }
+
+    [AvaloniaFact]
+    public async Task ACalculationWithAFaultHasNoFigure()
+    {
+        using var rig = new Rig("--measure-edit");
+        rig.Open(new SessionSeams { Now = () => throw new InvalidOperationException("n1") });
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", Doubled("B2*2+0*NOW()").Build()));
+        await rig.EndAsync();
+        Assert.Equal(["first-page"], rig.Lines);
+        Assert.Equal(("error: the calculation has a fault\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
+    }
+
+    // B2 is the number that is typed over, B1 reads it.
+    private static XlsxBuilder Doubled(string formula = "B2*2") => new XlsxBuilder().Sheet(
+        $"<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>x</t></is></c><c r=\"B1\"><f>{formula}</f><v>14</v></c></row><row r=\"2\"><c r=\"B2\"><v>7</v></c></row>");
 
     // What is typed before the file was read to its end waits for the rest of its sheet.
     [AvaloniaFact]
@@ -572,7 +642,7 @@ public sealed class MeasurementTests
             [.. Directory.EnumerateFiles(fixture.Folder, "*.json").Order(StringComparer.Ordinal).Select(f => (Path.GetFileName(f), File.ReadAllText(f)))];
     }
 
-    private const string EditFigures = @" ms=\d+\.\d\d key-ms=\d+\.\d\d worker-ms=\d+\.\d\d build-ms=\d+\.\d\d paint-ms=\d+\.\d\d gap-ms=\d+\.\d\d$";
+    private const string EditFigures = @" ms=\d+\.\d\d key-ms=\d+\.\d\d worker-ms=\d+\.\d\d rest-ms=\d+\.\d\d build-ms=\d+\.\d\d paint-ms=\d+\.\d\d gap-ms=\d+\.\d\d$";
 
     // The painter of the app, and some time.
     private const int SlowMs = 25;

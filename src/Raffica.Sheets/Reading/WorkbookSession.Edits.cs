@@ -14,6 +14,9 @@ internal sealed partial class WorkbookSession
     // Whether an edit was made. From then on it is worth the memory to find the entry of an equal text for each new one; nobody waits for that.
     private bool _isEdited;
 
+    // Under the gate: whether somebody has begun an edit.
+    private bool _isEditExpected;
+
     // What the scenes and the outline were made of, by sheet: whatever has another one now has changed.
     private (long Sheet, long Cells)[] _published = [];
     private IReadOnlyList<DefinedName>? _outlinedNames;
@@ -52,6 +55,22 @@ internal sealed partial class WorkbookSession
         return Add(new Job<EditReply>(-1, () => Edit(-1, edit)));
     }
 
+    /// <summary>
+    /// The user has begun something that will be an edit. What an edited workbook needs and a viewer must not pay for, the index of the texts, is made from now on and not behind
+    /// the first edit, whose own work would wait for it. Nothing waits for that, and again it costs nothing.
+    /// </summary>
+    public void ExpectEdit()
+    {
+        lock (_gate)
+        {
+            if (!_isEditExpected)
+            {
+                _isEditExpected = true;
+                Wake();
+            }
+        }
+    }
+
     private EditReply Edit(int sheet, Func<WorkbookEditor, EditOutcome> edit)
     {
         var from = Stopwatch.GetTimestamp();
@@ -75,7 +94,8 @@ internal sealed partial class WorkbookSession
         CalculateUntil(_clock() + EditMs, all: !HasSheetsToRead);
         PublishChanged([sheet, .. changed.Select(each => each.Sheet)]);
         var reason = changed is [{ Range: var range }] && range.First == range.Last ? calculator.ReasonOf(sheet, range.First) : NotSupported.None;
-        return new EditReply(outcome, sheet, editor.State, reason) { WorkerMs = Stopwatch.GetElapsedTime(from).TotalMilliseconds };
+        (_restMs, _countedFrom) = (0, Stopwatch.GetTimestamp());
+        return new EditReply(outcome, sheet, editor.State, reason) { WorkerMs = Stopwatch.GetElapsedTime(from, _countedFrom).TotalMilliseconds };
     }
 
     /// <summary>Publishes the sheets that are others than their scenes, what is known of the cells in view, the outline and the status.</summary>

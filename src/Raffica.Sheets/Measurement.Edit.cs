@@ -4,14 +4,16 @@ using Avalonia.Input;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
 
 namespace Raffica.Sheets;
 
 /// <summary>
-/// The runs of the entries. A number is typed over with the next one, in the box in the cell, and costs the processor time of the Enter key, of the worker from the start of the edit to the
-/// scenes that show it, and of the build and the painting of the frames up to the first one with the edit. Each is taken back outside the timing. <c>grid-edit case=first</c> is the first entry
-/// after the file was read and its formulas were prepared, <c>case=few</c> has the medians of 20 more into the same cell; <c>--measure-edit-early</c> has <c>case=early</c>, one that is typed as
-/// soon as the first page is there. <c>gap-ms</c> is the time from the key to the end of the painting that shows the edit.
+/// The runs of the entries. A number is typed over with the next one, in the box in the cell, and costs the time of the Enter key, of the worker from the start of the edit to the
+/// scenes that show it and from there until it has nothing left to do, and of the build and the painting of the frames up to the first one with the edit. All of it is wall time. Each is
+/// taken back outside the timing. <c>grid-edit case=first</c> is the first entry after the file was read and its formulas were prepared, <c>case=few</c> has the medians of 20 more
+/// into the same cell; <c>--measure-edit-early</c> has <c>case=early</c>, one that is typed as soon as the first page is there. <c>gap-ms</c> is the time from the key to the end of
+/// the painting that shows the edit.
 /// </summary>
 internal sealed partial class Measurement
 {
@@ -40,7 +42,7 @@ internal sealed partial class Measurement
     {
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"grid-edit case={name} ms={Of(e => e.KeyMs + e.WorkerMs + e.BuildMs + e.PaintMs):0.00} key-ms={Of(e => e.KeyMs):0.00} worker-ms={Of(e => e.WorkerMs):0.00} build-ms={Of(e => e.BuildMs):0.00} paint-ms={Of(e => e.PaintMs):0.00} gap-ms={Of(e => e.GapMs):0.00}");
+            $"grid-edit case={name} ms={Of(e => e.KeyMs + e.WorkerMs + e.RestMs + e.BuildMs + e.PaintMs):0.00} key-ms={Of(e => e.KeyMs):0.00} worker-ms={Of(e => e.WorkerMs):0.00} rest-ms={Of(e => e.RestMs):0.00} build-ms={Of(e => e.BuildMs):0.00} paint-ms={Of(e => e.PaintMs):0.00} gap-ms={Of(e => e.GapMs):0.00}");
 
         double Of(Func<EditSample, double> part) => Median(Sorted(edits.Select(part)));
     }
@@ -116,8 +118,20 @@ internal sealed partial class Measurement
             return;
         }
 
-        // The box is drawn before the key, as it is with a user.
-        AfterTwoFrames(() => EndEntry(tab));
+        AfterTwoFrames(() => OnceItIsReady(tab));
+    }
+
+    // The box is drawn before the key, and the worker has got ready for the edit, as while a user types (WorkbookSession.ExpectEdit). An early one waits for nothing.
+    private void OnceItIsReady(SheetsTab tab)
+    {
+        if (_options.MeasureSwitch == EarlyEditSwitch || tab.Session.IsIdle)
+        {
+            EndEntry(tab);
+        }
+        else
+        {
+            AfterTwoFrames(() => OnceItIsReady(tab));
+        }
     }
 
     private void EndEntry(SheetsTab tab)
@@ -129,7 +143,7 @@ internal sealed partial class Measurement
         _keyMs = Stopwatch.GetElapsedTime(_keyAt).TotalMilliseconds;
         OnceItIsShown(tab, _number + 1, () =>
         {
-            _edits.Add(new EditSample(_keyMs, tab.Entries.LastWorkerMs, _buildMs, _paintMs, Stopwatch.GetElapsedTime(_keyAt, _paintedAt).TotalMilliseconds));
+            _edits.Add(new EditSample(_keyMs, tab.Entries.LastWorkerMs, tab.Session.RestMs, _buildMs, _paintMs, Stopwatch.GetElapsedTime(_keyAt, _paintedAt).TotalMilliseconds));
             tab.Entries.Undo();
             OnceItIsShown(tab, _number, () => NextEdit(tab));
         });
@@ -174,6 +188,14 @@ internal sealed partial class Measurement
         {
             _window.RequestAnimationFrame(_ => OnceItIsShown(tab, number, next));
         }
+        else if (tab.Session.Faults != 0)
+        {
+            Fail("the calculation has a fault");
+        }
+        else if (tab.Session.Status.Calculation.Phase != CalcPhase.Idle)
+        {
+            Fail("the formulas were not calculated");
+        }
         else if (tab.Entries.HasAny || NumberIn(tab) != number)
         {
             Fail("an entry was not made");
@@ -206,6 +228,8 @@ internal sealed partial class Measurement
     }
 }
 
-/// <summary>What an entry cost, in milliseconds.</summary>
+/// <summary>What an entry cost, in milliseconds of wall time.</summary>
+/// <param name="WorkerMs">From the start of the edit to the scenes that show it.</param>
+/// <param name="RestMs">What the worker did behind them until nothing was left: most of all the formulas that were not calculated yet.</param>
 /// <param name="GapMs">From the key to the end of the painting that shows it.</param>
-internal readonly record struct EditSample(double KeyMs, double WorkerMs, double BuildMs, double PaintMs, double GapMs);
+internal readonly record struct EditSample(double KeyMs, double WorkerMs, double RestMs, double BuildMs, double PaintMs, double GapMs);
