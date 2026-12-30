@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Grid;
@@ -61,7 +62,13 @@ internal sealed partial class GridView
     internal bool MacOsKeys { get; set; } = OperatingSystem.IsMacOS();
 
     /// <summary>Selects the filled cells around the active one, and when they are selected already the whole sheet. Nothing scrolls.</summary>
-    public void SelectAll() => Move(new GridMove(NavigationKey.SelectAll, Control: true));
+    public void SelectAll()
+    {
+        if (MayLeave())
+        {
+            Move(new GridMove(NavigationKey.SelectAll, Control: true));
+        }
+    }
 
     /// <summary>Goes to the last cell with something in it, or back to the first one, as Ctrl+End and Ctrl+Home do. False when it was selected already.</summary>
     internal bool Jump(bool toEnd)
@@ -80,10 +87,20 @@ internal sealed partial class GridView
         }
 
         OnFollowKey(e.Key, isHeld: true);
+        HideNote();
         if (e.Key == Key.Escape && IsDragging)
         {
             e.Handled = true;
             FinishDrag();
+        }
+        else if (_entry is not null)
+        {
+            // Its box is about to take the keyboard back.
+        }
+        else if (EntryKeys.Opens(e.Key, e.KeyModifiers, e.KeySymbol, MacOsKeys) is { } opening)
+        {
+            e.Handled = true;
+            EntryRequested?.Invoke(opening == EntryOpening.Edit ? null : string.Empty);
         }
         else if (GridKeys.For(e.Key, e.KeyModifiers, MacOsKeys) is { } move)
         {
@@ -93,13 +110,35 @@ internal sealed partial class GridView
         }
     }
 
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        base.OnTextInput(e);
+        if (!e.Handled && _entry is null && e.Text is { Length: > 0 } text && !char.IsControl(text[0]))
+        {
+            e.Handled = true;
+            HideNote();
+            EntryRequested?.Invoke(text);
+        }
+    }
+
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+
+        // As long as an entry is open, whoever comes to the cells comes to its box. The boxes themselves are below this control.
+        if (ReferenceEquals(e.Source, this))
+        {
+            _entry?.Focus();
+        }
+    }
+
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
         OnFollowKey(e.Key, isHeld: false);
     }
 
-    private void Move(GridMove move)
+    private void Move(GridMove move, bool isSaid = true)
     {
         if (Scene is not { } scene)
         {
@@ -111,7 +150,12 @@ internal sealed partial class GridView
         var isRound = move.Key is NavigationKey.Enter or NavigationKey.Tab;
         var from = move.Shift ? _selection.Active : _selection.Input;
         var before = AreWhole(Extended(_selection));
-        var to = GridNavigator.Move(scene.Sheet, _selection, move.Key, move.Shift, move.Control, isPage ? RowsInView() : 0);
+
+        // Enter after Tab goes to the next row, to the column in which the way with Tab began.
+        var isOneCell = _selection.IsOneCell(scene.Sheet) && _selection.Others.Count == 0;
+        var tabColumn = isRound && isOneCell ? _tabColumn : null;
+        var start = move.Key == NavigationKey.Enter && tabColumn is { } column ? GridSelection.At(_selection.Input with { Col = column }) : _selection;
+        var to = GridNavigator.Move(scene.Sheet, start, move.Key, move.Shift, move.Control, isPage ? RowsInView() : 0);
         Select(to, () =>
         {
             if (move.Key is NavigationKey.SelectColumn or NavigationKey.SelectRow or NavigationKey.SelectAll)
@@ -132,7 +176,12 @@ internal sealed partial class GridView
 
             // Enter and Tab move the cell that has the input inside a selection, every other key the active corner.
             Reveal(isRound ? to.Input : to.Active, isPage ? from.Row : null);
-        });
+        }, isSaid);
+
+        // Shift+Tab goes back on that way, and in front of its beginning it begins there.
+        _tabColumn = move.Key != NavigationKey.Tab || !isOneCell ? null
+            : move.Shift ? (tabColumn is { } begin ? Math.Min(begin, _selection.Input.Col) : null)
+            : tabColumn ?? from.Col;
     }
 
     /// <summary>Shows the row or the column that a key added to whole ones.</summary>
@@ -201,7 +250,10 @@ internal sealed partial class GridView
         if (isAnother)
         {
             _selection = to;
+            _tabColumn = null;
             _isSelectionStale = true;
+            _ime?.Moved();
+            HideNote();
             InvalidateVisual();
         }
 

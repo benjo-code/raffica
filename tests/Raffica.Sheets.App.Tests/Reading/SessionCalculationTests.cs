@@ -106,7 +106,7 @@ public sealed class SessionCalculationTests : SessionFixture
         Rest.Reset();
         var session = await OpenAsync(Workbook(Rows(100, i => i == 80 ? Formula("B80", "A80*2", null) : Formula($"B{i}", $"A{i}*2", -1)), Numbers(1_000)));
         session.ShowView(0, Range("A1:C20"));
-        Assert.Equal("A80*2", await session.FormulaAsync(0, At("B80")).WaitAsync(Patience, Token));
+        Assert.Equal("A80*2", FormulaOf(session, 0, "B80"));
         Assert.Equal(CellKind.Empty, ValueOf(session, 0, "B80").Kind);
 
         session.ShowView(0, Range("A61:C80"));
@@ -501,7 +501,7 @@ public sealed class SessionCalculationTests : SessionFixture
                 expected.Add(edit(editor).Refusal);
                 CalculateWhole(calculator);
                 session.ShowView(sheet.Index, new CellRange(Place(random, sheet), new CellRef(CellRef.MaxRows - 1, 40)));
-                _ = session.FormulaAsync(sheet.Index, Place(random, sheet));
+                _ = session.SetManualAsync(twin.Calc.Manual);
                 if (random.Next(3) == 0)
                 {
                     await DoneAsync(replies[^1]);

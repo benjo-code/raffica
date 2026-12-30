@@ -105,6 +105,7 @@ internal sealed partial class GridView
                 OnPaintFailed(losses);
             },
             FrameMeasured is null ? null : TimeFrame()));
+        DrawChosen(context);
     }
 
     /// <summary>What the render thread calls with the start and the end of the painting of this frame.</summary>
@@ -152,15 +153,26 @@ internal sealed partial class GridView
     private GridFrame CurrentFrame()
     {
         var (viewport, scaling) = WantedFrame();
-        if (LastFrame is { } last && !_isSelectionStale && IsInPlace(viewport, scaling))
+        var isInPlace = LastFrame is not null && _plain is not null && !_isSelectionStale && IsInPlace(viewport, scaling);
+        if (isInPlace && !_arePendingStale)
         {
-            return last;
+            return LastFrame!;
         }
 
         var from = FrameMeasured is null ? 0 : Stopwatch.GetTimestamp();
-        _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
-        LastFrame = _builder.Build(viewport, _selection);
+        if (!isInPlace)
+        {
+            _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
+            _plain = _builder.Build(viewport, _selection);
+        }
+
+        LastFrame = WithPending(_plain!);
         _buildMs = from == 0 ? 0 : _buildMs + Stopwatch.GetElapsedTime(from).TotalMilliseconds;
+        if (isInPlace)
+        {
+            return LastFrame;
+        }
+
         (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
         FrameBuilds++;
         InView?.Invoke(CellsIn(viewport));

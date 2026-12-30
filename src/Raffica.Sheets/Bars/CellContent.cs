@@ -1,6 +1,9 @@
+using Raffica.Sheets.Editing.Entry;
 using Raffica.Sheets.Engine.Formats;
+using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
 
 namespace Raffica.Sheets.Bars;
 
@@ -23,6 +26,42 @@ internal static class CellContent
             CellKind.Text => OneLine(value.Text ?? string.Empty),
             _ => NumberFormat.General.Format(value, context).Text,
         };
+    }
+
+    /// <summary>
+    /// What an edit of a cell begins with: its formula, else its value, a text with its line breaks. Entered again it gives the same: a text that would become something else
+    /// has an apostrophe in front. Null when the row was not read yet.
+    /// </summary>
+    public static string? ToEdit(SheetScene scene, CellRef cell)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        var sheet = scene.Sheet;
+        if (!sheet.IsComplete && cell.Row >= sheet.LoadedRows)
+        {
+            return null;
+        }
+
+        if (scene.Formulas.TextAt(sheet.Cells.Formula(cell.Row, cell.Col), cell) is { } formula)
+        {
+            return "=" + FormulaText.Shown(formula);
+        }
+
+        if (sheet.Cells.KindOf(cell.Row, cell.Col) != CellKind.Text)
+        {
+            return Of(sheet, scene.Styles, cell);
+        }
+
+        var text = WithPlainBreaks(sheet.Cells.Get(cell.Row, cell.Col).Text ?? string.Empty);
+        var entry = EntryParser.Parse(text, scene.Styles.Culture, scene.Styles.Look(sheet.StyleAt(cell)).Format, sheet.Date1904);
+        var isSame = text.Length == 0 || entry is { Formula: null, Problem: FormulaProblem.None, Value.Kind: CellKind.Text } && entry.Value.Text == text;
+        return isSame ? text : "'" + text;
+    }
+
+    /// <summary>The text with one character for each line break, as a cell holds them.</summary>
+    public static string WithPlainBreaks(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Contains('\r', StringComparison.Ordinal) ? text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') : text;
     }
 
     /// <summary>The text with a space for each line break.</summary>

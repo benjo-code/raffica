@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Csv;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
@@ -21,6 +22,7 @@ internal sealed partial class SheetsTab : IDisposable
     // The places of the sheets that are not shown, as the view gave them: they hold more than their numbers say.
     private readonly Dictionary<int, GridPosition> _positions = [];
 
+    private EntryController? _entries;
     private Arrivals _arrivals;
     private CancellationTokenSource? _reopening;
 
@@ -75,6 +77,12 @@ internal sealed partial class SheetsTab : IDisposable
     /// <summary>The file could not be read again. What was shown stays.</summary>
     public event Action<OpenError>? ReopenFailed;
 
+    /// <summary>The first entry was opened: from now on there are <see cref="Entries"/>.</summary>
+    public event Action? EntriesMade;
+
+    /// <summary>Something is to be said about an entry, or null: what was said holds no more.</summary>
+    public event Action<string?>? Noted;
+
     public string Path { get; }
 
     /// <summary>The tab in the title bar.</summary>
@@ -91,11 +99,31 @@ internal sealed partial class SheetsTab : IDisposable
     /// <summary>Whether more of the file is still to come. False too when what is missing cannot be read.</summary>
     public bool IsReading { get; private set; }
 
-    /// <summary>Shows a sheet where it was left. One of which nothing was read yet is read next.</summary>
+    /// <summary>What is typed into the cells. It is made for the first entry.</summary>
+    public EntryController Entries
+    {
+        get
+        {
+            if (_entries is null)
+            {
+                _entries = new EntryController(this);
+                EntriesMade?.Invoke();
+            }
+
+            return _entries;
+        }
+    }
+
+    /// <summary>The entries, null as long as nobody typed anything.</summary>
+    public EntryController? EntriesIfMade => _entries;
+
+    /// <summary>
+    /// Shows a sheet where it was left. One of which nothing was read yet is read next. Nothing happens when an entry is open that cannot end, which is said.
+    /// </summary>
     public void ShowSheet(int sheet)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)Session.Outline.Sheets.Count, nameof(sheet));
-        if (_isDisposed || sheet == ActiveSheet)
+        if (_isDisposed || sheet == ActiveSheet || _entries?.MayLeaveSheet(sheet) == false || sheet == ActiveSheet)
         {
             return;
         }
@@ -112,6 +140,11 @@ internal sealed partial class SheetsTab : IDisposable
     public void GoTo(int sheet, CellRange range)
     {
         ShowSheet(sheet);
+        if (ActiveSheet != sheet)
+        {
+            return;
+        }
+
         if (View.Cells.Scene is not null)
         {
             View.Cells.GoTo(range);
@@ -185,6 +218,7 @@ internal sealed partial class SheetsTab : IDisposable
         }
 
         _isDisposed = true;
+        _entries?.Drop();
         View.Cells.EndDrag();
         View.Cells.Announcer.Release();
         (View.FixBar as FixBar)?.Announcer.Release();
@@ -195,8 +229,15 @@ internal sealed partial class SheetsTab : IDisposable
         Session.Dispose();
     }
 
+    /// <summary>Says something about an entry, or takes back what was said.</summary>
+    internal void Note(string? text) => Noted?.Invoke(text);
+
+    /// <summary>Shows what the worker has published by now, without waiting for its word.</summary>
+    internal void Refresh() => OnArrived();
+
     private void Replace(WorkbookSession session)
     {
+        _entries?.Drop();
         KeepPosition();
         _arrivals.Stop();
         Session.Dispose();
@@ -238,6 +279,7 @@ internal sealed partial class SheetsTab : IDisposable
         IsReading = HasMoreToRead();
         _told = (scene, isLost, Session.Outline, IsReading, Session.Csv);
         var cells = View.Cells;
+        var shown = _shown;
         if (scene is null)
         {
             _shown = null;
@@ -261,6 +303,12 @@ internal sealed partial class SheetsTab : IDisposable
             }
         }
 
+        if (_shown != shown)
+        {
+            _entries?.FollowSheet();
+        }
+
+        _entries?.FollowScene();
         SheetKind? kind = ActiveSheet >= 0 ? Session.Outline.Sheets[ActiveSheet].Kind : null;
         var hasCells = kind == SheetKind.Cells;
         FollowLoading(hasCells && scene is null && !isLost);

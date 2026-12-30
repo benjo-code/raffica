@@ -27,7 +27,7 @@ namespace Raffica.SheetsApp.Tests.Bars;
 public sealed class FormulaBarTests
 {
     private const string Loading = "The content of this cell is loading.";
-    private const string ReadOnly = "Read only. Cells cannot be changed in this version.";
+    private const string Editable = "Shows and changes the content of the cell.";
 
     // The formats are General, a date, a percentage and two decimals.
     private const string Formats =
@@ -157,14 +157,17 @@ public sealed class FormulaBarTests
         Press(window, PhysicalKey.Escape);
         Assert.Equal((true, "A1", null), (cells.IsFocused, bar.NameBox.Text, window.Status.Message));
 
-        foreach (var key in new[] { PhysicalKey.Escape, PhysicalKey.Enter })
+        // In the content they are the keys of an entry: Enter goes on.
+        foreach (var (key, then) in new[] { (PhysicalKey.Escape, "A1"), (PhysicalKey.Enter, "A2") })
         {
             bar.ContentBox.Focus();
             Assert.False(cells.IsFocused);
             Press(window, key);
             Assert.True(cells.IsFocused);
-            Assert.Equal(SheetKit.Cell("A1"), cells.Position.Selection.Input);
+            Assert.Equal((SheetKit.Cell(then), 0L), (cells.Position.Selection.Input, window.Workspace.Active!.Session.Status.State));
         }
+
+        GoTo(cells, "A1");
 
         // What was typed and left goes when the cells have the keyboard again.
         Press(window, PhysicalKey.F5);
@@ -260,18 +263,20 @@ public sealed class FormulaBarTests
             Assert.Equal(SheetKit.Range("A3"), cells.Position.Selection.Primary);
         }
 
-        // The keys that go from sheet to sheet are those of the window, in the boxes too.
+        // The keys that go from sheet to sheet are those of the window, in the boxes too. They end the entry, so the keyboard is in the cells then.
         Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
-        Assert.Equal((1, true), (window.Workspace.Active!.ActiveSheet, bar.ContentBox.IsFocused));
+        Assert.Equal((1, true), (window.Workspace.Active!.ActiveSheet, cells.IsFocused));
+        bar.NameBox.Focus();
         Press(window, PhysicalKey.PageUp, RawInputModifiers.Control);
         Assert.Equal((0, SheetKit.Range("A3")), (window.Workspace.Active.ActiveSheet, cells.Position.Selection.Primary));
+        Assert.True(bar.NameBox.IsFocused);
 
-        // Tab goes from one box to the other and then to the cells.
+        // Tab goes from one box to the other and then to the next cell.
         bar.NameBox.Focus();
         Press(window, PhysicalKey.Tab);
         Assert.True(bar.ContentBox.IsFocused);
         Press(window, PhysicalKey.Tab);
-        Assert.True(cells.IsFocused);
+        Assert.Equal((true, SheetKit.Range("B3")), (cells.IsFocused, cells.Position.Selection.Primary));
     }
 
     [AvaloniaFact]
@@ -345,26 +350,21 @@ public sealed class FormulaBarTests
         Assert.Equal(("A4", "TRUE"), Shown(bar));
     }
 
+    // The scene has the formulas: a held arrow key asks nobody.
     [AvaloniaFact]
-    public async Task ALateFormulaOfAnotherCellIsDropped()
+    public async Task AFormulaShowsWhileTheWorkerIsBusy()
     {
         using var fixture = new WindowFixture();
         using var rest = new ManualResetEventSlim();
-
-        // A question ends the wait of the steps of the other tests. Here the worker is busy, so none is answered.
-        WorkbookSession? session = null;
-        fixture.BeforeShow += window => window.Flow.Opener = async (path, isCsv, csv, token) => session = await WorkbookSession.OpenAsync(
-            path, isCsv, csv, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), step => _ = step.StopRow > ReadSteps.First && rest.Wait(TimeSpan.FromSeconds(10)), null, token);
+        fixture.HoldBack(rest);
         var (window, cells, bar) = await OpenAsync(fixture, Formulas(1_000), isRead: false);
         for (var i = 0; i < 60; i++)
         {
             Press(window, PhysicalKey.ArrowDown);
+            Assert.Equal(($"A{i + 2}", $"=B{i + 2}+1", Editable), (bar.NameBox.Text, bar.ContentBox.Text, AutomationProperties.GetHelpText(bar.ContentBox)));
         }
 
-        Assert.Equal(("A61", string.Empty), Shown(bar));
-        Assert.Equal((Loading, 1), (AutomationProperties.GetHelpText(bar.ContentBox), bar.Questions));
-
-        // A cell without a formula needs no answer, and the one that arrives now does not take its place.
+        // The rows that arrive change nothing of it.
         GoTo(cells, "C61");
         var contents = new List<string?>();
         bar.ContentBox.PropertyChanged += (_, e) =>
@@ -375,18 +375,9 @@ public sealed class FormulaBarTests
             }
         };
         rest.Set();
-
-        // The worker answers in order, so behind this answer the one to the bar has been given too.
-        Assert.Equal("B500+1", await session!.FormulaAsync(0, SheetKit.Cell("A500")).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
         await WaitAsync(() => cells.Scene!.Sheet.IsComplete);
-        Assert.Equal(("C61", "61", ReadOnly), (bar.NameBox.Text, bar.ContentBox.Text, AutomationProperties.GetHelpText(bar.ContentBox)));
+        Assert.Equal(("C61", "61", Editable), (bar.NameBox.Text, bar.ContentBox.Text, AutomationProperties.GetHelpText(bar.ContentBox)));
         Assert.Empty(contents);
-        Assert.Equal(1, bar.Questions);
-
-        GoTo(cells, "A7");
-        await WaitAsync(() => bar.ContentBox.Text == "=B7+1");
-        Assert.Equal(("A7", ReadOnly), (bar.NameBox.Text, AutomationProperties.GetHelpText(bar.ContentBox)));
-        Assert.Equal(2, bar.Questions);
     }
 
     // Two sheets are damaged. The first one is told with a card, the second one in the bars.
@@ -470,7 +461,7 @@ public sealed class FormulaBarTests
         }
 
         Assert.Equal(text, bar.ContentBox.Text);
-        Assert.Equal(ReadOnly, AutomationProperties.GetHelpText(bar.ContentBox));
+        Assert.Equal(Editable, AutomationProperties.GetHelpText(bar.ContentBox));
         bar.ContentBox.SelectAll();
         Assert.Equal(text, bar.ContentBox.SelectedText);
     }
@@ -505,7 +496,7 @@ public sealed class FormulaBarTests
         Type(window, "A9");
         rest.Set();
         await WaitAsync(() => bar.ContentBox.Text == "900");
-        Assert.Equal(("A9", true, ReadOnly), (bar.NameBox.Text, bar.NameBox.IsFocused, AutomationProperties.GetHelpText(bar.ContentBox)));
+        Assert.Equal(("A9", true, Editable), (bar.NameBox.Text, bar.NameBox.IsFocused, AutomationProperties.GetHelpText(bar.ContentBox)));
     }
 
     [AvaloniaFact]
@@ -555,15 +546,15 @@ public sealed class FormulaBarTests
     // ---- both ----
 
     [AvaloniaFact]
-    public async Task AScreenReaderHearsTheNamesAndThatTheContentIsReadOnly()
+    public async Task AScreenReaderHearsTheNamesAndThatTheContentCanBeChanged()
     {
         using var fixture = new WindowFixture();
         var (_, _, bar) = await OpenAsync(fixture, Values());
         var (name, content) = (ControlAutomationPeer.CreatePeerForElement(bar.NameBox), ControlAutomationPeer.CreatePeerForElement(bar.ContentBox));
         Assert.Equal(("Name box", "Formula bar"), (name.GetName(), content.GetName()));
-        Assert.Equal((false, true), (name.GetProvider<IValueProvider>()!.IsReadOnly, content.GetProvider<IValueProvider>()!.IsReadOnly));
+        Assert.Equal((false, false), (name.GetProvider<IValueProvider>()!.IsReadOnly, content.GetProvider<IValueProvider>()!.IsReadOnly));
         Assert.Equal("1234.56789", content.GetProvider<IValueProvider>()!.Value);
-        Assert.Equal(ReadOnly, content.GetHelpText());
+        Assert.Equal(Editable, content.GetHelpText());
 
         // Its text can be selected to be copied.
         bar.ContentBox.SelectAll();

@@ -59,7 +59,7 @@ internal sealed partial class WorkbookSession
     /// Calculates what waits, and the formulas that go by the time, also when the user calculates by hand. The task ends when nothing waits any more; with
     /// <see cref="Dispose"/> it is cancelled.
     /// </summary>
-    public async Task CalculateNowAsync() => await (await Add(new Job<Task>(-1, 0, CalculateNow) { IsInOrder = true }).ConfigureAwait(false)).ConfigureAwait(false);
+    public async Task CalculateNowAsync() => await (await Add(new Job<Task>(-1, CalculateNow)).ConfigureAwait(false)).ConfigureAwait(false);
 
     /// <summary>
     /// Whether the workbook is calculated only when the user asks (<see cref="CalculateNowAsync"/>). It belongs to the file and is saved with it, but it is no edit: it is
@@ -67,14 +67,12 @@ internal sealed partial class WorkbookSession
     /// </summary>
     public Task SetManualAsync(bool isManual) => Add(new Job<bool>(
         -1,
-        0,
         () =>
         {
             SetCalc(isManual);
             SetStatus();
             return true;
-        })
-    { IsInOrder = true });
+        }));
 
     private void SetCalc(bool isManual)
     {

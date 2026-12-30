@@ -100,6 +100,7 @@ internal sealed partial class SheetsWindow
         };
         tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab), (run, after) => RunLater(run, after));
         AttachCells(tab);
+        AttachEntries(tab);
         AttachStatus(tab);
         AttachFixBar(tab);
         AttachNotes(tab);
@@ -164,7 +165,7 @@ internal sealed partial class SheetsWindow
         }
 
         PlaceNavigator();
-        Status.Message = null;
+        Status.Message = Workspace.Active?.EntriesIfMade?.Reason;
         ShowCounts(null);
         ShowZoom();
         ShowFigures();

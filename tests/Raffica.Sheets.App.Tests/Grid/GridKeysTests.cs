@@ -302,8 +302,15 @@ public sealed class GridKeysTests
     {
         using var grid = new GridWindow(new SheetKit().Fill(3_000).Set("BA1", 1).Scene());
         grid.Press(PhysicalKey.Tab);
+        Assert.Equal((Cell("B1"), true), (grid.Selection.Active, grid.View.IsFocused));
+
+        // Enter goes to the next row, below the cell where the way with Tab began.
         grid.Press(PhysicalKey.Enter);
-        Assert.Equal((Cell("B2"), true), (grid.Selection.Active, grid.View.IsFocused));
+        Assert.Equal((Cell("A2"), true), (grid.Selection.Active, grid.View.IsFocused));
+        grid.Press(PhysicalKey.ArrowRight);
+        grid.Press(PhysicalKey.Enter);
+        Assert.Equal((Cell("B3"), true), (grid.Selection.Active, grid.View.IsFocused));
+        grid.Press(PhysicalKey.ArrowUp);
         grid.Press(PhysicalKey.Tab, RawInputModifiers.Shift);
         grid.Press(PhysicalKey.Enter, RawInputModifiers.Shift);
         Assert.Equal((Cell("A1"), true), (grid.Selection.Active, grid.View.IsFocused));

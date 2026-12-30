@@ -252,8 +252,56 @@
   <data name="FormulaBarName" xml:space="preserve">
     <value>Formula bar</value>
   </data>
-  <data name="FormulaBarReadOnly" xml:space="preserve">
-    <value>Read only. Cells cannot be changed in this version.</value>
+  <data name="EntryBoxName" xml:space="preserve">
+    <value>Content of {0}</value>
+  </data>
+  <data name="FormulaBarHelp" xml:space="preserve">
+    <value>Shows and changes the content of the cell.</value>
+  </data>
+  <data name="NoteKeptAsText" xml:space="preserve">
+    <value>Kept as text</value>
+  </data>
+  <data name="NoteConvert" xml:space="preserve">
+    <value>Convert</value>
+  </data>
+  <data name="NoteConvertName" xml:space="preserve">
+    <value>Convert to number</value>
+  </data>
+  <data name="NoteUnknownFunction" xml:space="preserve">
+    <value>This function is not in Sheets yet.</value>
+  </data>
+  <data name="RefusedPartOfArray" xml:space="preserve">
+    <value>This cell belongs to an array formula or a data table, and a part of it cannot be changed.</value>
+  </data>
+  <data name="RefusedNotRead" xml:space="preserve">
+    <value>The sheet could not be read to its end, so it cannot be changed.</value>
+  </data>
+  <data name="RefusedLostFormulas" xml:space="preserve">
+    <value>This sheet has formulas that could not be read, so it cannot be changed this way.</value>
+  </data>
+  <data name="RefusedHistory" xml:space="preserve">
+    <value>This change is too large to be undone, so it was not made.</value>
+  </data>
+  <data name="RefusedTableHeader" xml:space="preserve">
+    <value>This text cannot be the name of a column of the table.</value>
+  </data>
+  <data name="RefusedTableTotals" xml:space="preserve">
+    <value>The row of totals of this table cannot hold that value.</value>
+  </data>
+  <data name="RefusedFileNotReadable" xml:space="preserve">
+    <value>The file of this workbook cannot be read at the moment, so the change could not be made.</value>
+  </data>
+  <data name="RefusedTooLarge" xml:space="preserve">
+    <value>This is more than a cell or a sheet can hold.</value>
+  </data>
+  <data name="RefusedBadFormula" xml:space="preserve">
+    <value>This formula cannot be read. Functions have English names, and commas stand between their arguments.</value>
+  </data>
+  <data name="RefusedTruncated" xml:space="preserve">
+    <value>Only a part of this file could be loaded, so it cannot be changed.</value>
+  </data>
+  <data name="RefusedOther" xml:space="preserve">
+    <value>The change could not be made.</value>
   </data>
   <data name="FormulaBarLoading" xml:space="preserve">
     <value>The content of this cell is loading.</value>

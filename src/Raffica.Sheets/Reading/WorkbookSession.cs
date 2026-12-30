@@ -8,7 +8,7 @@ using Raffica.Sheets.Xlsx;
 namespace Raffica.Sheets.Reading;
 
 /// <summary>
-/// An open file and the one thread that uses it. The worker reads the sheets step by step (<see cref="ReadSteps"/>), the one asked for first, and answers questions,
+/// An open file and the one thread that uses it. The worker reads the sheets step by step (<see cref="ReadSteps"/>), the one asked for first, and
 /// makes edits and calculates in between: a job that can be done interrupts everything else, which then goes on where it was. The file and its model belong to the worker
 /// alone; everybody else reads what it publishes, immutable objects that each step replaces. Every member may be used from any thread, and none waits for the worker.
 /// A session can be opened with a hold: then nothing that follows the first screen is done before its frame was drawn, so that it does not compete with that frame
@@ -240,19 +240,6 @@ internal sealed partial class WorkbookSession : IDisposable
     }
 
     /// <summary>
-    /// The formula of a cell without its equals sign, null for a cell that has none; a text file and a sheet without cells have none at all. For a row that is not
-    /// shown yet the task waits until it is. It always ends: with <see cref="Dispose"/> it is cancelled, and when the read of the sheet failed before that row it throws
-    /// that failure. A cell outside a sheet of a workbook is an <see cref="ArgumentOutOfRangeException"/>.
-    /// </summary>
-    public Task<string?> FormulaAsync(int sheet, CellRef cell)
-    {
-        CheckSheet(sheet);
-        return _csv is not null || _outline.Sheets[sheet].Kind != SheetKind.Cells
-            ? Task.FromResult<string?>(null)
-            : Add(new Job<string?>(sheet, cell.Row, () => _workbook.Sheets[sheet].FormulaText(cell)));
-    }
-
-    /// <summary>
     /// Changes the type of a column of a text file, see <see cref="ColumnTypes"/>, once the whole file was read; the new scene and <see cref="Csv"/> are there when the
     /// task ends. It always ends: with <see cref="Dispose"/> it is cancelled, when the read failed it throws that failure, and a column or type that is not possible is
     /// an <see cref="ArgumentOutOfRangeException"/>. After the first edit no type is changed any more, as the edit could not be taken back then: the task is cancelled.
@@ -261,7 +248,7 @@ internal sealed partial class WorkbookSession : IDisposable
     /// <exception cref="InvalidOperationException">The file is no text file.</exception>
     public Task<CsvRetype> SetColumnTypeAsync(int column, ColumnType type) => _csv is null
         ? throw new InvalidOperationException("Only a text file has columns with a type.")
-        : Add(new Job<CsvRetype>(0, int.MaxValue, () => Retype(column, type)) { IsInOrder = true });
+        : Add(new Job<CsvRetype>(0, () => Retype(column, type)));
 
     /// <summary>
     /// The first frame is drawn, so the rest is read from now on. A session without a hold, one that was released and a disposed one ignore it.
@@ -318,27 +305,12 @@ internal sealed partial class WorkbookSession : IDisposable
             _jobs.Add(job);
             if (FindJob() is not null)
             {
-                // The rows it needs are there. Any other job waits for the read and must not disturb it: that of a text file would begin again. Only what changes something
-                // ends the work on the colour rules, which begin again with each rule: a question for each step of the arrow keys would keep them from ever being done.
-                if (_step != Step.PrepareRules || job.IsInOrder)
-                {
-                    _interrupt?.Cancel();
-                }
-
-                Wake();
-            }
-            else
-            {
-                // And the read must not wait for a frame.
-                EndHold();
+                // The rows it needs are there. Any other job waits for the read and must not disturb it: that of a text file would begin again.
+                _interrupt?.Cancel();
             }
 
-            if (job.IsInOrder)
-            {
-                // Who edits has seen the first frame.
-                EndHold();
-            }
-
+            // Who edits has seen the first frame, and the read that a job waits for must not wait for one.
+            EndHold();
             return job.Result;
         }
     }
@@ -357,35 +329,21 @@ internal sealed partial class WorkbookSession : IDisposable
         Monitor.Pulse(_gate);
     }
 
-    // Under the gate. The first job that can end; one that changes something waits for those before it that do.
-    private Job? FindJob()
-    {
-        var isBehind = false;
-        foreach (var job in _jobs)
-        {
-            if (!(isBehind && job.IsInOrder) && CanEnd(job))
-            {
-                return job;
-            }
-
-            isBehind |= job.IsInOrder;
-        }
-
-        return null;
-    }
+    // Under the gate. The next job when it can end: they are done one after the other as they were given.
+    private Job? FindJob() => _jobs.Count > 0 && CanEnd(_jobs[0]) ? _jobs[0] : null;
 
     // Under the gate.
     private bool CanEnd(Job job) =>
         job.Sheet < 0
         || _failures[job.Sheet] is not null
-        || (IsShown(job.Sheet, job.Row) && (job.Needs == EditNeeds.Sheet || !HasSheetsToRead));
+        || (IsWhole(job.Sheet) && (job.Needs == EditNeeds.Sheet || !HasSheetsToRead));
 
-    private bool IsShown(int sheet, int row) => Scene(sheet)?.Sheet is { } shown && (shown.IsComplete || shown.LoadedRows > row);
+    private bool IsWhole(int sheet) => Scene(sheet)?.Sheet.IsComplete == true;
 
     // Under the gate or by the worker, as the next one.
     private bool HasSheetsToRead => Enumerable.Range(0, _scenes.Length).Any(HasRowsToRead);
 
-    private bool HasRowsToRead(int sheet) => _outline.Sheets[sheet].Kind == SheetKind.Cells && _failures[sheet] is null && Scene(sheet)?.Sheet.IsComplete != true;
+    private bool HasRowsToRead(int sheet) => _outline.Sheets[sheet].Kind == SheetKind.Cells && _failures[sheet] is null && !IsWhole(sheet);
 
     private void Run(string path, bool isCsv)
     {
@@ -556,7 +514,7 @@ internal sealed partial class WorkbookSession : IDisposable
         _compactions++;
     }
 
-    /// <summary>Waits for something to do: a job that can be answered, else what <see cref="Choose"/> says. False when the session is disposed.</summary>
+    /// <summary>Waits for something to do: a job that can be done, else what <see cref="Choose"/> says. False when the session is disposed.</summary>
     private bool Next(out Step step, out Job? job, out int sheet)
     {
         lock (_gate)
@@ -568,7 +526,7 @@ internal sealed partial class WorkbookSession : IDisposable
                 if (job is not null)
                 {
                     _jobs.Remove(job);
-                    if (job.Sheet >= 0 && _failures[job.Sheet] is { } failure && !IsShown(job.Sheet, job.Row))
+                    if (job.Sheet >= 0 && _failures[job.Sheet] is { } failure && !IsWhole(job.Sheet))
                     {
                         job.Fail(failure);
                         continue;
@@ -742,21 +700,13 @@ internal sealed partial class WorkbookSession : IDisposable
         _seams.AfterPublish?.Invoke(_token);
     }
 
-    /// <summary>
-    /// A question to the worker, which it can answer when the row is shown; <see cref="int.MaxValue"/> stands for the whole sheet. Without a sheet (-1) it can be answered
-    /// at any time.
-    /// </summary>
-    private abstract class Job(int sheet, int row)
+    /// <summary>What the worker is asked to change, which it can as soon as the sheet was read to its end; without a sheet (-1) at any time.</summary>
+    private abstract class Job(int sheet)
     {
         public int Sheet { get; } = sheet;
 
-        public int Row { get; } = row;
-
         /// <summary>What has to be there besides.</summary>
         public EditNeeds Needs { get; init; }
-
-        /// <summary>Whether it changes something: such jobs are done one after the other as they were given.</summary>
-        public bool IsInOrder { get; init; }
 
         public abstract void Run();
 
@@ -765,7 +715,7 @@ internal sealed partial class WorkbookSession : IDisposable
         public abstract void Cancel();
     }
 
-    private sealed class Job<T>(int sheet, int row, Func<T> work) : Job(sheet, row)
+    private sealed class Job<T>(int sheet, Func<T> work) : Job(sheet)
     {
         // The worker must not run what its caller does with the result.
         private readonly TaskCompletionSource<T> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);

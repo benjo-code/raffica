@@ -41,7 +41,7 @@ internal sealed partial class WorkbookSession
         ArgumentNullException.ThrowIfNull(edit);
         return _outline.Sheets[sheet].Kind != SheetKind.Cells
             ? Task.FromResult(new EditReply(new EditOutcome(EditRefusal.SheetNotLoaded, []), sheet, _status.State, NotSupported.None))
-            : Add(new Job<EditReply>(sheet, int.MaxValue, () => Edit(sheet, edit)) { Needs = needs, IsInOrder = true });
+            : Add(new Job<EditReply>(sheet, () => Edit(sheet, edit)) { Needs = needs });
     }
 
     private EditReply Edit(int sheet, Func<WorkbookEditor, EditOutcome> edit)

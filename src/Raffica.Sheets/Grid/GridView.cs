@@ -60,6 +60,7 @@ internal sealed partial class GridView : Control
         AutomationProperties.SetName(this, SheetsStrings.CellsName);
         Bind(BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Band"));
         AddScrollBars();
+        AttachIme();
         Announcer = new LiveAnnouncer(AttachLiveRegion);
     }
 
@@ -116,6 +117,8 @@ internal sealed partial class GridView : Control
         }
 
         _losses = new Losses();
+        _tabColumn = null;
+        HideNote();
         SetScene(scene, geometry);
         LastFrame = null;
         Settle();
@@ -137,7 +140,9 @@ internal sealed partial class GridView : Control
         }
 
         EndDrag();
+        HideNote();
         (Scene, _geometry, _builder, LastFrame, _target, _lastLink) = (null, null, null, null, null, null);
+        (_plain, _besides, _tabColumn) = (null, null, null);
         (_selection, _wantedX, _wantedY, _wheelZoomRemainder) = (s_firstCell, 0, 0, 0);
         ClearBars();
         InvalidateVisual();
@@ -166,7 +171,7 @@ internal sealed partial class GridView : Control
     /// <summary>Selects a range and brings its first cell into view, at once or when its row was read.</summary>
     public void GoTo(CellRange range)
     {
-        if (Scene is not { } scene)
+        if (!MayLeave() || Scene is not { } scene)
         {
             return;
         }
@@ -199,6 +204,8 @@ internal sealed partial class GridView : Control
         _lastLink = null;
         _isStale = true;
         InvalidateVisual();
+        DressBox();
+        PlaceBox();
     }
 
     /// <summary>Changes the state, shows it and says so when the position is another one afterwards.</summary>

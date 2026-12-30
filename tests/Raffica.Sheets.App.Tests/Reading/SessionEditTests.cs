@@ -82,7 +82,7 @@ public sealed class SessionEditTests : SessionFixture
 
         // Its sheet is shown to its end already, but it was given later.
         var first = session.EditAsync(0, editor => Logged(1, Type(0, "A5000", -1)(editor)));
-        Assert.Null(await session.FormulaAsync(0, default).WaitAsync(Patience, Token));
+        await Task.Delay(100, Token);
         Assert.False(second.IsCompleted || first.IsCompleted);
         Assert.Equal((0L, false), (session.Status.State, session.Status.HasReadAll));
 
@@ -106,7 +106,7 @@ public sealed class SessionEditTests : SessionFixture
         Rest.Reset();
         var session = await OpenAsync(Workbook(Numbers(3), "<row r=\"1\">" + Formula("A1", "Sheet1!A3", 3) + "</row>"));
         var insert = session.EditAsync(0, editor => editor.Insert(0, new CellRange(At("A1"), new CellRef(0, CellRef.MaxColumns - 1)), ShiftKind.InsertRows), EditNeeds.AllSheets);
-        Assert.Null(await session.FormulaAsync(0, default).WaitAsync(Patience, Token));
+        await Task.Delay(100, Token);
         Assert.False(insert.IsCompleted);
 
         Rest.Set();
@@ -197,7 +197,7 @@ public sealed class SessionEditTests : SessionFixture
     {
         // The hold that the app has, long enough that the test never sits it out.
         var session = await OpenAsync(Workbook(Rows(3, i => Formula($"B{i}", $"A{i}*2", 2 * i))), restHold: TimeSpan.FromHours(1));
-        Assert.Equal("A1*2", await session.FormulaAsync(0, At("B1")).WaitAsync(Patience, Token));
+        Assert.Equal("A1*2", FormulaOf(session, 0, "B1"));
         session.ShowView(0, Range("A1:C10"));
         Assert.False(session.HasEditor);
 
