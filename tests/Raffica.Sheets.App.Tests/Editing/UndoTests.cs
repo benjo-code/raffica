@@ -20,13 +20,9 @@ namespace Raffica.SheetsApp.Tests.Editing;
 /// <summary>Undo and redo of a window, and what tells that a file has changes.</summary>
 public sealed class UndoTests
 {
-    private const RawInputModifiers Ctrl = RawInputModifiers.Control;
     private const string NothingToUndo = "There is nothing to undo.";
     private const string NothingToRedo = "There is nothing to redo.";
     private const string EntryOpen = "Finish the entry in the cell first.";
-
-    // On macOS redo is Shift+Cmd+Z, and the command key is Cmd.
-    private static readonly RawInputModifiers s_command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : Ctrl;
 
     // Two sheets with 200 numbers in column A; C1:C3 of the first one is an array.
     private static byte[] Values()
@@ -42,10 +38,20 @@ public sealed class UndoTests
         return sheet;
     }
 
-    private static void Undo(EditedSheet sheet) => sheet.Press(PhysicalKey.Z, s_command);
+    private static void Undo(EditedSheet sheet) => sheet.Press(PhysicalKey.Z, sheet.Command);
 
-    private static void Redo(EditedSheet sheet) =>
-        sheet.Press(OperatingSystem.IsMacOS() ? PhysicalKey.Z : PhysicalKey.Y, OperatingSystem.IsMacOS() ? s_command | RawInputModifiers.Shift : s_command);
+    // On macOS it is Shift+Cmd+Z.
+    private static void Redo(EditedSheet sheet)
+    {
+        if (sheet.Cells.MacOsKeys)
+        {
+            sheet.Press(PhysicalKey.Z, sheet.Command | RawInputModifiers.Shift);
+        }
+        else
+        {
+            sheet.Press(PhysicalKey.Y, sheet.Command);
+        }
+    }
 
     private static async Task EnterAsync(EditedSheet sheet, string cell, string text)
     {
@@ -60,16 +66,18 @@ public sealed class UndoTests
     private static CommandDefinition CommandOf(EditedSheet sheet, string id) =>
         sheet.Window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).Single(c => c.Id == id);
 
-    [AvaloniaFact]
-    public async Task UndoGoesToWhatItChanged()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoGoesToWhatItChanged(bool isMac)
     {
-        using var fixture = new WindowFixture();
+        using var fixture = new WindowFixture(isMac);
         var sheet = await OpenAsync(fixture);
         Assert.Equal((NothingToUndo, NothingToRedo), (ReasonOf(sheet, SheetsCommandIds.Undo), ReasonOf(sheet, SheetsCommandIds.Redo)));
         await EnterAsync(sheet, "A150", "1500");
         sheet.GoTo("B2:B4");
         sheet.Type("x");
-        sheet.Press(PhysicalKey.Enter, Ctrl);
+        sheet.Press(PhysicalKey.Enter, sheet.Command);
         await sheet.SettleAsync();
         sheet.Tab.ShowSheet(1);
         Pump();
@@ -121,10 +129,12 @@ public sealed class UndoTests
         Assert.Equal((SheetKit.Range("A5"), "50", "9", 1L), (sheet.Cells.Position.Selection.Primary, sheet.Value("A5"), sheet.Value("A9"), sheet.Tab.Session.Status.State));
     }
 
-    [AvaloniaFact]
-    public async Task AKeyThatIsHeldGoesOnUndoing()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AKeyThatIsHeldGoesOnUndoing(bool isMac)
     {
-        using var fixture = new WindowFixture();
+        using var fixture = new WindowFixture(isMac);
         var sheet = await OpenAsync(fixture);
         foreach (var cell in new[] { "A2", "A3", "A4" })
         {
@@ -133,10 +143,10 @@ public sealed class UndoTests
 
         for (var i = 0; i < 5; i++)
         {
-            sheet.Window.KeyPressQwerty(PhysicalKey.Z, s_command);
+            sheet.Window.KeyPressQwerty(PhysicalKey.Z, sheet.Command);
         }
 
-        sheet.Window.KeyReleaseQwerty(PhysicalKey.Z, s_command);
+        sheet.Window.KeyReleaseQwerty(PhysicalKey.Z, sheet.Command);
         await sheet.SettleAsync();
         Assert.Equal(("2", "3", "4", 0L), (sheet.Value("A2"), sheet.Value("A3"), sheet.Value("A4"), sheet.Tab.Session.Status.State));
         Assert.Equal(SheetKit.Range("A2"), sheet.Cells.Position.Selection.Primary);
@@ -248,10 +258,12 @@ public sealed class UndoTests
         Assert.Equal((null, NothingToRedo), (ReasonOf(sheet, SheetsCommandIds.Undo), ReasonOf(sheet, SheetsCommandIds.Redo)));
     }
 
-    [AvaloniaFact]
-    public async Task AnOpenEntryKeepsCtrlZ()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOpenEntryKeepsCtrlZ(bool isMac)
     {
-        using var fixture = new WindowFixture();
+        using var fixture = new WindowFixture(isMac);
         var sheet = await OpenAsync(fixture);
         await EnterAsync(sheet, "A5", "50");
         sheet.GoTo("B2");

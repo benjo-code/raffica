@@ -179,6 +179,46 @@ public sealed class TypingTests
         Assert.Equal("one\ntwo", sheet.Value("A9"));
     }
 
+    // The window, the cells and the text box each decide about a key. On a Mac all three have Cmd.
+    [AvaloniaFact]
+    public async Task AnEntryHasTheKeysOfAMac()
+    {
+        using var fixture = new WindowFixture(isMac: true);
+        var sheet = await OpenAsync(fixture);
+        sheet.GoTo("A8:B9");
+        sheet.Type("=A1*2");
+        sheet.Press(PhysicalKey.Enter, RawInputModifiers.Meta);
+        Assert.Equal((null, SheetKit.Range("A8:B9")), (sheet.Entry, sheet.Cells.Position.Selection.Primary));
+        await sheet.SettleAsync();
+        Assert.Equal(("2", "40"), (sheet.Value("A8"), sheet.Value("B9")));
+
+        sheet.GoTo("B3");
+        sheet.Type("9");
+        sheet.Press(PhysicalKey.ArrowRight, RawInputModifiers.Meta);
+        Assert.Equal((null, SheetKit.Range("D3")), (sheet.Entry, sheet.Cells.Position.Selection.Primary));
+        await sheet.SettleAsync();
+
+        // Ctrl+U opens the cell as F2 does, and Cmd+A is then about its text.
+        sheet.GoTo("B3");
+        sheet.Press(PhysicalKey.U, RawInputModifiers.Control);
+        Assert.Equal(("9", EntryMode.Edit), (sheet.Box.Text, sheet.Entry!.Mode));
+        sheet.Press(PhysicalKey.A, RawInputModifiers.Meta);
+        Assert.Equal(("9", SheetKit.Range("B3")), (sheet.Box.SelectedText, sheet.Cells.Position.Selection.Primary));
+        sheet.Type("a");
+        sheet.Press(PhysicalKey.Enter, RawInputModifiers.Alt);
+        sheet.Type("b");
+        sheet.Press(PhysicalKey.Enter, RawInputModifiers.Control | RawInputModifiers.Alt);
+        sheet.Type("c");
+        sheet.Press(PhysicalKey.Enter);
+        await sheet.SettleAsync();
+        Assert.Equal("a\nb\nc", sheet.Value("B3"));
+
+        // In the cells it selects them.
+        sheet.GoTo("B3");
+        sheet.Press(PhysicalKey.A, RawInputModifiers.Meta);
+        Assert.NotEqual(SheetKit.Range("B3"), sheet.Cells.Position.Selection.Primary);
+    }
+
     // On a German layout AltGr and Q, E or 0 are @, the euro and a brace, and Windows calls AltGr Ctrl and Alt.
     [AvaloniaTheory]
     [InlineData(PhysicalKey.Q, "@")]

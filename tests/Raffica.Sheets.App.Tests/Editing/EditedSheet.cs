@@ -34,8 +34,7 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
             WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.GetCultureInfo(culture), new DateOnly(2026, 12, 25), token);
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", content));
         var tab = window.Workspace.Active!;
-        tab.View.Cells.MacOsKeys = false;
-        ((FormulaBar)tab.View.FormulaBar!).ContentBox.MacOsKeys = false;
+        SetKeys(tab, fixture.IsMac);
         await WaitAsync(() => tab.View.Cells.Scene is { } scene && (!isWhole || scene.Sheet.IsComplete));
         Layout(window);
         await WaitAsync(() => tab.View.Cells.IsFocused || window.Host.IsOpen);
@@ -47,6 +46,7 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
     {
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv"));
         var sheet = new EditedSheet(window, window.Workspace.Active!);
+        SetKeys(sheet.Tab, fixture.IsMac);
         await WaitAsync(() => sheet.Cells.Scene is { Sheet.IsComplete: true } && sheet.Cells.IsFocused && sheet.Tab.Session.IsIdle && !sheet.Tab.IsReading);
         await WaitAsync(() => sheet.Tab.View.FixBar is FixBar { Separators: not null });
         return sheet;
@@ -64,7 +64,17 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
 
     public EntryTextBox Bar => ((FormulaBar)Tab.View.FormulaBar!).ContentBox;
 
+    /// <summary>Ctrl, or Cmd with the keys of a Mac.</summary>
+    public RawInputModifiers Command => Cells.MacOsKeys ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
     public CellEdit? Entry => Tab.EntriesIfMade?.Edit;
+
+    // In the app the cells and the formula bar ask the system.
+    private static void SetKeys(SheetsTab tab, bool isMac)
+    {
+        tab.View.Cells.MacOsKeys = isMac;
+        ((FormulaBar)tab.View.FormulaBar!).ContentBox.MacOsKeys = isMac;
+    }
 
     public void GoTo(string range)
     {

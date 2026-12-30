@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -23,8 +24,24 @@ namespace Raffica.SheetsApp.Tests;
 internal sealed class WindowFixture : IDisposable
 {
     private readonly List<SheetsWindow> _windows = [];
+    private Action? _restoreKeys;
 
-    public WindowFixture() => Folder = Directory.CreateTempSubdirectory("raffica-sheets-app-").FullName;
+    /// <param name="isMac">
+    /// The keys of a Mac, on any system. Without it they are those of Windows, on a Mac too: the headless platform has Ctrl as its command key everywhere, so a test never asks the
+    /// system which key to press.
+    /// </param>
+    public WindowFixture(bool isMac = false)
+    {
+        Folder = Directory.CreateTempSubdirectory("raffica-sheets-app-").FullName;
+        IsMac = isMac;
+        if (isMac)
+        {
+            _restoreKeys = UseMacKeys();
+        }
+    }
+
+    /// <summary>Whether the windows have the keys of a Mac.</summary>
+    public bool IsMac { get; }
 
     public string Folder { get; }
 
@@ -58,7 +75,7 @@ internal sealed class WindowFixture : IDisposable
             new SheetsSettingsStore(SettingsFile),
             new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(SettingsFile))),
             deferRibbon,
-            KeyTips)
+            KeyTips ?? (IsMac ? false : null))
         {
             AddressLauncher = Addresses.Add,
             FolderOpener = folder =>
@@ -202,6 +219,8 @@ internal sealed class WindowFixture : IDisposable
         }
 
         Pump();
+        _restoreKeys?.Invoke();
+        _restoreKeys = null;
 
         // The worker of a file closes it a moment after its tab.
         for (var i = 0; ; i++)
@@ -216,5 +235,15 @@ internal sealed class WindowFixture : IDisposable
                 Thread.Sleep(25);
             }
         }
+    }
+
+    // What Avalonia's macOS backend binds; the property is hidden from callers. The windows and the text boxes read it from the application.
+    private static Action UseMacKeys()
+    {
+        var current = Application.Current!.PlatformSettings!.HotkeyConfiguration;
+        var apple = typeof(PlatformHotkeyConfiguration).GetProperty("Apple")!.GetValue(null);
+        var before = typeof(PlatformHotkeyConfiguration).GetProperties().Where(p => p.CanWrite).Select(p => (Property: p, Value: p.GetValue(current))).ToList();
+        before.ForEach(b => b.Property.SetValue(current, b.Property.GetValue(apple)));
+        return () => before.ForEach(b => b.Property.SetValue(current, b.Value));
     }
 }
