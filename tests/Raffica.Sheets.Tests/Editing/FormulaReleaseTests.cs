@@ -161,6 +161,99 @@ public sealed class FormulaReleaseTests
         Assert.False(book.Editor.CanUndo);
     }
 
+    /// <summary>
+    /// The ids are not given again, so after very many shifts of cells a sheet has none left. The edit that comes to that is refused and nothing of it stays, on whichever
+    /// sheet it was.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(0, 500)]
+    [InlineData(0, 700)]
+    [InlineData(0, 2_500)]
+    [InlineData(1, 0)]
+    [InlineData(1, 500)]
+    [InlineData(1, 700)]
+    [InlineData(1, 2_500)]
+    public void AnEditWithoutIdsForItsFormulasIsRefusedWhole(int sheet, int left)
+    {
+        var (book, twin) = (WithFormulasOnTwoSheets(), WithFormulasOnTwoSheets());
+        var table = book.Workbook.Sheets[sheet].Formulas;
+        table.SkipTo(FormulaTable.MaxCount - left);
+        var marks = book.Marks();
+
+        var outcome = book.Editor.Insert(0, Rows("A1"), ShiftKind.InsertRows);
+
+        Assert.Equal((EditRefusal.TooLarge, MoveObstacle.None, marks), (outcome.Refusal, outcome.Obstacle, book.Marks()));
+        Assert.Equal((FormulaTable.MaxCount - left, 0), (table.Count, book.Workbook.Shifts.Count));
+        AssertSame(twin.Workbook, book.Workbook);
+
+        // Whatever needs fewer goes on as before, also a shift.
+        foreach (var each in (EditBook[])[book, twin])
+        {
+            Done(each.Set("B7", 5));
+            Done(each.Editor.Insert(0, Rows("A3500"), ShiftKind.InsertRows));
+            each.Run();
+            Done(each.Editor.Undo());
+            each.Run();
+        }
+
+        AssertSame(twin.Workbook, book.Workbook);
+        CalculationOracle.AssertSameResults(twin.Workbook, twin.Calculator, book.Workbook, book.Calculator, "two sheets", new OracleTally());
+    }
+
+    [Fact]
+    public void AnEditThatNeedsTheLastIdsIsMade()
+    {
+        var book = WithFormulasOnTwoSheets();
+        book.Workbook.Sheets[1].Formulas.SkipTo(FormulaTable.MaxCount - 3_000);
+        Done(book.Editor.Insert(0, Rows("A1"), ShiftKind.InsertRows));
+        Assert.Equal(FormulaTable.MaxCount, book.Workbook.Sheets[1].Formulas.Count);
+        Assert.Equal("Sheet1!A3001*2", book.Workbook.Sheets[1].FormulaText(new CellRef(2_999, 2)));
+        Assert.Equal(EditRefusal.TooLarge, book.Editor.SetFormula(1, At("K1"), "1").Refusal);
+        Done(book.Editor.Undo());
+        Assert.Equal("Sheet1!A3000*2", book.Workbook.Sheets[1].FormulaText(new CellRef(2_999, 2)));
+    }
+
+    /// <summary>The edit is made and recorded by then, so it is not reported as one that failed. The formulas stay.</summary>
+    [Fact]
+    public void AFaultWhileFormulasAreLetGoOfDoesNotFailTheEdit()
+    {
+        var book = Sample(new EditOptions(MaxSteps: 1)).ReleaseAlways();
+        Done(book.Formula("J1", "1+1"));
+        book.Editor.Releasing = () => throw new InvalidOperationException("A fault.");
+
+        Done(book.Formula("J1", "1+2"));
+
+        Assert.Equal((1, 0L, "1+2", true), (book.Editor.Failures, book.Editor.ReleasedFormulas, book.FormulaOf("J1"), book.Editor.CanUndo));
+        book.Editor.Releasing = null;
+        Done(book.Editor.Undo());
+        Assert.Equal("1+1", book.FormulaOf("J1"));
+        Done(book.Editor.Redo());
+        Done(book.Formula("J1", "1+3"));
+        Assert.True(book.Editor.ReleasedFormulas > 0);
+        Assert.Equal(1, book.Editor.Failures);
+    }
+
+    // C1:C3000 on each sheet reads the cell in column A of the same row of the first one, so a row above it writes all of them anew.
+    private static EditBook WithFormulasOnTwoSheets()
+    {
+        var workbook = new Workbook();
+        workbook.AddSheet("Sheet1");
+        workbook.AddSheet("Sheet2");
+        for (var row = 0; row < 3_000; row++)
+        {
+            workbook.Sheets[0].SetValue(new CellRef(row, 0), CellValue.Num(row));
+            foreach (var sheet in workbook.Sheets)
+            {
+                sheet.SetFormula(new CellRef(row, 2), string.Create(CultureInfo.InvariantCulture, $"Sheet1!A{row + 1}*2"));
+            }
+        }
+
+        var book = new EditBook(workbook);
+        book.Run();
+        return book;
+    }
+
     /// <summary>The look for them takes the time of a walk over all cells, so it waits until enough have come together.</summary>
     [Fact]
     public void FewFormulasAreNotLookedFor()

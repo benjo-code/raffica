@@ -9,6 +9,9 @@ public sealed class FormulaTable
     internal const int Shift = 10;
     internal const int ChunkSize = 1 << Shift;
 
+    /// <summary>How many ids there are: whole chunks, so that no number of a chunk or of an id is beyond an <see cref="int"/>.</summary>
+    internal const int MaxCount = int.MaxValue & ~(ChunkSize - 1);
+
     // A sheet may have a million formulas, nearly all of them normal: an entry holds the little these need, in chunks that are never copied to grow.
     // Null for a chunk that was let go of.
     private readonly List<FormulaEntry[]?> _chunks = [];
@@ -42,6 +45,7 @@ public sealed class FormulaTable
     internal IReadOnlyList<int> Ranged => _ranged;
 
     /// <summary>Adds a formula and gives its id. The sheet changes only when a cell gets the id.</summary>
+    /// <exception cref="InvalidOperationException">There is no id left: those of formulas that were let go of are not given again.</exception>
     public int Add(CellFormula formula)
     {
         ArgumentNullException.ThrowIfNull(formula);
@@ -77,10 +81,9 @@ public sealed class FormulaTable
     internal int Add(FormulaKind kind, string text, CellRef anchor, CellRange? range, IReadOnlyList<RawAttr> otherAttributes)
     {
         var id = Count;
-        if (id == int.MaxValue)
+        if (id == MaxCount)
         {
-            // The ids of formulas that were let go of are not given again. An edit that comes here is taken back.
-            throw new InvalidOperationException("The sheet has had more formulas than there are ids.");
+            throw new NoFormulaIdException();
         }
 
         if (id >> Shift == _chunks.Count)
@@ -98,6 +101,26 @@ public sealed class FormulaTable
 
         Count++;
         return id;
+    }
+
+    /// <summary>For tests: goes on with the ids as if so many had been given and nothing referred to those in between any more, as after many shifts of cells.</summary>
+    internal void SkipTo(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, Count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxCount);
+        while (_chunks.Count < count >> Shift)
+        {
+            _chunks.Add(null);
+            _isHeld.Add(false);
+        }
+
+        if ((count & (ChunkSize - 1)) != 0 && _chunks.Count == count >> Shift)
+        {
+            _chunks.Add(new FormulaEntry[ChunkSize]);
+            _isHeld.Add(false);
+        }
+
+        (_lastSnapshot, Count) = (null, count);
     }
 
     /// <summary>Says where the cell of a normal formula is now. Its text is the one that this cell reads.</summary>
@@ -172,27 +195,25 @@ public sealed class FormulaTable
     internal long Release(Func<int, bool> isInUse)
     {
         ArgumentNullException.ThrowIfNull(isInUse);
-        var released = 0L;
 
-        // The chunk that is not full yet takes the next ones.
+        // The chunk that is not full yet takes the next ones. All are asked for before the first one goes, so that a failing question leaves the table as it was.
+        var unused = new List<int>();
         for (var chunk = 0; chunk < Count >> Shift; chunk++)
         {
-            if (_chunks[chunk] is null || IsInUse(chunk))
+            if (_chunks[chunk] is not null && !IsInUse(chunk))
             {
-                continue;
+                unused.Add(chunk);
             }
-
-            (_chunks[chunk], _isHeld[chunk]) = (null, false);
-            released += ChunkSize;
         }
 
-        if (released > 0)
+        if (unused.Count > 0)
         {
+            unused.ForEach(chunk => (_chunks[chunk], _isHeld[chunk]) = (null, false));
             _lastSnapshot = null;
             _ranged.RemoveAll(id => _chunks[id >> Shift] is null);
         }
 
-        return released;
+        return (long)unused.Count << Shift;
 
         bool IsInUse(int chunk)
         {
@@ -239,6 +260,9 @@ public sealed class FormulaTable
         return entries;
     }
 }
+
+/// <summary>A sheet has had as many formulas as there are ids. A save and a new open begin anew.</summary>
+internal sealed class NoFormulaIdException() : InvalidOperationException("The sheet has had more formulas than there are ids.");
 
 /// <summary>A formula of a table. <paramref name="More"/> is null for a normal one without attributes.</summary>
 internal readonly record struct FormulaEntry(string Text, CellRef Anchor, FormulaMore? More)

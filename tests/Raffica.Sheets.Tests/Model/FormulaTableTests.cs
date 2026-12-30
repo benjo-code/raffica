@@ -60,6 +60,14 @@ public sealed class FormulaTableTests
     }
 
     [Fact]
+    public void AQuestionThatFailsLetsGoOfNothing()
+    {
+        var table = Filled(Sheet(), 3 * Chunk);
+        Assert.Throws<ArgumentException>(() => table.Release(id => id >= Chunk ? throw new ArgumentException("A fault.") : false));
+        AssertWhole(id => table[id].Text, Enumerable.Range(0, 3 * Chunk));
+    }
+
+    [Fact]
     public void WhatIsLetGoOfIsGivenBack()
     {
         var table = Sheet().Formulas;
@@ -147,6 +155,29 @@ public sealed class FormulaTableTests
         Assert.Equal([first, second], table.Ranged);
         Assert.Equal(Chunk, table.Release(id => id == second));
         Assert.Equal([second], table.Ranged);
+    }
+
+    /// <summary>Released ids are not given again, so a sheet can run out of them after very many shifts. What was added until then can still be taken back.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(500)]
+    [InlineData(Chunk)]
+    [InlineData(Chunk + 1)]
+    public void TheLastIdsCanBeTakenBack(int left)
+    {
+        var table = Filled(Sheet(), 10);
+        table.SkipTo(FormulaTable.MaxCount - left);
+        for (var i = 0; i < left; i++)
+        {
+            table.Add(new CellFormula(FormulaKind.Normal, "1", default, null, []));
+        }
+
+        Assert.Throws<NoFormulaIdException>(() => table.Add(new CellFormula(FormulaKind.Normal, "1", default, null, [])));
+        Assert.Equal(FormulaTable.MaxCount, table.Count);
+        table.TrimTo(FormulaTable.MaxCount - left);
+        Assert.Equal(FormulaTable.MaxCount - left, table.Count);
+        AssertWhole(id => table[id].Text, Enumerable.Range(0, 10));
     }
 
     /// <summary>An edit that is taken back gives its ids back, also when formulas before it were let go of.</summary>

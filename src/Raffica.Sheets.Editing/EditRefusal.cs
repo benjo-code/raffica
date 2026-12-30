@@ -53,7 +53,10 @@ public enum EditRefusal
     /// </summary>
     FileNotReadable,
 
-    /// <summary>More than a cell, a sheet or a file can hold.</summary>
+    /// <summary>
+    /// More than a cell, a sheet or a file can hold. Also when a sheet has no ids left for its formulas, after thousands of shifts that wrote nearly all of a large sheet
+    /// anew; that ends when the file is saved and opened again.
+    /// </summary>
     TooLarge,
 
     /// <summary>The formula cannot be read.</summary>

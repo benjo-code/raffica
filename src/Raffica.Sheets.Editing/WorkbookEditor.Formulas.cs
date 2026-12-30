@@ -12,6 +12,9 @@ public sealed partial class WorkbookEditor
     /// </summary>
     internal long ReleaseFrom { get; set; } = 100_000;
 
+    /// <summary>Called before formulas are let go of. A test puts a failing one here.</summary>
+    internal Action? Releasing { get; set; }
+
     /// <summary>The formulas that were let go of.</summary>
     internal long ReleasedFormulas { get; private set; }
 
@@ -21,12 +24,26 @@ public sealed partial class WorkbookEditor
     /// </summary>
     private void ReleaseFormulas()
     {
+        try
+        {
+            TryReleaseFormulas();
+        }
+        catch (Exception)
+        {
+            // The edit is made and recorded by now. The formulas only take memory until the next look for them.
+            Failures++;
+        }
+    }
+
+    private void TryReleaseFormulas()
+    {
         if (_history.DroppedFormulas - _released < ReleaseFrom)
         {
             return;
         }
 
         _released = _history.DroppedFormulas;
+        Releasing?.Invoke();
         var used = new bool[workbook.Sheets.Count][];
         foreach (var sheet in workbook.Sheets)
         {

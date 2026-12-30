@@ -35,8 +35,8 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     public long State { get; private set; }
 
     /// <summary>
-    /// How often the calculator failed while it was told of a change. It calculates everything anew then, so no value is wrong, but each is a fault: tests and tools fail
-    /// when there is one.
+    /// How often the calculator failed while it was told of a change, or formulas could not be let go of. The calculator calculates everything anew then, and the formulas
+    /// stay, so no value is wrong, but each is a fault: tests and tools fail when there is one.
     /// </summary>
     public int Failures { get; private set; }
 
@@ -196,6 +196,12 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             states.ForEach(state => state.Shrink());
             names?.Shrink();
             refusal = accept(new EditStep(changed, states, names, moved));
+        }
+        catch (NoFormulaIdException)
+        {
+            // Nothing is accepted before the work is done, so there is only the work to take back.
+            TakeBack(states, names);
+            return EditOutcome.Refused(EditRefusal.TooLarge);
         }
         catch
         {
