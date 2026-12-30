@@ -2,6 +2,7 @@ using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Editing;
 using Raffica.Shell.Frame;
 
 namespace Raffica.Sheets.Platform.MacOS;
@@ -94,6 +95,20 @@ internal sealed class SheetsMacMenu
             SheetsStrings.MenuEdit,
             CommandItem(SheetsCommandIds.Undo),
             CommandItem(SheetsCommandIds.Redo),
+            new NativeMenuItemSeparator(),
+            CommandItem(SheetsCommandIds.EditCell),
+            CommandItem(SheetsCommandIds.ClearContents),
+            CommandItem(SheetsCommandIds.FillDown),
+            CommandItem(SheetsCommandIds.FillRight),
+            CommandItem(SheetsCommandIds.Today),
+            CommandItem(SheetsCommandIds.TimeNow),
+            new NativeMenuItemSeparator(),
+            ListItem(SheetsCommandIds.InsertCells),
+            ListItem(SheetsCommandIds.DeleteCells),
+            CommandItem(SheetsCommandIds.HideRows),
+            CommandItem(SheetsCommandIds.ShowRows),
+            CommandItem(SheetsCommandIds.HideColumns),
+            CommandItem(SheetsCommandIds.ShowColumns),
             new NativeMenuItemSeparator(),
             CommandItem(SheetsCommandIds.SelectAll),
             new NativeMenuItemSeparator(),
@@ -198,18 +213,23 @@ internal sealed class SheetsMacMenu
         return item;
     }
 
-    // What there is to choose is the same for every file, so the lines stay; the values that a file does not allow are off.
+    // What there is to choose is the same for every file, so the lines stay; the values that a file does not allow are off. Inserting and deleting are done, and nothing holds afterwards.
     private NativeMenuItem ListItem(string id)
     {
-        var parent = new NativeMenuItem(CommandOf(id).Name) { Menu = MenuOf(CsvChoices.AllOf(id).Select(ValueItem)) };
+        var actions = EditCommands.ItemsOf(id);
+        var parent = new NativeMenuItem(CommandOf(id).Name) { Menu = MenuOf((actions ?? CsvChoices.AllOf(id)).Select(ValueItem)) };
         _refreshes.Add(_ => parent.IsEnabled = IsOffered(id));
         return parent;
 
         NativeMenuItem ValueItem(PickerItem value)
         {
             var item = Item(value.Label, () => IsOffered(id, value.Id), () => _current()?.RunCommand(id, value.Id));
-            item.ToggleType = MenuItemToggleType.Radio;
-            _refreshes.Add(window => item.IsChecked = window?.ChosenOf(id) == value.Id);
+            if (actions is null)
+            {
+                item.ToggleType = MenuItemToggleType.Radio;
+                _refreshes.Add(window => item.IsChecked = window?.ChosenOf(id) == value.Id);
+            }
+
             return item;
         }
     }

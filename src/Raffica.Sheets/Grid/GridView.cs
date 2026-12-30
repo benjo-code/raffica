@@ -177,16 +177,17 @@ internal sealed partial class GridView : Control
         }
 
         EndDrag();
-        var to = GridPointer.Press(scene.Sheet, _selection, new GridHit(GridHitKind.Cell, range.First), shift: false, control: false);
-        if (range.Last != range.First)
-        {
-            to = GridPointer.Drag(scene.Sheet, to, GridHitKind.Cell, range.Last);
-        }
-
-        Select(to, () => Change(() => _target = range.First), isSaid: false);
+        Select(Taken(scene, range), () => Change(() => _target = range.First), isSaid: false);
 
         // Who asks for a place hears where he is, also when he was there already.
         Announce(_selection);
+    }
+
+    /// <summary>The selection of a range alone, with the merges that it meets.</summary>
+    private GridSelection Taken(SheetScene scene, CellRange range)
+    {
+        var to = GridPointer.Press(scene.Sheet, _selection, new GridHit(GridHitKind.Cell, range.First), shift: false, control: false);
+        return range.Last == range.First ? to : GridPointer.Drag(scene.Sheet, to, GridHitKind.Cell, range.Last);
     }
 
     /// <summary>The sizes of a sheet at a zoom, by the width of the digits of the font that its columns are measured in.</summary>

@@ -2,6 +2,7 @@ using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Documents;
+using Raffica.Sheets.Editing;
 using Raffica.Shell.Frame;
 
 namespace Raffica.Sheets;
@@ -180,8 +181,15 @@ internal sealed partial class SheetsWindow
     /// <summary>How often a list of the ribbon was asked what it holds: not before one is opened.</summary>
     internal int ListReads { get; private set; }
 
-    /// <summary>The list of a command of the text files. There is nothing to choose without one.</summary>
-    private PickerDefinition PickerOf(string id) => new(
+    /// <summary>The list of a command: where cells are inserted or deleted, or what holds for a text file, where there is nothing to choose without one.</summary>
+    private PickerDefinition PickerOf(string id) => EditCommands.ItemsOf(id) is not null ? new(
+        () =>
+        {
+            ListReads++;
+            return EditCommands.ItemsOf(id)!;
+        },
+        value => RunCommand(id, value),
+        IsAction: true) : new(
         () =>
         {
             ListReads++;

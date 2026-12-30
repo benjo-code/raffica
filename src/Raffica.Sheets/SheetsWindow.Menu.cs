@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Platform.MacOS;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
@@ -45,8 +47,12 @@ internal sealed partial class SheetsWindow : ISheetsMenuWindow
     {
         // Without a document it closes the window, and in a box these are about its text.
         SheetsCommandIds.CloseTab => true,
-        _ when IsOfText(id) && FocusedElement() is TextBox => true,
-        _ => DefinitionOf(id).IsEnabled && (value is null || Workspace.Active?.Choices?.ItemsOf(id).Any(i => i.Id == value && i.DisabledReason is null) == true),
+        _ when (IsOfText(id) || KeyInText(id) is not null) && FocusedElement() is TextBox => true,
+
+        // The Delete key of a chip, which closes its document, must not empty cells.
+        _ when KeyInText(id) is not null && Workspace.Active?.View.Cells.IsFocused != true => false,
+        _ => DefinitionOf(id).IsEnabled
+            && (value is null || (EditCommands.ItemsOf(id) ?? Workspace.Active?.Choices?.ItemsOf(id))?.Any(i => i.Id == value && i.DisabledReason is null) == true),
     };
 
     void ISheetsMenuWindow.RunCommand(string id, string? value)
@@ -70,11 +76,23 @@ internal sealed partial class SheetsWindow : ISheetsMenuWindow
                     break;
             }
         }
+        else if (KeyInText(id) is { } key && FocusedElement() is TextBox typed)
+        {
+            typed.RaiseEvent(new KeyEventArgs { RoutedEvent = KeyDownEvent, Source = typed, Key = key });
+        }
         else
         {
             RunCommand(id, value);
         }
     }
+
+    // The menu takes these keys from the box that has the keyboard, so they are given back to it: they delete a character and switch between typing and editing there.
+    private static Key? KeyInText(string id) => id switch
+    {
+        SheetsCommandIds.ClearContents => Key.Delete,
+        SheetsCommandIds.EditCell => Key.F2,
+        _ => null,
+    };
 
     bool ISheetsMenuWindow.IsOn(string id) => Switches[id]();
 

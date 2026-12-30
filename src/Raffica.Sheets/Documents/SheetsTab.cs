@@ -249,6 +249,9 @@ internal sealed partial class SheetsTab : IDisposable
     /// <summary>Shows what the worker has published by now, without waiting for its word.</summary>
     internal void Refresh() => OnArrived();
 
+    /// <summary>Runs something on the UI thread after a time, unless it is disposed before.</summary>
+    internal IDisposable RunLater(Action run, TimeSpan after) => _runLater(run, after);
+
     private void Replace(WorkbookSession session)
     {
         _entries?.Drop();

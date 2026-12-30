@@ -23,6 +23,7 @@ public sealed class CardFooterTests
         ["OpenErrorCard.Create"] = done => OpenErrorCard.Create("a.xlsx", OpenError.Other, done),
         ["OpenErrorCard.CreateForRest"] = done => OpenErrorCard.CreateForRest("a.xlsx", OpenError.Other, done),
         ["OpenFailuresCard.Create"] = done => OpenFailuresCard.Create(["a.xlsx", "b.xlsx"], done),
+        ["CannotUndoCard.Create"] = done => CannotUndoCard.Create(done, done),
     };
 
     [Fact]
@@ -62,6 +63,33 @@ public sealed class CardFooterTests
             Assert.False(window.Host.IsOpen);
             Assert.True(await closed);
         }
+    }
+
+    // Enter is the answer that the user asked for with his edit, and Esc leaves everything as it is.
+    [AvaloniaTheory]
+    [InlineData("PART_Continue", true)]
+    [InlineData("PART_Cancel", false)]
+    [InlineData("Enter", true)]
+    [InlineData("Escape", false)]
+    public async Task TheQuestionAboutTheHistoryHasTwoAnswers(string answer, bool isContinued)
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        var closed = window.Dialogs.ShowAsync<bool>(done => CannotUndoCard.Create(() => done(true), () => done(false)));
+        var card = Card(window);
+        var buttons = Assert.IsType<StackPanel>(card.Footer).GetVisualDescendants().OfType<Button>().ToList();
+        Assert.Equal([("PART_Continue", true, false), ("PART_Cancel", false, true)], buttons.Select(b => (b.Name, b.IsDefault, b.IsCancel)));
+        if (Enum.TryParse<PhysicalKey>(answer, out var key))
+        {
+            Press(window, key);
+        }
+        else
+        {
+            Click(Named<Button>(card, answer));
+        }
+
+        Assert.False(window.Host.IsOpen);
+        Assert.Equal(isContinued, await closed);
     }
 
     [AvaloniaFact]

@@ -663,4 +663,163 @@
   <data name="MenuBringAllToFront" xml:space="preserve">
     <value>Alle nach vorne bringen</value>
   </data>
+  <data name="GroupCells" xml:space="preserve">
+    <value>Zellen</value>
+  </data>
+  <data name="CmdEditCell" xml:space="preserve">
+    <value>Zelle bearbeiten</value>
+  </data>
+  <data name="DescEditCell" xml:space="preserve">
+    <value>Öffnet den Inhalt der Zelle zum Bearbeiten</value>
+  </data>
+  <data name="CmdClearContents" xml:space="preserve">
+    <value>Inhalte löschen</value>
+  </data>
+  <data name="DescClearContents" xml:space="preserve">
+    <value>Leert die ausgewählten Zellen, ihre Formate bleiben</value>
+  </data>
+  <data name="CmdFillDown" xml:space="preserve">
+    <value>Nach unten ausfüllen</value>
+  </data>
+  <data name="DescFillDown" xml:space="preserve">
+    <value>Kopiert die oberste Zeile der Auswahl in die Zeilen darunter</value>
+  </data>
+  <data name="CmdFillRight" xml:space="preserve">
+    <value>Nach rechts ausfüllen</value>
+  </data>
+  <data name="DescFillRight" xml:space="preserve">
+    <value>Kopiert die erste Spalte der Auswahl in die Spalten rechts davon</value>
+  </data>
+  <data name="CmdToday" xml:space="preserve">
+    <value>Heutiges Datum</value>
+  </data>
+  <data name="DescToday" xml:space="preserve">
+    <value>Beginnt eine Eingabe mit dem Datum von heute</value>
+  </data>
+  <data name="CmdTimeNow" xml:space="preserve">
+    <value>Aktuelle Uhrzeit</value>
+  </data>
+  <data name="DescTimeNow" xml:space="preserve">
+    <value>Beginnt eine Eingabe mit der Uhrzeit von jetzt</value>
+  </data>
+  <data name="CmdInsertCells" xml:space="preserve">
+    <value>Zellen einfügen</value>
+  </data>
+  <data name="DescInsertCells" xml:space="preserve">
+    <value>Fügt so viele Zeilen, Spalten oder Zellen ein, wie ausgewählt sind</value>
+  </data>
+  <data name="CmdDeleteCells" xml:space="preserve">
+    <value>Zellen löschen</value>
+  </data>
+  <data name="DescDeleteCells" xml:space="preserve">
+    <value>Nimmt die ausgewählten Zeilen, Spalten oder Zellen aus dem Blatt</value>
+  </data>
+  <data name="ChoiceRows" xml:space="preserve">
+    <value>Ganze Zeilen</value>
+  </data>
+  <data name="ChoiceColumns" xml:space="preserve">
+    <value>Ganze Spalten</value>
+  </data>
+  <data name="ChoiceCellsDown" xml:space="preserve">
+    <value>Zellen nach unten verschieben</value>
+  </data>
+  <data name="ChoiceCellsRight" xml:space="preserve">
+    <value>Zellen nach rechts verschieben</value>
+  </data>
+  <data name="ChoiceCellsUp" xml:space="preserve">
+    <value>Zellen nach oben verschieben</value>
+  </data>
+  <data name="ChoiceCellsLeft" xml:space="preserve">
+    <value>Zellen nach links verschieben</value>
+  </data>
+  <data name="CmdHideRows" xml:space="preserve">
+    <value>Zeilen ausblenden</value>
+  </data>
+  <data name="CmdShowRows" xml:space="preserve">
+    <value>Zeilen einblenden</value>
+  </data>
+  <data name="DescShowRows" xml:space="preserve">
+    <value>Zeigt die ausgeblendeten Zeilen in der Auswahl</value>
+  </data>
+  <data name="CmdHideColumns" xml:space="preserve">
+    <value>Spalten ausblenden</value>
+  </data>
+  <data name="CmdShowColumns" xml:space="preserve">
+    <value>Spalten einblenden</value>
+  </data>
+  <data name="DescShowColumns" xml:space="preserve">
+    <value>Zeigt die ausgeblendeten Spalten in der Auswahl</value>
+  </data>
+  <data name="ReasonSeveralRanges" xml:space="preserve">
+    <value>Das geht nur mit einem einzelnen Bereich.</value>
+  </data>
+  <data name="ReasonAllSheets" xml:space="preserve">
+    <value>Das verschiebt Zellen und geht erst, wenn alle Blätter gelesen sind.</value>
+  </data>
+  <data name="ReasonStillWorking" xml:space="preserve">
+    <value>Die letzte Änderung ist noch nicht fertig.</value>
+  </data>
+  <data name="StatusWorking" xml:space="preserve">
+    <value>Wird bearbeitet</value>
+  </data>
+  <data name="RefusedPushesOff" xml:space="preserve">
+    <value>Zellen mit Inhalt würden über den Rand des Blatts geschoben.</value>
+  </data>
+  <data name="RefusedSplitsMerge" xml:space="preserve">
+    <value>Das würde verbundene Zellen zerteilen.</value>
+  </data>
+  <data name="RefusedSplitsTable" xml:space="preserve">
+    <value>Das würde eine Tabelle zerteilen.</value>
+  </data>
+  <data name="RefusedNotCalculated" xml:space="preserve">
+    <value>Einige dieser Formeln haben kein aktuelles Ergebnis, deshalb lassen sich ihre Werte nicht kopieren.</value>
+  </data>
+  <data name="RefusedHiddenByFilter" xml:space="preserve">
+    <value>Ein Filter blendet einige dieser Zeilen aus, deshalb wurde die Änderung nicht ausgeführt.</value>
+  </data>
+  <data name="RefusedNothing" xml:space="preserve">
+    <value>Hier gibt es nichts, was sich ändern lässt.</value>
+  </data>
+  <data name="RefusedPivotTable" xml:space="preserve">
+    <value>Eine Pivot-Tabelle ist im Weg, und sie kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="RefusedNewerRules" xml:space="preserve">
+    <value>Dieses Blatt hat neuere Regeln, Datenbalken oder Sparklines von Excel, die den Zellen nicht folgen können.</value>
+  </data>
+  <data name="RefusedControls" xml:space="preserve">
+    <value>Diese Datei hat Steuerelemente oder eingebettete Objekte, die den Zellen nicht folgen können.</value>
+  </data>
+  <data name="RefusedPicture" xml:space="preserve">
+    <value>Ein Bild, eine Form oder ein Diagramm würde seinen Platz verlieren.</value>
+  </data>
+  <data name="RefusedChart" xml:space="preserve">
+    <value>Ein Diagramm würde die Zellen verlieren, die es zeigt.</value>
+  </data>
+  <data name="RefusedNotes" xml:space="preserve">
+    <value>Es gibt Notizen oder Kommentare, die den Zellen nicht folgen können.</value>
+  </data>
+  <data name="RefusedFormula" xml:space="preserve">
+    <value>Eine Formel würde danach etwas anderes bedeuten.</value>
+  </data>
+  <data name="RefusedName" xml:space="preserve">
+    <value>Ein definierter Name würde danach etwas anderes bedeuten.</value>
+  </data>
+  <data name="RefusedRule" xml:space="preserve">
+    <value>Eine Farbregel oder eine Regel für Eingaben kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="RefusedTable" xml:space="preserve">
+    <value>Eine Tabelle, ein Filter oder eine Sortierung kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="RefusedCannotMove" xml:space="preserve">
+    <value>Etwas auf diesem Blatt kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="CannotUndoTitle" xml:space="preserve">
+    <value>Das lässt sich nicht rückgängig machen</value>
+  </data>
+  <data name="CannotUndoMessage" xml:space="preserve">
+    <value>Diese Änderung ist zu groß, um sie rückgängig zu machen. Wenn Sie fortfahren, gilt das auch für die Änderungen davor.</value>
+  </data>
+  <data name="CannotUndoContinue" xml:space="preserve">
+    <value>Fortfahren</value>
+  </data>
 </root>

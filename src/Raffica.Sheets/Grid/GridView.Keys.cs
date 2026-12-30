@@ -91,6 +91,7 @@ internal sealed partial class GridView
 
         Acts++;
         OnFollowKey(e.Key, isHeld: true);
+        OnCopyKey(e.Key, isHeld: true);
         HideNote();
         if (e.Key == Key.Escape && IsDragging)
         {
@@ -141,6 +142,7 @@ internal sealed partial class GridView
     {
         base.OnKeyUp(e);
         OnFollowKey(e.Key, isHeld: false);
+        OnCopyKey(e.Key, isHeld: false);
     }
 
     private void Move(GridMove move, bool isSaid = true)

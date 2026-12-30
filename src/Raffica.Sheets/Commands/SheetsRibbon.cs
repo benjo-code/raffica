@@ -24,11 +24,11 @@ internal static class SheetsRibbon
             [.. SheetsCommandCatalog.Tabs.Select(tab => new RibbonTabDefinition(
                 tab.Name,
                 tab.Letter,
-                [.. tab.Groups.Select(group => new RibbonGroupDefinition(group.Label, group.Digit, [.. group.Commands.Select(Define)]))]))]);
+                [.. tab.Groups.Select(group => new RibbonGroupDefinition(group.Label, group.Digit, [.. group.Commands.Select(command => Define(command, group.IconsOnly))]))]))]);
         definition.Validate();
         return definition;
 
-        CommandDefinition Define(CatalogCommand command) => new(
+        CommandDefinition Define(CatalogCommand command, bool iconsOnly) => new(
             command.Id,
             command.Name,
             "Raffica.Icon." + command.Icon,
@@ -36,6 +36,8 @@ internal static class SheetsRibbon
             // The ribbon runs the action of a chosen command, and a picker reports its choice itself: a command with a list has no action here.
             command.Kind == CatalogKind.Picker ? null : () => run(command.Id),
             command.Size,
+            command.Compact,
+            IconOnly: iconsOnly && command.Size == CommandSize.Small && command.Kind != CatalogKind.Picker,
             Shortcut: command.ShortcutFor(mac)?.Text(mac),
             Description: command.Description,
             EnabledWhen: () => rules.Allows(command.Id),

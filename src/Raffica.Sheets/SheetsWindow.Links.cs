@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Raffica.Core.Text;
 using Raffica.Hosting;
 using Raffica.Sheets.Bars;
@@ -15,9 +16,10 @@ namespace Raffica.Sheets;
 internal sealed partial class SheetsWindow
 {
     private bool _isConfirmingLink;
+    private bool _isStateOfCellPosted;
 
     // What the shown buttons and lists say about the active cell.
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo) _shownOfCell;
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert) _shownOfCell;
 
     private void AttachCells(SheetsTab tab)
     {
@@ -31,19 +33,41 @@ internal sealed partial class SheetsWindow
 
             // A refusal is about the cell of that moment, but an entry that was refused and waits is said until it is put right.
             Status.Message = tab.EntriesIfMade?.Reason;
-            if (StateOfCell() != _shownOfCell)
-            {
-                RefreshCommandStates();
-            }
+            RefreshStateOfCell();
         };
     }
 
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo) StateOfCell() => (
+    // After the key and its frame: an entry that opens or ends turns every command that changes cells, and a key must not wait for the buttons.
+    private void RefreshStateOfCell()
+    {
+        if (_isStateOfCellPosted)
+        {
+            return;
+        }
+
+        _isStateOfCellPosted = true;
+        Dispatcher.Post(
+            () =>
+            {
+                _isStateOfCellPosted = false;
+                if (StateOfCell() != _shownOfCell)
+                {
+                    RefreshCommandStates();
+                }
+            },
+            DispatcherPriority.Background);
+    }
+
+    // One for each group of commands that go on and off together.
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert) StateOfCell() => (
         ReasonOfCells(SheetsCommandIds.OpenLink),
         Workspace.Active?.Choices?.LabelOf(SheetsCommandIds.CsvColumnType),
         ReasonOfCells(SheetsCommandIds.CsvColumnType),
         ReasonOfCells(SheetsCommandIds.Undo),
-        ReasonOfCells(SheetsCommandIds.Redo));
+        ReasonOfCells(SheetsCommandIds.Redo),
+        ReasonOfCells(SheetsCommandIds.EditCell),
+        ReasonOfCells(SheetsCommandIds.FillDown),
+        ReasonOfCells(SheetsCommandIds.InsertCells));
 
     private void SelectAllCells()
     {
@@ -67,6 +91,7 @@ internal sealed partial class SheetsWindow
     {
         SheetsCommandIds.Save => SheetsStrings.ReasonCannotSave,
         SheetsCommandIds.Undo or SheetsCommandIds.Redo => EntryController.ReasonOf(tab, id),
+        _ when EditCommands.ChangesCells(id) => EditCommands.ReasonOf(tab, id),
         SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
         SheetsCommandIds.PreviousSheet or SheetsCommandIds.NextSheet => ReasonOfStep(tab, id),
         SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),

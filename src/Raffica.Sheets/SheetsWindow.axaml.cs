@@ -172,11 +172,16 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
         IReadOnlyList<string> paths;
         _pickerShowing = true;
-
-        // The picker may take the key up of the O of Ctrl+O: without this the O would stay "down" and the next Ctrl+O would count as a repeat.
-        _keysDown.Clear();
         try
         {
+            // Behind the dialog a refused entry could not be put right.
+            if (Workspace.Active is { } tab && (!await EndEntriesAsync(tab) || IsClosing))
+            {
+                return;
+            }
+
+            // The picker may take the key up of the O of Ctrl+O: without this the O would stay "down" and the next Ctrl+O would count as a repeat.
+            _keysDown.Clear();
             paths = await (FilePicker ?? PickWithSystemDialogAsync)(startFolder);
         }
         finally
@@ -315,7 +320,15 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        QuitRequested = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
+        _isQuitWanted |= e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
+        if (Workspace.Tabs.Any(static tab => tab.EntriesIfMade?.HasAny == true))
+        {
+            e.Cancel = true;
+            _ = GuardAsync(CloseBehindEntriesAsync);
+            return;
+        }
+
+        QuitRequested = _isQuitWanted;
         IsClosing = true;
     }
 

@@ -58,7 +58,7 @@ internal sealed partial class SheetsWindow
         {
             if (TabOf(chip) is { } tab)
             {
-                Workspace.Close(tab);
+                CloseTab(tab);
             }
         };
         Tabs.MoveRequested += (chip, index) =>
@@ -167,6 +167,7 @@ internal sealed partial class SheetsWindow
         PlaceNavigator();
         Status.Message = Workspace.Active?.EntriesIfMade?.Reason;
         ShowCounts(null);
+        ShowWorking();
         ShowZoom();
         ShowFigures();
         UpdateTitle();
@@ -217,8 +218,26 @@ internal sealed partial class SheetsWindow
     {
         if ((FocusedElement() is DocumentTabItem chip ? TabOf(chip.Model) : Workspace.Active) is { } tab)
         {
-            Workspace.Close(tab);
+            CloseTab(tab);
         }
+    }
+
+    // Without an entry it is gone at once.
+    private void CloseTab(SheetsTab tab)
+    {
+        if (tab.EntriesIfMade?.HasAny != true)
+        {
+            Workspace.Close(tab);
+            return;
+        }
+
+        _ = GuardAsync(async () =>
+        {
+            if (await EndEntriesAsync(tab))
+            {
+                Workspace.Close(tab);
+            }
+        });
     }
 
     // ---- files that did not open ----

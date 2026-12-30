@@ -70,6 +70,11 @@ internal sealed partial class GridView
         }
 
         HideNote();
+        if (_drag?.Handle is not null)
+        {
+            EndDrag();
+        }
+
         (_entry, _isEntryHere, _chosen) = (entry, isHere, null);
         if (isHere)
         {

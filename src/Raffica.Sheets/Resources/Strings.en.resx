@@ -663,4 +663,163 @@
   <data name="MenuBringAllToFront" xml:space="preserve">
     <value>Bring All to Front</value>
   </data>
+  <data name="GroupCells" xml:space="preserve">
+    <value>Cells</value>
+  </data>
+  <data name="CmdEditCell" xml:space="preserve">
+    <value>Edit cell</value>
+  </data>
+  <data name="DescEditCell" xml:space="preserve">
+    <value>Opens the content of the cell for editing</value>
+  </data>
+  <data name="CmdClearContents" xml:space="preserve">
+    <value>Clear contents</value>
+  </data>
+  <data name="DescClearContents" xml:space="preserve">
+    <value>Empties the selected cells and keeps their formats</value>
+  </data>
+  <data name="CmdFillDown" xml:space="preserve">
+    <value>Fill down</value>
+  </data>
+  <data name="DescFillDown" xml:space="preserve">
+    <value>Copies the top row of the selection into the rows below it</value>
+  </data>
+  <data name="CmdFillRight" xml:space="preserve">
+    <value>Fill right</value>
+  </data>
+  <data name="DescFillRight" xml:space="preserve">
+    <value>Copies the first column of the selection into the columns on its right</value>
+  </data>
+  <data name="CmdToday" xml:space="preserve">
+    <value>Today's date</value>
+  </data>
+  <data name="DescToday" xml:space="preserve">
+    <value>Starts an entry with the date of today</value>
+  </data>
+  <data name="CmdTimeNow" xml:space="preserve">
+    <value>Current time</value>
+  </data>
+  <data name="DescTimeNow" xml:space="preserve">
+    <value>Starts an entry with the time it is now</value>
+  </data>
+  <data name="CmdInsertCells" xml:space="preserve">
+    <value>Insert cells</value>
+  </data>
+  <data name="DescInsertCells" xml:space="preserve">
+    <value>Inserts as many rows, columns or cells as are selected</value>
+  </data>
+  <data name="CmdDeleteCells" xml:space="preserve">
+    <value>Delete cells</value>
+  </data>
+  <data name="DescDeleteCells" xml:space="preserve">
+    <value>Takes the selected rows, columns or cells out of the sheet</value>
+  </data>
+  <data name="ChoiceRows" xml:space="preserve">
+    <value>Whole rows</value>
+  </data>
+  <data name="ChoiceColumns" xml:space="preserve">
+    <value>Whole columns</value>
+  </data>
+  <data name="ChoiceCellsDown" xml:space="preserve">
+    <value>Shift cells down</value>
+  </data>
+  <data name="ChoiceCellsRight" xml:space="preserve">
+    <value>Shift cells right</value>
+  </data>
+  <data name="ChoiceCellsUp" xml:space="preserve">
+    <value>Shift cells up</value>
+  </data>
+  <data name="ChoiceCellsLeft" xml:space="preserve">
+    <value>Shift cells left</value>
+  </data>
+  <data name="CmdHideRows" xml:space="preserve">
+    <value>Hide rows</value>
+  </data>
+  <data name="CmdShowRows" xml:space="preserve">
+    <value>Show rows</value>
+  </data>
+  <data name="DescShowRows" xml:space="preserve">
+    <value>Shows the hidden rows in the selection</value>
+  </data>
+  <data name="CmdHideColumns" xml:space="preserve">
+    <value>Hide columns</value>
+  </data>
+  <data name="CmdShowColumns" xml:space="preserve">
+    <value>Show columns</value>
+  </data>
+  <data name="DescShowColumns" xml:space="preserve">
+    <value>Shows the hidden columns in the selection</value>
+  </data>
+  <data name="ReasonSeveralRanges" xml:space="preserve">
+    <value>This works with a single range only.</value>
+  </data>
+  <data name="ReasonAllSheets" xml:space="preserve">
+    <value>This moves cells, so all sheets have to be read first.</value>
+  </data>
+  <data name="ReasonStillWorking" xml:space="preserve">
+    <value>The last change is not finished yet.</value>
+  </data>
+  <data name="StatusWorking" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="RefusedPushesOff" xml:space="preserve">
+    <value>Cells with content would be pushed off the sheet.</value>
+  </data>
+  <data name="RefusedSplitsMerge" xml:space="preserve">
+    <value>This would cut merged cells in two.</value>
+  </data>
+  <data name="RefusedSplitsTable" xml:space="preserve">
+    <value>This would cut a table in two.</value>
+  </data>
+  <data name="RefusedNotCalculated" xml:space="preserve">
+    <value>Some of these formulas have no current result, so their values cannot be copied.</value>
+  </data>
+  <data name="RefusedHiddenByFilter" xml:space="preserve">
+    <value>A filter hides some of these rows, so the change was not made.</value>
+  </data>
+  <data name="RefusedNothing" xml:space="preserve">
+    <value>There is nothing to change here.</value>
+  </data>
+  <data name="RefusedPivotTable" xml:space="preserve">
+    <value>A pivot table is in the way, and it cannot follow the cells.</value>
+  </data>
+  <data name="RefusedNewerRules" xml:space="preserve">
+    <value>This sheet has newer rules, data bars or sparklines of Excel that cannot follow the cells.</value>
+  </data>
+  <data name="RefusedControls" xml:space="preserve">
+    <value>This file has controls or embedded objects that cannot follow the cells.</value>
+  </data>
+  <data name="RefusedPicture" xml:space="preserve">
+    <value>A picture, a shape or a chart would lose its place.</value>
+  </data>
+  <data name="RefusedChart" xml:space="preserve">
+    <value>A chart would lose the cells it shows.</value>
+  </data>
+  <data name="RefusedNotes" xml:space="preserve">
+    <value>There are notes or comments that cannot follow the cells.</value>
+  </data>
+  <data name="RefusedFormula" xml:space="preserve">
+    <value>A formula would mean something else afterwards.</value>
+  </data>
+  <data name="RefusedName" xml:space="preserve">
+    <value>A defined name would mean something else afterwards.</value>
+  </data>
+  <data name="RefusedRule" xml:space="preserve">
+    <value>A color rule or a rule for entries cannot follow the cells.</value>
+  </data>
+  <data name="RefusedTable" xml:space="preserve">
+    <value>A table, a filter or a sort order cannot follow the cells.</value>
+  </data>
+  <data name="RefusedCannotMove" xml:space="preserve">
+    <value>Something on this sheet cannot follow the cells.</value>
+  </data>
+  <data name="CannotUndoTitle" xml:space="preserve">
+    <value>This cannot be undone</value>
+  </data>
+  <data name="CannotUndoMessage" xml:space="preserve">
+    <value>This change is too large to be kept for undo. If you continue, the changes before it cannot be undone either.</value>
+  </data>
+  <data name="CannotUndoContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
 </root>

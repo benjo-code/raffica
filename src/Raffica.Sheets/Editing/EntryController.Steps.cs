@@ -58,6 +58,7 @@ internal sealed partial class EntryController
     {
         var session = _tab.Session;
         EditReply? reply = null;
+        using var watch = new Watch(this);
         try
         {
             reply = await session.EditAsync(editor =>
@@ -94,7 +95,7 @@ internal sealed partial class EntryController
         }
         else if (reply?.Outcome.Refusal != EditRefusal.Nothing)
         {
-            Say(reply is null ? SheetsStrings.RefusedOther : RefusalText.Of(reply.Outcome.Refusal));
+            Say(reply is null ? SheetsStrings.RefusedOther : RefusalText.Of(reply.Outcome));
         }
 
         Changed?.Invoke();

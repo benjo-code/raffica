@@ -3,7 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Raffica.Hosting.Input;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Editing;
 using Raffica.Shell.Frame;
 
 namespace Raffica.Sheets;
@@ -27,6 +29,9 @@ internal sealed partial class SheetsWindow
 
     /// <summary>Whether each switch is on, by id.</summary>
     internal Dictionary<string, Func<bool>> Switches { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Which of the characters that are shortcuts a key press types, null when nobody knows (tests replace it: the answer depends on the keyboard of the system).</summary>
+    internal Func<KeyEventArgs, string?> SymbolOfKey { get; set; } = static e => KeyboardLayout.SymbolOf(e, SheetsCommandCatalog.Symbols);
 
     /// <summary>Whether a workbook is open.</summary>
     internal Func<bool> HasWorkbook { get; set; } = static () => false;
@@ -80,6 +85,14 @@ internal sealed partial class SheetsWindow
         Actions[SheetsCommandIds.Save] = static _ => { };
         Actions[SheetsCommandIds.Undo] = _ => StepBack(static entries => entries.Undo());
         Actions[SheetsCommandIds.Redo] = _ => StepBack(static entries => entries.Redo());
+        Actions[SheetsCommandIds.EditCell] = _ => EditCell(static _ => null);
+        Actions[SheetsCommandIds.Today] = _ => EditCell(static culture => EditCommands.TextOf(SheetsCommandIds.Today, culture));
+        Actions[SheetsCommandIds.TimeNow] = _ => EditCell(static culture => EditCommands.TextOf(SheetsCommandIds.TimeNow, culture));
+        foreach (var id in SheetsCommandCatalog.Commands.Select(c => c.Id).Where(id => EditCommands.ChangesCells(id) && !Actions.ContainsKey(id)))
+        {
+            Actions[id] = value => ChangeCells(id, value as string);
+        }
+
         Actions[SheetsCommandIds.GoTo] = _ => FocusNameBox();
         Actions[SheetsCommandIds.PreviousSheet] = _ => StepSheet(-1);
         Actions[SheetsCommandIds.NextSheet] = _ => StepSheet(1);
@@ -213,11 +226,15 @@ internal sealed partial class SheetsWindow
             return;
         }
 
-        if (SheetsCommandCatalog.Find(e.Key, e.KeyModifiers, command) is not { } found
-            || (focused is TextBox && IsOfText(found.Id))
+        // Only with Ctrl or Cmd: every other key types its character itself.
+        var symbol = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && !e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? SymbolOfKey(e) : null;
+        if (SheetsCommandCatalog.Find(e.Key, e.KeyModifiers, command, symbol) is not { } found
+            || (focused is TextBox && (IsOfText(found.Id) || EditCommands.ChangesCells(found.Id)))
+            || (EditCommands.ChangesCells(found.Id) && found.Shortcut?.Base == ShortcutBase.None && Workspace.Active?.View.Cells.IsFocused != true)
             || (found.Id == SheetsCommandIds.CloseTab && focused is DocumentTabItem))
         {
-            // Not a key of the window, or one the focused control has itself: a text box selects its own text and takes back what was typed, a chip closes its own document.
+            // Not a key of the window, or one the focused control has itself: a text box selects its own text and takes back what was typed, a chip closes its own document, and Delete and F2
+            // are about the cells only where the keyboard is in them.
             return;
         }
 

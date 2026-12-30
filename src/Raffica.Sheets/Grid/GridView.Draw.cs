@@ -109,6 +109,7 @@ internal sealed partial class GridView
             },
             FrameMeasured is null ? null : TimeFrame()));
         DrawChosen(context);
+        DrawHandles(context);
     }
 
     /// <summary>What the render thread calls with the start and the end of the painting of this frame.</summary>

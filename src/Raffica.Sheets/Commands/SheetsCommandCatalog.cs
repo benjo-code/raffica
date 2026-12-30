@@ -24,6 +24,10 @@ internal enum ShortcutBase
 /// <param name="Alternates">Keys that do the same as <paramref name="Key"/> (the number pad).</param>
 /// <param name="AllowsRepeat">Whether holding the key repeats the command; every other shortcut runs once per press.</param>
 /// <param name="Shift">Whether Shift is part of it.</param>
+/// <param name="Symbol">
+/// The character that it is, whatever key types it: Ctrl and the semicolon is Ctrl+Shift+, on a German keyboard. <paramref name="Key"/> and <paramref name="Shift"/> are the key of a
+/// US keyboard then, and count only when nobody says what was typed.
+/// </param>
 internal sealed record SheetsShortcut(
     Key Key,
     string Token,
@@ -31,7 +35,8 @@ internal sealed record SheetsShortcut(
     bool AnyShift = false,
     Key[]? Alternates = null,
     bool AllowsRepeat = false,
-    bool Shift = false)
+    bool Shift = false,
+    string? Symbol = null)
 {
     private const KeyModifiers Relevant = KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta;
 
@@ -44,15 +49,22 @@ internal sealed record SheetsShortcut(
         ShortcutBase.None => string.Empty,
         ShortcutBase.Command when macOs => "Meta+",
         _ => "Ctrl+",
-    } + (Shift ? "Shift+" : string.Empty) + Token;
+    } + (Shift && Symbol is null ? "Shift+" : string.Empty) + Token;
 
     /// <summary>The key equivalent in the menu bar of macOS.</summary>
     public KeyGesture MacGesture => new(Key, ModifiersOf(KeyModifiers.Meta));
 
     /// <summary>Whether a key press is this shortcut. <paramref name="command"/> is the command modifier of the platform; any modifier the shortcut does not name makes it no match.</summary>
-    public bool Matches(Key key, KeyModifiers modifiers, KeyModifiers command)
+    /// <param name="symbol">The character that the key types, null when nobody knows.</param>
+    public bool Matches(Key key, KeyModifiers modifiers, KeyModifiers command, string? symbol = null)
     {
         var actual = modifiers & Relevant;
+        if (Symbol is not null && !string.IsNullOrWhiteSpace(symbol) && !char.IsControl(symbol[0]))
+        {
+            // With or without Shift is a matter of the keyboard.
+            return symbol == Symbol && (actual & ~KeyModifiers.Shift) == (ModifiersOf(command) & ~KeyModifiers.Shift);
+        }
+
         return Keys.Contains(key) && (AnyShift ? actual & ~KeyModifiers.Shift : actual) == ModifiersOf(command);
     }
 
@@ -71,7 +83,8 @@ internal sealed record CatalogTab(string NameKey, string Letter, IReadOnlyList<C
 }
 
 /// <summary>A group of commands in a tab; its digit is the first character of the field codes of its commands.</summary>
-internal sealed record CatalogGroup(string LabelKey, string Digit, IReadOnlyList<CatalogCommand> Commands)
+/// <param name="IconsOnly">Whether its small buttons show no name, which their tooltip has: with every name the band of Home would not fit the default window.</param>
+internal sealed record CatalogGroup(string LabelKey, string Digit, IReadOnlyList<CatalogCommand> Commands, bool IconsOnly = false)
 {
     public string Label => SheetsStrings.Get(LabelKey);
 }
@@ -99,6 +112,7 @@ internal enum CatalogKind
 /// <param name="Size">The size of its button.</param>
 /// <param name="DescriptionKey">The string key of the long wording, or null.</param>
 /// <param name="MacShortcut">The shortcut on macOS where it is another key, or null.</param>
+/// <param name="Compact">Where it goes in the compact band, in which a list is as wide as elsewhere.</param>
 internal sealed record CatalogCommand(
     string Id,
     string NameKey,
@@ -108,7 +122,8 @@ internal sealed record CatalogCommand(
     CatalogKind Kind = CatalogKind.Button,
     CommandSize Size = CommandSize.Small,
     string? DescriptionKey = null,
-    SheetsShortcut? MacShortcut = null)
+    SheetsShortcut? MacShortcut = null,
+    CompactPlacement Compact = CompactPlacement.Inline)
 {
     public string Name => SheetsStrings.Get(NameKey);
 
@@ -127,6 +142,9 @@ internal static class SheetsCommandCatalog
     public const string DataLetter = "D";
     public const string ViewLetter = "V";
 
+    /// <summary>The characters that are shortcuts themselves (<see cref="SheetsShortcut.Symbol"/>).</summary>
+    public const string Symbols = ";:";
+
     /// <summary>The tabs of the ribbon, in order.</summary>
     public static IReadOnlyList<CatalogTab> Tabs { get; } =
     [
@@ -144,7 +162,15 @@ internal static class SheetsCommandCatalog
             [
                 new(SheetsCommandIds.Undo, "CmdUndo", "Undo2", "21", new(Key.Z, "Z", AllowsRepeat: true), DescriptionKey: "DescUndo"),
                 new(SheetsCommandIds.Redo, "CmdRedo", "Redo2", "22", new(Key.Y, "Y", AllowsRepeat: true), DescriptionKey: "DescRedo", MacShortcut: new(Key.Z, "Z", AllowsRepeat: true, Shift: true)),
-            ]),
+                new(SheetsCommandIds.EditCell, "CmdEditCell", "SquarePen", "23", new(Key.F2, "F2", ShortcutBase.None), DescriptionKey: "DescEditCell"),
+                new(SheetsCommandIds.ClearContents, "CmdClearContents", "Eraser", "24", new(Key.Delete, "Delete", ShortcutBase.None), DescriptionKey: "DescClearContents"),
+                new(SheetsCommandIds.FillDown, "CmdFillDown", "ArrowDownFromLine", "25", new(Key.D, "D"), DescriptionKey: "DescFillDown"),
+                new(SheetsCommandIds.FillRight, "CmdFillRight", "ArrowRightFromLine", "26", new(Key.R, "R"), DescriptionKey: "DescFillRight"),
+
+                // On the Mac as in Excel: Control and the semicolon, and Cmd for the time.
+                new(SheetsCommandIds.Today, "CmdToday", "CalendarDays", "27", new(Key.OemSemicolon, ";", Symbol: ";"), DescriptionKey: "DescToday", MacShortcut: new(Key.OemSemicolon, ";", ShortcutBase.Control, Symbol: ";")),
+                new(SheetsCommandIds.TimeNow, "CmdTimeNow", "Clock", "28", new(Key.OemSemicolon, ":", Shift: true, Symbol: ":"), DescriptionKey: "DescTimeNow", MacShortcut: new(Key.OemSemicolon, ";", Symbol: ";")),
+            ], IconsOnly: true),
             new("GroupGoTo", "3",
             [
                 new(SheetsCommandIds.GoTo, "CmdGoTo", "CornerDownRight", "31", new(Key.F5, "F5", ShortcutBase.None), Size: CommandSize.Large, DescriptionKey: "DescGoTo"),
@@ -153,6 +179,15 @@ internal static class SheetsCommandCatalog
                 new(SheetsCommandIds.SelectAll, "CmdSelectAll", "TextSelect", "34", new(Key.A, "A"), DescriptionKey: "DescSelectAll"),
                 new(SheetsCommandIds.OpenLink, "CmdOpenLink", "ExternalLink", "35", DescriptionKey: "DescOpenLink"),
             ]),
+            new("GroupCells", "4",
+            [
+                new(SheetsCommandIds.InsertCells, "CmdInsertCells", "Grid2x2Plus", "41", Kind: CatalogKind.Picker, DescriptionKey: "DescInsertCells", Compact: CompactPlacement.Overflow),
+                new(SheetsCommandIds.DeleteCells, "CmdDeleteCells", "Grid2x2X", "42", Kind: CatalogKind.Picker, DescriptionKey: "DescDeleteCells", Compact: CompactPlacement.Overflow),
+                new(SheetsCommandIds.HideRows, "CmdHideRows", "FoldVertical", "43"),
+                new(SheetsCommandIds.ShowRows, "CmdShowRows", "UnfoldVertical", "44", DescriptionKey: "DescShowRows"),
+                new(SheetsCommandIds.HideColumns, "CmdHideColumns", "FoldHorizontal", "45"),
+                new(SheetsCommandIds.ShowColumns, "CmdShowColumns", "UnfoldHorizontal", "46", DescriptionKey: "DescShowColumns"),
+            ], IconsOnly: true),
         ]),
         new("TabData", DataLetter,
         [
@@ -183,6 +218,7 @@ internal static class SheetsCommandCatalog
     public static IReadOnlyList<CatalogCommand> Commands { get; } = [.. Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands)];
 
     /// <summary>The command a key press stands for, or null.</summary>
-    public static CatalogCommand? Find(Key key, KeyModifiers modifiers, KeyModifiers command) =>
-        Commands.FirstOrDefault(c => c.ShortcutFor(command == KeyModifiers.Meta)?.Matches(key, modifiers, command) == true);
+    /// <param name="symbol">The character that the key types, null when nobody knows.</param>
+    public static CatalogCommand? Find(Key key, KeyModifiers modifiers, KeyModifiers command, string? symbol = null) =>
+        Commands.FirstOrDefault(c => c.ShortcutFor(command == KeyModifiers.Meta)?.Matches(key, modifiers, command, symbol) == true);
 }

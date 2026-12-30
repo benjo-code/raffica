@@ -45,6 +45,10 @@ public sealed class SheetsCommandTests
     [InlineData(SheetsCommandIds.ZoomIn, "Ctrl++", "Meta++")]
     [InlineData(SheetsCommandIds.ZoomOut, "Ctrl+-", "Meta+-")]
     [InlineData(SheetsCommandIds.ZoomReset, "Ctrl+0", "Meta+0")]
+    [InlineData(SheetsCommandIds.EditCell, "F2", "F2")]
+    [InlineData(SheetsCommandIds.ClearContents, "Delete", "Delete")]
+    [InlineData(SheetsCommandIds.FillDown, "Ctrl+D", "Meta+D")]
+    [InlineData(SheetsCommandIds.FillRight, "Ctrl+R", "Meta+R")]
     public void TheKeysAreCmdOnTheMacExceptTheSheetKeys(string id, string elsewhere, string mac)
     {
         var found = SheetsCommandCatalog.Commands.Single(c => c.Id == id);
@@ -58,11 +62,24 @@ public sealed class SheetsCommandTests
         }
     }
 
+    // Control on a Mac is the date and Cmd the time, as in Excel. The key is that of a US keyboard, for one whose characters nobody knows.
+    [Theory]
+    [InlineData(SheetsCommandIds.Today, "Ctrl+;", "Ctrl+;", Ctrl, Ctrl)]
+    [InlineData(SheetsCommandIds.TimeNow, "Ctrl+:", "Meta+;", Ctrl | KeyModifiers.Shift, Meta)]
+    public void TheKeysOfDateAndTimeAreThoseOfExcel(string id, string elsewhere, string mac, KeyModifiers keyElsewhere, KeyModifiers keyMac)
+    {
+        var found = SheetsCommandCatalog.Commands.Single(c => c.Id == id);
+        Assert.Equal((elsewhere, mac), (found.ShortcutFor(macOs: false)!.Text(macOs: false), found.ShortcutFor(macOs: true)!.Text(macOs: true)));
+        Assert.Equal(id, SheetsCommandCatalog.Find(Key.OemSemicolon, keyElsewhere, Ctrl)?.Id);
+        Assert.Equal(id, SheetsCommandCatalog.Find(Key.OemSemicolon, keyMac, Meta)?.Id);
+        Assert.All(new[] { elsewhere, mac }, text => Assert.NotNull(KeyNames.Parse(text)));
+    }
+
     [Fact]
     public void NoShortcutIsReservedOnMacOs()
     {
         var audited = SheetsCommandCatalog.Commands.Where(c => c.Shortcut is not null).ToList();
-        Assert.Equal(13, audited.Count);
+        Assert.Equal(19, audited.Count);
         Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.ShortcutFor(macOs: true)!.Matches(r.Key, r.Modifiers, Meta)));
         foreach (var mac in new[] { false, true })
         {

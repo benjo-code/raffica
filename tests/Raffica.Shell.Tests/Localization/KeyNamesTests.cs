@@ -115,6 +115,8 @@ public sealed class KeyNamesTests
     [InlineData("Ctrl+-", Key.OemMinus, KeyModifiers.Control, "Strg+-")]
     [InlineData("Ctrl+,", Key.OemComma, KeyModifiers.Control, "Strg+,")]
     [InlineData("Ctrl+.", Key.OemPeriod, KeyModifiers.Control, "Strg+.")]
+    [InlineData("Ctrl+;", Key.OemSemicolon, KeyModifiers.Control, "Strg+;")]
+    [InlineData("Ctrl+:", Key.OemSemicolon, KeyModifiers.Control | KeyModifiers.Shift, "Strg+:")]
     [InlineData("Ctrl+[", Key.OemOpenBrackets, KeyModifiers.Control, "Strg+[")]
     [InlineData("Ctrl+]", Key.OemCloseBrackets, KeyModifiers.Control, "Strg+]")]
     [InlineData("Alt+Shift+Up", Key.Up, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Umschalt+Up")]

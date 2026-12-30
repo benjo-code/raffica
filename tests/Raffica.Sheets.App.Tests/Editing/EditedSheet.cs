@@ -155,20 +155,19 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
         return body.Single(box => box.Cell == SheetKit.Cell(cell));
     }
 
-    private Point PointIn(string cell)
-    {
-        var place = Headers(cell);
-        return Cells.TranslatePoint(place, Window)!.Value;
-    }
-
-    // An empty cell has no box, so its place is that of its headers.
-    private Point Headers(string cell)
+    /// <summary>Where a cell stands in the view of the cells, also an empty one, which has no box.</summary>
+    public Rect PlaceOfAny(string cell)
     {
         Layout(Window);
         Window.CaptureRenderedFrame()?.Dispose();
         var (at, regions) = (SheetKit.Cell(cell), Cells.LastFrame!.Regions);
-        var column = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.ColumnHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Col == at.Col);
-        var row = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.RowHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Row == at.Row);
-        return new Point(column.Bounds.MidX, row.Bounds.MidY);
+        var column = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.ColumnHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Col == at.Col).Bounds;
+        var row = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.RowHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Row == at.Row).Bounds;
+        return new Rect(column.Left, row.Top, column.Width, row.Height);
+    }
+
+    private Point PointIn(string cell)
+    {
+        return Cells.TranslatePoint(PlaceOfAny(cell).Center, Window)!.Value;
     }
 }

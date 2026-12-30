@@ -215,6 +215,13 @@ internal sealed class WindowFixture : IDisposable
     {
         foreach (var window in _windows.Where(w => w.IsVisible))
         {
+            // An entry that a test left open would keep the window from closing.
+            foreach (var tab in window.Workspace.Tabs)
+            {
+                tab.Dispose();
+            }
+
+            Pump();
             window.Close();
         }
 

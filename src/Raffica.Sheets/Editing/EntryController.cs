@@ -11,7 +11,7 @@ using Raffica.Sheets.Reading;
 namespace Raffica.Sheets.Editing;
 
 /// <summary>
-/// The entries of a tab: the one that is open, and those that the worker has not made yet. No key waits for the worker: what was entered shows at once, and comes back into
+/// The entries of a tab: the one that is open, and those that the worker has not made yet, with the commands between them. No key waits for the worker: what was entered shows at once, and comes back into
 /// the box when it is refused: at once when the user has done nothing since, else when he goes to its cell or the entries are committed. It belongs to the UI thread.
 /// </summary>
 internal sealed partial class EntryController : IOpenEntry
@@ -102,7 +102,14 @@ internal sealed partial class EntryController : IOpenEntry
             return true;
         }
 
-        var content = Pending.TextAt(_tab.ActiveSheet, cell) ?? CellContent.ToEdit(scene, cell);
+        if (typed is null && IsShifting)
+        {
+            _tab.Note(SheetsStrings.ReasonStillWorking);
+            return false;
+        }
+
+        // While cells are moved nobody knows what the cell will hold: whatever is typed there is another text then.
+        var content = IsShifting ? null : Pending.TextAt(_tab.ActiveSheet, cell) ?? CellContent.ToEdit(scene, cell);
         if (typed is null && content is null)
         {
             _tab.Note(_tab.Session.FailureOf(_tab.ActiveSheet) is null ? SheetsStrings.FormulaBarLoading : SheetsStrings.FormulaBarNotRead);
@@ -255,6 +262,7 @@ internal sealed partial class EntryController : IOpenEntry
     {
         _waiting.Clear();
         _untold = null;
+        _hasShifted = false;
         Hide();
         Pending.Clear();
     }
@@ -393,52 +401,25 @@ internal sealed partial class EntryController : IOpenEntry
     private async Task SendAsync(PendingEntry pending, Refused entry, Func<WorkbookEditor, EditOutcome> edit)
     {
         // The move that ends the entry is behind it.
-        var (session, moment) = (_tab.Session, Now());
-        EditReply? reply = null;
-        var reason = SheetsStrings.RefusedNotRead;
-        try
-        {
-            reply = await session.EditAsync(entry.Sheet, editor =>
-            {
-                var outcome = edit(editor);
-                pending.IsMade = outcome.Refusal is EditRefusal.None or EditRefusal.Nothing;
-                return outcome;
-            });
-            reason = RefusalText.Of(reply.Outcome.Refusal);
-        }
-        catch (OperationCanceledException)
-        {
-            // The workbook is closed.
-            return;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // The sheet is damaged, or the edit has a fault. The text comes back.
-            reason = session.FailureOf(entry.Sheet) is null ? SheetsStrings.RefusedOther : reason;
-        }
-
-        if (!ReferenceEquals(session, _tab.Session))
+        var moment = Now();
+        if (await MakeAsync(pending, edit, EditNeeds.Sheet) is not { } made)
         {
             return;
         }
 
-        // The scene with the edit first, or the old value would show in between.
-        _tab.Refresh();
-        Pending.Remove(pending);
-        LastWorkerMs = reply?.WorkerMs ?? 0;
-        if (reply is { Outcome.Refusal: EditRefusal.None or EditRefusal.Nothing })
+        if (made is { IsDone: true, Reply: { } reply })
         {
             Tell(reply, pending, entry);
         }
-        else if (_edit is null && _tab.View.Cells.IsFocused && Now() == moment)
+        else if (_edit is null && (_tab.View.Cells.IsFocused || made.IsGivenUp) && Now() == moment)
         {
-            BringBack(entry with { Reason = reason });
+            BringBack(entry with { Reason = made.Reason });
         }
         else
         {
             // The user is at something else: his keyboard and his place are his.
             _waiting.RemoveAll(each => (each.Sheet, each.Cell) == (entry.Sheet, entry.Cell));
-            _waiting.Add(entry with { Reason = reason });
+            _waiting.Add(entry with { Reason = made.Reason });
             Say(WaitingText(_waiting[^1]));
         }
 

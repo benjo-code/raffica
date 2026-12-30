@@ -40,7 +40,9 @@ public static class KeyNames
             parts.Add("Alt");
         }
 
-        if (gesture.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        // The colon is this key with Shift, and its name says so.
+        var isColon = gesture is { Key: Key.OemSemicolon } && gesture.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (gesture.KeyModifiers.HasFlag(KeyModifiers.Shift) && !isColon)
         {
             parts.Add("Shift");
         }
@@ -52,7 +54,7 @@ public static class KeyNames
 
         if (gesture.Key != Key.None)
         {
-            parts.Add(KeyToken(gesture.Key));
+            parts.Add(isColon ? ":" : KeyToken(gesture.Key));
         }
 
         return Join(parts, ui, macOs);
@@ -96,6 +98,10 @@ public static class KeyNames
             else if (key != Key.None || (key = KeyOf(token)) == Key.None)
             {
                 return null;
+            }
+            else if (token == ":")
+            {
+                modifiers |= KeyModifiers.Shift;
             }
         }
 
@@ -160,6 +166,7 @@ public static class KeyNames
         Key.OemMinus => "-",
         Key.OemComma => ",",
         Key.OemPeriod => ".",
+        Key.OemSemicolon => ";",
         Key.OemOpenBrackets => "[",
         Key.OemCloseBrackets => "]",
 
@@ -178,6 +185,7 @@ public static class KeyNames
         "-" => Key.OemMinus,
         "," => Key.OemComma,
         "." => Key.OemPeriod,
+        ";" or ":" => Key.OemSemicolon,
         "[" => Key.OemOpenBrackets,
         "]" => Key.OemCloseBrackets,
         "esc" => Key.Escape,
