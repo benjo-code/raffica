@@ -33,7 +33,7 @@ internal sealed class ShiftPlan
     public IReadOnlyList<(int Sheet, CellRange Range)> Told => [.. _sheets.SelectMany(plan => plan.Formulas.Told.Select(range => (plan.Sheet.Index, range)))];
 
     /// <summary>Finds out what is to be done, or why it cannot be done.</summary>
-    public EditRefusal Make()
+    public Reason Make()
     {
         var sheets = _workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).ToList();
         if (!_home.IsLoaded || sheets.Exists(sheet => !sheet.IsLoaded))
@@ -52,23 +52,32 @@ internal sealed class ShiftPlan
         }
 
         var tables = sheets.ConvertAll(sheet => new TableFollower(sheet, _follower, _shift));
-        var refusal = PlaceMerges(out var merges);
-        refusal = refusal != EditRefusal.None ? refusal : tables.Select(table => table.Check()).FirstOrDefault(each => each != EditRefusal.None);
-        if (refusal != EditRefusal.None)
+        var misplaced = PlaceMerges(out var merges);
+        misplaced = misplaced != EditRefusal.None ? misplaced : tables.Select(table => table.Check()).FirstOrDefault(each => each != EditRefusal.None);
+        if (misplaced != EditRefusal.None)
         {
-            return refusal;
+            return misplaced;
         }
 
-        if (_home.HasFixedParts)
+        if (_home.FixedParts != MoveObstacle.None)
         {
-            return EditRefusal.CannotMove;
+            return _home.FixedParts;
         }
 
         var elements = new ElementFollower(_follower, _home.Index, _shift);
-        if (!TryFollowElements(elements, out var unknown) || !elements.TryView(_home.View, out var view) || !TryPlaceLinks(out var links)
-            || !NameFollower.TryFollow(_workbook, _follower, elements.HasLostFilter ? [_home.Index] : [], areLost: true, out _names, out var changedNames))
+        if (FollowElements(elements, out var unknown) is var obstacle and not MoveObstacle.None)
         {
-            return EditRefusal.CannotMove;
+            return obstacle;
+        }
+
+        if (!elements.TryView(_home.View, out var view) || !TryPlaceLinks(out var links))
+        {
+            return MoveObstacle.Other;
+        }
+
+        if (!NameFollower.TryFollow(_workbook, _follower, elements.HasLostFilter ? [_home.Index] : [], areLost: true, out _names, out var changedNames))
+        {
+            return MoveObstacle.Name;
         }
 
         for (var i = 0; i < sheets.Count; i++)
@@ -76,16 +85,24 @@ internal sealed class ShiftPlan
             var sheet = sheets[i];
             var isHome = sheet == _home;
             var formulas = new FormulaPlan(_workbook, sheet, _follower, isHome ? new ShiftedCells(_places) : null, changedNames);
-            refusal = formulas.Make();
-            if (refusal != EditRefusal.None)
+            if (formulas.Make() is { IsRefused: true } refusal)
             {
                 return refusal;
             }
 
-            if (!tables[i].TryFollow(out var newTables) || !RuleLists.TryFollow(sheet, new RuleFollower(_follower, sheet.Index, _shift), out var formats, out var validations)
-                || (!isHome && !ElementFollower.Stay(_follower, sheet)))
+            if (!tables[i].TryFollow(out var newTables))
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Table;
+            }
+
+            if (!RuleLists.TryFollow(sheet, new RuleFollower(_follower, sheet.Index, _shift), out var formats, out var validations))
+            {
+                return MoveObstacle.Rule;
+            }
+
+            if (!isHome && ElementFollower.ObstacleOn(sheet, _follower) is var elsewhere and not MoveObstacle.None)
+            {
+                return elsewhere;
             }
 
             var lists = new List<Action>();
@@ -225,7 +242,7 @@ internal sealed class ShiftPlan
         ? _places.Area.First.Col <= range.First.Col && _places.Area.Last.Col >= range.Last.Col
         : _places.Area.First.Row <= range.First.Row && _places.Area.Last.Row >= range.Last.Row;
 
-    private bool TryFollowElements(ElementFollower elements, out List<UnknownElement> now)
+    private MoveObstacle FollowElements(ElementFollower elements, out List<UnknownElement> now)
     {
         now = [];
         foreach (var element in _home.Unknown.Elements)
@@ -236,13 +253,13 @@ internal sealed class ShiftPlan
                     now.Add(other);
                     break;
                 case Followed.Refused:
-                    return false;
+                    return ElementFollower.ObstacleOf(element);
                 default:
                     break;
             }
         }
 
-        return true;
+        return MoveObstacle.None;
     }
 
     /// <summary>Links go with their cells. Where they lead to stays, as in Excel.</summary>

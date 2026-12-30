@@ -37,11 +37,11 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
     public List<CellRange> Arrays { get; } = [];
 
     /// <summary>Finds out what the formulas are, or why they cannot be copied.</summary>
-    public EditRefusal Make()
+    public Reason Make()
     {
         foreach (var (id, range) in from.ArrayRanges())
         {
-            if (Rectangles.Common(range, tiling.Source) is { } part && PlaceArray(id, range, part) is var refusal and not EditRefusal.None)
+            if (Rectangles.Common(range, tiling.Source) is { } part && PlaceArray(id, range, part) is { IsRefused: true } refusal)
             {
                 return refusal;
             }
@@ -73,7 +73,7 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
 
                 others.AddRange(targets);
             }
-            else if (Place(from.Formulas.TextAt(id, cell), cell, [.. targets], more?.OtherAttributes ?? []) is var refusal and not EditRefusal.None)
+            else if (Place(from.Formulas.TextAt(id, cell), cell, [.. targets], more?.OtherAttributes ?? []) is { IsRefused: true } refusal)
             {
                 return refusal;
             }
@@ -82,7 +82,7 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
         foreach (var (id, targets) in shared)
         {
             var formula = from.Formulas[id];
-            if (Place(formula.Text, formula.Anchor, targets, formula.OtherAttributes) is var refusal and not EditRefusal.None)
+            if (Place(formula.Text, formula.Anchor, targets, formula.OtherAttributes) is { IsRefused: true } refusal)
             {
                 return refusal;
             }
@@ -95,17 +95,17 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
     private static bool CanBeShared(string text) => !text.Contains('!') && !text.Contains('[');
 
     /// <summary>Places what is copied of an array formula. One that spills does so from its new cell; the results of the rest of its cells are not copied.</summary>
-    private EditRefusal PlaceArray(int id, CellRange range, CellRange part)
+    private Reason PlaceArray(int id, CellRange range, CellRange part)
     {
         var formula = from.Formulas[id];
         if (formula.Kind == FormulaKind.DataTable || (tiling.IsTransposed && part.First != range.First && !from.IsDynamicArray(range.First)))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.Formula;
         }
 
         if (names.AreIn(formula.Text))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.Formula;
         }
 
         var spills = from.IsDynamicArray(range.First);
@@ -135,7 +135,7 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
             }
             else if (!_transposed.TryTranspose(formula.Text, range.First, at, out text))
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Formula;
             }
 
             _characters += text.Length;
@@ -156,7 +156,7 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
     }
 
     /// <summary>Gives cells of the target a formula that says <paramref name="text"/> in the cell <paramref name="at"/>.</summary>
-    private EditRefusal Place(string text, CellRef at, List<CellRef> targets, IReadOnlyList<RawAttr> attributes)
+    private Reason Place(string text, CellRef at, List<CellRef> targets, IReadOnlyList<RawAttr> attributes)
     {
         if (targets.Count == 0)
         {
@@ -165,7 +165,7 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
 
         if (names.AreIn(text))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.Formula;
         }
 
         if (tiling.IsTransposed || targets.Count == 1 || !CanBeShared(text) || !CornersOf(targets).All(corner => FormulaShift.Shift(text, corner.Row - at.Row, corner.Col - at.Col) is var there
@@ -182,7 +182,7 @@ internal sealed class CopiedFormulas(Worksheet from, Tiling tiling, Func<CellRef
                 var own = string.Empty;
                 if (tiling.IsTransposed && !_transposed.TryTranspose(text, at, to, out own))
                 {
-                    return EditRefusal.CannotMove;
+                    return MoveObstacle.Formula;
                 }
 
                 own = tiling.IsTransposed ? own : FormulaShift.Shift(text, to.Row - at.Row, to.Col - at.Col);

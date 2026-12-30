@@ -52,7 +52,7 @@ public sealed partial class WorkbookEditor
         {
             var cells = new FragmentSource(fragment, workbook, to, what);
             var refusal = cells.Make(out var source);
-            var outcome = refusal == EditRefusal.None ? MakeCopy(source!, to, tiling, tiling.Target, what) : EditOutcome.Refused(refusal);
+            var outcome = refusal.IsRefused ? EditOutcome.Refused(refusal) : MakeCopy(source!, to, tiling, tiling.Target, what);
             return outcome.Refusal is EditRefusal.None or EditRefusal.Nothing ? outcome with { LeftOut = cells.LeftOut } : outcome;
         });
     }

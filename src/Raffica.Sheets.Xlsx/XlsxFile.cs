@@ -95,7 +95,7 @@ public sealed partial class XlsxFile : IDisposable
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
         Workbook.HasFile = true;
-        Workbook.CanFollow = CanFollow;
+        Workbook.ObstacleTo = ObstacleTo;
         Workbook.MarkClean();
     }
 
@@ -119,7 +119,7 @@ public sealed partial class XlsxFile : IDisposable
 
         _strings = new SharedStrings(package, workbook.Strings, limits);
         workbook.HasFile = true;
-        workbook.CanFollow = CanFollow;
+        workbook.ObstacleTo = ObstacleTo;
     }
 
     public Workbook Workbook { get; } = new();
@@ -223,7 +223,7 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _isDisposed = true;
-        Workbook.CanFollow = null;
+        Workbook.ObstacleTo = null;
         foreach (var sheet in _sheets)
         {
             sheet?.Dispose();
@@ -245,18 +245,7 @@ public sealed partial class XlsxFile : IDisposable
         Workbook.ForgetSheet(sheet);
     }
 
-    // A file that cannot be read cannot be saved either.
-    private bool CanFollow(RecordedShift shift)
-    {
-        try
-        {
-            return _moving.CanFollow(_source, Workbook, _shifted, shift);
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
+    private MoveObstacle ObstacleTo(RecordedShift shift) => _moving.ObstacleTo(_source, Workbook, _shifted, shift);
 
     private static XlsxFile Open(string? path, FileStamp? stamp, FileImage file, XlsxLimits limits)
     {

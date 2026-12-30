@@ -4,6 +4,7 @@ namespace SheetsCorpus.Generate;
 internal static class LayoutBooks
 {
     private const string Margins = """<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>""";
+    private const string PageLayout = """<extLst><ext uri="{64002731-A6B0-56B0-2670-7721B7C09600}" xmlns:mx="http://schemas.microsoft.com/office/mac/excel/2008/main"><mx:PLV Mode="1" OnePage="0" WScale="0"/></ext></extLst>""";
     private const string DrawingType = "application/vnd.openxmlformats-officedocument.drawing+xml";
 
     /// <summary>Every cell format, rows and columns of all kinds, merged cells and frozen panes.</summary>
@@ -96,6 +97,28 @@ internal static class LayoutBooks
         var drawing = book.Attach(ChartSheet, Drawing, DrawingType, "drawing", $"""<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="{BookBuilder.Drawing}"><xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="9296400" cy="6070600"/>{Charts.Frame(2, "rId1")}<xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>""");
         Charts.Add(book, Drawing, "'Data & more'!$A$1:$A$3", ["a", "b", "c"], "'Data & more'!$B$1:$B$3", [3, 5, 4]);
         book.ChartSheet("Chart", ChartSheet, $"""<chartsheet xmlns="{BookBuilder.Main}" xmlns:r="{BookBuilder.Rel}"><sheetPr/><sheetViews><sheetView zoomScale="90" workbookViewId="0"/></sheetViews>{Margins}<drawing r:id="{drawing}"/></chartsheet>""");
+        return book;
+    }
+
+    /// <summary>Two sheets with the extension in which Excel for Mac keeps how it shows a sheet as pages. It names no cells, so rows can be inserted all the same.</summary>
+    public static BookBuilder ExcelForMac()
+    {
+        var book = new BookBuilder();
+        book.Sheet(
+            "Costs",
+            cells =>
+            {
+                cells.Row(1).Text("item").Text("price");
+                for (var row = 2; row <= 6; row++)
+                {
+                    cells.Row(row).Number(row - 1).Number(row * 2.5);
+                }
+
+                cells.Row(7).Text("sum").Formula("SUM(B2:B6)", "50");
+            },
+            before: """<sheetViews><sheetView view="pageLayout" tabSelected="1" workbookViewId="0"/></sheetViews><sheetFormatPr baseColWidth="10" defaultRowHeight="15"/>""",
+            after: Margins + PageLayout);
+        book.Sheet("Total", cells => cells.Row(1).Text("sum").Formula("Costs!B7", "50"), after: Margins + PageLayout);
         return book;
     }
 }

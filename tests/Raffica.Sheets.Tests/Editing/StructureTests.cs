@@ -1,9 +1,12 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
 using Raffica.Sheets.Xlsx;
+using Raffica.TestSupport;
+using SheetsCorpus;
 using Xunit;
 using static Raffica.Sheets.Tests.Editing.EditBook;
 
@@ -16,7 +19,7 @@ public sealed class StructureTests
     private const string Sheet1 = "xl/worksheets/sheet1.xml";
     private const string Types = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
 
-    private static readonly Dictionary<string, (EditRefusal Refusal, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (Reason Reason, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
     {
         ["part of an array"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows)),
         ["part of an array in a deletion"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.Delete(0, Range("D3"), ShiftKind.DeleteCellsUp)),
@@ -31,11 +34,12 @@ public sealed class StructureTests
         ["split merge"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.Insert(0, Range("H1"), ShiftKind.InsertCellsDown)),
         ["split table"] = (EditRefusal.SplitsTable, WithTable, book => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertCellsDown)),
         ["header row of a table"] = (EditRefusal.TableHeader, WithTable, book => book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteRows)),
-        ["fixed parts"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.HasFixedParts = true), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
-        ["rules of an extension"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.Unknown.Elements.Add(new UnknownElement("extLst", $"<extLst xmlns=\"{XlsxBuilder.Main}\"><ext uri=\"{{A}}\"/></extLst>"))),
+        ["fixed parts"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.FixedParts = MoveObstacle.PivotTable), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
+        ["a file that cannot be read"] = (EditRefusal.FileNotReadable, () => With(book => book.Workbook.ObstacleTo = _ => throw new IOException()), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
+        ["rules of an extension"] = (MoveObstacle.NewerRules, () => With(book => book.Sheet.Unknown.Elements.Add(new UnknownElement("extLst", $"<extLst xmlns=\"{XlsxBuilder.Main}\"><ext uri=\"{{A}}\"/></extLst>"))),
             book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
-        ["a table that a formula names"] = (EditRefusal.CannotMove, () => WithTableNamedBy("SUM(Table1)"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
-        ["a table that a name stands for"] = (EditRefusal.CannotMove, () => WithTableNamedBy(null, "Table1"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
+        ["a table that a formula names"] = (MoveObstacle.Formula, () => WithTableNamedBy("SUM(Table1)"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
+        ["a table that a name stands for"] = (MoveObstacle.Name, () => WithTableNamedBy(null, "Table1"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
         ["too many cells"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.Insert(0, Range("C8:CV1000000"), ShiftKind.InsertCellsDown)),
         ["nothing hidden"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.SetHidden(0, 1, 3, rows: false, hidden: false)),
     };
@@ -84,7 +88,78 @@ public sealed class StructureTests
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
         Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.TableTotals]).Order(),
-        s_refused.Values.Select(each => each.Refusal).Distinct().Order());
+        s_refused.Values.Select(each => each.Reason.Refusal).Distinct().Order());
+
+    /// <summary>
+    /// A user is told what stands in the way, so it is never just something: neither in a case of this class nor in a file of the corpus, wherever its cells are to go. Which
+    /// one it is of the files that have only one is said here.
+    /// </summary>
+    [Fact]
+    public void EveryRefusedShiftNamesItsObstacle()
+    {
+        Assert.DoesNotContain(s_refused.Values, each => each.Reason.Obstacle == MoveObstacle.Other);
+
+        var found = new ConcurrentDictionary<(string Id, MoveObstacle Obstacle), int>();
+        var root = Path.Combine(TestData.Root, "testdata", "sheets-corpus");
+        Parallel.ForEach(CorpusManifest.Load(root).Files.Where(entry => !CorpusEntry.IsCsv(entry.Path)), entry =>
+        {
+            using var file = XlsxFile.Open(CorpusCheck.Resolve(root, entry.Path)!);
+            file.ReadAll();
+            var book = new EditBook(file.Workbook);
+            foreach (var edit in EveryWay(file.Workbook))
+            {
+                var outcome = edit(book.Editor);
+                Assert.True(outcome.Refusal == EditRefusal.CannotMove == (outcome.Obstacle != MoveObstacle.None), $"{entry.Id}: {outcome.Refusal} with {outcome.Obstacle}");
+                if (outcome.IsDone)
+                {
+                    Assert.Equal(EditRefusal.None, book.Editor.Undo().Refusal);
+                }
+                else if (outcome.Refusal == EditRefusal.CannotMove)
+                {
+                    found.AddOrUpdate((entry.Id, outcome.Obstacle), 1, (_, count) => count + 1);
+                }
+            }
+
+            Assert.Equal(0, book.Editor.Failures);
+        });
+
+        foreach (var ((id, obstacle), count) in found.OrderBy(each => each.Key.Id, StringComparer.Ordinal).ThenBy(each => each.Key.Obstacle))
+        {
+            TestContext.Current.TestOutputHelper?.WriteLine($"{id} {obstacle}: {count}");
+        }
+
+        Assert.DoesNotContain(found.Keys, each => each.Obstacle == MoveObstacle.Other);
+        foreach (var (id, only) in ((string, MoveObstacle)[])[
+            ("generated-pivot", MoveObstacle.PivotTable), ("generated-extensions", MoveObstacle.NewerRules), ("generated-sheets", MoveObstacle.Chart),
+            ("oxml-sdk-ofcat-00d63cdd", MoveObstacle.Picture), ("poi-45431", MoveObstacle.Controls), ("poi-57838", MoveObstacle.Notes)])
+        {
+            Assert.Equal([only], found.Keys.Where(each => each.Id == id).Select(each => each.Obstacle));
+        }
+    }
+
+    /// <summary>Shifts of every kind near the start of each sheet, large deletions, and cells that go elsewhere on their sheet and to the next one.</summary>
+    private static IEnumerable<Func<WorkbookEditor, EditOutcome>> EveryWay(Workbook workbook)
+    {
+        var sheets = workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).Select(sheet => sheet.Index).Take(6).ToList();
+        foreach (var sheet in sheets)
+        {
+            foreach (var area in (CellRange[])[Range("A1"), Range("B2:C4"), Range("A1:H40")])
+            {
+                foreach (var kind in (ShiftKind[])[ShiftKind.InsertRows, ShiftKind.InsertColumns, ShiftKind.InsertCellsDown, ShiftKind.InsertCellsRight])
+                {
+                    yield return editor => editor.Insert(sheet, area, kind);
+                }
+
+                foreach (var kind in (ShiftKind[])[ShiftKind.DeleteRows, ShiftKind.DeleteColumns, ShiftKind.DeleteCellsUp, ShiftKind.DeleteCellsLeft])
+                {
+                    yield return editor => editor.Delete(sheet, area, kind);
+                }
+
+                yield return editor => editor.Move(sheet, area, sheet, At("D50"));
+                yield return editor => editor.Move(sheet, area, sheets[(sheets.IndexOf(sheet) + 1) % sheets.Count], At("C3"));
+            }
+        }
+    }
 
     [Fact]
     public void AnInsertionOnlyInsertsAndADeletionOnlyDeletes()
@@ -272,9 +347,9 @@ public sealed class StructureTests
     }
 
     [Theory]
-    [InlineData("xl/drawings/drawing1.xml", "application/vnd.openxmlformats-officedocument.drawing+xml", "/drawing", "<drawing r:id=\"rId1\"/>")]
-    [InlineData("xl/comments1.xml", Types + "comments+xml", "/comments", "")]
-    public async Task CellsDoNotMoveInAFileWithNotesOrPicturesThatCannotBeRead(string part, string type, string relationship, string element)
+    [InlineData("xl/drawings/drawing1.xml", "application/vnd.openxmlformats-officedocument.drawing+xml", "/drawing", "<drawing r:id=\"rId1\"/>", MoveObstacle.Picture)]
+    [InlineData("xl/comments1.xml", Types + "comments+xml", "/comments", "", MoveObstacle.Notes)]
+    public async Task CellsDoNotMoveInAFileWithNotesOrPicturesThatCannotBeRead(string part, string type, string relationship, string element, MoveObstacle obstacle)
     {
         using var folder = new TempFolder();
         var path = Path.Combine(folder.Path, "copy.xlsx");
@@ -285,7 +360,8 @@ public sealed class StructureTests
         var book = new EditBook(file.Workbook);
 
         var marks = book.Marks();
-        Assert.Equal(EditRefusal.CannotMove, book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows).Refusal);
+        var outcome = book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows);
+        Assert.Equal((EditRefusal.CannotMove, obstacle), (outcome.Refusal, outcome.Obstacle));
         Assert.Equal((marks, 0), (book.Marks(), file.Workbook.Shifts.Count));
 
         // With any other edit it can be saved.
@@ -293,6 +369,81 @@ public sealed class StructureTests
         await file.SaveAsync(path, new XlsxSaveOptions(), TestContext.Current.CancellationToken);
         Assert.True(File.Exists(path));
     }
+
+    // How Excel for Mac says that a sheet is shown as pages, which has no places.
+    private const string PageLayout =
+        "<ext uri=\"{64002731-A6B0-56B0-2670-7721B7C09600}\" xmlns:mx=\"http://schemas.microsoft.com/office/mac/excel/2008/main\"><mx:PLV Mode=\"0\" OnePage=\"0\" WScale=\"0\"/></ext>";
+
+    [Fact]
+    public async Task AFileOfExcelForMacTakesRows()
+    {
+        using var folder = new TempFolder();
+        var path = Path.Combine(folder.Path, "copy.xlsx");
+        await System.IO.File.WriteAllBytesAsync(path, WithExtensions(PageLayout), TestContext.Current.CancellationToken);
+        using var file = XlsxFile.Open(path);
+        file.ReadAll(TestContext.Current.CancellationToken);
+        var book = new EditBook(file.Workbook);
+
+        Done(book.Editor.Insert(0, Range("A1:A2"), ShiftKind.InsertRows));
+        Done(book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteCellsUp));
+        Done(book.Editor.Move(0, Range("A2"), 0, At("C5")));
+        Done(book.Editor.Insert(1, Range("A1"), ShiftKind.InsertColumns));
+
+        Assert.Equal(CellValue.Num(1), book["C5"]);
+        Assert.Contains("PLV", Assert.Single(file.Workbook.Sheets[0].Unknown.Elements, element => element.LocalName == "extLst").Xml, StringComparison.Ordinal);
+        await SaveAndCompare(file);
+    }
+
+    // Only exactly this is known to have no places. Whatever else may be in an extension, also beside it, holds the cells.
+    [Theory]
+    [InlineData("", "<ext uri=\"{A}\"/>")]
+    [InlineData("7721B7C09600", "7721B7C09601")]
+    [InlineData("mac/excel/2008", "mac/excel/2009")]
+    [InlineData("mx:PLV", "mx:PLW")]
+    [InlineData("WScale=\"0\"", "WScale=\"0\" sqref=\"1\"")]
+    [InlineData("WScale=\"0\"", "WScale=\"A1\"")]
+    [InlineData("WScale=\"0\"", "WScale=\"\"")]
+    [InlineData("WScale=\"0\"", "mx:WScale=\"0\"")]
+    [InlineData("WScale=\"0\"/>", "WScale=\"0\">A1</mx:PLV>")]
+    [InlineData("WScale=\"0\"/>", "WScale=\"0\"><mx:x/></mx:PLV>")]
+    [InlineData("WScale=\"0\"/>", "WScale=\"0\"/><mx:PLV/>")]
+    [InlineData("WScale=\"0\"/>", "WScale=\"0\"/>A1")]
+    [InlineData("uri=", "ref=\"A1\" uri=")]
+    [InlineData("uri=\"{64002731-A6B0-56B0-2670-7721B7C09600}\"", "")]
+    [InlineData("<mx:PLV Mode=\"0\" OnePage=\"0\" WScale=\"0\"/>", "")]
+    public void EveryOtherExtensionHoldsTheCells(string old, string now)
+    {
+        var extension = old.Length == 0 ? PageLayout + now : PageLayout.Replace(old, now, StringComparison.Ordinal);
+        Assert.NotEqual(PageLayout, extension);
+        using var file = Open(WithExtensions(extension));
+        var book = new EditBook(file.Workbook);
+
+        foreach (var outcome in (EditOutcome[])[book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows), book.Editor.Move(0, Range("A1"), 0, At("C5"))])
+        {
+            Assert.Equal((EditRefusal.CannotMove, MoveObstacle.NewerRules), (outcome.Refusal, outcome.Obstacle));
+        }
+    }
+
+    // The file of the corpus with it, in which nothing else stands in the way.
+    [Fact]
+    public void TheFileOfTheCorpusWithThePageLayoutOfExcelForMacTakesRowsOnEverySheet()
+    {
+        using var file = XlsxFile.Open(Path.Combine(TestData.Root, "testdata", "sheets-corpus", "generated-excel-mac-view", "generated-excel-mac-view.xlsx"));
+        file.ReadAll(TestContext.Current.CancellationToken);
+        var book = new EditBook(file.Workbook);
+
+        Assert.All(file.Workbook.Sheets, sheet => Assert.Contains(sheet.Unknown.Elements, element => element.LocalName == "extLst" && element.Xml.Contains("PLV", StringComparison.Ordinal)));
+        Assert.All(EveryWay(file.Workbook), edit =>
+        {
+            Done(edit(book.Editor));
+            Done(book.Editor.Undo());
+        });
+    }
+
+    private static byte[] WithExtensions(string extensions) => new XlsxBuilder()
+        .Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>", after: $"<extLst>{extensions}</extLst>")
+        .Sheet("<row r=\"1\"><c r=\"A1\"><f>Sheet1!A1*2</f><v>2</v></c></row>")
+        .Build();
 
     // A table goes only when nothing names it, with a column behind the name or without.
     [Theory]
@@ -377,7 +528,7 @@ public sealed class StructureTests
     }
 
     /// <summary>An edit is refused and changes nothing: no cell, no revision, no step of the history and nothing that the calculator knows.</summary>
-    internal static void AssertRefused(EditRefusal refusal, Func<EditBook> make, Func<EditBook, EditOutcome> edit)
+    internal static void AssertRefused(Reason refusal, Func<EditBook> make, Func<EditBook, EditOutcome> edit)
     {
         var (expected, book) = (make(), make());
         foreach (var each in (EditBook[])[expected, book])
@@ -394,7 +545,7 @@ public sealed class StructureTests
         var marks = book.Marks();
         var outcome = edit(book);
 
-        Assert.Equal((refusal, 0), (outcome.Refusal, outcome.Changed.Count));
+        Assert.Equal((refusal.Refusal, refusal.Obstacle, 0), (outcome.Refusal, outcome.Obstacle, outcome.Changed.Count));
         Assert.Equal(marks, book.Marks());
         Assert.Empty(book.Workbook.Shifts);
         AssertUntouched(expected.Workbook, book.Workbook);

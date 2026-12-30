@@ -1,13 +1,17 @@
 namespace Raffica.Sheets.Model;
 
-/// <summary>The formulas of a sheet; a cell holds the id of one. Ids count up from 0 and never change, a formula no cell refers to any more stays; only those of an edit that is taken back are given again.</summary>
+/// <summary>
+/// The formulas of a sheet; a cell holds the id of one. Ids count up from 0 and never change, a formula no cell refers to any more stays until <see cref="Release"/>; only
+/// those of an edit that is taken back are given again.
+/// </summary>
 public sealed class FormulaTable
 {
     internal const int Shift = 10;
     internal const int ChunkSize = 1 << Shift;
 
     // A sheet may have a million formulas, nearly all of them normal: an entry holds the little these need, in chunks that are never copied to grow.
-    private readonly List<FormulaEntry[]> _chunks = [];
+    // Null for a chunk that was let go of.
+    private readonly List<FormulaEntry[]?> _chunks = [];
     private readonly List<int> _ranged = [];
 
     // Of each chunk whether a snapshot or a frozen table has it too. Then a write copies it first, a new formula included: the other table can take one in the same place.
@@ -19,6 +23,7 @@ public sealed class FormulaTable
     {
     }
 
+    /// <summary>One past the last id.</summary>
     public int Count { get; private set; }
 
     /// <summary>A formula by its id, made anew by each call.</summary>
@@ -72,6 +77,12 @@ public sealed class FormulaTable
     internal int Add(FormulaKind kind, string text, CellRef anchor, CellRange? range, IReadOnlyList<RawAttr> otherAttributes)
     {
         var id = Count;
+        if (id == int.MaxValue)
+        {
+            // The ids of formulas that were let go of are not given again. An edit that comes here is taken back.
+            throw new InvalidOperationException("The sheet has had more formulas than there are ids.");
+        }
+
         if (id >> Shift == _chunks.Count)
         {
             _chunks.Add(new FormulaEntry[ChunkSize]);
@@ -118,6 +129,11 @@ public sealed class FormulaTable
     {
         for (; _dropped < Count; _dropped++)
         {
+            if (_chunks[_dropped >> Shift] is null)
+            {
+                continue;
+            }
+
             ref var entry = ref Writable(_dropped >> Shift)[_dropped & (ChunkSize - 1)];
             entry = entry.More is null ? default : entry;
         }
@@ -145,12 +161,61 @@ public sealed class FormulaTable
         (Count, _dropped) = (count, Math.Min(_dropped, count));
     }
 
+    /// <summary>
+    /// Lets go of formulas that nothing refers to any more, a whole chunk at a time, and gives their number. The ids of the others stay the same, and none is given again. A
+    /// snapshot or a frozen table goes on to have all of them: nothing is written to a chunk.
+    /// </summary>
+    /// <param name="isInUse">
+    /// Whether anything can still ask for the formula of an id: a cell, an undo step, or whoever looks at <see cref="Ranged"/>. To ask for one that was let go of is an
+    /// <see cref="InvalidOperationException"/>.
+    /// </param>
+    internal long Release(Func<int, bool> isInUse)
+    {
+        ArgumentNullException.ThrowIfNull(isInUse);
+        var released = 0L;
+
+        // The chunk that is not full yet takes the next ones.
+        for (var chunk = 0; chunk < Count >> Shift; chunk++)
+        {
+            if (_chunks[chunk] is null || IsInUse(chunk))
+            {
+                continue;
+            }
+
+            (_chunks[chunk], _isHeld[chunk]) = (null, false);
+            released += ChunkSize;
+        }
+
+        if (released > 0)
+        {
+            _lastSnapshot = null;
+            _ranged.RemoveAll(id => _chunks[id >> Shift] is null);
+        }
+
+        return released;
+
+        bool IsInUse(int chunk)
+        {
+            for (var id = chunk << Shift; id < (chunk + 1) << Shift; id++)
+            {
+                if (isInUse(id))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     /// <summary>A formula as it is stored, for reading many without an object for each.</summary>
     internal ref readonly FormulaEntry At(int id)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)id, (uint)Count, nameof(id));
-        return ref _chunks[id >> Shift][id & (ChunkSize - 1)];
+        return ref (_chunks[id >> Shift] ?? throw Gone())[id & (ChunkSize - 1)];
     }
+
+    private static InvalidOperationException Gone() => new("The formula was let go of, although something refers to it.");
 
     private void HoldAll()
     {
@@ -163,14 +228,15 @@ public sealed class FormulaTable
     // A chunk that nobody else has.
     private FormulaEntry[] Writable(int chunk)
     {
+        var entries = _chunks[chunk] ?? throw Gone();
         _lastSnapshot = null;
         if (_isHeld[chunk])
         {
-            _chunks[chunk] = (FormulaEntry[])_chunks[chunk].Clone();
+            _chunks[chunk] = entries = (FormulaEntry[])entries.Clone();
             _isHeld[chunk] = false;
         }
 
-        return _chunks[chunk];
+        return entries;
     }
 }
 

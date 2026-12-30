@@ -32,15 +32,15 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
         | (what != PasteWhat.Formats && _from is null && fragment.Cells.Exists(cell => cell.TextId >= 0) ? LeftOut.TextFormats : LeftOut.None);
 
     /// <summary>Makes the sheet. It adds styles to the workbook; when it refuses, the caller takes them back.</summary>
-    public EditRefusal Make(out CopySource? source)
+    public Reason Make(out CopySource? source)
     {
         source = null;
         var refusal = RefusalForFlags();
-        refusal = refusal != EditRefusal.None ? refusal : RefusalForFormulas();
-        refusal = refusal != EditRefusal.None ? refusal : _from is null && MeansOtherDays() ? EditRefusal.CannotMove : EditRefusal.None;
+        refusal = refusal.IsRefused ? refusal : RefusalForFormulas();
+        refusal = refusal.IsRefused ? refusal : _from is null && MeansOtherDays() ? MoveObstacle.Other : MoveObstacle.None;
         var styles = new int[fragment.Styles.Count];
-        refusal = refusal == EditRefusal.None && TakesLooks ? FindStyles(out styles) : refusal;
-        if (refusal != EditRefusal.None)
+        refusal = !refusal.IsRefused && TakesLooks ? FindStyles(out styles) : refusal;
+        if (refusal.IsRefused)
         {
             return refusal;
         }
@@ -52,30 +52,38 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
     private bool Has(FragmentFlags flags) => (fragment.Flags & flags) != 0;
 
     // In the order of CopyPlan, which asks a sheet of the workbook the same.
-    private EditRefusal RefusalForFlags() =>
+    private Reason RefusalForFlags() =>
         what != PasteWhat.Formats && Has(FragmentFlags.LostFormulas) ? EditRefusal.LostFormulas
         : Has(FragmentFlags.HiddenByFilter) ? EditRefusal.HiddenByFilter
-        : (TakesAll && Has(FragmentFlags.Table | FragmentFlags.KeptParts)) || (TakesLooks && Has(FragmentFlags.KeptRules)) ? EditRefusal.CannotMove
-        : (what != PasteWhat.Formats && Has(FragmentFlags.OtherValues)) || (TakesFormulas && Has(FragmentFlags.DataTable)) ? EditRefusal.CannotMove
+        : TakesAll && Has(FragmentFlags.Table) ? MoveObstacle.Table
+        : TakesLooks && Has(FragmentFlags.KeptRules) ? MoveObstacle.NewerRules
+
+        // A sparkline or a validation, the fragment does not say which.
+        : (TakesAll && Has(FragmentFlags.KeptParts)) || (what != PasteWhat.Formats && Has(FragmentFlags.OtherValues)) ? MoveObstacle.Other
+        : TakesFormulas && Has(FragmentFlags.DataTable) ? MoveObstacle.Formula
         : what == PasteWhat.Values && Has(FragmentFlags.UnknownResults) ? EditRefusal.NotCalculated
         : EditRefusal.None;
 
-    private EditRefusal RefusalForFormulas()
+    private Reason RefusalForFormulas()
     {
         if (!TakesFormulas)
         {
             return EditRefusal.None;
         }
 
-        var areHere = _from is null ? AreFree(FragmentRules.NamesOf(workbook)) : IsAsItWas();
-        return areHere && fragment.Arrays.TrueForAll(array => array.Metadata is null || (_from is not null && IsInUse(array.Metadata))) ? EditRefusal.None : EditRefusal.CannotMove;
+        var names = _from is null ? FragmentRules.NamesOf(workbook) : [];
+        return !AreRight(withValidations: false) || !fragment.Arrays.TrueForAll(array => array.Metadata is null || (_from is not null && IsInUse(array.Metadata))) ? MoveObstacle.Formula
+            : TakesAll && !AreRight(withValidations: true) ? MoveObstacle.Rule
+            : MoveObstacle.None;
+
+        bool AreRight(bool withValidations) => _from is null ? AreFree(names, withValidations) : AreAsTheyWere(withValidations);
     }
 
     /// <summary>
     /// Whether formulas from another workbook mean the same in this one: they read nothing but cells beside them. Another sheet, a table or a name may be there or not, and
     /// be another one; Excel makes links to the other workbook of them.
     /// </summary>
-    private bool AreFree(HashSet<string> names) => !Has(FragmentFlags.CallsNames) && FragmentRules.FormulasOf(fragment, TakesAll).All(formula =>
+    private bool AreFree(HashSet<string> names, bool withValidations) => !Has(FragmentFlags.CallsNames) && FragmentRules.FormulasOf(fragment, withValidations).All(formula =>
         FragmentRules.TokensOf(formula) is { } tokens && tokens.TrueForAll(token => token.Unsupported == NotSupported.None && token.Sheet is null
             && !(token.Kind == TokenKind.Function && names.Contains(token.Text))
             && (token.Kind != TokenKind.Name || token.Text.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase))));
@@ -83,7 +91,7 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
     /// <summary>
     /// Whether formulas of this workbook still mean what they did: what they name is there, and no cell has gone to another place since then, which they would not know.
     /// </summary>
-    private bool IsAsItWas() => FragmentRules.FormulasOf(fragment, TakesAll).All(formula =>
+    private bool AreAsTheyWere(bool withValidations) => FragmentRules.FormulasOf(fragment, withValidations).All(formula =>
         (fragment.Places == workbook.Places || FragmentRules.TokensOf(formula)?.Exists(token => token.Kind is TokenKind.Reference or TokenKind.Name or TokenKind.Unsupported) == false)
         && (!formula.AsSpan().ContainsAny('[', '!') || Entry.TypedReferences.CanBeWritten(formula, workbook)));
 
@@ -105,7 +113,7 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
     }
 
     /// <summary>The styles of the workbook for those of the fragment.</summary>
-    private EditRefusal FindStyles(out int[] styles)
+    private Reason FindStyles(out int[] styles)
     {
         if (_from is not null)
         {

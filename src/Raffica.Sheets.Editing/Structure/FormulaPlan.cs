@@ -48,10 +48,10 @@ internal sealed class FormulaPlan
     public IReadOnlyList<CellRange> Told => _told;
 
     /// <summary>Finds out what is to be done, or why it cannot be done.</summary>
-    public EditRefusal Make()
+    public Reason Make()
     {
         var arrays = new Dictionary<int, CellRange?>();
-        if (_places is { } places && PlaceArrays(places, arrays) is var refusal and not EditRefusal.None)
+        if (_places is { } places && PlaceArrays(places, arrays) is { IsRefused: true } refusal)
         {
             return refusal;
         }
@@ -84,7 +84,7 @@ internal sealed class FormulaPlan
             var isArray = formula.More?.Kind == FormulaKind.Array;
             if (!TryFollow(cell, formula.Text, out var text, isArray))
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Formula;
             }
 
             CellRange? range = isArray ? formula.More!.Range ?? new CellRange(cell, cell) : null;
@@ -110,7 +110,7 @@ internal sealed class FormulaPlan
         {
             if (!TryPlaceShared(id, members, told))
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Formula;
             }
         }
 
@@ -134,7 +134,7 @@ internal sealed class FormulaPlan
     /// Finds the new ranges of the array formulas, null for one that goes. One that was entered the old way has to stay in one piece; the results of a dynamic one are
     /// made again.
     /// </summary>
-    private EditRefusal PlaceArrays(ICellPlaces places, Dictionary<int, CellRange?> arrays)
+    private Reason PlaceArrays(ICellPlaces places, Dictionary<int, CellRange?> arrays)
     {
         TreeCache? trees = null;
         var pieces = new List<CellRange>();
@@ -142,7 +142,7 @@ internal sealed class FormulaPlan
         {
             if (_sheet.Formulas.At(id).More!.Kind == FormulaKind.DataTable)
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Formula;
             }
 
             if (!range.Overlaps(places.Cells))

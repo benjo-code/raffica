@@ -75,7 +75,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             }
             else
             {
-                refusal = GoOnUnrecorded();
+                refusal = GoOnUnrecorded(undo);
             }
 
             State = refusal == EditRefusal.None ? step.State : State;
@@ -129,7 +129,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
                 }
                 else
                 {
-                    refusal = GoOnUnrecorded();
+                    refusal = GoOnUnrecorded(step);
                 }
 
                 State = refusal == EditRefusal.None ? ++_lastState : State;
@@ -153,14 +153,14 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             accept);
 
     // The steps before would be undone from another workbook than the one they left.
-    private EditRefusal GoOnUnrecorded()
+    private EditRefusal GoOnUnrecorded(EditStep unrecorded)
     {
         if (!Options.AllowUnrecorded)
         {
             return EditRefusal.DoesNotFitHistory;
         }
 
-        _history.Clear();
+        _history.ClearWith(unrecorded);
         return EditRefusal.None;
     }
 
@@ -228,6 +228,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             TellCalculator([.. changed, .. others], moved?.Done.Shift);
         }
 
+        ReleaseFormulas();
         return new EditOutcome(EditRefusal.None, changed);
     }
 

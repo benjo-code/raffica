@@ -107,10 +107,11 @@ public sealed partial class Workbook : IChangeOwner
     internal IReadOnlyList<RecordedShift> Shifts => _shifts;
 
     /// <summary>
-    /// Whether everything in the file that the model does not hold can follow one more shift, so that the workbook can still be saved after it. Changes nothing. Null
-    /// without a file that is open. An edit has to ask before it moves cells. An undo has not: it goes back to a state that was asked for before, and so does a redo.
+    /// Says what in the file that the model does not hold cannot follow one more shift, so that the workbook could not be saved after it; <see cref="MoveObstacle.None"/> when
+    /// everything can. Changes nothing. An <see cref="IOException"/> says that the file cannot be read. Null without a file that is open. An edit has to ask before it moves
+    /// cells. An undo has not: it goes back to a state that was asked for before, and so does a redo.
     /// </summary>
-    internal Func<RecordedShift, bool>? CanFollow { get; set; }
+    internal Func<RecordedShift, MoveObstacle>? ObstacleTo { get; set; }
 
     /// <summary>What copied cells know the workbook by, for as long as it is open. The same file opened again is another one.</summary>
     internal Guid Id => _id ??= Guid.NewGuid();

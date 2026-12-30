@@ -43,7 +43,7 @@ internal sealed class MovePlan
     public IReadOnlyList<(int Sheet, CellRange Range)> Told => [.. _sheets.SelectMany(plan => plan.Formulas.Told.Select(range => (plan.Sheet.Index, range)))];
 
     /// <summary>Finds out what is to be done, or why it cannot be done.</summary>
-    public EditRefusal Make()
+    public Reason Make()
     {
         var sheets = _workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).ToList();
         if (!_from.IsLoaded || !_to.IsLoaded || sheets.Exists(sheet => !sheet.IsLoaded))
@@ -56,31 +56,42 @@ internal sealed class MovePlan
             return EditRefusal.LostFormulas;
         }
 
-        var refusal = PlaceMerges(_from, out var merges, out var arrived);
+        var misplaced = PlaceMerges(_from, out var merges, out var arrived);
         var others = merges;
-        if (refusal == EditRefusal.None && _places.LeavesSheet)
+        if (misplaced == EditRefusal.None && _places.LeavesSheet)
         {
-            refusal = PlaceMerges(_to, out others, out _);
+            misplaced = PlaceMerges(_to, out others, out _);
         }
 
-        if (refusal != EditRefusal.None)
+        if (misplaced != EditRefusal.None)
         {
-            return refusal;
+            return misplaced;
         }
 
         others.AddRange(arrived);
         var tables = sheets.ConvertAll(sheet => new MoveTables(_follower, _places, sheet));
-        refusal = tables.Select(table => table.Check()).FirstOrDefault(each => each != EditRefusal.None);
-        if (refusal != EditRefusal.None)
+        if (tables.Select(table => table.Check()).FirstOrDefault(each => each.IsRefused) is { IsRefused: true } ofTable)
         {
-            return refusal;
+            return ofTable;
         }
 
         var (elements, otherElements) = (new MoveElements(_places, _from), new MoveElements(_places, _to));
-        if (_from.HasFixedParts || _to.HasFixedParts || !elements.TryFollow(out var kept) || !otherElements.TryFollow(out var otherKept)
-            || !NameFollower.TryFollow(_workbook, _follower, FiltersThatStay(elements, otherElements), areLost: false, out _names, out var changedNames) || LosesBuiltInName())
+        var obstacle = _from.FixedParts != MoveObstacle.None ? _from.FixedParts : _to.FixedParts;
+        if (obstacle != MoveObstacle.None)
         {
-            return EditRefusal.CannotMove;
+            return obstacle;
+        }
+
+        obstacle = elements.Follow(out var kept);
+        var otherObstacle = otherElements.Follow(out var otherKept);
+        if (obstacle != MoveObstacle.None || otherObstacle != MoveObstacle.None)
+        {
+            return obstacle != MoveObstacle.None ? obstacle : otherObstacle;
+        }
+
+        if (!NameFollower.TryFollow(_workbook, _follower, FiltersThatStay(elements, otherElements), areLost: false, out _names, out var changedNames) || LosesBuiltInName())
+        {
+            return MoveObstacle.Name;
         }
 
         // First of all formulas, so that an array formula that would be cut is what is said.
@@ -88,8 +99,7 @@ internal sealed class MovePlan
         _carried = _places.LeavesSheet ? new FormulaPlan(_workbook, _from, _follower, _places.Arrivals(), changedNames, _to) : formulas[sheets.IndexOf(_from)];
         foreach (var plan in _places.LeavesSheet ? formulas.Append(_carried) : formulas)
         {
-            refusal = plan.Make();
-            if (refusal != EditRefusal.None)
+            if (plan.Make() is { IsRefused: true } refusal)
             {
                 return refusal;
             }
@@ -99,10 +109,19 @@ internal sealed class MovePlan
         for (var i = 0; i < sheets.Count; i++)
         {
             var sheet = sheets[i];
-            if (!tables[i].TryFollow(out var newTables) || !RuleLists.TryFollow(sheet, new MoveRules(_follower, _places, sheet.Index), out var formats, out var validations)
-                || (sheet != _from && sheet != _to && !ElementFollower.Stay(_follower, sheet)))
+            if (!tables[i].TryFollow(out var newTables))
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Table;
+            }
+
+            if (!RuleLists.TryFollow(sheet, new MoveRules(_follower, _places, sheet.Index), out var formats, out var validations))
+            {
+                return MoveObstacle.Rule;
+            }
+
+            if (sheet != _from && sheet != _to && ElementFollower.ObstacleOn(sheet, _follower) is var elsewhere and not MoveObstacle.None)
+            {
+                return elsewhere;
             }
 
             var lists = new List<Action>();
@@ -110,10 +129,10 @@ internal sealed class MovePlan
             {
                 if (HoldsWhatItCannot(newTables, arrived))
                 {
-                    return EditRefusal.CannotMove;
+                    return MoveObstacle.Table;
                 }
 
-                if (_places.LeavesSheet && CopiedRules.Take(_from, _to, _tiling, new SheetNames(_workbook, _from, _to), formats, validations) is var taken and not EditRefusal.None)
+                if (_places.LeavesSheet && CopiedRules.Take(_from, _to, _tiling, new SheetNames(_workbook, _from, _to), formats, validations) is { IsRefused: true } taken)
                 {
                     return taken;
                 }

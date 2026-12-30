@@ -22,9 +22,19 @@ internal static partial class Coercion
     {
         number = 0;
         var trimmed = text.AsSpan().Trim(' ');
-        return !trimmed.IsEmpty && trimmed.Length <= LongestText
-            && (TryAmount(trimmed, culture, out number) || TryFraction(trimmed, culture.NumberFormat, out number) || TryMoment(trimmed, culture, date1904, out number));
+        return !trimmed.IsEmpty && trimmed.Length <= LongestText && (TryQuantity(trimmed, culture, out number) || TryMoment(trimmed, culture, date1904, out number));
     }
+
+    /// <summary>The same without dates and times: only what is written as a number.</summary>
+    public static bool TryQuantity(string text, CultureInfo culture, out double number)
+    {
+        number = 0;
+        var trimmed = text.AsSpan().Trim(' ');
+        return !trimmed.IsEmpty && trimmed.Length <= LongestText && TryQuantity(trimmed, culture, out number);
+    }
+
+    private static bool TryQuantity(ReadOnlySpan<char> text, CultureInfo culture, out double number) =>
+        TryAmount(text, culture, out number) || TryFraction(text, culture.NumberFormat, out number);
 
     /// <summary>
     /// Whether a text that is no number for <see cref="TryNumber"/> may be a date for Excel: a name of a month of the culture or of English beside a digit,

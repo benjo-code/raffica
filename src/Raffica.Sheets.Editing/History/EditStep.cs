@@ -26,6 +26,7 @@ internal sealed class EditStep
         _states = [.. states.Where(state => !state.IsEmpty)];
         Names = names is { IsEmpty: false } ? names : null;
         Moved = moved;
+        Formulas = _states.Sum(state => state.Cells.Sum(patch => (long)(patch.Formulas?.Count ?? 0)));
         Bytes = 128 + (changed.Count * 24L) + _states.Sum(state => state.Bytes) + (Names?.Bytes ?? 0) + (moved is null ? 0 : 512 + (moved.Told.Count * 24L));
     }
 
@@ -43,6 +44,9 @@ internal sealed class EditStep
 
     /// <summary>About the memory this takes.</summary>
     public long Bytes { get; }
+
+    /// <summary>The cells whose formula or lack of one this holds: at most so many formulas are out of use once it is gone.</summary>
+    public long Formulas { get; }
 
     /// <summary>Whether nothing was changed. Cells without anything in them that moved are a change: a picture can stand there.</summary>
     public bool IsEmpty => _states.Count == 0 && Names is null && Moved is null;

@@ -15,6 +15,12 @@ internal sealed class EditHistory
 
     public long Bytes { get; private set; }
 
+    /// <summary>The <see cref="EditStep.Formulas"/> of all steps that went without being undone or redone.</summary>
+    public long DroppedFormulas { get; private set; }
+
+    /// <summary>Every step there is.</summary>
+    public IEnumerable<EditStep> All => _undo.Concat(_redo);
+
     /// <summary>Whether a step can be kept at all.</summary>
     public static bool Fits(EditStep step, EditOptions options) => options.MaxSteps > 0 && step.Bytes <= options.MaxBytes;
 
@@ -22,6 +28,7 @@ internal sealed class EditHistory
     public void Record(EditStep step, EditOptions options)
     {
         Bytes -= _redo.Sum(redo => redo.Bytes);
+        DroppedFormulas += _redo.Sum(redo => redo.Formulas);
         _redo.Clear();
         Add(_undo, step);
         DropFirst(_undo, options);
@@ -46,8 +53,10 @@ internal sealed class EditHistory
         DropFirst(_undo, options);
     }
 
-    public void Clear()
+    /// <summary>Lets go of every step, and of one that has no place among them.</summary>
+    public void ClearWith(EditStep unrecorded)
     {
+        DroppedFormulas += unrecorded.Formulas + All.Sum(step => step.Formulas);
         _undo.Clear();
         _redo.Clear();
         Bytes = 0;
@@ -69,6 +78,7 @@ internal sealed class EditHistory
     {
         while (steps.Count > 0 && (Steps > options.MaxSteps || Bytes > options.MaxBytes))
         {
+            DroppedFormulas += steps[0].Formulas;
             Remove(steps, 0);
         }
     }

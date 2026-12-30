@@ -22,18 +22,18 @@ internal static class CopiedRules
     /// <param name="names">The names that mean something else on the other sheet.</param>
     /// <param name="isFill">Whether the cells are filled on, so that the copies belong to their rules.</param>
     /// <param name="formats">The colour rules of the target sheet afterwards.</param>
-    public static EditRefusal Paste(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, bool isFill, out List<ConditionalFormat> formats)
+    public static Reason Paste(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, bool isFill, out List<ConditionalFormat> formats)
     {
         if (HasPivotRule(from, tiling.Source))
         {
             formats = [];
-            return EditRefusal.CannotMove;
+            return MoveObstacle.PivotTable;
         }
 
         var refusal = Paste([.. from.ConditionalFormats], from == to ? null : [.. to.ConditionalFormats], tiling, format => format.Ranges, With,
             (format, images) => isFill || images.Exists(image => format.Ranges.Any(image.Overlaps)), out var kept, out var added);
         formats = [.. kept, .. Behind(to, added)];
-        return refusal != EditRefusal.None ? refusal : added.Exists(format => Has(format, names)) ? EditRefusal.CannotMove : EditRefusal.None;
+        return refusal.IsRefused ? refusal : added.Exists(format => Has(format, names)) ? MoveObstacle.Rule : MoveObstacle.None;
     }
 
     /// <summary>
@@ -45,18 +45,18 @@ internal static class CopiedRules
     /// <param name="names">The names that mean something else there.</param>
     /// <param name="formats">The colour rules that the sheet has besides; those of the cells are added.</param>
     /// <param name="validations">Its validations.</param>
-    public static EditRefusal Take(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, List<ConditionalFormat> formats, List<DataValidation> validations)
+    public static Reason Take(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, List<ConditionalFormat> formats, List<DataValidation> validations)
     {
         if (HasPivotRule(from, tiling.Source))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.PivotTable;
         }
 
         var refusal = Paste([.. from.ConditionalFormats], [], tiling, format => format.Ranges, With, (_, _) => false, out _, out var added);
         var addedValidations = new List<DataValidation>();
-        refusal = refusal != EditRefusal.None ? refusal
+        refusal = refusal.IsRefused ? refusal
             : Paste([.. from.Validations], [], tiling, validation => validation.Ranges, With, (_, _) => false, out _, out addedValidations);
-        if (refusal != EditRefusal.None)
+        if (refusal.IsRefused)
         {
             return refusal;
         }
@@ -66,7 +66,7 @@ internal static class CopiedRules
             || addedValidations.Exists(validation => NamesSheet(validation.Formula1) || NamesSheet(validation.Formula2))
             || added.Exists(format => Has(format, names)) || addedValidations.Exists(validation => Has(validation, names)))
         {
-            return EditRefusal.CannotMove;
+            return MoveObstacle.Rule;
         }
 
         formats.AddRange(Behind(to, added));
@@ -98,15 +98,15 @@ internal static class CopiedRules
         return added.ConvertAll(format => format with { Rules = [.. format.Rules.Select(rule => rule with { Priority = ranks[rule] })] });
     }
 
-    public static EditRefusal Paste(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, out List<DataValidation> validations)
+    public static Reason Paste(Worksheet from, Worksheet to, Tiling tiling, SheetNames names, out List<DataValidation> validations)
     {
         var refusal = Paste([.. from.Validations], from == to ? null : [.. to.Validations], tiling, validation => validation.Ranges, With, (_, _) => true, out var kept, out var added);
         validations = [.. kept, .. added];
-        return refusal != EditRefusal.None ? refusal : added.Exists(validation => Has(validation, names)) ? EditRefusal.CannotMove : EditRefusal.None;
+        return refusal.IsRefused ? refusal : added.Exists(validation => Has(validation, names)) ? MoveObstacle.Rule : MoveObstacle.None;
     }
 
     /// <summary>The links of a sheet with those of copied cells. One of the target goes with its last cell, and otherwise only where a new one is.</summary>
-    public static EditRefusal Paste(Worksheet from, Worksheet to, Tiling tiling, out List<Hyperlink> links)
+    public static Reason Paste(Worksheet from, Worksheet to, Tiling tiling, out List<Hyperlink> links)
     {
         var added = new List<Hyperlink>();
         links = [];
@@ -184,7 +184,7 @@ internal static class CopiedRules
     /// <param name="extends">Whether copies on the same sheet, in these ranges, belong to the rule itself.</param>
     /// <param name="kept">The rules that were there, as they are afterwards.</param>
     /// <param name="added">The new rules.</param>
-    private static EditRefusal Paste<T>(List<T> source, List<T>? target, Tiling tiling, Func<T, IReadOnlyList<CellRange>> rangesOf, Func<T, List<CellRange>, CellRef, CellRef, T?> with, Func<T, List<CellRange>, bool> extends, out List<T> kept,
+    private static Reason Paste<T>(List<T> source, List<T>? target, Tiling tiling, Func<T, IReadOnlyList<CellRange>> rangesOf, Func<T, List<CellRange>, CellRef, CellRef, T?> with, Func<T, List<CellRange>, bool> extends, out List<T> kept,
         out List<T> added)
         where T : class
     {
@@ -192,7 +192,7 @@ internal static class CopiedRules
         var isHere = target is null;
         foreach (var rule in target ?? [])
         {
-            if (Keep(rule, [], kept) is var refusal and not EditRefusal.None)
+            if (Keep(rule, [], kept) is { IsRefused: true } refusal)
             {
                 return refusal;
             }
@@ -207,7 +207,7 @@ internal static class CopiedRules
             }
 
             var isOne = isHere && images.Count > 0 && extends(rule, images);
-            if (isHere && Keep(rule, isOne ? images : [], kept) is var refusal and not EditRefusal.None)
+            if (isHere && Keep(rule, isOne ? images : [], kept) is { IsRefused: true } refusal)
             {
                 return refusal;
             }
@@ -219,7 +219,7 @@ internal static class CopiedRules
 
             if (with(rule, Rectangles.Joined(images), Rectangles.Corner(before), Rectangles.Corner(images)) is not { } now)
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Rule;
             }
 
             added.Add(now);
@@ -227,7 +227,7 @@ internal static class CopiedRules
 
         return EditRefusal.None;
 
-        EditRefusal Keep(T rule, List<CellRange> images, List<T> kept)
+        Reason Keep(T rule, List<CellRange> images, List<T> kept)
         {
             var before = rangesOf(rule);
             if (images.Count == 0 && !before.Any(tiling.Target.Overlaps))
@@ -243,7 +243,7 @@ internal static class CopiedRules
 
             if (with(rule, after, Rectangles.Corner(before), Rectangles.Corner(after)) is not { } now)
             {
-                return EditRefusal.CannotMove;
+                return MoveObstacle.Rule;
             }
 
             kept.Add(now);

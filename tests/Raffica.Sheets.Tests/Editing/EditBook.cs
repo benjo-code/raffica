@@ -84,6 +84,34 @@ internal sealed class EditBook
 
     public void Run() => CalculationOracle.Run(Calculator);
 
+    /// <summary>
+    /// Lets the editor look for formulas that nothing refers to after every edit. They go in groups of 1,024, so each edit gets groups of its own here: one that is let go
+    /// of too early is missed at once.
+    /// </summary>
+    public EditBook ReleaseAlways()
+    {
+        Editor.ReleaseFrom = 0;
+        var tell = Editor.Tell;
+        Editor.Tell = (sheet, range) =>
+        {
+            FillUp();
+            tell(sheet, range);
+        };
+        FillUp();
+        return this;
+
+        void FillUp()
+        {
+            foreach (var formulas in Workbook.Sheets.Select(sheet => sheet.Formulas))
+            {
+                while ((formulas.Count & (FormulaTable.ChunkSize - 1)) != 0)
+                {
+                    formulas.Add(new CellFormula(FormulaKind.Normal, "1", default, null, []));
+                }
+            }
+        }
+    }
+
     public static void Done(EditOutcome outcome) => Assert.Equal(EditRefusal.None, outcome.Refusal);
 
     /// <summary>What a refused edit must leave as it was, besides the content.</summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Xml;
 using Raffica.Sheets.Model;
 
@@ -42,7 +43,7 @@ internal sealed record MovedPart(string Name, KeptPart Original, PartPlaces? Pla
 /// <summary>
 /// The parts of a file that belong to cells, or read them, and what they are after the shifts: the notes and pictures of the sheets whose cells move, and the charts
 /// and shapes of every sheet, which can read any of them. The elements of a sheet itself follow in the model. Nothing is changed here. An edit asks
-/// <see cref="CanFollow"/> before it moves cells, and a save writes what that found out, so that no edit is made that could not be saved.
+/// <see cref="ObstacleTo"/> before it moves cells, and a save writes what that found out, so that no edit is made that could not be saved.
 /// </summary>
 /// <remarks>
 /// The parts are read once, when cells move for the first time, and kept for as long as the file is open. Where everything is by now is kept for the last two states, so an
@@ -58,8 +59,8 @@ internal sealed class MovingParts
     // Null before cells move for the first time.
     private List<Part>? _parts;
 
-    // Something in the file cannot follow any shift, whatever it is.
-    private bool _isFixed;
+    // What cannot follow any shift, whatever it is.
+    private MoveObstacle _fixed;
 
     // The relationships of a sheet to pictures of its headers and footers.
     private readonly Dictionary<int, HashSet<string>> _ofPages = [];
@@ -80,14 +81,14 @@ internal sealed class MovingParts
     /// <summary>For tests: how many parts were read.</summary>
     public int Reads { get; private set; }
 
-    /// <summary>Whether a save could still write the file after one more shift.</summary>
+    /// <summary>What would keep a save from writing the file after one more shift, <see cref="MoveObstacle.None"/> when nothing does.</summary>
     /// <param name="source">The file as it is.</param>
     /// <param name="workbook">The workbook, with the shifts since the last save.</param>
     /// <param name="before">What that save left.</param>
     /// <param name="shift">The shift, which is not made yet.</param>
     /// <exception cref="IOException">The file cannot be read.</exception>
-    public bool CanFollow(SaveSource source, Workbook workbook, ShiftedParts before, RecordedShift shift) =>
-        Follow(source, workbook, before, Joined(before.Shifts, [.. workbook.Shifts, shift]), CancellationToken.None) is not null;
+    public MoveObstacle ObstacleTo(SaveSource source, Workbook workbook, ShiftedParts before, RecordedShift shift) =>
+        Follow(source, workbook, before, Joined(before.Shifts, [.. workbook.Shifts, shift]), CancellationToken.None, out _);
 
     /// <param name="source">The file as it is.</param>
     /// <param name="names">Its entries.</param>
@@ -106,7 +107,11 @@ internal sealed class MovingParts
         }
 
         var shifts = Joined(before.Shifts, workbook.Shifts);
-        var state = Follow(source, workbook, before, shifts, token) ?? throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
+        if (Follow(source, workbook, before, shifts, token, out var state) != MoveObstacle.None)
+        {
+            throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
+        }
+
         var shifted = new Dictionary<string, ShiftedPart>(StringComparer.Ordinal);
         var moved = new List<MovedPart>();
         foreach (var part in _parts!)
@@ -175,44 +180,58 @@ internal sealed class MovingParts
         _ => NotesPatch.ThreadedComments,
     };
 
-    /// <summary>Where everything is after the shifts, null when something cannot follow them.</summary>
-    private State? Follow(SaveSource source, Workbook workbook, ShiftedParts before, List<RecordedShift> shifts, CancellationToken token)
+    // What the user sees of a part.
+    private static MoveObstacle ObstacleOf(PartKind kind) => kind switch
+    {
+        PartKind.Drawing => MoveObstacle.Picture,
+        PartKind.Chart or PartKind.ChartShapes => MoveObstacle.Chart,
+        _ => MoveObstacle.Notes,
+    };
+
+    /// <summary>Finds where everything is after the shifts, or what cannot follow them.</summary>
+    private MoveObstacle Follow(SaveSource source, Workbook workbook, ShiftedParts before, List<RecordedShift> shifts, CancellationToken token, out State state)
     {
         try
         {
-            _parts ??= Find(source);
+            if (_parts is null)
+            {
+                // With one of these nothing else has to be looked at.
+                _fixed = source.Package.Parts().Any(part => s_refused.Any(word => part.ContentType.Contains(word, StringComparison.OrdinalIgnoreCase))) ? MoveObstacle.Controls : MoveObstacle.None;
+                _parts = _fixed == MoveObstacle.None ? Find(source) : [];
+            }
         }
         catch (Exception ex) when (IsUnreadable(ex))
         {
-            (_parts, _isFixed) = ([], true);
+            (_parts, _fixed) = ([], MoveObstacle.Other);
         }
 
-        var state = _last.IsPartOf(shifts) ? _last : _former.IsPartOf(shifts) ? _former : s_none;
-        if (_isFixed && shifts.Count > 0)
+        state = _last.IsPartOf(shifts) ? _last : _former.IsPartOf(shifts) ? _former : s_none;
+        if (_fixed != MoveObstacle.None && shifts.Count > 0)
         {
-            return null;
+            return _fixed;
         }
 
         while (state.Count < shifts.Count)
         {
-            if (Follow(source, workbook, before, state, shifts, token) is not { } next)
+            if (Follow(source, workbook, before, state, shifts, token, out var next) is var obstacle and not MoveObstacle.None)
             {
-                return null;
+                return obstacle;
             }
 
             (_former, _last) = (state, next);
             state = next;
         }
 
-        return state;
+        return MoveObstacle.None;
     }
 
     /// <summary>
     /// One more of the shifts. The sheets are asked for their names and for the pictures of their headers and footers, which no edit changes, so a shift gives the same
     /// whenever it is followed.
     /// </summary>
-    private State? Follow(SaveSource source, Workbook workbook, ShiftedParts before, State state, List<RecordedShift> shifts, CancellationToken token)
+    private MoveObstacle Follow(SaveSource source, Workbook workbook, ShiftedParts before, State state, List<RecordedShift> shifts, CancellationToken token, out State next)
     {
+        next = state;
         var step = new CellStep(shifts[state.Count], workbook);
         var moved = new Dictionary<Part, IReadOnlyList<MovingItem>>(state.Moved);
         foreach (var part in _parts!)
@@ -220,7 +239,7 @@ internal sealed class MovingParts
             token.ThrowIfCancellationRequested();
             if (!TryOwner(part, step, index => OfPages(workbook.Sheets[index], source.Limits), out var sheet))
             {
-                return null;
+                return ObstacleOf(part.Kind);
             }
 
             // Notes read no cells.
@@ -229,9 +248,14 @@ internal sealed class MovingParts
                 continue;
             }
 
-            if (!TryRead(part, source, before, token) || !TryFollow(moved.GetValueOrDefault(part, part.Items!), step, sheet, part.Home, out var items))
+            if (Read(part, source, before, token) is var unreadable and not MoveObstacle.None)
             {
-                return null;
+                return unreadable;
+            }
+
+            if (!TryFollow(moved.GetValueOrDefault(part, part.Items!), step, sheet, part.Home, out var items, out var held))
+            {
+                return part.Kind == PartKind.Boxes ? NotesPatch.ObstacleOf(held.Original) : ObstacleOf(part.Kind);
             }
 
             if (!ReferenceEquals(items, part.Items))
@@ -240,17 +264,19 @@ internal sealed class MovingParts
             }
         }
 
-        return new State(shifts, state.Count + 1, moved);
+        next = new State(shifts, state.Count + 1, moved);
+        return MoveObstacle.None;
     }
 
-    private static bool TryFollow(IReadOnlyList<MovingItem> items, CellStep step, int? sheet, int? home, out IReadOnlyList<MovingItem> after)
+    private static bool TryFollow(IReadOnlyList<MovingItem> items, CellStep step, int? sheet, int? home, out IReadOnlyList<MovingItem> after, [NotNullWhen(false)] out MovingItem? held)
     {
-        after = items;
+        (after, held) = (items, null);
         MovingItem[]? changed = null;
         for (var i = 0; i < items.Count; i++)
         {
             if (items[i].Follow(step, sheet, home) is not { } now)
             {
+                held = items[i];
                 return false;
             }
 
@@ -320,19 +346,19 @@ internal sealed class MovingParts
         before.Parts.TryGetValue(part.Name, out var shifted) ? shifted.Original.Open() : source.Package.OpenPart(part.Uri);
 
     /// <summary>
-    /// Reads the items of a part that was not looked at yet. That can be after a save: a copy begins with nothing read, whatever was saved before it. False when nobody
-    /// can say what is in it.
+    /// Reads the items of a part that was not looked at yet. That can be after a save: a copy begins with nothing read, whatever was saved before it. Says what it is
+    /// when nobody can say what is in it.
     /// </summary>
-    private bool TryRead(Part part, SaveSource source, ShiftedParts before, CancellationToken token)
+    private MoveObstacle Read(Part part, SaveSource source, ShiftedParts before, CancellationToken token)
     {
-        if (part.Items is null && !part.IsUnreadable)
+        if (part.Items is null && part.Obstacle == MoveObstacle.None)
         {
             try
             {
                 Reads++;
                 using var content = OpenOriginal(part, source, before);
                 var items = new PartPlaces(MapOf(part.Kind), part.Uri.OriginalString, source.Limits, token).Read(content);
-                part.IsUnreadable = part.Kind == PartKind.Boxes && items.Exists(NotesPatch.HasLink);
+                part.Obstacle = part.Kind == PartKind.Boxes && items.Exists(NotesPatch.HasLink) ? MoveObstacle.Controls : MoveObstacle.None;
                 part.Items = items.ConvertAll<MovingItem>(part.Kind switch
                 {
                     PartKind.Drawing or PartKind.ChartShapes => DrawingPatch.Begin,
@@ -343,11 +369,11 @@ internal sealed class MovingParts
             }
             catch (Exception ex) when (IsUnreadable(ex))
             {
-                part.IsUnreadable = true;
+                part.Obstacle = ObstacleOf(part.Kind);
             }
         }
 
-        return !part.IsUnreadable;
+        return part.Obstacle;
     }
 
     // What is wrong with the file itself. That it cannot be read just now is an IOException.
@@ -360,11 +386,6 @@ internal sealed class MovingParts
         var found = new Dictionary<string, Part>(StringComparer.Ordinal);
         foreach (var (uri, type) in package.Parts())
         {
-            if (s_refused.Any(word => type.Contains(word, StringComparison.OrdinalIgnoreCase)))
-            {
-                throw new XlsxFormatException();
-            }
-
             PartKind? kind = type.EndsWith("officedocument.drawing+xml", StringComparison.OrdinalIgnoreCase) ? PartKind.Drawing
                 : type.EndsWith(".chartshapes+xml", StringComparison.OrdinalIgnoreCase) ? PartKind.ChartShapes
                 : type.EndsWith(".chart+xml", StringComparison.OrdinalIgnoreCase) || type.EndsWith(".chartex+xml", StringComparison.OrdinalIgnoreCase) ? PartKind.Chart
@@ -486,7 +507,8 @@ internal sealed class MovingParts
         /// <summary>What was in it before any cell moved, null when it was not looked at yet.</summary>
         public IReadOnlyList<MovingItem>? Items { get; set; }
 
-        public bool IsUnreadable { get; set; }
+        /// <summary>What it is when it cannot follow anything, because nobody can say what is in it or it has a control.</summary>
+        public MoveObstacle Obstacle { get; set; }
     }
 
     /// <summary>Where everything is after the first of some shifts.</summary>

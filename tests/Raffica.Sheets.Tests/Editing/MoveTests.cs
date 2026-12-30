@@ -16,7 +16,7 @@ public sealed class MoveTests
 {
     private const string Extension = $"<extLst xmlns=\"{XlsxBuilder.Main}\"><ext uri=\"{{A}}\"/></extLst>";
 
-    private static readonly Dictionary<string, (EditRefusal Refusal, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (Reason Reason, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
     {
         ["the same place"] = (EditRefusal.Nothing, () => Sample(), book => Move(book, "A2:B3", "A2")),
         ["past the last row"] = (EditRefusal.TooLarge, () => Sample(), book => Move(book, "A2:B3", "A1048576")),
@@ -37,33 +37,34 @@ public sealed class MoveTests
         ["a number onto the totals of a table"] = (EditRefusal.TableTotals, () => new EditBook(TotalsRowTests.Open().Workbook), book => Move(book, "B6", "A5")),
         ["onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => Move(book, "B6", "B1")),
         ["a table onto a part of another"] = (EditRefusal.SplitsTable, WithTwoTables, book => Move(book, "A1:B4", "G2")),
-        ["a table to another sheet"] = (EditRefusal.CannotMove, () => WithTableNamedBy(null), book => Move(book, "A1:B4", "A1", 1)),
-        ["merged cells into a table"] = (EditRefusal.CannotMove, () => WithTableAnd(book => book.Sheet.Merges.Add(Range("G2:G3"))), book => Move(book, "G2:G3", "A2")),
-        ["a spill into a table"] = (EditRefusal.CannotMove, () => WithTableAnd(book =>
+        ["a table to another sheet"] = (MoveObstacle.Table, () => WithTableNamedBy(null), book => Move(book, "A1:B4", "A1", 1)),
+        ["merged cells into a table"] = (MoveObstacle.Table, () => WithTableAnd(book => book.Sheet.Merges.Add(Range("G2:G3"))), book => Move(book, "G2:G3", "A2")),
+        ["a spill into a table"] = (MoveObstacle.Table, () => WithTableAnd(book =>
         {
             Done(book.Set("G1", 1));
             var array = book.Sheet.Formulas.Add(new CellFormula(FormulaKind.Array, "G1:G2*2", At("G2"), Range("G2:G3"), []));
             book.Sheet.Cells.SetFormula(1, 6, array);
         }), book => Move(book, "G2:G3", "A2")),
-        ["pictures"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.HasFixedParts = true), book => Move(book, "A2", "K2")),
-        ["pictures on the other sheet"] = (EditRefusal.CannotMove, () => With(book => book.Workbook.Sheets[1].HasFixedParts = true), book => Move(book, "A2", "K2", 1)),
-        ["an extension"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.Unknown.Elements.Add(new UnknownElement("extLst", Extension))), book => Move(book, "A2", "K2")),
-        ["an extension on the other sheet"] = (EditRefusal.CannotMove, () => With(book => book.Workbook.Sheets[1].Unknown.Elements.Add(new UnknownElement("extLst", Extension))), book => Move(book, "A2", "K2", 1)),
-        ["a print area to another sheet"] = (EditRefusal.CannotMove, () => With(book => book.Workbook.Names.Add(new DefinedName("_xlnm.Print_Area", 0, "Sheet1!$A$1:$B$8", false, []))), book => Move(book, "A1:B8", "K1", 1)),
-        ["a rule that reads another sheet"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Sheet2!$A$1>1", null, []))), book => Move(book, "K5", "K5", 1)),
-        ["a rule of a pivot table to another sheet"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K1")], []) { OtherAttributes = [new RawAttr(string.Empty, "pivot", string.Empty, "1")] })),
+        ["pictures"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.FixedParts = MoveObstacle.PivotTable), book => Move(book, "A2", "K2")),
+        ["pictures on the other sheet"] = (MoveObstacle.PivotTable, () => With(book => book.Workbook.Sheets[1].FixedParts = MoveObstacle.PivotTable), book => Move(book, "A2", "K2", 1)),
+        ["a file that cannot be read"] = (EditRefusal.FileNotReadable, () => With(book => book.Workbook.ObstacleTo = _ => throw new IOException()), book => Move(book, "A2", "K2")),
+        ["an extension"] = (MoveObstacle.NewerRules, () => With(book => book.Sheet.Unknown.Elements.Add(new UnknownElement("extLst", Extension))), book => Move(book, "A2", "K2")),
+        ["an extension on the other sheet"] = (MoveObstacle.NewerRules, () => With(book => book.Workbook.Sheets[1].Unknown.Elements.Add(new UnknownElement("extLst", Extension))), book => Move(book, "A2", "K2", 1)),
+        ["a print area to another sheet"] = (MoveObstacle.Name, () => With(book => book.Workbook.Names.Add(new DefinedName("_xlnm.Print_Area", 0, "Sheet1!$A$1:$B$8", false, []))), book => Move(book, "A1:B8", "K1", 1)),
+        ["a rule that reads another sheet"] = (MoveObstacle.Rule, () => With(book => book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Sheet2!$A$1>1", null, []))), book => Move(book, "K5", "K5", 1)),
+        ["a rule of a pivot table to another sheet"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K1")], []) { OtherAttributes = [new RawAttr(string.Empty, "pivot", string.Empty, "1")] })),
             book => Move(book, "K1", "K2", 1)),
 
         // Shapes of formulas for which Excel has no rule, or one that depends on more than the text. One of them holds back the whole move.
-        ["a range that loses a corner"] = (EditRefusal.CannotMove, () => WithFormula("1+SUM(K5:L7)"), book => Move(book, "K1:L6", "L7")),
-        ["a function that is called where it stands"] = (EditRefusal.CannotMove, () => WithFormula("_xlfn.LAMBDA(_xlpm.x,_xlpm.x+K5)(1)"), book => Move(book, "K5", "M5")),
-        ["a function of an add-in"] = (EditRefusal.CannotMove, () => WithFormula("Sheet2!MyFn(K5)"), book => Move(book, "K5", "M5")),
-        ["a range that stands for one cell"] = (EditRefusal.CannotMove, () => WithFormula("K5:K9*2"), book => Move(book, "K5:K9", "M5")),
-        ["one on another sheet"] = (EditRefusal.CannotMove, () => With(book => book.Workbook.Sheets[1].SetFormula(At("A3"), "Sheet1!K5:K9*2")), book => Move(book, "K5:K9", "M5")),
-        ["a name that the other sheet has too"] = (EditRefusal.CannotMove, () => With(book => { WithOwn(book); Done(book.Formula("K5", "Own*2")); }), book => Move(book, "K5", "A1", 1)),
-        ["a rule with a name that the other sheet has too"] = (EditRefusal.CannotMove, () => With(book => { WithOwn(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Own>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
-        ["a rule with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { book.Workbook.Names.Add(new DefinedName("Rate", 0, "10", false, [])); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Rate>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
-        ["a name with half of its dollar signs"] = (EditRefusal.CannotMove, () => With(book => book.Workbook.Names.Add(new DefinedName("Half", null, "Sheet1!$K$5:K6", false, []))), book => Move(book, "K5:K6", "M5", 1)),
+        ["a range that loses a corner"] = (MoveObstacle.Formula, () => WithFormula("1+SUM(K5:L7)"), book => Move(book, "K1:L6", "L7")),
+        ["a function that is called where it stands"] = (MoveObstacle.Formula, () => WithFormula("_xlfn.LAMBDA(_xlpm.x,_xlpm.x+K5)(1)"), book => Move(book, "K5", "M5")),
+        ["a function of an add-in"] = (MoveObstacle.Formula, () => WithFormula("Sheet2!MyFn(K5)"), book => Move(book, "K5", "M5")),
+        ["a range that stands for one cell"] = (MoveObstacle.Formula, () => WithFormula("K5:K9*2"), book => Move(book, "K5:K9", "M5")),
+        ["one on another sheet"] = (MoveObstacle.Formula, () => With(book => book.Workbook.Sheets[1].SetFormula(At("A3"), "Sheet1!K5:K9*2")), book => Move(book, "K5:K9", "M5")),
+        ["a name that the other sheet has too"] = (MoveObstacle.Formula, () => With(book => { WithOwn(book); Done(book.Formula("K5", "Own*2")); }), book => Move(book, "K5", "A1", 1)),
+        ["a rule with a name that the other sheet has too"] = (MoveObstacle.Rule, () => With(book => { WithOwn(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Own>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
+        ["a rule with a name of its sheet"] = (MoveObstacle.Rule, () => With(book => { book.Workbook.Names.Add(new DefinedName("Rate", 0, "10", false, [])); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Rate>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
+        ["a name with half of its dollar signs"] = (MoveObstacle.Name, () => With(book => book.Workbook.Names.Add(new DefinedName("Half", null, "Sheet1!$K$5:K6", false, []))), book => Move(book, "K5:K6", "M5", 1)),
     };
 
     public static TheoryData<string> Refusals() => [.. s_refused.Keys];
@@ -184,7 +185,7 @@ public sealed class MoveTests
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
         Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.WouldPushCellsOff]).Order(),
-        s_refused.Values.Select(each => each.Refusal).Distinct().Order());
+        s_refused.Values.Select(each => each.Reason.Refusal).Distinct().Order());
 
     // The rules and validations that stay, when C5:E9 moves to J12 (probed; what is no cell there reads as Excel writes it).
     [Theory]

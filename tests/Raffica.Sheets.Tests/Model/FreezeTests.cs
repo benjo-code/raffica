@@ -20,7 +20,7 @@ public sealed class FreezeTests
         var book = Edited();
         var workbook = book.Workbook;
         workbook.HasFile = true;
-        workbook.Sheets[1].HasFixedParts = true;
+        workbook.Sheets[1].FixedParts = MoveObstacle.PivotTable;
         workbook.Sheets[1].HasLostFormulas = true;
 
         var frozen = workbook.Freeze();
@@ -29,11 +29,11 @@ public sealed class FreezeTests
         Assert.Equal(Marks(workbook), Marks(frozen));
         Assert.Equal(workbook.Shifts, frozen.Shifts);
         Assert.True(workbook.IsDirty && workbook.ChangedCells && workbook.ChangedInputs && workbook.Shifts.Count == 1);
-        Assert.Null(frozen.CanFollow);
+        Assert.Null(frozen.ObstacleTo);
 
         static string Marks(Workbook each) => string.Join(
             " ",
-            each.Sheets.Select(s => $"{s.Index}/{s.Revision}/{s.IsDirty}/{s.FormulasChanged}/{s.ResultsChanged}/{s.HasLostFormulas}/{s.HasFixedParts}/{s.IsLoaded}/{s.Kind}/{s.Visibility}/{s.Cells.Revision}/{s.Cells.FormulaRevision}/{s.Cells.RowCount}/{s.Cells.ColumnCount}/{s.Cells.BlockCount}/{s.Formulas.Count}/{string.Join(',', s.Formulas.Ranged)}")
+            each.Sheets.Select(s => $"{s.Index}/{s.Revision}/{s.IsDirty}/{s.FormulasChanged}/{s.ResultsChanged}/{s.HasLostFormulas}/{s.FixedParts}/{s.IsLoaded}/{s.Kind}/{s.Visibility}/{s.Cells.Revision}/{s.Cells.FormulaRevision}/{s.Cells.RowCount}/{s.Cells.ColumnCount}/{s.Cells.BlockCount}/{s.Formulas.Count}/{string.Join(',', s.Formulas.Ranged)}")
                 .Append($"{each.Revision}/{each.IsDirty}/{each.ChangedCells}/{each.ChangedInputs}/{each.HasFile}/{each.IsTruncated}/{each.Places}/{each.CompatibilityVersion}/{each.Date1904}/{each.ActiveSheet}/{each.Calc}/{each.Styles.Revision}/{each.Styles.IsDirty}/{each.Styles.Mark()}"));
     }
 

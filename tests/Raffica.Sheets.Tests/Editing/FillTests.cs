@@ -18,7 +18,7 @@ public sealed class FillTests
 {
     private static readonly CultureInfo s_english = CultureInfo.GetCultureInfo("en-US");
 
-    private static readonly Dictionary<string, (EditRefusal Refusal, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, (Reason Reason, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
     {
         ["onto itself"] = (EditRefusal.Nothing, () => Sample(), book => Copy(book, "A2:B3", "A2")),
         ["nothing beside it to be filled"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.Fill(0, Range("A2:B3"), Range("A2:B3"), s_english)),
@@ -45,20 +45,20 @@ public sealed class FillTests
         ["values into merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A1:B2", "G1", PasteWhat.Values)),
         ["a number onto the totals of a table"] = (EditRefusal.TableTotals, () => new EditBook(TotalsRowTests.Open().Workbook), book => Copy(book, "B2", "A5")),
         ["onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => Copy(book, "B6", "B1")),
-        ["a whole table"] = (EditRefusal.CannotMove, WithTable, book => Copy(book, "A1:B4", "F1")),
-        ["columns of a table to the side"] = (EditRefusal.CannotMove, WithTable, book => book.Editor.Fill(0, Range("D1"), Range("D1:F1"), s_english)),
-        ["merged cells into a table"] = (EditRefusal.CannotMove, () => WithTableAnd(book => book.Sheet.Merges.Add(Range("G2:G3"))), book => Copy(book, "G2:G3", "A2")),
-        ["a rule of a pivot table"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K1")], []) { OtherAttributes = [new RawAttr(string.Empty, "pivot", string.Empty, "1")] })),
+        ["a whole table"] = (MoveObstacle.Table, WithTable, book => Copy(book, "A1:B4", "F1")),
+        ["columns of a table to the side"] = (MoveObstacle.Table, WithTable, book => book.Editor.Fill(0, Range("D1"), Range("D1:F1"), s_english)),
+        ["merged cells into a table"] = (MoveObstacle.Table, () => WithTableAnd(book => book.Sheet.Merges.Add(Range("G2:G3"))), book => Copy(book, "G2:G3", "A2")),
+        ["a rule of a pivot table"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K1")], []) { OtherAttributes = [new RawAttr(string.Empty, "pivot", string.Empty, "1")] })),
             book => Copy(book, "K1", "K2")),
-        ["a rule whose reference would leave the sheet"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "K1>1", null, []))), book => Copy(book, "K5", "K2")),
-        ["a turned formula that reads whole columns"] = (EditRefusal.CannotMove, () => With(book => book.Sheet.SetFormula(At("J5"), "SUM(K:K)")), book => Copy(book, "J5:J6", "L20", PasteWhat.Transposed)),
-        ["a formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Alone*2"), book => Copy(book, "J5", "A1", toSheet: 1)),
-        ["shared formulas with a name of their sheet"] = (EditRefusal.CannotMove, () => WithRates("Alone*2", isShared: true), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
-        ["an array formula with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); WithArray(book, "Alone*A1:A2"); }), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
-        ["a turned formula with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRates("Alone*2"), book => Copy(book, "J5:J6", "A1", PasteWhat.Transposed, 1)),
-        ["a colour rule with a name of its sheet"] = (EditRefusal.CannotMove, () => WithRule("Alone>5"), book => Copy(book, "K5", "A1", PasteWhat.Formats, 1)),
-        ["a limit of a colour scale with a name of its sheet"] = (EditRefusal.CannotMove, () => WithScale("Alone"), book => Copy(book, "K5", "A1", toSheet: 1)),
-        ["a validation with a name of its sheet"] = (EditRefusal.CannotMove, () => With(book => { WithRate(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "list", null, "Alone", null, [])); }), book => Copy(book, "K5", "A1", toSheet: 1)),
+        ["a rule whose reference would leave the sheet"] = (MoveObstacle.Rule, () => With(book => book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "K1>1", null, []))), book => Copy(book, "K5", "K2")),
+        ["a turned formula that reads whole columns"] = (MoveObstacle.Formula, () => With(book => book.Sheet.SetFormula(At("J5"), "SUM(K:K)")), book => Copy(book, "J5:J6", "L20", PasteWhat.Transposed)),
+        ["a formula with a name of its sheet"] = (MoveObstacle.Formula, () => WithRates("Alone*2"), book => Copy(book, "J5", "A1", toSheet: 1)),
+        ["shared formulas with a name of their sheet"] = (MoveObstacle.Formula, () => WithRates("Alone*2", isShared: true), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
+        ["an array formula with a name of its sheet"] = (MoveObstacle.Formula, () => With(book => { WithRate(book); WithArray(book, "Alone*A1:A2"); }), book => Copy(book, "J5:J6", "A1", toSheet: 1)),
+        ["a turned formula with a name of its sheet"] = (MoveObstacle.Formula, () => WithRates("Alone*2"), book => Copy(book, "J5:J6", "A1", PasteWhat.Transposed, 1)),
+        ["a colour rule with a name of its sheet"] = (MoveObstacle.Rule, () => WithRule("Alone>5"), book => Copy(book, "K5", "A1", PasteWhat.Formats, 1)),
+        ["a limit of a colour scale with a name of its sheet"] = (MoveObstacle.Rule, () => WithScale("Alone"), book => Copy(book, "K5", "A1", toSheet: 1)),
+        ["a validation with a name of its sheet"] = (MoveObstacle.Rule, () => With(book => { WithRate(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "list", null, "Alone", null, [])); }), book => Copy(book, "K5", "A1", toSheet: 1)),
         ["filled over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.FillDown(0, Range("K2:K5"))),
         ["the handle over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.Fill(0, Range("K2"), Range("K2:K5"), s_english)),
         ["copied from rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "K1:K6", "A1", PasteWhat.Values, 1)),
@@ -284,11 +284,11 @@ public sealed class FillTests
         AssertRefused(refusal, make, edit);
     }
 
-    // The editor never says that a file is cut short. Nothing is pushed off by a copy, no formula is typed, and tables are not moved.
+    // The editor never says that a file is cut short. Nothing is pushed off by a copy, no formula is typed, tables are not moved, and the file is not asked.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff]).Order(),
-        s_refused.Values.Select(each => each.Refusal).Distinct().Order());
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff, EditRefusal.FileNotReadable]).Order(),
+        s_refused.Values.Select(each => each.Reason.Refusal).Distinct().Order());
 
     // Asked of Excel 16.0 build 20625 on 2026-12-29: a merged range stands for its cells, formulas are pasted under it, and everything else takes it apart.
     [Theory]

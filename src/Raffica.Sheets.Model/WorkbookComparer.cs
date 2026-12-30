@@ -337,11 +337,15 @@ public static class WorkbookComparer
     /// <summary>Whether an entry of one table equals an entry of another. Remembers the last equal partner of each entry, so a text or formula of a million cells is compared once.</summary>
     private sealed class EqualPairs(int count, Func<int, int, bool> same)
     {
-        private readonly int[] _partners = new int[count];
+        private const int Shift = 10;
+
+        // In pieces: after many shifts of cells nearly all ids of the formulas are out of use.
+        private readonly int[]?[] _partners = new int[]?[(count + (1 << Shift) - 1) >> Shift];
 
         public bool Contains(int expected, int actual)
         {
-            if (_partners[expected] == actual + 1)
+            ref var partner = ref (_partners[expected >> Shift] ??= new int[1 << Shift])[expected & ((1 << Shift) - 1)];
+            if (partner == actual + 1)
             {
                 return true;
             }
@@ -351,7 +355,7 @@ public static class WorkbookComparer
                 return false;
             }
 
-            _partners[expected] = actual + 1;
+            partner = actual + 1;
             return true;
         }
     }

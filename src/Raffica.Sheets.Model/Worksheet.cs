@@ -78,10 +78,10 @@ public sealed partial class Worksheet : IChangeOwner
     public bool HasLostFormulas { get; internal set; }
 
     /// <summary>
-    /// Whether the file has something with places on this sheet that no edit can move: a pivot table that stands here or takes its data from here, cells of an XML map,
-    /// or a part that is not known.
+    /// What the file has with places on this sheet that no edit can move: a pivot table that stands here or takes its data from here, cells of an XML map, or a part that is
+    /// not known. <see cref="MoveObstacle.None"/> when there is nothing like that.
     /// </summary>
-    internal bool HasFixedParts { get; set; }
+    internal MoveObstacle FixedParts { get; set; }
 
     public CellStore Cells { get; }
 

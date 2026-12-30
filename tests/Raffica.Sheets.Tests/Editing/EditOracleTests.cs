@@ -18,6 +18,7 @@ namespace Raffica.Sheets.Tests.Editing;
 /// <list type="bullet">
 /// <item>the results are those of a twin that gets the same edits and is calculated whole after each (<see cref="CalculationOracle.AssertSameResults"/>), and those of the
 /// saved file, read again and calculated whole (<see cref="SavedBook.AssertEqualToFull"/>);</item>
+/// <item>the twin keeps every formula, while the workbook lets go of those that nothing refers to after each edit;</item>
 /// <item>a refused edit has changed nothing, and the twin refuses it too. Every edit is refused once, after it was made, because the history has no room for it.</item>
 /// </list>
 /// In the end every step is undone and done again, and each leads to the workbook that was there before. Now and then nothing is calculated between a few of them, as when
@@ -53,7 +54,7 @@ public sealed class EditOracleTests
         files.ForEach(file => tally.Add(file.Tally));
         TestContext.Current.TestOutputHelper?.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"{files.Count} files, {files.Sum(file => file.CellsCompared)} cells compared with the saved file, {files.Sum(file => file.Undone)} steps undone, {files.Sum(file => file.Redone)} done again, {files.Sum(file => file.Uncalculated)} of both without a calculation before the next, {files.Sum(file => file.TakenBack)} taken back; {tally}"));
+            $"{files.Count} files, {files.Sum(file => file.CellsCompared)} cells compared with the saved file, {files.Sum(file => file.Undone)} steps undone, {files.Sum(file => file.Redone)} done again, {files.Sum(file => file.Uncalculated)} of both without a calculation before the next, {files.Sum(file => file.TakenBack)} taken back, {files.Sum(file => file.Released)} formulas let go of; {tally}"));
         foreach (var kind in Enum.GetValues<StepKind>())
         {
             var (done, not) = (made.GetValueOrDefault(kind), refused[kind].Count());
@@ -69,6 +70,7 @@ public sealed class EditOracleTests
         Assert.All(Enum.GetValues<StepKind>(), kind => Assert.True(made.GetValueOrDefault(kind) >= (kind == StepKind.RenameHeader ? 1 : 10), $"{kind}: made {made.GetValueOrDefault(kind)} times."));
         Assert.True(files.Sum(file => file.CellsCompared) > 1_000_000 && tally.Formulas[CellState.Current] > 500_000, "Too little was compared.");
         Assert.True(files.Sum(file => file.Uncalculated) > 500, "Something was calculated after nearly every step.");
+        Assert.True(files.Sum(file => file.Released) > 20_000, "Nearly no formula was let go of.");
         Assert.All(files, file => Assert.True(file.Made.Count > 10 && file.Undone > 0 && file.Redone > 0, file.Id + ": nothing was done."));
     }
 
@@ -120,6 +122,9 @@ public sealed class EditOracleTests
         /// <summary>The edits that were made and taken back at once.</summary>
         public int TakenBack { get; private set; }
 
+        /// <summary>The formulas that were let go of, with those that fill up their groups.</summary>
+        public long Released { get; private set; }
+
         public int Undone { get; private set; }
 
         public int Redone { get; private set; }
@@ -132,6 +137,7 @@ public sealed class EditOracleTests
             using var file = Open(content);
             using var twinFile = Open(content);
             var (book, twin) = (new EditBook(file.Workbook), new EditBook(twinFile.Workbook));
+            book.ReleaseAlways();
             CalculateWhole(book);
             CalculateWhole(twin);
             Keep(book, file);
@@ -159,6 +165,7 @@ public sealed class EditOracleTests
             Go(_states.Count - 1, isBack: false, book, twin, file);
             Assert.False(book.Editor.CanRedo);
             Assert.Equal((0, 0), (book.Editor.Failures, twin.Editor.Failures));
+            Released = book.Editor.ReleasedFormulas;
         }
 
         private EditRefusal Make(PlannedStep step, EditBook book, EditBook twin, XlsxFile file)
