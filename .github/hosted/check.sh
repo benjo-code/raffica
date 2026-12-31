@@ -65,28 +65,22 @@ PY
 saveas() { if [ "$SYSTEM" = Darwin ]; then k mod+shift+s "$1"; else k ctrl+shift+s "$1"; fi; }
 quit() { if [ "$SYSTEM" = Darwin ]; then k mod+q 1.5; else k alt+F4 1.5; fi; }
 
-say "== the clipboard after a normal end"
-cp "$B" "$WORK/first.xlsx"; cp "$B" "$WORK/second.xlsx"
-start one --lang en --theme light "$WORK/first.xlsx"
-goto B2:B4; k mod+c 0.8; say "formats: $(targets)"; quit; sleep 1; say "the first: $(alive); formats: $(targets)"
-start two --lang en --theme light "$WORK/second.xlsx"
-goto H1; k mod+v 1.2; shot 80-after-a-normal-end; k mod+s 1.5; stop
-say "after a normal end: $(cells "$WORK/second.xlsx" 400 | tr ';' '\n' | grep -E ' H[1-4]' | tr '\n' ';')"
-
 say "== a name without extension that is there already"
 cp "$B" "$WORK/exists.xlsx"; cp "$B" "$WORK/other.xlsx"; H="$(hash "$WORK/exists.xlsx")"
 start three --lang en --theme light "$WORK/other.xlsx"
 goto A2; t "5"; k Return 0.6
-saveas 2.5; k mod+a; t "exists"; shot 81-name-typed; k Return 2; shot 82-name-that-exists; say "without extension: $H -> $(hash "$WORK/exists.xlsx")"
-k Escape 1; k Escape 1; shot 83-afterwards; say "at the end: $H -> $(hash "$WORK/exists.xlsx")"; ls "$WORK"
+saveas 2.5; k mod+a; t "exists"; shot 91-name-typed; k Return 2; shot 92-name-that-exists; say "without extension: $H -> $(hash "$WORK/exists.xlsx")"
+k Return 2.5; shot 93-asked-again; k mod+a; t "exists.xlsx"; k Return 2; shot 94-with-extension; say "with extension, not yet answered: $H -> $(hash "$WORK/exists.xlsx")"
+k Tab; shot 95-the-question; k Return 2; shot 96-answered; say "answered: $H -> $(hash "$WORK/exists.xlsx")"
 stop
-
-if [ "$SYSTEM" = Linux ]; then
-  say "== the mouse"
-  start seven --lang en --theme light; k mod+n 1.2; t "1"; k Return; t "3"; k Return; goto A1:A2
-  xdotool mousemove 152 290; sleep 0.3; xdotool mousedown 1; for y in 300 320 340 360 380 400; do xdotool mousemove 120 $y; sleep 0.1; done; shot 84-filling; xdotool mouseup 1; sleep 0.8; shot 85-filled
-  stop
-fi
+start four --lang en --theme light; k mod+n 1.2; t "1"; k Return 0.6; k mod+s 2.5; shot 97-new; k mod+a; t "$WORK/free name"; k Return 2.5; shot 98-new-saved; stop
+make "$WORK/tem.xltx" application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml
+make "$WORK/add.xlam" application/vnd.ms-excel.addin.macroEnabled.main+xml
+for f in tem.xltx add.xlam; do
+  start "k-$f" --lang en --theme light "$WORK/$f"
+  goto A2; t "5"; k Return 0.6; saveas 2.5; shot "99-$f"; k mod+a; t "saved-${f%.*}"; k Return 2.5; stop
+done
+ls -l "$WORK" | tee -a "$OUT/log.txt"
 [ "$SYSTEM" = Darwin ] && rm -f "$OUT/input"
 rm -rf "$OUT/settings"
 say "done"
