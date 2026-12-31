@@ -82,6 +82,9 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     // The sheets in which every formula has a value, while the formulas are not read: what is found out by looking at them all.
     private readonly HashSet<int> _valued = [];
 
+    // Whether one has a formula without a value, found out in the same way: until the formulas are read, or something is changed.
+    private bool _lacksValues;
+
     // What the names meant when the formulas were read last, and those that mean something else since then.
     private WorkbookNames _names = new(workbook);
     private readonly HashSet<string> _changedNames = new(StringComparer.OrdinalIgnoreCase);
@@ -208,7 +211,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         }
 
         IsPrepared = true;
-        _unreadArrays = null;
+        (_unreadArrays, _lacksValues) = (null, false);
         foreach (var (sheet, range) in _changes)
         {
             SpreadLostArrays(sheet, range);
@@ -312,7 +315,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         _marksAll |= _lacksSheet && _edited is not null;
         (_hasUnread, _lacksSheet) = (false, false);
         IsPrepared = false;
-        _unreadArrays = null;
+        (_unreadArrays, _lacksValues) = (null, false);
     }
 
     /// <summary>
@@ -529,7 +532,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         // What waits already is not marked again, so a formula in doubt would not hear of it.
         _asksDoubts |= _isRunning;
         (_hasChanged, _isDue, _used) = (true, true, null);
-        _unreadArrays = null;
+        (_unreadArrays, _lacksValues) = (null, false);
         Stop();
     }
 

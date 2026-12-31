@@ -166,6 +166,49 @@ public sealed class EnteredFormulaTests
         (int, CellRef)? Next(int sheet, string after) => book.Calculator.NextNotCurrent(sheet, CalcBook.At(after), _ => true);
     }
 
+    // A view asks for hundreds of cells before the formulas are read. A sheet is gone through once for all of them, and again when something may have changed the answer.
+    [Fact]
+    public void ASheetIsGoneThroughOnceForAFormulaWithoutAValue()
+    {
+        var book = new CalculatedBook("One", "Two").Fill("A1", 1).Fill("B1", "=A1*2", 2).Fill("A1", "=One!A1", sheet: 1).Fill("B1", "=One!A1*2", 2, sheet: 1);
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.Null(Ask("B1"));
+            Assert.Equal(1, Ask("A1")?.Number);
+            Assert.False(book.Calculator.IsCurrent(1, CalcBook.At("A1")));
+        }
+
+        Assert.Equal(2, book.Calculator.ValueSearches);
+
+        // Once the formulas are read, each value is known for itself.
+        Assert.True(book.Calculator.Prepare(() => false));
+        Assert.Equal((2, false), (Ask("B1")?.Number, book.Calculator.IsCurrent(1, CalcBook.At("A1"))));
+
+        // The value is there now, and the formulas are to be read anew: what was found out before does not hold any more.
+        book.Run();
+        book.Reopen();
+        var fresh = new Calculator(book.Workbook, new CalcOptions(System.Globalization.CultureInfo.InvariantCulture, () => book.Now));
+        Assert.True(fresh.IsCurrent(1, CalcBook.At("A1")));
+        Assert.True(fresh.IsCurrent(1, CalcBook.At("A1")));
+        Assert.Equal(2, fresh.ValueSearches);
+
+        CellValue? Ask(string cell) => book.Calculator.EvaluateFrom(0, CalcBook.At("D1"), "=" + cell, CalcBook.At("D1"));
+    }
+
+    [Fact]
+    public void AfterAResetTheMissingValuesAreLookedForAgain()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("B1", "=A1*2").Fill("C1", "=A1*3", 3);
+        Assert.False(book.Calculator.IsCurrent(0, CalcBook.At("C1")));
+
+        // As when a sheet was read: the value of B1 is there meanwhile, and nothing was changed.
+        book.Workbook.Sheets[0].SetResult(CalcBook.At("B1"), CellValue.Num(2));
+        book.Calculator.Reset();
+
+        Assert.True(book.Calculator.IsCurrent(0, CalcBook.At("C1")));
+        Assert.Equal(2, book.Calculator.ValueSearches);
+    }
+
     private static CellRange Range(string text) => CellRange.TryParse(text, out var range) ? range : throw new ArgumentException("No range.", nameof(text));
 
     private static bool Enter(CalculatedBook book, string range)

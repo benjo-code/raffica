@@ -243,15 +243,26 @@ public sealed partial class Calculator
         return false;
     }
 
-    // Whether a sheet that is there has a formula without a value. Each is gone through once.
+    /// <summary>For tests: how many sheets were gone through for a formula without a value.</summary>
+    internal int ValueSearches { get; private set; }
+
+    // Whether a sheet that is there has a formula without a value. Each is gone through once, also the one that has: only a calculation gives a formula its value, and
+    // that begins with the formulas read.
     private bool LacksValues()
     {
+        if (_lacksValues)
+        {
+            return true;
+        }
+
         foreach (var sheet in workbook.Sheets)
         {
             if (sheet.IsLoaded && sheet.Formulas.Count > 0 && !_valued.Contains(sheet.Index))
             {
+                ValueSearches++;
                 if (LacksValue(sheet.Cells))
                 {
+                    _lacksValues = true;
                     return true;
                 }
 

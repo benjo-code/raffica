@@ -317,7 +317,6 @@ internal static class CriteriaFunctions
         bool hasSum)
     {
         var first = hasSum ? 1 : 0;
-        var strings = context.Workbook.Strings;
 
         // Where no range has a block every cell of every range is empty: those places are counted, not walked. Of the columns only those count in which
         // some range has cells at all, and of the rows only the bands that a block reaches into.
