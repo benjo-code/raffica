@@ -1,0 +1,48 @@
+name: Hosted check
+# Temporary, on a throwaway branch only.
+on:
+  push:
+    branches: [tmp/m53c-hosted]
+permissions:
+  contents: read
+env:
+  AVALONIA_TELEMETRY_OPTOUT: '1'
+jobs:
+  check:
+    name: check-${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev xvfb xauth openbox xdotool xclip x11-utils imagemagick libreoffice-calc libreoffice-gtk3 libfontconfig1 libx11-6 libice6 libsm6 libxcursor1 libxrandr2 libxi6
+      - name: Publish
+        shell: bash
+        run: |
+          set -eo pipefail
+          case "${{ runner.os }}-${{ runner.arch }}" in Linux-X64) rid=linux-x64 ;; macOS-ARM64) rid=osx-arm64 ;; macOS-X64) rid=osx-x64 ;; esac
+          dotnet publish src/Raffica.Sheets -c Release -r "$rid" -o out/sheets
+      - name: Check (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1400x940x24" bash .github/hosted/check.sh out/sheets/RafficaSheets out/check
+      - name: Check (macOS)
+        if: runner.os == 'macOS'
+        run: bash .github/hosted/check.sh out/sheets/RafficaSheets out/check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: check-${{ matrix.runner }}
+          path: out/check
+          retention-days: 7
