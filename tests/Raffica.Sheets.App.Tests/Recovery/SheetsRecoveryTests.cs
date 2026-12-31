@@ -201,7 +201,7 @@ public sealed class SheetsRecoveryTests : IDisposable
         var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
         _clock.Now = now;
 
-        // A copy that takes four seconds has a pause of forty: the beat after thirty leaves it out.
+        // A copy that takes 0.4 seconds has a pause of four: a beat after 3.9 leaves it out.
         _beforeCopy = _ => Thread.Sleep(400);
         await EnterAsync(sheet, "A1", "10");
         await BeatAsync(sheet.Window);
@@ -217,6 +217,27 @@ public sealed class SheetsRecoveryTests : IDisposable
         _clock.Now = now.AddHours(1);
         await BeatAsync(sheet.Window);
         Assert.Equal((2, 20), (_copies, NumberIn(Store.CopyPathOf(Ids()[0]), "A1")));
+    }
+
+    // Behind a long edit the copy waits for the worker, which says nothing about how long the next one takes.
+    [AvaloniaFact]
+    public async Task TheWaitForTheWorkerIsNoPartOfACopy()
+    {
+        var sheet = await OpenAsync();
+        await EnterAsync(sheet, "A1", "10");
+        var subject = new SheetsRecoverySubject(sheet.Tab);
+        Assert.Equal(TimeSpan.Zero, subject.MinimumPause);
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
+        Store.EnsureFolder();
+        var copy = subject.WriteAsync(Store.CopyPathOf(subject.Id), Token);
+        await Task.Delay(2000, Token);
+        Assert.False(copy.IsCompleted);
+        gate.Set();
+        Assert.Null((await copy.WaitAsync(TimeSpan.FromSeconds(60), Token)).Skipped);
+
+        // Ten times the wait would be twenty seconds.
+        Assert.InRange(subject.MinimumPause, TimeSpan.FromTicks(1), TimeSpan.FromSeconds(15));
     }
 
     [AvaloniaFact]
@@ -249,14 +270,17 @@ public sealed class SheetsRecoveryTests : IDisposable
         Assert.Equal(30, NumberIn(Store.CopyPathOf(Assert.Single(Ids())), "A1"));
     }
 
-    // Both when the copy is there and when it is being written as the question is answered: the app can end with the window.
+    // Both when the copy is there and when it is being written as the question is answered. A tab goes at once and its copy a moment later. The window, with which the app can end, waits for
+    // the copy, also for that of a tab that was closed before.
     [AvaloniaTheory]
     [InlineData("chip", false)]
     [InlineData("chip", true)]
     [InlineData("window", false)]
     [InlineData("window", true)]
+    [InlineData("chip and window", true)]
     public async Task ACopyStaysAfterCancelAndGoesWithDontSave(string way, bool isBeingWritten)
     {
+        using var mayEnd = new ManualResetEventSlim();
         var sheet = await OpenAsync();
         var window = sheet.Window;
         await EnterAsync(sheet, "A1", "10");
@@ -273,8 +297,8 @@ public sealed class SheetsRecoveryTests : IDisposable
                 _begun.Set();
                 token.WaitHandle.WaitOne(TimeSpan.FromSeconds(60));
 
-                // It takes a moment to end.
-                Thread.Sleep(200);
+                // It takes a moment to end, and longer than a tab takes to go that does not wait for it.
+                _ = way == "chip" ? mayEnd.Wait(TimeSpan.FromMilliseconds(800), CancellationToken.None) : mayEnd.Wait(200, CancellationToken.None);
             };
             _clock.Fire();
             await WaitAsync(() => _begun.IsSet);
@@ -282,14 +306,33 @@ public sealed class SheetsRecoveryTests : IDisposable
 
         await LeaveAsync();
         var left = -1;
-        window.Workspace.TabsChanged += _ => Avalonia.Threading.Dispatcher.UIThread.Post(() => left = Directory.EnumerateFiles(Store.Folder).Count(), Avalonia.Threading.DispatcherPriority.Send);
+        window.Workspace.TabsChanged += _ => Avalonia.Threading.Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (way == "chip and window")
+                {
+                    window.Close();
+                }
+                else
+                {
+                    left = Directory.EnumerateFiles(Store.Folder).Count();
+                }
+            },
+            Avalonia.Threading.DispatcherPriority.Send);
         window.Closed += (_, _) => left = Directory.EnumerateFiles(Store.Folder).Count();
         await AnswerAsync(window, ShellStrings.UnsavedTitle, "PART_DontSave");
         await WaitAsync(() => left >= 0);
-        Assert.Equal(0, left);
+        if (way == "chip and window")
+        {
+            await WaitAsync(() => _clock.Stopped);
+        }
+
+        // The tab has gone while its copy is still being written, beside the one before.
+        Assert.Equal(way == "chip" && isBeingWritten ? 2 : 0, left);
+        mayEnd.Set();
         await WaitAsync(() => window.Autosave!.WhenIdleAsync().IsCompleted);
         Assert.Empty(Directory.EnumerateFiles(Store.Folder));
-        Assert.Equal(way == "window", _clock.Stopped);
+        Assert.Equal(way != "chip", _clock.Stopped);
 
         Task LeaveAsync()
         {
@@ -306,15 +349,30 @@ public sealed class SheetsRecoveryTests : IDisposable
         }
     }
 
-    // The process ends without a question, and with it the window.
-    [AvaloniaFact]
-    public async Task ACopyStaysWhenNobodyWasAsked()
+    // The tab, or the window with it, goes without a question.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACopyStaysWhenNobodyWasAsked(bool isWindow)
     {
         var sheet = await OpenAsync();
+        var window = sheet.Window;
         await EnterAsync(sheet, "A1", "10");
-        await BeatAsync(sheet.Window);
-        sheet.Tab.Dispose();
-        await BeatAsync(sheet.Window);
+        await BeatAsync(window);
+        if (isWindow)
+        {
+            // As when the system takes it away: there is no Closing before it.
+            var isClosed = false;
+            window.Closed += (_, _) => isClosed = true;
+            ((IDisposable)window.PlatformImpl!).Dispose();
+            Assert.Equal((true, false, true), (isClosed, window.IsClosing, _clock.Stopped));
+        }
+        else
+        {
+            sheet.Tab.Dispose();
+            await BeatAsync(window);
+        }
+
         Assert.Single(Ids());
     }
 

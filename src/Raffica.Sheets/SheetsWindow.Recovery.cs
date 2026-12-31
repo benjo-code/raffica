@@ -16,6 +16,9 @@ internal sealed partial class SheetsWindow
 {
     private readonly Dictionary<SheetsTab, SheetsRecoverySubject> _recoverySubjects = [];
 
+    // The copies that nobody wants any more and that were being written when their workbook was closed, each with the end of its write.
+    private readonly List<(string Id, Task Idle)> _lateCopies = [];
+
     /// <summary>The autosave of the window, null until a workbook had changes for the first time.</summary>
     internal AutosaveScheduler? Autosave { get; private set; }
 
@@ -83,24 +86,47 @@ internal sealed partial class SheetsWindow
     }
 
     /// <summary>
-    /// Deletes the copies of workbooks that were closed after every question was answered. One that is being written ends with its session, and the app may end next: so it is waited for,
-    /// or what the user did not want to save would be offered at the next start.
+    /// Deletes the copy of a workbook that was closed after every question was answered. One that is being written ends with its session, and the autosave deletes it then: nobody waits
+    /// for that here.
     /// </summary>
-    private void ReleaseRecovery(IEnumerable<SheetsTab> closed)
+    private void ReleaseRecovery(SheetsTab closed)
     {
-        foreach (var tab in closed)
+        if (_recoverySubjects.Remove(closed, out var subject))
         {
-            if (_recoverySubjects.Remove(tab, out var subject))
+            if (RecoverySnapshot.WhenIdleAsync(subject.File) is { IsCompleted: false } idle)
             {
-                RecoverySnapshot.WhenIdleAsync(subject.File).Wait(FlushTimeout);
-                Autosave?.Release(subject);
+                _lateCopies.Add((subject.Id, idle));
             }
+
+            Autosave?.Release(subject);
         }
     }
 
-    // The copies that are left stay for the next start.
-    private void StopRecovery()
+    /// <summary>
+    /// The end of the window, and with it maybe that of the app: then nothing would delete a late copy, and what the user did not want to save would be offered at the next start. So this
+    /// is the one place that waits for the writes, for a moment only: they were told to end, and need nothing of this thread. All other copies stay for the next start.
+    /// </summary>
+    private void EndRecovery()
     {
+        // A window that is ended without its questions leaves the copies.
+        if (IsClosing)
+        {
+            foreach (var tab in Workspace.Tabs)
+            {
+                ReleaseRecovery(tab);
+            }
+        }
+
+        if (_lateCopies.Count > 0)
+        {
+            Task.WaitAll([.. _lateCopies.Select(copy => copy.Idle)], FlushTimeout);
+            var store = NewRecoveryStore();
+            foreach (var (id, _) in _lateCopies.Where(copy => copy.Idle.IsCompleted))
+            {
+                store.Delete(id);
+            }
+        }
+
         Autosave?.Dispose();
         _recoverySubjects.Clear();
     }

@@ -72,7 +72,10 @@ internal static class RecoverySnapshot
         }
     }
 
-    /// <summary>A task that completes when no snapshot of the file is in flight (at once when none is). Await it, never wait on it.</summary>
+    /// <summary>
+    /// A task that completes when no snapshot of the file is in flight (at once when none is). Await it. Only a window that has closed may wait on it, for a moment and once the write was
+    /// told to end: nothing runs behind an await when the app ends with the window. The write needs nothing of the UI thread.
+    /// </summary>
     public static Task WhenIdleAsync(object file)
     {
         ArgumentNullException.ThrowIfNull(file);

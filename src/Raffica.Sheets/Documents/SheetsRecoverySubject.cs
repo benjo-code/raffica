@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Raffica.Hosting.Recovery;
 using Raffica.Sheets.Reading;
 
@@ -11,9 +10,6 @@ internal sealed class SheetsRecoverySubject(SheetsTab tab, string? id = null) : 
 {
     // How many times as long as the last copy took nothing is copied: a large workbook keeps a processor and the disk busy for seconds.
     private const int PauseFactor = 10;
-
-    // Written by a pool thread.
-    private long _lastTicks;
 
     public string Id { get; } = id ?? RecoveryStore.NewId();
 
@@ -33,27 +29,7 @@ internal sealed class SheetsRecoverySubject(SheetsTab tab, string? id = null) : 
         : tab.IsSaving ? SnapshotSkip.Saving
         : null;
 
-    public TimeSpan MinimumPause => TimeSpan.FromTicks(Volatile.Read(ref _lastTicks) * PauseFactor);
+    public TimeSpan MinimumPause => tab.Session.CopyTime * PauseFactor;
 
-    public async Task<SnapshotWrite> WriteAsync(string path, CancellationToken token)
-    {
-        var from = Stopwatch.GetTimestamp();
-        try
-        {
-            var written = await tab.Session.WriteCopyAsync(path, token).ConfigureAwait(false);
-            if (written.Skipped is null)
-            {
-                TookSince(from);
-            }
-
-            return written;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            TookSince(from);
-            throw;
-        }
-    }
-
-    private void TookSince(long from) => Volatile.Write(ref _lastTicks, Stopwatch.GetElapsedTime(from).Ticks);
+    public Task<SnapshotWrite> WriteAsync(string path, CancellationToken token) => tab.Session.WriteCopyAsync(path, token);
 }

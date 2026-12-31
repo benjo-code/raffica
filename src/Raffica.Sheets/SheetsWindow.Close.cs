@@ -60,7 +60,7 @@ internal sealed partial class SheetsWindow
     private void CloseForGood(SheetsTab tab)
     {
         Workspace.Close(tab);
-        ReleaseRecovery([tab]);
+        ReleaseRecovery(tab);
     }
 
     // Again as long as something was entered during a save or a question: what the answer was about is not all there is.

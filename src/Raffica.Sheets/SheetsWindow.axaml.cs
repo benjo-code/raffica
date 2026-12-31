@@ -332,13 +332,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         AppDomain.CurrentDomain.ProcessExit -= _processExit;
         Workspace.Dispose();
 
-        // A window that is ended without its questions leaves the copies.
-        if (IsClosing)
-        {
-            ReleaseRecovery([.. Workspace.Tabs]);
-        }
-
-        StopRecovery();
+        EndRecovery();
         _keyTips?.Dispose();
         if (Placement.ToStore() is { } placement)
         {

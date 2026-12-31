@@ -17,6 +17,15 @@ internal sealed partial class WorkbookSession
     // Of the worker alone: the write of the last copy.
     private Task _copy = Task.CompletedTask;
 
+    // Written by the thread that wrote a copy.
+    private long _copyTicks;
+
+    /// <summary>
+    /// How long the last copy took that was written or failed, from the moment the worker began it: the time it waited for the worker says nothing about the workbook. One that was given
+    /// up does not count. Any thread.
+    /// </summary>
+    public TimeSpan CopyTime => TimeSpan.FromTicks(Volatile.Read(ref _copyTicks));
+
     /// <summary>
     /// Opens a recovery copy. The workbook has changes until it is saved, whatever is done or undone. The file is read into memory first, as the next copy of the same workbook takes
     /// its place. The rest is as in <see cref="OpenAsync(string, bool, Csv.CsvOptions?, CultureInfo, DateOnly, CancellationToken)"/>.
@@ -116,12 +125,22 @@ internal sealed partial class WorkbookSession
 
         async Task WriteAsync()
         {
-            if (_seams.BeforeCopy is { } before)
+            try
             {
-                await Task.Run(() => before(token), token).ConfigureAwait(false);
-            }
+                if (_seams.BeforeCopy is { } before)
+                {
+                    await Task.Run(() => before(token), token).ConfigureAwait(false);
+                }
 
-            await XlsxFile.WriteCopyAsync(frozen, path, token).ConfigureAwait(false);
+                await XlsxFile.WriteCopyAsync(frozen, path, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    Volatile.Write(ref _copyTicks, Stopwatch.GetElapsedTime(from).Ticks);
+                }
+            }
         }
     }
 
