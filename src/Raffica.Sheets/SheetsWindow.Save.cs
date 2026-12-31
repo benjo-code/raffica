@@ -93,7 +93,7 @@ internal sealed partial class SheetsWindow
     private async Task<SavePick?> PickSaveWithSystemDialogAsync(SheetsTab tab)
     {
         using var start = await PickerStart.ResolveAsync(StorageProvider, Path.GetDirectoryName(tab.Path ?? tab.RestoredFrom));
-        var options = SaveOptionsFor(tab);
+        var options = SaveOptionsFor(tab, OperatingSystem.IsLinux());
         options.SuggestedStartLocation = start;
         var file = await StorageProvider.SaveFilePickerAsync(options);
 
@@ -102,7 +102,10 @@ internal sealed partial class SheetsWindow
     }
 
     /// <summary>What the system dialog for a name is asked for: the one kind of file that comes out of it, whatever is typed.</summary>
-    internal static FilePickerSaveOptions SaveOptionsFor(SheetsTab tab)
+    /// <param name="tab">The tab that is saved.</param>
+    /// <param name="onLinux">Whether the dialogs of Linux are asked. They put the extension behind a name only after they asked whether a file may be replaced, so
+    /// a name typed without one would replace the file there unasked. They get no extension; the save adds it and refuses a name that is taken.</param>
+    internal static FilePickerSaveOptions SaveOptionsFor(SheetsTab tab, bool onLinux)
     {
         var extension = tab.Extension;
         var (words, mime, apple) = tab.Session.Kind switch
@@ -118,14 +121,14 @@ internal sealed partial class SheetsWindow
         {
             Title = SheetsStrings.SaveDialogTitle,
             SuggestedFileName = tab.SuggestedName,
-            DefaultExtension = extension.Length == 0 ? null : extension[1..],
+            DefaultExtension = extension.Length == 0 || onLinux ? null : extension[1..],
             ShowOverwritePrompt = true,
-            FileTypeChoices = extension.Length == 0 ? []
+            FileTypeChoices = extension.Length == 0 || (onLinux && mime is null) ? []
                 :
                 [
                     new FilePickerFileType(words)
                     {
-                        Patterns = ["*" + extension, "*" + extension.ToUpperInvariant()],
+                        Patterns = onLinux ? null : ["*" + extension, "*" + extension.ToUpperInvariant()],
                         MimeTypes = mime is null ? null : [mime],
                         AppleUniformTypeIdentifiers = apple is null ? null : [apple],
                     },
