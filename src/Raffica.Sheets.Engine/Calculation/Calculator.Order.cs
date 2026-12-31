@@ -96,13 +96,7 @@ public sealed partial class Calculator
         ReachUnfilled();
         if (_hasChanged && !_isRunning)
         {
-            foreach (var cells in _volatile.Pieces().Concat(_blind.Pieces()))
-            {
-                Mark(cells);
-            }
-
-            _blind.Clear();
-            _isDue = false;
+            MarkDue();
             AskCrowded();
             if (_asksDoubts)
             {
@@ -114,6 +108,18 @@ public sealed partial class Calculator
 
         _isRunning = true;
         FollowSettings();
+    }
+
+    // The formulas that the change reaches whatever it was.
+    private void MarkDue()
+    {
+        foreach (var cells in _volatile.Pieces().Concat(_blind.Pieces()))
+        {
+            Mark(cells);
+        }
+
+        _blind.Clear();
+        _isDue = false;
     }
 
     private void FollowSettings() =>

@@ -79,6 +79,9 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     // The sheets whose formulas the file wants to have calculated and that were not there yet: all at first, those that are loaded later at the end.
     private readonly HashSet<int> _uncalculated = workbook.Calc.AsksForCalculation ? [.. workbook.Sheets.Select(sheet => sheet.Index)] : [];
 
+    // The sheets in which every formula has a value, while the formulas are not read: what is found out by looking at them all.
+    private readonly HashSet<int> _valued = [];
+
     // What the names meant when the formulas were read last, and those that mean something else since then.
     private WorkbookNames _names = new(workbook);
     private readonly HashSet<string> _changedNames = new(StringComparer.OrdinalIgnoreCase);
@@ -117,8 +120,11 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
     /// <summary>Whether every formula has the value it should have, so that no program needs to calculate when it opens the saved file.</summary>
     public bool CachedValuesAreCurrent =>
-        IsPrepared && _edited is null && _waiting.Count + _placed.Count == 0 && NotCurrentCells == 0 && !(_isDue && _volatile.Count + _blind.Count > 0)
+        IsPrepared && _edited is null && _waiting.Count + _placed.Count == 0 && NotCurrentCells == 0 && !HasDue
         && !(_hasMovedRanges && _volatile.Count > 0) && !HasUnknown;
+
+    // Whether formulas have to follow a change that are not among those that wait yet.
+    private bool HasDue => _isDue && _volatile.Count + _blind.Count > 0;
 
     /// <summary>
     /// Whether values may be old of which nobody can say it, because something has changed and a sheet is not loaded or has cells whose formulas were lost. It is found
@@ -330,6 +336,19 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     public void Renew() => Change();
 
     /// <summary>
+    /// Lets the formulas wait now that every change reaches, such as INDIRECT and NOW, and what reads them. The next <see cref="Run"/> does it by itself; this is for who
+    /// calculates only when the user asks, and has to know until then what is not up to date. It costs what there is of them after a change, and nothing a second time.
+    /// </summary>
+    public void FindWaiting()
+    {
+        if (IsPrepared && HasDue)
+        {
+            MarkDue();
+            Spread();
+        }
+    }
+
+    /// <summary>
     /// The cells of a range whose value is not what it should be, each with its state: <see cref="CellState.Waiting"/>, <see cref="CellState.Stale"/> or
     /// <see cref="CellState.Cycle"/>, as <see cref="StateOf"/> says it. It costs what there is of them, and next to nothing when there is none in the workbook.
     /// </summary>
@@ -348,6 +367,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             return found;
         }
 
+        FindWaiting();
         foreach (var cells in (ReadOnlySpan<CellBits>)[_waiting, _cycles, _stale])
         {
             foreach (var at in cells.In(sheet, range))
@@ -419,7 +439,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     }
 
     /// <summary>Whether <see cref="NotCurrentIn"/> can find anything anywhere. False says that every value of the workbook is what it should be as far as is known.</summary>
-    public bool HasNotCurrent => _waiting.Count + _cycles.Count + _stale.Count + _largeStale.Count + _doubts > 0 || (!IsPrepared && _hasChanged);
+    public bool HasNotCurrent => _waiting.Count + _cycles.Count + _stale.Count + _largeStale.Count + _doubts > 0 || HasDue || (!IsPrepared && _hasChanged);
 
     /// <summary>
     /// Whether a range can have old values that no state calls old, for who gives values away without their formulas. After any change these are all of a sheet with lost
@@ -435,13 +455,16 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     /// What the value of a cell is worth; <see cref="CellState.Current"/> for one without a formula. After a change every formula waits until <see cref="Prepare"/> has
     /// found the ones that the change reaches.
     /// </summary>
-    public CellState StateOf(int sheet, CellRef at) =>
-        _waiting.Contains(sheet, at) ? CellState.Waiting
-        : _cycles.Contains(sheet, at) ? CellState.Cycle
-        : HasStale(sheet, OneCell(at)) ? CellState.Stale
-        : !IsPrepared && _hasChanged && IsResult(sheet, at) ? CellState.Waiting
-        : ReasonOf(sheet, at) != NotSupported.None ? CellState.NotSupported
-        : CellState.Current;
+    public CellState StateOf(int sheet, CellRef at)
+    {
+        FindWaiting();
+        return _waiting.Contains(sheet, at) ? CellState.Waiting
+            : _cycles.Contains(sheet, at) ? CellState.Cycle
+            : HasStale(sheet, OneCell(at)) ? CellState.Stale
+            : !IsPrepared && _hasChanged && IsResult(sheet, at) ? CellState.Waiting
+            : ReasonOf(sheet, at) != NotSupported.None ? CellState.NotSupported
+            : CellState.Current;
+    }
 
     /// <summary>
     /// Why the formula of a cell can never be calculated, from its text alone. It is None for a <see cref="CellState.Stale"/> cell that only reads another one, or

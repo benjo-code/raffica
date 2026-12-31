@@ -294,4 +294,95 @@ public sealed class FormulaRuleTests
         Assert.Equal(CellValue.Num(1), Calculator.EvaluateFrom(0, Cell("C1"), "IF(TRUE,A1,B1)", Cell("C1")));
         Assert.Equal(0, Calculator.Failures);
     }
+
+    [Fact]
+    public void AfterAChangeNoFormulaIsKnownBeforeTheFormulasWereRead()
+    {
+        Numbers(0, 3);
+        _sheet.SetFormula(Cell("B1"), "A1*2");
+        _sheet.SetResult(Cell("B1"), CellValue.Num(2));
+        Assert.Equal(CellValue.Num(2), Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
+
+        _sheet.SetValue(Cell("A1"), CellValue.Num(5));
+        Calculator.CellsChanged(0, Range("A1:A1"));
+
+        Assert.False(Calculator.IsPrepared);
+        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "SUM(B1:B1048576)", Cell("C1")));
+        Assert.Equal(CellValue.Num(5), Calculator.EvaluateFrom(0, Cell("C1"), "A1", Cell("C1")));
+        Assert.True(Calculator.Run(() => false));
+        Assert.Equal(CellValue.Num(10), Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
+    }
+
+    [Fact]
+    public void AFormulaWithoutAValueMakesTheOthersDoubtfulUntilTheFormulasWereRead()
+    {
+        // B1 has the value it had from a B2 that was empty.
+        _sheet.SetFormula(Cell("B1"), "B2+1");
+        _sheet.SetResult(Cell("B1"), CellValue.Num(1));
+        _sheet.SetFormula(Cell("B2"), "2+3");
+        _sheet.SetValue(Cell("A1"), CellValue.Num(7));
+
+        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
+        Assert.Equal(CellValue.Num(7), Calculator.EvaluateFrom(0, Cell("C1"), "A1", Cell("C1")));
+
+        Assert.True(Calculator.Run(() => false));
+        Assert.Equal((CellValue.Num(5), CellValue.Num(6)), (Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")), Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1"))));
+    }
+
+    [Fact]
+    public void WhatAnyChangeReachesIsNotKnownBeforeItIsCalculated()
+    {
+        Numbers(0, 3);
+        _sheet.SetFormula(Cell("B1"), "INDIRECT(\"A1\")");
+        _sheet.SetFormula(Cell("B2"), "B1+1");
+        Assert.True(Calculator.Run(() => false));
+
+        _sheet.SetValue(Cell("A1"), CellValue.Num(5));
+        Calculator.CellsChanged(0, Range("A1:A1"));
+
+        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")));
+        Assert.True(Calculator.Run(() => false));
+        Assert.Equal(CellValue.Num(6), Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")));
+    }
+
+    [Fact]
+    public void ACellThatWaitsIsNotComparedWithWhatIsKnown()
+    {
+        // D1 is there for the engine to be asked, and never changes.
+        Numbers(0, 3);
+        _sheet.SetValue(Cell("D1"), CellValue.Num(3));
+        foreach (var row in new[] { 1, 2, 3 })
+        {
+            _sheet.SetFormula(Cell($"B{row}"), $"A{row}*2");
+        }
+
+        Assert.True(Calculator.Run(() => false));
+        Add("B1:B3", Rule("cellIs", "greaterThan", ["$D$1"]));
+        Assert.Equal("B2 B3", Coloured("B1:B3"));
+
+        _sheet.SetValue(Cell("A2"), CellValue.Num(1));
+        Calculator.CellsChanged(0, Range("A2:A2"));
+        Assert.Equal("B3", Coloured("B1:B3"));
+    }
+
+    [Fact]
+    public void CellsWithTheSameValueAndOtherAnswersLookDifferent()
+    {
+        // So many rules that what came out for a value is kept.
+        for (var row = 0; row < 6; row++)
+        {
+            _sheet.SetValue(new CellRef(row, 0), CellValue.Num(1));
+        }
+
+        Add("A1:A6", [Formula("ROW()=2"), Formula("ROW()=5", priority: 2, dxf: _blue),
+            .. Enumerable.Range(0, 12).Select(i => Rule("cellIs", "greaterThan", [(100 + i).ToString(CultureInfo.InvariantCulture)], priority: 3 + i))]);
+        var rules = Rules();
+        var answers = Answers(rules, "A1:A6");
+
+        Assert.Equal(("A2", "A5"), (Coloured(rules, answers, "A1:A6"), Coloured(rules, answers, "A1:A6", Blue)));
+        Assert.Equal(("", ""), (Coloured(rules, null, "A1:A6"), Coloured(rules, null, "A1:A6", Blue)));
+    }
 }

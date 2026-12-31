@@ -35,6 +35,36 @@ public sealed class EnteredFormulaTests
     }
 
     [Fact]
+    public void AFormulaThatReadsWhatEveryChangeReachesTakesItsOldValueAndWaitsOn()
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("B1", "=INDIRECT(\"A1\")", 1).Fill("C1", "=B1+1", 2).Open();
+        book.Edit("A1", 10);
+        book.Edit("D1", "=C1+100");
+
+        Assert.True(Enter(book, "D1"));
+        Assert.Equal("B1=1 Waiting, C1=2 Waiting, D1=102 Waiting", book.Show("B1", "C1", "D1"));
+
+        book.Run();
+        Assert.Equal("B1=10 Current, C1=11 Current, D1=111 Current", book.Show("B1", "C1", "D1"));
+    }
+
+    [Theory]
+    [InlineData("=INDIRECT(\"A1\")")]
+    [InlineData("=CELL(\"row\",A1)")]
+    public void WhatEveryChangeReachesIsSaidToWaitBeforeARun(string formula)
+    {
+        var book = new CalculatedBook().Fill("A1", 1).Fill("B1", formula, 1).Fill("C1", "=B1+1", 2).Fill("D1", "=2+3", 5).Open();
+        Assert.False(book.Calculator.HasNotCurrent);
+
+        book.Edit("A1", 10);
+
+        Assert.True(book.Calculator.HasNotCurrent);
+        Assert.Equal([CalcBook.At("B1"), CalcBook.At("C1")], book.Calculator.NotCurrentIn(0, Range("A1:D1")).Keys.OrderBy(at => at.Col));
+        Assert.Equal(2, book.Calculator.WaitingCells);
+        Assert.False(book.Calculator.CachedValuesAreCurrent);
+    }
+
+    [Fact]
     public void WhatReadsATypedFormulaWaits()
     {
         var book = new CalculatedBook().Fill("A1", 1).Fill("B1", "=A1*2", 2).Fill("C1", "=B1+1", 3).Open();

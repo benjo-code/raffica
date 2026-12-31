@@ -101,6 +101,7 @@ internal sealed class RuleAsker
     private readonly Worksheet _sheet;
     private readonly CultureInfo _culture;
     private readonly CellRange _area;
+    private readonly bool _allWait;
     private readonly (CellRange Range, byte[] States)[][] _pieces;
     private readonly HashSet<int> _skipped = [];
     private int _rule;
@@ -109,9 +110,10 @@ internal sealed class RuleAsker
 
     /// <param name="area">The cells in view, or with those around them.</param>
     /// <param name="parts">The area and what is frozen beside it.</param>
-    public RuleAsker(FormulaRules rules, Calculator calculator, Worksheet sheet, CultureInfo culture, CellRange area, IReadOnlyList<CellRange> parts)
+    /// <param name="allWait">Whether no value of a formula is known, as something has changed and may reach any through a sheet that is still to be read.</param>
+    public RuleAsker(FormulaRules rules, Calculator calculator, Worksheet sheet, CultureInfo culture, CellRange area, IReadOnlyList<CellRange> parts, bool allWait = false)
     {
-        (_rules, _calculator, _sheet, _culture, _area) = (rules, calculator, sheet, culture, area);
+        (_rules, _calculator, _sheet, _culture, _area, _allWait) = (rules, calculator, sheet, culture, area, allWait);
         _pieces = new (CellRange, byte[])[rules.Count][];
         var left = (long)MaxAnswers;
         var ofRanges = new Dictionary<List<CellRange>, List<CellRange>>(ReferenceEqualityComparer.Instance);
@@ -199,7 +201,7 @@ internal sealed class RuleAsker
             return first is { Kind: CellKind.Number or CellKind.Bool, Number: not 0 } || (first.Kind == CellKind.Text && Operand.IsTrue(first.Text)) ? RuleState.Yes : RuleState.No;
         }
 
-        if (!_calculator.IsCurrent(_sheet.Index, cell))
+        if (!_calculator.IsCurrent(_sheet.Index, cell, _allWait))
         {
             return RuleState.Unknown;
         }
@@ -225,7 +227,7 @@ internal sealed class RuleAsker
 
     private CellValue? ValueOf(FormulaRule rule, int formula, CellRef cell, Func<bool> pause)
     {
-        var value = _calculator.EvaluateFrom(_sheet.Index, cell, rule.Formulas[formula], rule.Anchor, pause, out var isRefused);
+        var value = _calculator.EvaluateFrom(_sheet.Index, cell, rule.Formulas[formula], rule.Anchor, pause, out var isRefused, _allWait);
         if (isRefused)
         {
             _skipped.Add(_rule);

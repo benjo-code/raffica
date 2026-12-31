@@ -22,13 +22,15 @@ public sealed partial class Calculator
     public CellValue? EvaluateFrom(int sheet, CellRef at, string formula, CellRef anchor) => EvaluateFrom(sheet, at, formula, anchor, () => false, out _);
 
     /// <param name="pause">Asked while it calculates; true ends it without an answer.</param>
+    /// <param name="allWait">Whether no formula is taken for current, as with <see cref="NotCurrentIn"/>.</param>
     /// <param name="isRefused">Whether Sheets does not calculate it, and will not when more is calculated or read.</param>
-    internal CellValue? EvaluateFrom(int sheet, CellRef at, string formula, CellRef anchor, Func<bool> pause, out bool isRefused)
+    internal CellValue? EvaluateFrom(int sheet, CellRef at, string formula, CellRef anchor, Func<bool> pause, out bool isRefused, bool allWait = false)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
         ArgumentNullException.ThrowIfNull(pause);
         FollowSettings();
-        var watcher = new CurrentOnly(this, pause);
+        FindWaiting();
+        var watcher = new CurrentOnly(this, pause, allWait);
         var outcome = _evaluator.Calculate(_evaluator.Trees.OfMoving(sheet, anchor, formula), sheet, at, isArray: true, watcher, out var result);
 
         // While a sheet is still to be read a formula can be refused for lack of it, and has an answer later.
@@ -41,7 +43,11 @@ public sealed partial class Calculator
         _evaluator.Trees.OfMoving(sheet, anchor, formula) is { NotSupported: NotSupported.None, UnknownFunction: null };
 
     /// <summary>Whether the value of a cell is the one it should be, as far as anybody can tell.</summary>
-    internal bool IsCurrent(int sheet, CellRef at) => !CanBeOld(sheet, OneCell(at));
+    internal bool IsCurrent(int sheet, CellRef at, bool allWait = false)
+    {
+        FindWaiting();
+        return !CanBeOld(sheet, OneCell(at), allWait);
+    }
 
     /// <summary>Whether a <see cref="RunEntered"/> was paused that has something left to do.</summary>
     public bool HasEntered => _enteredRanges.Count > 0 || _entered.Count > 0;
@@ -186,16 +192,16 @@ public sealed partial class Calculator
     }
 
     /// <summary>Ends a formula that reads a value which is not known to be the right one.</summary>
-    private sealed class CurrentOnly(Calculator owner, Func<bool> pause) : IReadWatcher
+    private sealed class CurrentOnly(Calculator owner, Func<bool> pause, bool allWait) : IReadWatcher
     {
         public bool HasReadOld { get; private set; }
 
         public bool IsInterrupted => HasReadOld || pause();
 
-        public void Reads(int sheet, CellRange range) => HasReadOld |= owner.CanBeOld(sheet, range);
+        public void Reads(int sheet, CellRange range) => HasReadOld |= owner.CanBeOld(sheet, range, allWait);
     }
 
-    private bool CanBeOld(int sheet, CellRange range)
+    private bool CanBeOld(int sheet, CellRange range, bool allWait)
     {
         var worksheet = workbook.Sheets[sheet];
         if (!worksheet.IsLoaded || _waiting.Any(sheet, range) || HasStale(sheet, range) || HasUntoldIn(sheet, range))
@@ -203,7 +209,80 @@ public sealed partial class Calculator
             return true;
         }
 
-        // Which formulas a change has reached is not known before they were read.
-        return !IsPrepared && _hasChanged && worksheet.Formulas.Count > 0;
+        // Before the formulas were read nobody knows which ones a change has reached, or one that has no value yet.
+        return (allWait || (!IsPrepared && (_hasChanged || LacksValues()))) && MayHoldResult(sheet, range);
+    }
+
+    // Whether a formula fills a cell of the range. More cells than a few are not looked at: they may when the sheet has formulas.
+    private bool MayHoldResult(int sheet, CellRange range)
+    {
+        const int Few = 64;
+        var worksheet = workbook.Sheets[sheet];
+        if (worksheet.Formulas.Count == 0)
+        {
+            return false;
+        }
+
+        if ((range.Last.Row - range.First.Row + 1L) * (range.Last.Col - range.First.Col + 1) > Few)
+        {
+            return true;
+        }
+
+        for (var row = range.First.Row; row <= range.Last.Row; row++)
+        {
+            for (var col = range.First.Col; col <= range.Last.Col; col++)
+            {
+                var at = new CellRef(row, col);
+                if (IsPrepared ? worksheet.Cells.Formula(row, col) >= 0 || _filled.Keys(sheet, OneCell(at)).Count > 0 : IsResult(sheet, at))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // Whether a sheet that is there has a formula without a value. Each is gone through once.
+    private bool LacksValues()
+    {
+        foreach (var sheet in workbook.Sheets)
+        {
+            if (sheet.IsLoaded && sheet.Formulas.Count > 0 && !_valued.Contains(sheet.Index))
+            {
+                if (LacksValue(sheet.Cells))
+                {
+                    return true;
+                }
+
+                _valued.Add(sheet.Index);
+            }
+        }
+
+        return false;
+
+        static bool LacksValue(CellStore cells)
+        {
+            for (var col = 0; col < cells.ColumnCount; col++)
+            {
+                for (var row = 0; row < cells.RowCount; row += CellBlock.Rows)
+                {
+                    if (cells.BlockAt(row, col) is not { Formulas: { } formulas } block)
+                    {
+                        continue;
+                    }
+
+                    for (var i = 0; i < formulas.Length; i++)
+                    {
+                        if (block.Kinds[i] == (byte)CellKind.Empty && block.FormulaAt(i) >= 0)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
     }
 }

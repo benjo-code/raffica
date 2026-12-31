@@ -13,6 +13,10 @@ internal sealed partial class WorkbookSession
     private RuleAsker? _asker;
     private int _askerSheet = -1;
 
+    // The values that each of the two goes by: the revision of the cells of each sheet, -1 for one that was not there.
+    private long[] _answersFrom = [];
+    private long[] _askerFrom = [];
+
     // Whether they are to be asked again as some were not known, and since when they go by former values, which some of them do then.
     private bool _isAskingAgain;
     private double? _outdatedSince;
@@ -35,6 +39,34 @@ internal sealed partial class WorkbookSession
     {
         _isAskingAgain |= _answers is { HasUnknown: true };
         _asker = _asker is { HasUnknown: true } ? null : _asker;
+    }
+
+    /// <summary>
+    /// A calculation has ended. It can have changed a value of which nobody knew that it was old, so whenever there is another one than the rules go by they are asked anew.
+    /// </summary>
+    private void FollowResults()
+    {
+        if (_answers is not null && HasOtherValues(_answersFrom))
+        {
+            OutdateAnswers();
+        }
+        else
+        {
+            AskAgainForUnknown();
+        }
+    }
+
+    private bool HasOtherValues(long[] before)
+    {
+        for (var i = 0; i < before.Length; i++)
+        {
+            if (before[i] >= 0 && before[i] != _workbook.Sheets[i].Cells.Revision)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private RuleAnswers? AnswersOf(int sheet, FormulaRules rules) => sheet == _answersSheet && ReferenceEquals(_answers?.Of, rules) ? _answers : null;
@@ -69,11 +101,12 @@ internal sealed partial class WorkbookSession
         try
         {
             var area = hasView ? ViewFacts.Around(view) : view;
-            if (_asker is not { } asker || _askerSheet != sheet || !ReferenceEquals(asker.Rules, rules)
+            if (_asker is not { } asker || _askerSheet != sheet || !ReferenceEquals(asker.Rules, rules) || HasOtherValues(_askerFrom)
                 || !(hasView ? ViewFacts.IsEnough(asker.Area, view) : asker.Area.Contains(view)))
             {
                 var parts = ViewFacts.Parts(area, (scene.Sheet.FrozenFrom, scene.Sheet.FrozenTo));
-                (_asker, _askerSheet) = (asker = new RuleAsker(rules, ReadyCalculator(), _workbook.Sheets[sheet], _culture, area, parts), sheet);
+                (_asker, _askerSheet) = (asker = new RuleAsker(rules, ReadyCalculator(), _workbook.Sheets[sheet], _culture, area, parts, AllWait), sheet);
+                _askerFrom = [.. _workbook.Sheets.Select(each => each.IsLoaded ? each.Cells.Revision : -1)];
             }
 
             var before = asker.Asked;
@@ -93,7 +126,7 @@ internal sealed partial class WorkbookSession
             _answers = RuleAnswers.NoneOf(rules, ViewFacts.AllCurrent.Area);
         }
 
-        (_answersSheet, _asker, _isAskingAgain, _outdatedSince) = (sheet, null, false, null);
+        (_answersSheet, _answersFrom, _asker, _isAskingAgain, _outdatedSince) = (sheet, _askerFrom, null, false, null);
         PublishChanged([]);
     }
 

@@ -40,7 +40,7 @@ internal sealed partial class WorkbookSession
 
         // A formula that reads itself is 0, as in Excel, but not with iterative calculation.
         var hasOldResults = calculator.HasUntoldIn(sheet, range)
-            || calculator.NotCurrentIn(sheet, range, allWait: _hasChanged && HasSheetsToRead).Values.Any(static state => state is CellState.Waiting or CellState.Stale);
+            || calculator.NotCurrentIn(sheet, range, AllWait).Values.Any(static state => state is CellState.Waiting or CellState.Stale);
         return new ClipContent(
             hasOldResults ? null : TabText.Write(_workbook, sheet, range, _culture), CellFragment.Write(_workbook, calculator, sheet, range), Guid.NewGuid())
         {
@@ -72,6 +72,7 @@ internal sealed partial class WorkbookSession
             GiveUpCalculation();
         }
 
+        FollowResults();
         PublishChanged([]);
     }
 }

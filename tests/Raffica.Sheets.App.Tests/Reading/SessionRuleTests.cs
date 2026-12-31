@@ -164,6 +164,116 @@ public sealed class SessionRuleTests : SessionFixture
     }
 
     [Fact]
+    public async Task ARuleThatReadsAFormulaWithoutAValueWaitsForIt()
+    {
+        // Nobody asked for the formula by itself: it is outside the view, and found when the formulas are read.
+        var coloured = new HashSet<string>();
+        OnPublished = s =>
+        {
+            if (s.Scene(0)!.Facts.Answers is not null)
+            {
+                coloured.Add(Bold(s, 1, 5));
+            }
+        };
+        Rest.Reset();
+        var session = await OpenAsync(File(
+            Rows(5, _ => string.Empty) + "<row r=\"500\">" + Formula("Y500", "Z500+0", 0) + Formula("Z500", "1+2", null) + "</row>",
+            Rule("A1:A3", "$A1&gt;$Z$500") + Rule("A4:A5", "$A4&gt;$Y$500")));
+        session.ShowView(0, Range("A1:C20"));
+        Rest.Set();
+        await UntilIdleAsync(session);
+
+        Assert.Equal((CellValue.Num(3), "4 5"), (ValueOf(session, 0, "Z500"), Bold(session, 1, 5)));
+        Assert.Equal(0, session.Scene(0)!.SkippedRules);
+        Assert.Equal(["", "4 5"], coloured.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARuleWaitsForASheetThatAnEditReachesThrough()
+    {
+        // C1 reads A1 by way of the second sheet, whose formula nobody knows yet when A1 is changed.
+        Rest.Reset();
+        var session = await OpenAsync(File(
+            Rows(5, i => i == 1 ? Formula("C1", "Sheet2!B1", 1) : string.Empty),
+            Rule("A2:A5", "$A2&gt;$C$1") + Rule("A2:A5", "$A2&gt;4", priority: 2, look: 1),
+            "<row r=\"1\">" + Formula("B1", "Sheet1!A1", 1) + "</row>"));
+        session.ShowView(0, Range("A1:C20"));
+        await UntilAsync(() => session.Scene(0)!.Facts.Answers is not null);
+        Assert.Equal(("2 3 4 5", "5"), (Bold(session, 1, 5), Bold(session, 1, 5, italic: true)));
+
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 3)));
+
+        // The former colours go. What reads no formula is known all the same.
+        await UntilAsync(() => (Bold(session, 1, 5), Bold(session, 1, 5, italic: true)) == (string.Empty, "5"));
+
+        Rest.Set();
+        await UntilIdleAsync(session);
+        Assert.Equal((CellValue.Num(3), "4 5", "5"), (ValueOf(session, 0, "C1"), Bold(session, 1, 5), Bold(session, 1, 5, italic: true)));
+    }
+
+    [Fact]
+    public async Task ARuleFollowsAFormulaThatEveryChangeReaches()
+    {
+        var session = await ReadAsync(File(
+            Rows(5, i => i == 1 ? "<c r=\"B1\"><v>1</v></c>" + Formula("C1", "INDIRECT(&quot;B1&quot;)", 1) + Formula("D1", "C1+0", 1) : string.Empty),
+            Rule("A2:A3", "$A2&gt;$C$1") + Rule("A4:A5", "$A4&gt;$D$1+1")));
+        session.ShowView(0, Range("A1:D20"));
+        await UntilIdleAsync(session);
+        Assert.Equal("2 3 4 5", Bold(session, 1, 5));
+
+        await session.SetManualAsync(true).WaitAsync(Patience, Token);
+        await DoneAsync(session.EditAsync(0, Type(0, "B1", 3)));
+        await UntilIdleAsync(session);
+        Assert.Equal(string.Empty, Bold(session, 1, 5));
+
+        await session.SetManualAsync(false).WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.Equal((CellValue.Num(3), "5"), (ValueOf(session, 0, "D1"), Bold(session, 1, 5)));
+    }
+
+    [Fact]
+    public async Task ARuleFollowsAValueThatNobodyKnewToBeOld()
+    {
+        // The file is calculated by hand, and what reads its formula without a value has one. That it is a wrong one is found by the calculation.
+        var rows = Rows(5, i => i == 1 ? Formula("C1", "D1+0", 0) + Formula("D1", "1+2", null) : string.Empty);
+        var session = await ReadAsync(Write(new XlsxBuilder().Styles(s_styles).Sheet(rows, after: Rule("A1:A5", "$A1&gt;$C$1"))
+            .Workbook(after: "<calcPr calcMode=\"manual\"/>").Build()));
+        session.ShowView(0, Range("A1:D20"));
+        await UntilIdleAsync(session);
+
+        await session.SetManualAsync(false).WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.Equal((CellValue.Num(3), "4 5"), (ValueOf(session, 0, "C1"), Bold(session, 1, 5)));
+    }
+
+    [Fact]
+    public async Task ACopyThatCalculatesByHandColoursWhatItFound()
+    {
+        var session = await ReadAsync(File(Rows(5, i => i == 1 ? Formula("C1", "A1*1", 1) : string.Empty), Rule("A2:A5", "$A2&gt;$C$1")));
+        session.ShowView(0, Range("A1:D20"));
+        await session.SetManualAsync(true).WaitAsync(Patience, Token);
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 3)));
+        await UntilIdleAsync(session);
+        Assert.Equal(string.Empty, Bold(session, 1, 5));
+
+        // What is copied is calculated for that.
+        await session.CopyOutAsync(0, Range("C1:C1"), Token).WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.Equal((CellValue.Num(3), "4 5"), (ValueOf(session, 0, "C1"), Bold(session, 1, 5)));
+    }
+
+    [Fact]
+    public async Task OpeningAFileWithAllItsValuesAsksOnce()
+    {
+        var session = await OpenAsync(File(Rows(5, i => Formula($"B{i}", $"A{i}*2", 2 * i)), Rule("A1:A5", "$B1&gt;4"), Numbers(3)));
+        session.ShowView(0, Range("A1:C20"));
+        await UntilIdleAsync(session);
+
+        // The view, and then the same with a page around it. The formulas are read behind that, and change nothing.
+        Assert.Equal((5 + 5, "3 4 5"), (session.AskedRules, Bold(session, 1, 5)));
+    }
+
+    [Fact]
     public async Task OnlyRulesThatAreNotCalculatedAreSkipped()
     {
         var session = await OpenAsync(File(Numbers(5), Rule("A1:A5", "$A1=2") + Rule("A1:A5", "WEBSERVICE($A1)=4", priority: 2)));

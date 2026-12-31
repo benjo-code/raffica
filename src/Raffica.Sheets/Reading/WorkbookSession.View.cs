@@ -77,6 +77,9 @@ internal sealed partial class WorkbookSession
         }
     }
 
+    // Whether nobody knows what an edit has reached, as it may have done so through a sheet that is still to be read.
+    private bool AllWait => _hasChanged && HasSheetsToRead;
+
     // Whether a cell can have a mark. While something is due any can, whatever the calculator says of the formulas it has read.
     private bool HasMarks => _isRestDue || _calculator?.HasNotCurrent == true;
 
@@ -94,7 +97,7 @@ internal sealed partial class WorkbookSession
         !captured.IsComplete ? ViewFacts.None
         : !HasMarks ? ViewFacts.AllCurrent
         : _calculator is null || _isSheetNew || sheet != _shown.Sheet ? ViewFacts.None
-        : ViewFacts.Of(_calculator, sheet, _shown.View, (captured.FrozenFrom, captured.FrozenTo), allWait: _hasChanged && HasSheetsToRead);
+        : ViewFacts.Of(_calculator, sheet, _shown.View, (captured.FrozenFrom, captured.FrozenTo), AllWait);
 
     /// <summary>The cells of a sheet that are on screen; -1 stands for no sheet.</summary>
     private readonly record struct Shown(int Sheet, CellRange View)

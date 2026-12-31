@@ -70,6 +70,7 @@ internal sealed partial class WorkbookSession
         () =>
         {
             SetCalc(isManual);
+            _calculator?.FindWaiting();
             SetStatus();
             return true;
         }));
@@ -140,7 +141,7 @@ internal sealed partial class WorkbookSession
             _fewestWaiting = Math.Min(_fewestWaiting, waiting);
             if (isDone)
             {
-                AskAgainForUnknown();
+                FollowResults();
             }
 
             PublishChanged([]);
@@ -184,6 +185,7 @@ internal sealed partial class WorkbookSession
 
             if (!MayCalculate)
             {
+                calculator.FindWaiting();
                 return true;
             }
 
@@ -231,7 +233,7 @@ internal sealed partial class WorkbookSession
     {
         if (Enter(() => _token.IsCancellationRequested, []))
         {
-            AskAgainForUnknown();
+            FollowResults();
             PublishChanged([]);
         }
     }
