@@ -170,3 +170,4 @@ GitHub-hosted macOS 15 on Apple silicon and Intel, the runs 53017638958 and 5302
 2. The Intel Mac: typing, the fill handle and moving cells with the touch pad, copying between two windows of Sheets and to Numbers or Excel.
 3. The Linux laptop on its own desktop (Wayland): typing, a paste after Sheets was closed, and Save as over a file that exists, with and without the extension.
 4. Windows at 125 and 150 percent: an open entry stands exactly on its cell, and the fill handle can be caught.
+5. VoiceOver on macOS and Orca on Linux: what they say when an entry opens, ends or is refused, and at "Calculate" and a copy. Only Narrator was heard.

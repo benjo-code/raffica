@@ -6,6 +6,15 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versionin
 
 ## [Unreleased]
 
+### Added
+
+- **Raffica Sheets, still being built, can edit and save.** It is in none of the downloads yet; who builds it from the source can try it. Work on copies of your files.
+  - **Typing:** in the cell or in the formula bar, with Tab, Enter, F2 and Ctrl+Enter as in Excel. Formulas have English names and commas; you can point at the cells they read, also on another sheet, and F4 fixes a reference. An entry becomes a number or a date only when it is then shown as you typed it; otherwise a note offers "Convert".
+  - **Changing:** undo and redo, clear, fill down, right and by dragging, insert, delete and hide rows and columns, cut, copy and paste within Sheets and with other programs, moving cells by dragging their edge.
+  - **Calculating:** 65 functions, in the background while you go on working. A value that is not calculated yet turns grey, and one that Sheets cannot calculate gets a mark in its corner. Colour rules with a formula are shown.
+  - **Saving:** Save, Save as and New for Excel workbooks. A CSV file is saved as a workbook and stays as it was. What Sheets does not understand in a workbook is kept.
+  - **After a crash:** Sheets offers the changes you had not saved at the next start, as Raffica Write does.
+
 ### Changed
 
 - **The Home band of Raffica Write fits a Full HD window.** The small buttons of the Home tab show only their icon (the name is the tooltip), so the full band with its group names is about 1730 px wide instead of about 3000 and no longer needs the arrow on the right in a window of 1920 px.

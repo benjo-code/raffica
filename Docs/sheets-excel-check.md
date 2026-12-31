@@ -679,7 +679,7 @@ What programs put on the clipboard for copied cells, and what Excel takes. Asked
 So Sheets writes CR LF behind every row and reads all three line ends (`TabText`). What is different on purpose:
 
 - **Esc** ends the dashed outline, and a cut with it, but the cells stay on the clipboard, as with a text editor.
-- **An edit** ends the outline too, a paste among them, where Excel keeps its copy mode. What was copied can be pasted again all the same: it is what stood there at the copy, also when the cells have changed since.
+- **An edit** ends the outline too, a paste among them. Excel keeps its copy mode after a paste and after an edit by a script, and ends it, with an empty clipboard, at an entry that is typed. In Sheets what was copied can be pasted again in every case: it is what stood there at the copy, also when the cells have changed since.
 - **Cut cells** that are pasted into another workbook or program are copies, and the source stays. Excel moves them to another workbook that it has open. Sheets says so.
 
 **What Sheets offers** beside the text are two formats of its own: `application/x-raffica-sheets-cells` and `application/x-raffica-sheets-source`, on macOS `io.github.benjo-code.raffica.sheets.cells` and `.source`. *Was a bug, fixed:* with the first names macOS gave another Sheets formats without content, so only values arrived there; it takes none but type identifiers (`ClipboardTests.TheFormatsHaveANameThatTheSystemTakes`). Tried with real keys on 2026-12-31, the cells read back from the saved files:
