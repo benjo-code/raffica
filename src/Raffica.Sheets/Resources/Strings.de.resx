@@ -1032,4 +1032,7 @@
   <data name="SaveOther" xml:space="preserve">
     <value>Die Arbeitsmappe konnte wegen eines unerwarteten Fehlers nicht gespeichert werden.</value>
   </data>
+  <data name="SaveNoWorkbook" xml:space="preserve">
+    <value>Dies ist eine Vorlage oder ein Add-in, und Sheets kann daraus keine Arbeitsmappe machen. Die Datei lässt sich nur unter ihrem eigenen Namen speichern.</value>
+  </data>
 </root>

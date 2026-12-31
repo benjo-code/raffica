@@ -43,11 +43,16 @@ public enum SaveBinding
 /// <param name="CachedValues">What the caller knows of the results. An untouched workbook is saved unchanged whatever this says.</param>
 /// <param name="RewriteAll">Whether every sheet, the styles and the workbook part are written from the model, changed or not. Reads the whole file first.</param>
 /// <param name="Binding">Which file is the opened one afterwards.</param>
+/// <param name="TargetMustNotExist">
+/// Whether no file is replaced at all, also not one that appears while the workbook is written (<see cref="SaveFailureReason.TargetExists"/>). Where the opened file was
+/// removed it is written again then, as there is nothing to ask about.
+/// </param>
 public sealed record XlsxSaveOptions(
     bool OverwriteChangedOriginal = false,
     CachedValues CachedValues = CachedValues.NotCalculated,
     bool RewriteAll = false,
-    SaveBinding Binding = SaveBinding.WhenOpened);
+    SaveBinding Binding = SaveBinding.WhenOpened,
+    bool TargetMustNotExist = false);
 
 /// <summary>What a save did.</summary>
 /// <param name="Rewritten">The entries of the package that were written anew or added, in the order of the package. Every other one has the content it had.</param>
@@ -86,8 +91,8 @@ public sealed partial class XlsxFile
     /// </summary>
     /// <exception cref="SaveFailureException">
     /// The file could not be written, the opened one could not be read, or (<see cref="SaveFailureReason.OriginalChanged"/>) the opened file was changed or removed by another program, or the
-    /// target is a file that was the opened one before a save under another name, and <see cref="XlsxSaveOptions.OverwriteChangedOriginal"/> is not set. The target is as
-    /// it was.
+    /// target is a file that was the opened one before a save under another name, and <see cref="XlsxSaveOptions.OverwriteChangedOriginal"/> is not set, or
+    /// (<see cref="SaveFailureReason.TargetExists"/>) there is a file with <see cref="XlsxSaveOptions.TargetMustNotExist"/>. The target is as it was.
     /// </exception>
     /// <exception cref="NotSupportedException">A sheet or table was added.</exception>
     /// <exception cref="XlsxSaveException">
@@ -172,7 +177,7 @@ public sealed partial class XlsxFile
             // Again: writing and checking a large workbook takes long enough for another program to save the file.
             CheckOriginal();
             CheckTarget();
-            AtomicFile.MoveIntoPlace(temporary, resolved);
+            AtomicFile.MoveIntoPlace(temporary, resolved, replaceExisting: !options.TargetMustNotExist);
             metadata.AfterReplace(resolved);
             if (_isNew || options.Binding == SaveBinding.Target)
             {
@@ -220,6 +225,17 @@ public sealed partial class XlsxFile
 
         void CheckOriginal()
         {
+            if (options.TargetMustNotExist)
+            {
+                // Early, for a file that is there already. One that comes later is found by the move, which replaces none.
+                if (File.Exists(resolved))
+                {
+                    throw new SaveFailureException(SaveFailureReason.TargetExists, "A file already exists at the target.");
+                }
+
+                return;
+            }
+
             if (options.OverwriteChangedOriginal)
             {
                 return;

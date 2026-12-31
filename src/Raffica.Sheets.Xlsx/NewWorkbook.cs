@@ -17,7 +17,6 @@ internal static class NewWorkbook
     /// <summary>The usual height of a row, 20 pixels.</summary>
     private const string SheetFormat = "<sheetFormatPr defaultRowHeight=\"15\"/>";
 
-    private const string WorkbookType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
     private const string WorksheetType = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
     private const string ThemeType = "application/vnd.openxmlformats-officedocument.theme+xml";
     private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
@@ -144,7 +143,7 @@ internal static class NewWorkbook
         var types = new StringBuilder(Declaration)
             .Append(CultureInfo.InvariantCulture, $"<Types xmlns=\"{Names.ContentTypes}\">")
             .Append("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>")
-            .Append(Override("workbook.xml", WorkbookType));
+            .Append(Override("workbook.xml", Names.WorkbookContentType));
         var relationships = new StringBuilder(Declaration).Append(CultureInfo.InvariantCulture, $"<Relationships xmlns=\"{Names.PackageRelationships}\">");
         var list = new StringBuilder();
         for (var i = 0; i < sheets.Count; i++)

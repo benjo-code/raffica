@@ -1,5 +1,6 @@
 using Raffica.Hosting.Saving;
 using Raffica.Sheets.Reading;
+using Raffica.Sheets.Xlsx;
 
 namespace Raffica.Sheets.Documents;
 
@@ -41,13 +42,18 @@ internal sealed partial class SheetsTab : IClosableDocument
     public bool NeedsName => Path is null || Session.Csv is not null;
 
     /// <summary>The name that is offered for the file of the workbook.</summary>
-    public string SuggestedName => Path is null ? Title + WorkbookExtension : Session.Csv is null ? Title : System.IO.Path.ChangeExtension(Title, WorkbookExtension);
+    public string SuggestedName => Path is null ? Title + Extension
+        : System.IO.Path.GetExtension(Title).Equals(Extension, StringComparison.OrdinalIgnoreCase) ? Title
+        : System.IO.Path.ChangeExtension(Title, Extension);
 
-    /// <summary>What a file of this workbook ends in: the kind of a workbook never changes, because one with macros is not opened under the other name.</summary>
+    /// <summary>What a file of this workbook ends in, whatever the name of the one that is open: the kind of a workbook never changes, and Excel opens none under the name of the other.</summary>
     public string Extension => HasMacros ? MacroExtension : WorkbookExtension;
 
     /// <summary>Whether the file is a workbook with macros.</summary>
-    public bool HasMacros => string.Equals(System.IO.Path.GetExtension(Path), MacroExtension, StringComparison.OrdinalIgnoreCase);
+    public bool HasMacros => Session.Kind == PackageKind.MacroWorkbook;
+
+    /// <summary>Whether it is a template or an add-in, which has no right name but its own: called a workbook it is one that Excel does not open.</summary>
+    public bool KeepsItsName => Session.Kind == PackageKind.Other;
 
     /// <summary>A save begins, or the last one is over. Meanwhile there is no other, and a text file is not read again.</summary>
     internal void FollowSave(Task saving)

@@ -18,6 +18,9 @@ internal sealed partial class WorkbookSession
     /// <summary>How long a save calculates at most, in milliseconds. What is not done then is calculated by whoever opens the file.</summary>
     private const double SaveMs = 5_000;
 
+    /// <summary>What kind of workbook the file is, by its content. No save changes it, and a text file becomes an ordinary one.</summary>
+    public PackageKind Kind { get; private set; }
+
     // The number of the workbook that is in the file.
     private long _savedState;
 
@@ -30,7 +33,8 @@ internal sealed partial class WorkbookSession
     /// <param name="path">A full path.</param>
     /// <param name="isSaveAs">Whether the target is the file that is open from now on. Otherwise it has to be that already.</param>
     /// <param name="overwriteChanged">
-    /// Whether the user agreed that the file there is replaced: one that another program changed since it was opened, and with <paramref name="isSaveAs"/> any other.
+    /// Whether the user agreed that the file there is replaced: one that another program changed since it was opened, and with <paramref name="isSaveAs"/> any other. Without that a
+    /// save under another name replaces none, also not one that appears while it is made.
     /// </param>
     public Task<SaveReply> SaveAsync(string path, bool isSaveAs, bool overwriteChanged)
     {
@@ -51,11 +55,6 @@ internal sealed partial class WorkbookSession
         var (state, notCurrent) = (_editor?.State ?? 0, _calculator?.StaleCells ?? 0);
         try
         {
-            if (isSaveAs && !overwriteChanged && File.Exists(path))
-            {
-                return new SaveReply(new SaveFailure(SaveProblem.TargetExists), state, notCurrent);
-            }
-
             _workbookFile ??= XlsxFile.From(_workbook);
             var calc = _workbook.Calc;
             if (values == CachedValues.Current && calc.FullCalcOnLoad)
@@ -65,7 +64,7 @@ internal sealed partial class WorkbookSession
 
             try
             {
-                var options = new XlsxSaveOptions(overwriteChanged, values, Binding: isSaveAs ? SaveBinding.Target : SaveBinding.WhenOpened);
+                var options = new XlsxSaveOptions(overwriteChanged, values, Binding: isSaveAs ? SaveBinding.Target : SaveBinding.WhenOpened, TargetMustNotExist: isSaveAs && !overwriteChanged);
                 _workbookFile.SaveAsync(path, options, _stop.Token).GetAwaiter().GetResult();
             }
             catch

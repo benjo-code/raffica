@@ -251,7 +251,7 @@ public sealed class SaveFlowTests : IDisposable
     public async Task AMacroWorkbookKeepsItsExtension(string typed, string name)
     {
         using var fixture = new WindowFixture();
-        var sheet = await EditedSheet.OpenAsync(fixture, Numbers, name: "a.xlsm");
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Type(XlsxBuilder.MacroType).Sheet().Build(), name: "a.xlsm");
         var offered = Pick(sheet, new SavePick(Path.Combine(fixture.Folder, typed), Existed: false));
         SaveAs(sheet);
         await SavedAsync(sheet);
@@ -339,6 +339,149 @@ public sealed class SaveFlowTests : IDisposable
         // The dialog came again and was given up.
         Assert.Equal((2, "a.xlsx"), (offered.Count, sheet.Tab.Title));
         Assert.Equal(content, await File.ReadAllBytesAsync(other, Token));
+    }
+
+    // The other tab has the name only when its save is over, and both users agreed.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATargetThatIsBeingSavedIsNotTakenByAnotherTab(bool exists)
+    {
+        using var fixture = new WindowFixture();
+        var target = Path.Combine(fixture.Folder, "b.xlsx");
+        if (exists)
+        {
+            await File.WriteAllBytesAsync(target, SampleFiles.Workbook(9), Token);
+        }
+
+        var isFirst = true;
+        var sheet = await EditedSheet.OpenAsync(fixture, Numbers, prepare: file =>
+        {
+            if (isFirst)
+            {
+                isFirst = false;
+                Hold(file);
+            }
+        });
+        var first = sheet.Tab;
+        Enter(sheet, "A1", "10");
+        await sheet.SettleAsync();
+        await sheet.Window.OpenFilesAsync([fixture.NewFile("c.xlsx", Numbers)]);
+        var second = sheet.Window.Workspace.Active!;
+        Assert.NotSame(first, second);
+        var pick = new SavePick(target, exists);
+        Pick(sheet, pick, pick);
+        var save = sheet.Window.Saves.SaveAsAsync(first);
+        await WaitAsync(() => _written.IsSet);
+
+        var other = sheet.Window.Saves.SaveAsAsync(second);
+        await WaitAsync(() => sheet.Window.Host.IsOpen || other.IsCompleted);
+        Assert.True(sheet.Window.Host.IsOpen);
+        Assert.Equal(SheetsStrings.SaveOpenElsewhere, MessageOf(sheet));
+        await ClickAsync(sheet, "PART_Ok");
+        await WaitAsync(() => other.IsCompleted);
+        Assert.Equal((false, "c.xlsx"), (await other, second.Title));
+
+        _goOn.Set();
+        await WaitAsync(() => save.IsCompleted);
+        Assert.Equal((true, target, false), (await save, first.Path, first.IsDirty));
+        Assert.Equal([10, 2, 3], ColumnA(target));
+    }
+
+    // A save that failed leaves the name to the others.
+    [AvaloniaFact]
+    public async Task ATargetOfASaveThatFailedIsFree()
+    {
+        using var fixture = new WindowFixture();
+        var target = Path.Combine(fixture.Folder, "b.xlsx");
+        var isFirst = true;
+        var sheet = await EditedSheet.OpenAsync(fixture, Numbers, prepare: file =>
+        {
+            if (isFirst)
+            {
+                isFirst = false;
+                file.BeforeReplace = static _ => throw new IOException("a broken disk");
+            }
+        });
+        var first = sheet.Tab;
+        await sheet.Window.OpenFilesAsync([fixture.NewFile("c.xlsx", Numbers)]);
+        var second = sheet.Window.Workspace.Active!;
+        Pick(sheet, new SavePick(target, Existed: false), new SavePick(target, Existed: false));
+        var save = sheet.Window.Saves.SaveAsAsync(first);
+        await ClickAsync(sheet, "PART_Ok");
+        await WaitAsync(() => save.IsCompleted);
+        var other = sheet.Window.Saves.SaveAsAsync(second);
+        await WaitAsync(() => other.IsCompleted || sheet.Window.Host.IsOpen);
+        Assert.Equal((false, target), (sheet.Window.Host.IsOpen, second.Path));
+    }
+
+    [AvaloniaFact]
+    public async Task AFileThatWasDeletedIsWrittenAgainUnderItsName()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, Numbers);
+        var path = sheet.Tab.Path!;
+        Enter(sheet, "A1", "10");
+        await sheet.SettleAsync();
+        File.Delete(path);
+        Pick(sheet, new SavePick(path, Existed: false));
+        SaveAs(sheet);
+        await WaitAsync(() => !sheet.Tab.IsSaving || sheet.Window.Host.IsOpen);
+        Assert.False(sheet.Window.Host.IsOpen);
+        Assert.Equal((path, false), (sheet.Tab.Path, sheet.Tab.IsDirty));
+        Assert.Equal([10, 2, 3], ColumnA(path));
+    }
+
+    // Excel does not open one that is called .xlsx or .xlsm.
+    [AvaloniaTheory]
+    [InlineData("en", "This is a template or an add-in, and Sheets cannot make a workbook of it. It can only be saved under its own name.")]
+    [InlineData("de", "Dies ist eine Vorlage oder ein Add-in, und Sheets kann daraus keine Arbeitsmappe machen. Die Datei lässt sich nur unter ihrem eigenen Namen speichern.")]
+    public async Task ATemplateIsSavedInItsOwnFileOnly(string language, string reason)
+    {
+        TestCulture.Use(language);
+        using var fixture = new WindowFixture();
+        var template = new XlsxBuilder().Type(XlsxBuilder.TemplateType).Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>").Build();
+        var sheet = await EditedSheet.OpenAsync(fixture, template, name: "a.xltx");
+        var path = sheet.Tab.Path!;
+        Assert.Equal(reason, ReasonOf(sheet, SheetsCommandIds.SaveAs));
+        Enter(sheet, "A1", "10");
+        await sheet.SettleAsync();
+        var offered = Pick(sheet, new SavePick(Path.Combine(fixture.Folder, "b.xlsx"), Existed: false));
+        SaveAs(sheet);
+        await SavedAsync(sheet);
+        Assert.Empty(offered);
+
+        // The question about a changed file leads there too.
+        await File.WriteAllBytesAsync(path, template.Append((byte)0).ToArray(), Token);
+        Save(sheet);
+        await ClickAsync(sheet, "PART_SaveAs");
+        await WaitAsync(() => MessageOf(sheet) == reason);
+        await ClickAsync(sheet, "PART_Ok");
+        await SavedAsync(sheet);
+        Assert.Empty(offered);
+        Assert.Equal([path], Directory.GetFiles(fixture.Folder, "*.xl*"));
+
+        Save(sheet);
+        await ClickAsync(sheet, "PART_Overwrite");
+        await SavedAsync(sheet);
+        Assert.Equal((path, false), (sheet.Tab.Path, sheet.Tab.IsDirty));
+        Assert.Equal(10, ColumnA(path, 1)[0]);
+        using var saved = XlsxFile.Open(path);
+        Assert.Equal(PackageKind.Other, saved.Kind);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(XlsxBuilder.MacroType, "a.xlsx", "a.xlsm")]
+    [InlineData(XlsxBuilder.WorkbookType, "a.xlsm", "a.xlsx")]
+    public async Task AFileUnderAWrongNameGetsTheRightOne(string type, string name, string right)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Type(type).Sheet().Build(), name: name, isWhole: false);
+        var offered = Pick(sheet, new SavePick(Path.Combine(fixture.Folder, "b"), Existed: false));
+        SaveAs(sheet);
+        await SavedAsync(sheet);
+        Assert.Equal([right], offered);
+        Assert.Equal("b" + Path.GetExtension(right), sheet.Tab.Title);
     }
 
     [AvaloniaFact]

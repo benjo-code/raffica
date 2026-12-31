@@ -296,6 +296,37 @@ public sealed class SessionSaveTests : SessionFixture
         Assert.Equal(3, saved.Workbook.Sheets[0].Cells.RowCount);
     }
 
+    // The save takes a while, and another program can use the name meanwhile.
+    [Fact]
+    public async Task AFileThatAppearsDuringASaveAsStaysAsItIs()
+    {
+        var target = NewPath();
+        var content = await File.ReadAllBytesAsync(Workbook(Numbers(2)), Token);
+        var isThere = false;
+        var session = await OpenAsync(Workbook(Numbers(3)), openWorkbook: p =>
+        {
+            var file = XlsxFile.Open(p);
+            file.BeforeReplace = _ =>
+            {
+                if (!isThere)
+                {
+                    isThere = true;
+                    File.WriteAllBytes(target, content);
+                }
+            };
+            return file;
+        });
+        await UntilIdleAsync(session);
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        Assert.Equal(SaveProblem.TargetExists, (await SavedAsync(session.SaveAsync(target, isSaveAs: true, overwriteChanged: false))).Failure?.Problem);
+        Assert.Equal(content, await File.ReadAllBytesAsync(target, Token));
+        Assert.True(session.Status.IsDirty);
+
+        // The user agrees.
+        Assert.Null((await SavedAsync(session.SaveAsync(target, isSaveAs: true, overwriteChanged: true))).Failure);
+        Assert.Equal((10, false), (Read(target).A1, session.Status.IsDirty));
+    }
+
     [Fact]
     public async Task ANewWorkbookIsCleanAndGetsItsFileWithTheFirstSave()
     {

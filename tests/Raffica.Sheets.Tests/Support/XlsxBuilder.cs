@@ -11,6 +11,10 @@ internal sealed class XlsxBuilder
     public const string Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     public const string Rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
+    public const string WorkbookType = ContentTypePrefix + "sheet.main+xml";
+    public const string MacroType = "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
+    public const string TemplateType = ContentTypePrefix + "template.main+xml";
+
     private const string ContentTypePrefix = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
 
     private readonly List<(string Name, string? State, string Xml)> _sheets = [];
@@ -19,6 +23,7 @@ internal sealed class XlsxBuilder
     private readonly List<(string Name, byte[] Content)> _raw = [];
     private string? _styles;
     private string[]? _strings;
+    private string _workbookType = WorkbookType;
     private string _workbookBefore = string.Empty;
     private string _workbookAfter = string.Empty;
 
@@ -51,6 +56,13 @@ internal sealed class XlsxBuilder
     {
         _workbookBefore = before;
         _workbookAfter = after;
+        return this;
+    }
+
+    /// <summary>The content type of the workbook part, which says what kind of workbook the file is.</summary>
+    public XlsxBuilder Type(string contentType)
+    {
+        _workbookType = contentType;
         return this;
     }
 
@@ -103,7 +115,7 @@ internal sealed class XlsxBuilder
         }
 
         var workbook = $"<workbook xmlns=\"{Main}\" xmlns:r=\"{Rel}\">{_workbookBefore}<sheets>{sheets}</sheets>{_workbookAfter}</workbook>";
-        parts["xl/workbook.xml"] = (Encoding.UTF8.GetBytes(workbook), ContentTypePrefix + "sheet.main+xml");
+        parts["xl/workbook.xml"] = (Encoding.UTF8.GetBytes(workbook), _workbookType);
         relationships.Add((string.Empty, Rel + "/officeDocument", "xl/workbook.xml", false));
 
         if (_styles is not null)

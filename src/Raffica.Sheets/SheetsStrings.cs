@@ -361,6 +361,7 @@ internal static class SheetsStrings
     public static string SaveNotRead => Table.Get("SaveNotRead");
     public static string SaveCheckFailed => Table.Get("SaveCheckFailed");
     public static string SaveOther => Table.Get("SaveOther");
+    public static string SaveNoWorkbook => Table.Get("SaveNoWorkbook");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

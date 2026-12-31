@@ -6,6 +6,19 @@ using Raffica.Sheets.Xlsx.Writing;
 
 namespace Raffica.Sheets.Xlsx;
 
+/// <summary>What a package says it is, whatever the name of its file. A save never changes it.</summary>
+public enum PackageKind
+{
+    /// <summary>A workbook without macros, which Excel opens as .xlsx only.</summary>
+    Workbook,
+
+    /// <summary>One with macros, which Excel opens as .xlsm only.</summary>
+    MacroWorkbook,
+
+    /// <summary>A template or an add-in, or something that no program calls a workbook. Excel opens it under neither of the two names.</summary>
+    Other,
+}
+
 /// <summary>
 /// An open XLSX or XLSM file. <see cref="Open(string, XlsxLimits?)"/> reads the workbook, its names and its styles; the cells of a sheet are read when they are asked
 /// for, the first rows alone if need be. A failed read is an <see cref="XlsxFormatException"/>, an <see cref="XlsxLimitException"/> or, where the file itself
@@ -129,6 +142,8 @@ public sealed partial class XlsxFile : IDisposable
     /// file changes it, and one with <see cref="SaveBinding.Target"/>.
     /// </summary>
     public string? Path { get; private set; }
+
+    public PackageKind Kind => _package.Kind;
 
     /// <summary>Whether everything was read: every worksheet and every shared string. A chart sheet has no cells to read and does not count.</summary>
     public bool IsComplete => _strings.IsComplete && !_sheets.Where((reader, i) => reader is not null && !Workbook.Sheets[i].IsLoaded).Any();

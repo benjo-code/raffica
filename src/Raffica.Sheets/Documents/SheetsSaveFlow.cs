@@ -35,6 +35,9 @@ internal sealed class SheetsSaveFlow(ISaveDesk desk, SheetsWorkspace workspace)
     // The files that Sheets opens. A target that ends in one of them gets the one of a workbook in its place; everything else belongs to the name.
     private static readonly string[] s_extensions = [".xlsx", ".xlsm", ".xls", ".xlsb", ".xltx", ".xltm", ".ods", ".csv", ".tsv", ".txt"];
 
+    // Where the saves under another name that are under way write. The tab has its new path only when its save is over.
+    private readonly Dictionary<SheetsTab, string> _targets = [];
+
     /// <summary>Saves the workbook in its file; one that has none gets a name first. True when everything that was entered before is in a file now.</summary>
     public Task<bool> SaveAsync(SheetsTab tab) => RunAsync(tab, isSaveAs: false);
 
@@ -109,14 +112,19 @@ internal sealed class SheetsSaveFlow(ISaveDesk desk, SheetsWorkspace workspace)
     // Asks again as long as it is the name that is wrong.
     private async Task<bool> SaveUnderNameAsync(SheetsTab tab)
     {
+        if (tab.KeepsItsName)
+        {
+            // From the question about a changed file: the command is off.
+            await desk.ShowSaveFailureAsync(tab, tab.Title, new SaveFailure(SaveProblem.NoWorkbook));
+            return false;
+        }
+
         while (await desk.PickSavePathAsync(tab) is { } pick && !tab.IsClosed)
         {
             // The dialog asked whether a file may be replaced for the name that it returned, not for another one.
             var path = WithExtension(pick.Path, tab.Extension);
             var mayReplace = pick.Existed && path == pick.Path;
-            var reply = await IsOpenElsewhereAsync(tab, path)
-                ? new SaveReply(new SaveFailure(SaveProblem.OpenElsewhere), State: 0, NotCurrent: 0)
-                : await WriteAsync(tab, path, isSaveAs: true, mayReplace);
+            var reply = await WriteToTargetAsync(tab, path, mayReplace);
             if (reply.Failure is not { } failure)
             {
                 desk.Saved(tab, reply, hasNewPath: true);
@@ -131,6 +139,23 @@ internal sealed class SheetsSaveFlow(ISaveDesk desk, SheetsWorkspace workspace)
         }
 
         return false;
+    }
+
+    private async Task<SaveReply> WriteToTargetAsync(SheetsTab tab, string path, bool mayReplace)
+    {
+        // The others are asked for first, and before anything is waited for: of two tabs with the same target only one can find it free.
+        var isTaken = IsOpenElsewhereAsync(tab, path);
+        _targets[tab] = path;
+        try
+        {
+            return await isTaken
+                ? new SaveReply(new SaveFailure(SaveProblem.OpenElsewhere), State: 0, NotCurrent: 0)
+                : await WriteAsync(tab, path, isSaveAs: true, mayReplace);
+        }
+        finally
+        {
+            _targets.Remove(tab);
+        }
     }
 
     private static async Task<SaveReply> WriteAsync(SheetsTab tab, string path, bool isSaveAs, bool overwriteChanged)
@@ -149,7 +174,8 @@ internal sealed class SheetsSaveFlow(ISaveDesk desk, SheetsWorkspace workspace)
     // Two tabs of one file would write over each other. Files are asked for off the UI thread: a dead network drive can stall.
     private Task<bool> IsOpenElsewhereAsync(SheetsTab tab, string path)
     {
-        var others = workspace.Tabs.Where(t => !ReferenceEquals(t, tab)).Select(static t => t.Path).OfType<string>().ToList();
+        var others = workspace.Tabs.Where(t => !ReferenceEquals(t, tab)).Select(static t => t.Path).OfType<string>()
+            .Concat(_targets.Where(target => !ReferenceEquals(target.Key, tab)).Select(static target => target.Value)).ToList();
         return others.Exists(other => PathRules.AreEqual(other, path)) ? Task.FromResult(true)
             : others.Count == 0 ? Task.FromResult(false)
 

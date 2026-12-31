@@ -415,6 +415,7 @@ internal sealed partial class WorkbookSession : IDisposable
         {
             _workbookFile = _openWorkbook(path);
             _workbook = _workbookFile.Workbook;
+            Kind = _workbookFile.Kind;
         }
 
         // For a text file too, which has two workbooks one after the other: the styles of all its workbooks are the same ones.

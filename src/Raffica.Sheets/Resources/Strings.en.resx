@@ -1032,4 +1032,7 @@
   <data name="SaveOther" xml:space="preserve">
     <value>The workbook could not be saved because of an unexpected error.</value>
   </data>
+  <data name="SaveNoWorkbook" xml:space="preserve">
+    <value>This is a template or an add-in, and Sheets cannot make a workbook of it. It can only be saved under its own name.</value>
+  </data>
 </root>

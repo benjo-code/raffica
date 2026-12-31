@@ -50,6 +50,7 @@ internal sealed partial class SheetsWindow
         : tab.Session.Csv is { RowsNotLoaded: > 0 } ? SheetsStrings.ReasonPartNotSaved
         : tab.Session is { Csv: not null, Failure: not null } ? SheetsStrings.SaveNotRead
         : tab.IsRereading ? SheetsStrings.SheetLoading
+        : id == SheetsCommandIds.SaveAs && tab.KeepsItsName ? SheetsStrings.SaveNoWorkbook
         : id == SheetsCommandIds.SaveAs || tab.IsDirty || tab.Path is null || tab.EntriesIfMade?.HasAny == true ? null
         : SheetsStrings.ReasonNothingToSave;
 

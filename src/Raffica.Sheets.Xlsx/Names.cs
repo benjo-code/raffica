@@ -36,6 +36,8 @@ internal static class Names
     public const string TableType = Relationships + "/table";
     public const string CalcChainType = Relationships + "/calcChain";
 
+    public const string WorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
+    public const string MacroWorkbookContentType = "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
     public const string StylesContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml";
     public const string CalcChainContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml";
 }
