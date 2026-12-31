@@ -4,7 +4,7 @@
 //   dotnet run bench/shell-probe/measure.cs -- run --target pdf --exe <RafficaPdf> --case cold|warm|thousand|second|scroll|memory --out <csv> [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <RafficaWrite> --case cold|warm|thesis|second|scroll|memory|typing|typing-background|typing-pane|typing-sections-pane|typing-snapshot|typing-objects|typing-fields|typing-find|typing-review|typing-outline|typing-comments|typing-spell|format|structure|sections|objects|gesture|fields|find|review|comments|spell --out <csv> [--machine <name>] [--testdata <folder>]
 //   dotnet run bench/shell-probe/measure.cs -- run --target write --exe <write-layout-bench> --case engine --out <csv> [--runs <n>] [--machine <name>] [--testdata <folder>]
-//   dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe <RafficaSheets> --case cold|warm|csv-1m|xlsx-1m|second|second-csv-1m|second-xlsx-1m|scroll-csv|scroll-xlsx|jump-csv|jump-xlsx|edit-1m|edit-50k|edit-early-1m|edit-early-50k|memory-csv|memory-xlsx --out <csv> [--machine <name>] [--testdata <folder of the large files>]
+//   dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe <RafficaSheets> --case cold|warm|csv-1m|xlsx-1m|second|second-csv-1m|second-xlsx-1m|scroll-csv|scroll-xlsx|jump-csv|jump-xlsx|edit-1m|edit-50k|edit-early-1m|edit-early-50k|work-1m|work-50k|memory-csv|memory-xlsx --out <csv> [--machine <name>] [--testdata <folder of the large files>]
 //   dotnet run bench/shell-probe/measure.cs -- size --publish-dir <dir> --fonts-dir <dir> --out <csv> [--target probe|gallery|pdf|write|sheets] [--mode frame] [--machine <name>] [--app <bundle dir>] [--dmg <file>]
 //   dotnet run bench/shell-probe/measure.cs -- size --check <win-x64|linux-x64|osx-x64|osx-arm64> --publish-dir <dir> --fonts-dir <dir> [--target gallery|pdf|write|sheets] [--app <bundle dir> --dmg <file>: pdf on macOS]
 //   dotnet run bench/shell-probe/measure.cs -- check --platform windows|linux|macos --in "<csv glob>" [--target gallery|pdf|write|sheets] [--summary <md>]
@@ -37,7 +37,9 @@
 // scroll-xlsx (--measure-scroll, rows <case>/p95, p99, max, gap-p99, gen2, gc-pause), jump-csv and jump-xlsx (--measure-jump, rows <case>/end, home, max, latency),
 // edit-1m and edit-50k (--measure-edit on the two large workbooks: the first entry after the file was read and the median of 20 more, rows <case>/first and few with the wall time of the key, the worker up to the scenes with the edit, what the worker does behind them until it is idle, the
 // build, the painting and the buttons that go on and off with an entry, those parts as first-key, first-worker, first-rest, ..., and first-gap and few-gap, the time from the key to the painted frame, which is recorded and never judged), edit-early-1m and edit-early-50k
-// (--measure-edit-early, rows <case>/early and its parts: an entry typed as soon as the first page is there, recorded and never judged) and memory-csv and memory-xlsx. check --target sheets judges against s_sheetsBudgets (see CheckCommand).
+// (--measure-edit-early, rows <case>/early and its parts: an entry typed as soon as the first page is there, recorded and never judged), work-1m (--measure-work, a recovery copy and a save, rows work-1m/copy and save) and work-50k
+// (an entry with many dependents and a row inserted at the top of the rules, rows work-50k/many and insert), each with the time until the worker is idle, <name>-shown until the frame with the change,
+// and <name>-gap and <name>-gap-median from an arrow key pressed meanwhile to its frame, recorded and never judged, and memory-csv and memory-xlsx. check --target sheets judges against s_sheetsBudgets (see CheckCommand).
 //
 // Exit codes: 0 ok, 1 a failed run, a value above its limit (or a failed selftest), 2 usage error (or no limits recorded for the binding
 // platform of target pdf or sheets, or none of the judged metrics of target write: a table without limits never passes).
@@ -187,19 +189,26 @@ static class Lines
     /// Reads <c>grid-edit case=… ms=… key-ms=… worker-ms=… rest-ms=… build-ms=… paint-ms=… buttons-ms=… gap-ms=…</c> of the Sheets app, as <see cref="TryParseGridScroll"/>. The keys have the name of the case: <c>first</c> is the whole,
     /// <c>first-key</c> and the others are its parts.
     /// </summary>
-    public static bool TryParseGridEdit(string line, out List<(string Key, double Value)> values)
+    public static bool TryParseGridEdit(string line, out List<(string Key, double Value)> values) => TryParseGridCase("grid-edit", ["first", "few", "early"], s_gridEditWords, line, out values);
+
+    /// <summary>Reads <c>grid-work case=… ms=… shown-ms=… gap-ms=… gap-median-ms=…</c> of the Sheets app, as <see cref="TryParseGridEdit"/>.</summary>
+    public static bool TryParseGridWork(string line, out List<(string Key, double Value)> values) => TryParseGridCase("grid-work", ["many", "insert", "copy", "save"], s_gridWorkWords, line, out values);
+
+    private static bool TryParseGridCase(string kind, string[] cases, string[] words, string line, out List<(string Key, double Value)> values)
     {
         values = [];
         var parts = line.Split(' ');
-        if (parts is not ["grid-edit", var name, .. var figures] || name is not ("case=first" or "case=few" or "case=early")
-            || !TryParseGrid("grid-edit", s_gridEditWords, string.Join(' ', ["grid-edit", .. figures]), out var found))
+        if (parts.Length < 2 || parts[0] != kind || cases.FirstOrDefault(c => parts[1] == "case=" + c) is not { } name
+            || !TryParseGrid(kind, words, string.Join(' ', [kind, .. parts[2..]]), out var found))
         {
             return false;
         }
 
-        values = [.. found.Select(f => (f.Key == "ms" ? name["case=".Length..] : $"{name["case=".Length..]}-{f.Key}", f.Value))];
+        values = [.. found.Select(f => (f.Key == "ms" ? name : $"{name}-{f.Key}", f.Value))];
         return true;
     }
+
+    private static readonly string[] s_gridWorkWords = ["ms", "shown-ms", "gap-ms", "gap-median-ms"];
 
     private static readonly string[] s_gridEditWords = ["ms", "key-ms", "worker-ms", "rest-ms", "build-ms", "paint-ms", "buttons-ms", "gap-ms"];
 
@@ -1151,7 +1160,7 @@ static class PdfRun
 
         Console.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"{name}: median {Stats.Median(values):0.0}, min {values.Min():0.0}, max {values.Max():0.0} ({values.Count} runs{(c.Line == "memory-bytes" ? ", bytes" : c.Line == "grid-scroll" ? ", p95 in ms" : c.Line == "grid-jump" ? ", worse of end and home in ms" : c.Line == "grid-edit" ? ", worst entry in ms" : c.Name == "scroll" ? ", p99 in ms" : WriteRun.IsRowsCase(c.Name) ? ", worst p95 in ms" : c.Name == WriteRun.TypingBackgroundCase ? ", median in ms" : string.Empty)})"));
+            $"{name}: median {Stats.Median(values):0.0}, min {values.Min():0.0}, max {values.Max():0.0} ({values.Count} runs{(c.Line == "memory-bytes" ? ", bytes" : c.Line == "grid-scroll" ? ", p95 in ms" : c.Line == "grid-jump" ? ", worse of end and home in ms" : c.Line == "grid-edit" ? ", worst entry in ms" : c.Line == "grid-work" ? ", longest wait of a key in ms" : c.Name == "scroll" ? ", p99 in ms" : WriteRun.IsRowsCase(c.Name) ? ", worst p95 in ms" : c.Name == WriteRun.TypingBackgroundCase ? ", median in ms" : string.Empty)})"));
         if (warning is not null)
         {
             Console.WriteLine($"Result with reservation: {warning}");
@@ -2280,6 +2289,8 @@ static class SheetsRun
         new("edit-50k", 10, 1, 500, "--measure-edit", FormulasLargeFile, "grid-edit"),
         new("edit-early-1m", 5, 1, 500, "--measure-edit-early", XlsxLargeFile, "grid-edit"),
         new("edit-early-50k", 5, 1, 500, "--measure-edit-early", FormulasLargeFile, "grid-edit"),
+        new("work-1m", 3, 1, 500, "--measure-work", XlsxLargeFile, "grid-work"),
+        new("work-50k", 3, 1, 500, "--measure-work", FormulasLargeFile, "grid-work"),
         new("memory-csv", 10, 0, 500, "--measure-memory", CsvLargeFile, "memory-bytes"),
         new("memory-xlsx", 10, 0, 500, "--measure-memory", XlsxLargeFile, "memory-bytes"),
     ];
@@ -2317,11 +2328,11 @@ static class SheetsRun
     }
 
     /// <summary>True for a case whose one launch prints lines of the grid with several figures.</summary>
-    public static bool IsGridCase(PdfRun.Case c) => c.Line is "grid-scroll" or "grid-jump" or "grid-edit";
+    public static bool IsGridCase(PdfRun.Case c) => c.Line is "grid-scroll" or "grid-jump" or "grid-edit" or "grid-work";
 
     /// <summary>
-    /// One launch of a scroll, a jump or an edit case; the rows are the figures of its lines. Value is what the summary of the case shows: the 95th percentile of the scroll costs, the worse of the medians of the jumps
-    /// to the end and back, or the worst of the entries.
+    /// One launch of a scroll, a jump, an edit or a work case; the rows are the figures of its lines. Value is what the summary of the case shows: the 95th percentile of the scroll costs, the worse of the medians of the jumps
+    /// to the end and back, the worst of the entries, or the longest time a key had to wait.
     /// </summary>
     public static (double? Value, double? Second, string? Error) RunGrid(string exe, PdfRun.Case c, string settingsFile, string testdata, out List<(string Case, string Run, double Value)>? rows)
     {
@@ -2332,8 +2343,8 @@ static class SheetsRun
             return (null, null, error);
         }
 
-        // An edit run says each of its cases on a line of its own, and half a run is none.
-        string[] judged = c.Line switch { "grid-scroll" => ["p95"], "grid-jump" => ["end", "home"], _ => c.Switch == "--measure-edit" ? ["first", "few"] : ["early"] };
+        // An edit or work run says each of its cases on a line of its own, and half a run is none.
+        string[] judged = c.Line switch { "grid-scroll" => ["p95"], "grid-jump" => ["end", "home"], "grid-work" => c.Name == "work-50k" ? ["many-gap", "insert-gap"] : ["copy-gap", "save-gap"], _ => c.Switch == "--measure-edit" ? ["first", "few"] : ["early"] };
         var figures = new List<(string Key, double Value)>();
         foreach (var line in output!.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith(c.Line, StringComparison.Ordinal)))
         {
@@ -2342,6 +2353,7 @@ static class SheetsRun
             {
                 "grid-scroll" => Lines.TryParseGridScroll(line, out values),
                 "grid-jump" => Lines.TryParseGridJump(line, out values),
+                "grid-work" => Lines.TryParseGridWork(line, out values),
                 _ => Lines.TryParseGridEdit(line, out values),
             }))
             {
@@ -5230,14 +5242,19 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("parse grid-edit line without its case", Lines.TryParseGridEdit(EditLine.Replace(" case=first", string.Empty, StringComparison.Ordinal), out _), false);
         Expect("parse grid-edit line without what follows the edit", Lines.TryParseGridEdit(EditLine.Replace(" rest-ms=2.50", string.Empty, StringComparison.Ordinal), out _), false);
         Expect("parse grid-edit line without the buttons", Lines.TryParseGridEdit(EditLine.Replace(" buttons-ms=0.25", string.Empty, StringComparison.Ordinal), out _), false);
+        const string WorkLine = "grid-work case=insert ms=9500.50 shown-ms=4100.25 gap-ms=21.75 gap-median-ms=8.50";
+        Expect("parse grid-work line", Lines.TryParseGridWork(WorkLine, out var work) ? Words(work) : "-", "insert=9500.5|insert-shown=4100.25|insert-gap=21.75|insert-gap-median=8.5");
+        Expect("parse grid-work line of an unknown case", Lines.TryParseGridWork(WorkLine.Replace("insert", "first", StringComparison.Ordinal), out _), false);
+        Expect("parse grid-work line without the keys", Lines.TryParseGridWork(WorkLine.Replace(" gap-ms=21.75", string.Empty, StringComparison.Ordinal), out _), false);
+        Expect("parse grid-work line as grid-edit", Lines.TryParseGridEdit(WorkLine, out _), false);
         Expect("parse grid-edit line without a part", Lines.TryParseGridEdit(EditLine.Replace(" worker-ms=8.25", string.Empty, StringComparison.Ordinal), out _), false);
 
-        Expect("sheets run: the cases", string.Join(',', SheetsRun.Cases.Select(c => c.Name)), "cold,warm,csv-1m,xlsx-1m,second,second-csv-1m,second-xlsx-1m,scroll-csv,scroll-xlsx,jump-csv,jump-xlsx,edit-1m,edit-50k,edit-early-1m,edit-early-50k,memory-csv,memory-xlsx");
-        Expect("sheets run: runs/warm-ups/pause of the cases", string.Join(' ', SheetsRun.Cases.Select(c => $"{c.Runs}/{c.Warmup}/{c.PauseMs}")), "10/0/5000 10/3/500 10/2/500 10/2/500 10/1/500 10/2/500 10/2/500 5/1/500 5/1/500 5/1/500 5/1/500 10/1/500 10/1/500 5/1/500 5/1/500 10/0/500 10/0/500");
+        Expect("sheets run: the cases", string.Join(',', SheetsRun.Cases.Select(c => c.Name)), "cold,warm,csv-1m,xlsx-1m,second,second-csv-1m,second-xlsx-1m,scroll-csv,scroll-xlsx,jump-csv,jump-xlsx,edit-1m,edit-50k,edit-early-1m,edit-early-50k,work-1m,work-50k,memory-csv,memory-xlsx");
+        Expect("sheets run: runs/warm-ups/pause of the cases", string.Join(' ', SheetsRun.Cases.Select(c => $"{c.Runs}/{c.Warmup}/{c.PauseMs}")), "10/0/5000 10/3/500 10/2/500 10/2/500 10/1/500 10/2/500 10/2/500 5/1/500 5/1/500 5/1/500 5/1/500 10/1/500 10/1/500 5/1/500 5/1/500 3/1/500 3/1/500 10/0/500 10/0/500");
         Expect("sheets run: switch and line of the cases", string.Join(' ', SheetsRun.Cases.Select(c => $"{c.Switch["--measure-".Length..]}:{c.Line}")),
-            "startup:first-page startup:first-page startup:first-page startup:first-page second:second-page second:second-page second:second-page scroll:grid-scroll scroll:grid-scroll jump:grid-jump jump:grid-jump edit:grid-edit edit:grid-edit edit-early:grid-edit edit-early:grid-edit memory:memory-bytes memory:memory-bytes");
+            "startup:first-page startup:first-page startup:first-page startup:first-page second:second-page second:second-page second:second-page scroll:grid-scroll scroll:grid-scroll jump:grid-jump jump:grid-jump edit:grid-edit edit:grid-edit edit-early:grid-edit edit-early:grid-edit work:grid-work work:grid-work memory:memory-bytes memory:memory-bytes");
         Expect("sheets run: the files the cases open", string.Join(',', SheetsRun.Cases.Select(c => Path.GetFileName(c.File))),
-            "excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,firewall-1m.csv,formulas-1m.xlsx,formulas-1m.xlsx,formulas-50k.xlsx,formulas-1m.xlsx,formulas-50k.xlsx,firewall-1m.csv,formulas-1m.xlsx");
+            "excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,excel-formulas.xlsx,firewall-1m.csv,formulas-1m.xlsx,firewall-1m.csv,formulas-1m.xlsx,formulas-1m.xlsx,formulas-50k.xlsx,formulas-1m.xlsx,formulas-50k.xlsx,formulas-1m.xlsx,formulas-50k.xlsx,firewall-1m.csv,formulas-1m.xlsx");
         Expect("sheets run: the cases with a second file are the hand-over cases", string.Join(',', SheetsRun.Cases.Where(c => c.Second is not null).Select(c => $"{c.Name}:{Path.GetFileName(c.Second)}")),
             "second:generated-values.xlsx,second-csv-1m:firewall-1m.csv,second-xlsx-1m:formulas-1m.xlsx");
         Expect("pdf and write: the second case is the hand-over case", string.Join(',', PdfRun.Cases.Concat(WriteRun.Cases).Where(c => c.Second is not null).Select(c => $"{c.Name}:{c.Second}")),
@@ -5300,6 +5317,12 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
         Expect("sheets run: the early case takes no other line", Run(edit, "edit-early-1m", large), 1);
         var early = FakeApp(folder, "early", "first-page", First.Replace("first", "early", StringComparison.Ordinal));
         Expect("sheets run: an early case writes its rows", Run(early, "edit-early-1m", large) == 0 ? Csv().Split('|')[0] : "-", "pc,sheets,edit-early-1m,early,13,ms");
+        const string Copy = "grid-work case=copy ms=1500.50 shown-ms=0.00 gap-ms=21.75 gap-median-ms=8.50";
+        var work = FakeApp(folder, "work", "first-page", Copy, Copy.Replace("copy", "save", StringComparison.Ordinal));
+        Expect("sheets run: a work case writes the rows of both lines", Run(work, "work-1m", large) == 0 ? Csv() : "-",
+            "pc,sheets,work-1m,copy,1500.5,ms|pc,sheets,work-1m,copy-shown,0,ms|pc,sheets,work-1m,copy-gap,21.75,ms|pc,sheets,work-1m,copy-gap-median,8.5,ms|"
+            + "pc,sheets,work-1m,save,1500.5,ms|pc,sheets,work-1m,save-shown,0,ms|pc,sheets,work-1m,save-gap,21.75,ms|pc,sheets,work-1m,save-gap-median,8.5,ms");
+        Expect("sheets run: the work case of the rules takes no line of a save", Run(work, "work-50k", large), 1);
         var memory = FakeApp(folder, "memory", "first-page", "memory-bytes 314572800");
         Expect("sheets run: a memory case exits 0", Run(memory, "memory-csv", large), 0);
         Expect("sheets run: a memory row is in bytes", Csv(), "pc,sheets,memory-csv,1,314572800,bytes");

@@ -14,6 +14,7 @@ using Raffica.Sheets.Platform.MacOS;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Settings;
 using Raffica.Sheets.Tests.Support;
+using Raffica.Sheets.Xlsx;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.Shell.Frame;
 using Xunit;
@@ -71,6 +72,7 @@ public sealed class MeasurementTests
     [InlineData("--measure-jump", @"^grid-jump end-ms=\d+\.\d\d home-ms=\d+\.\d\d max-ms=\d+\.\d\d latency-ms=\d+\.\d\d$")]
     [InlineData("--measure-edit", "^grid-edit case=first" + EditFigures, "^grid-edit case=few" + EditFigures)]
     [InlineData("--measure-edit-early", "^grid-edit case=early" + EditFigures)]
+    [InlineData("--measure-work", "^grid-work case=copy" + WorkFigures, "^grid-work case=save" + WorkFigures)]
     [InlineData("--measure-memory", @"^memory-bytes [1-9]\d+$")]
     public async Task EachSwitchPrintsItsLines(string name, params string[] lines)
     {
@@ -107,6 +109,7 @@ public sealed class MeasurementTests
     [InlineData("--measure-jump")]
     [InlineData("--measure-edit")]
     [InlineData("--measure-edit-early")]
+    [InlineData("--measure-work")]
     [InlineData("--measure-memory")]
     public void AMeasurementNeedsASettingsFile(string name)
     {
@@ -460,6 +463,75 @@ public sealed class MeasurementTests
         Assert.Equal(("error: the calculation has a fault\n", MeasurementRun.Failed), (rig.Error, Assert.Single(rig.Exits)));
     }
 
+    // The workbook of the 50,000 rules in small: what is typed and the new row are there at the end.
+    [AvaloniaFact]
+    public async Task TheWorkRunOnTheRulesTypesAndInserts()
+    {
+        using var rig = new Rig("--measure-work");
+        var window = rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", Rules().Build()));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 3, MeasurementRun.Success), (rig.Error, rig.Lines.Length, Assert.Single(rig.Exits)));
+        Assert.Matches("^grid-work case=many" + WorkFigures, rig.Lines[1]);
+        Assert.Matches("^grid-work case=insert" + WorkFigures, rig.Lines[2]);
+        Assert.All(rig.Lines[1..], line => Assert.InRange(Figure(line, "gap-median-ms"), 0.01, Figure(line, "gap-ms")));
+        Assert.All(rig.Lines[1..], line => Assert.InRange(Figure(line, "shown-ms"), 0.01, Figure(line, "ms")));
+
+        var session = window.Workspace.Active!.Session;
+        Assert.Equal("none", session.Scene(1)!.Sheet.Cells.Get(1, 4).Text);
+        var rules = session.Scene(0)!.Sheet.Cells;
+        Assert.Equal((CellKind.Empty, "none"), (rules.KindOf(0, 0), rules.Get(1, 0).Text));
+    }
+
+    // Neither of the two files is that of the user, and what was typed is in both.
+    [AvaloniaFact]
+    public async Task TheWorkRunWritesBesideTheSettings()
+    {
+        using var files = new WindowFixture();
+        using var rig = new Rig("--measure-work");
+        var path = files.NewFile("a.xlsx", Doubled().Build());
+        var before = File.ReadAllBytes(path);
+        rig.Fixture.Show(path);
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 3), (rig.Error, rig.Lines.Length));
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.All(["copy.xlsx", "saved.xlsx"], name =>
+        {
+            using var written = XlsxFile.Open(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(rig.Fixture.SettingsFile)!, name)));
+            written.ReadAll();
+            Assert.Equal((1234.0, 2468.0), (written.Workbook.Sheets[0].Cells.Get(1, 1).Number, written.Workbook.Sheets[0].Cells.Get(0, 1).Number));
+        });
+    }
+
+    // A key that waits for the UI thread is as late as the user sees it, and not as late as it is handled.
+    [AvaloniaFact]
+    public async Task AKeyThatHasToWaitIsLate()
+    {
+        const int HeldMs = 400;
+        using var rig = new Rig("--measure-work");
+        var isHeld = false;
+        rig.Fixture.BeforeShow += window => window.Workspace.ActiveChanged += () =>
+        {
+            var tab = window.Workspace.Active!;
+            tab.Changed += () =>
+            {
+                if (tab.IsSaving && !isHeld)
+                {
+                    // In the turn in which the keys of the save begin, so the first one is sent meanwhile and handled behind it.
+                    isHeld = true;
+                    Thread.Sleep(HeldMs);
+                }
+            };
+        };
+        rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", Doubled().Build()));
+        await rig.EndAsync();
+        Assert.Equal((string.Empty, 3), (rig.Error, rig.Lines.Length));
+        Assert.InRange(Figure(rig.Lines[2], "gap-ms"), HeldMs / 2, 100_000);
+    }
+
+    private static XlsxBuilder Rules() => new XlsxBuilder()
+        .Sheet("<row r=\"1\"><c r=\"A1\" t=\"str\"><f>Lookup!E2</f><v>any</v></c></row>", name: "Rules")
+        .Sheet("<row r=\"2\"><c r=\"E2\" t=\"inlineStr\"><is><t>any</t></is></c></row>", name: "Lookup");
+
     // B2 is the number that is typed over, B1 reads it.
     private static XlsxBuilder Doubled(string formula = "B2*2") => new XlsxBuilder().Sheet(
         $"<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>x</t></is></c><c r=\"B1\"><f>{formula}</f><v>14</v></c></row><row r=\"2\"><c r=\"B2\"><v>7</v></c></row>");
@@ -487,6 +559,7 @@ public sealed class MeasurementTests
     [AvaloniaTheory]
     [InlineData("--measure-edit")]
     [InlineData("--measure-edit-early")]
+    [InlineData("--measure-work")]
     public async Task ASheetWithoutANumberHasNoEdit(string name)
     {
         using var rig = new Rig(name);
@@ -511,6 +584,7 @@ public sealed class MeasurementTests
     [InlineData("--measure-scroll")]
     [InlineData("--measure-jump")]
     [InlineData("--measure-edit")]
+    [InlineData("--measure-work")]
     public async Task FramesThatCannotBePaintedGiveNoFigure(string name)
     {
         using var rig = new Rig(name);
@@ -577,6 +651,7 @@ public sealed class MeasurementTests
     [InlineData("--measure-jump", 150)]
     [InlineData("--measure-edit", 150)]
     [InlineData("--measure-edit-early", 150)]
+    [InlineData("--measure-work", 150)]
     [InlineData("--measure-memory", 150)]
     public void ARunThatWaitsForALargeFileHasMoreTime(string name, int seconds) =>
         Assert.Equal(TimeSpan.FromSeconds(seconds), Measurement.TimeoutOf(SheetsOptions.Parse([name, "--settings-file", "s.json", "a.csv"])));
@@ -584,6 +659,7 @@ public sealed class MeasurementTests
     [Fact]
     public void TheFiguresAreNearestRanksAndMedians()
     {
+        Assert.Equal("grid-work case=save ms=12.50 shown-ms=12.25 gap-ms=9.00 gap-median-ms=3.50", Measurement.GridWorkLine("save", 12.5, 12.25, [3, 9, 1, 4]));
         double[] costs = [.. Enumerable.Range(1, 200).Select(i => i / 8.0).Reverse()];
         Assert.Equal(
             "grid-scroll p95-ms=23.75 p99-ms=24.75 max-ms=25.00 gap-p99-ms=17.50 gen2=2 gc-pause-ms=3.25",
@@ -662,6 +738,8 @@ public sealed class MeasurementTests
     }
 
     private const string EditFigures = @" ms=\d+\.\d\d key-ms=\d+\.\d\d worker-ms=\d+\.\d\d rest-ms=\d+\.\d\d build-ms=\d+\.\d\d paint-ms=\d+\.\d\d buttons-ms=\d+\.\d\d gap-ms=\d+\.\d\d$";
+
+    private const string WorkFigures = @" ms=\d+\.\d\d shown-ms=\d+\.\d\d gap-ms=\d+\.\d\d gap-median-ms=\d+\.\d\d$";
 
     // The painter of the app, and some time.
     private const int SlowMs = 25;

@@ -55,17 +55,17 @@ internal sealed partial class Measurement
     /// </summary>
     private static (int Sheet, CellRef Cell)? NumberToChange(SheetsTab tab, bool isEarly)
     {
-        if (!isEarly && SheetOf("Lookup") is { } lookup)
+        if (!isEarly && SheetOf(tab, "Lookup") is { } lookup)
         {
             return (lookup, new CellRef(3, 4));
         }
 
-        return !isEarly && SheetOf("Rules") is { } rules && tab.Session.Scene(rules) is { Sheet: var counts } && FirstNumber(counts, counts.UsedRows / 2, 12, 13) is { } count ? (rules, count)
+        return !isEarly && SheetOf(tab, "Rules") is { } rules && tab.Session.Scene(rules) is { Sheet: var counts } && FirstNumber(counts, counts.UsedRows / 2, 12, 13) is { } count ? (rules, count)
             : tab.View.Cells.Scene is { Sheet: var sheet } && FirstNumber(sheet, 0, 0, sheet.UsedColumns) is { } first ? (tab.ActiveSheet, first)
             : null;
-
-        int? SheetOf(string name) => tab.Session.Outline.Sheets.Select((each, i) => (each.Name, Index: (int?)i)).FirstOrDefault(each => each.Name == name).Index;
     }
+
+    private static int? SheetOf(SheetsTab tab, string name) => tab.Session.Outline.Sheets.Select((each, i) => (each.Name, Index: (int?)i)).FirstOrDefault(each => each.Name == name).Index;
 
     private static CellRef? FirstNumber(GridSheet sheet, int fromRow, int fromColumn, int stopColumn)
     {
@@ -110,10 +110,11 @@ internal sealed partial class Measurement
         }
     }
 
-    private void TypeNumber(SheetsTab tab)
+    private void TypeNumber(SheetsTab tab) => Type(tab, (_number + 1).ToString(CultureInfo.InvariantCulture), () => EndEntry(tab));
+
+    private void Type(SheetsTab tab, string text, Action next)
     {
         var cells = tab.View.Cells;
-        var text = (_number + 1).ToString(CultureInfo.InvariantCulture);
         cells.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Source = cells, Text = text });
         if (tab.EntriesIfMade?.Edit is null || cells.EntryBox is null)
         {
@@ -121,19 +122,19 @@ internal sealed partial class Measurement
             return;
         }
 
-        AfterTwoFrames(() => OnceItIsReady(tab));
+        AfterTwoFrames(() => OnceItIsReady(tab, next));
     }
 
     // The box is drawn before the key, and the worker has got ready for the edit, as while a user types (WorkbookSession.ExpectEdit). An early one waits for nothing.
-    private void OnceItIsReady(SheetsTab tab)
+    private void OnceItIsReady(SheetsTab tab, Action next)
     {
         if (_options.MeasureSwitch == EarlyEditSwitch || tab.Session.IsIdle)
         {
-            EndEntry(tab);
+            next();
         }
         else
         {
-            AfterTwoFrames(() => OnceItIsReady(tab));
+            AfterTwoFrames(() => OnceItIsReady(tab, next));
         }
     }
 
@@ -142,7 +143,7 @@ internal sealed partial class Measurement
         var cells = tab.View.Cells;
         (_stateBefore, _framesBeforeKey, _buildMs, _paintMs, _buttonsMs, _paintedAt) = (cells.Scene!.State, cells.MeasuredFrames, 0, 0, 0, 0);
         _keyAt = Stopwatch.GetTimestamp();
-        cells.EntryBox!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = cells.EntryBox, Key = Key.Enter, PhysicalKey = PhysicalKey.Enter });
+        PressEnter(cells);
         _keyMs = Stopwatch.GetElapsedTime(_keyAt).TotalMilliseconds;
         OnceItIsShown(tab, _number + 1, () =>
         {
@@ -151,6 +152,9 @@ internal sealed partial class Measurement
             OnceItIsShown(tab, _number, () => NextEdit(tab));
         });
     }
+
+    private static void PressEnter(GridView cells) =>
+        cells.EntryBox!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = cells.EntryBox, Key = Key.Enter, PhysicalKey = PhysicalKey.Enter });
 
     private void NextEdit(SheetsTab tab)
     {
