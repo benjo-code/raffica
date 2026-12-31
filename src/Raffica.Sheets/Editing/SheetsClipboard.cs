@@ -36,13 +36,16 @@ internal interface ISheetsClipboard
 /// </summary>
 internal sealed class AvaloniaSheetsClipboard(Func<IClipboard?> clipboard) : ISheetsClipboard
 {
-    internal static readonly DataFormat<byte[]> Cells = DataFormat.CreateBytesPlatformFormat("application/x-raffica-sheets-cells");
-    internal static readonly DataFormat<byte[]> Source = DataFormat.CreateBytesPlatformFormat("application/x-raffica-sheets-source");
+    internal static readonly DataFormat<byte[]> Cells = DataFormat.CreateBytesPlatformFormat(NameOf("cells", OperatingSystem.IsMacOS()));
+    internal static readonly DataFormat<byte[]> Source = DataFormat.CreateBytesPlatformFormat(NameOf("source", OperatingSystem.IsMacOS()));
 
     private const int GuidLength = 16;
 
     // The program that has the clipboard is asked, and it may be one that does not answer. The entries wait behind a paste.
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(10);
+
+    /// <summary>The name of one of the two formats. macOS takes a type identifier only: the bytes under any other name reach no second program.</summary>
+    internal static string NameOf(string part, bool macOs) => macOs ? $"io.github.benjo-code.raffica.sheets.{part}" : $"application/x-raffica-sheets-{part}";
 
     public async Task<bool> WriteAsync(ClipContent content)
     {

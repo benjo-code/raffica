@@ -792,6 +792,17 @@ public sealed class ClipboardTests
         Assert.Equal((false, null, false, null), (await none.WriteAsync(content), await none.ReadAsync(), await broken.WriteAsync(content), await broken.ReadAsync()));
     }
 
+    // macOS takes a type identifier only. Another name does not reach a second program: its bytes are gone, and with them the formulas and the formats.
+    [Theory]
+    [InlineData("cells")]
+    [InlineData("source")]
+    public void TheFormatsHaveANameThatTheSystemTakes(string part)
+    {
+        Assert.Equal($"application/x-raffica-sheets-{part}", AvaloniaSheetsClipboard.NameOf(part, macOs: false));
+        Assert.Matches("^[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$", AvaloniaSheetsClipboard.NameOf(part, macOs: true));
+        Assert.EndsWith("." + part, AvaloniaSheetsClipboard.NameOf(part, macOs: true), StringComparison.Ordinal);
+    }
+
     // Windows can give back more bytes than were put there.
     [Fact]
     public void MoreBytesThanWereWrittenAreCutOff()
