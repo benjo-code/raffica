@@ -248,6 +248,25 @@ public sealed class ConditionalRules
         }
     }
 
+    /// <summary>
+    /// For who could not prepare them: the rules that are not prepared colour nothing, instead of what they knew of former values, and are among
+    /// <see cref="SkippedRules"/>. They can be prepared again as soon as a value has changed.
+    /// </summary>
+    public void GiveUp()
+    {
+        if (IsPrepared)
+        {
+            return;
+        }
+
+        foreach (var group in _statistics.Where(group => !IsUpToDate(group)))
+        {
+            (group.Tests, group.Of) = (new RuleTest?[group.Rules.Count], _sheet.Cells);
+        }
+
+        PublishResults(PreparedCells);
+    }
+
     private bool IsUpToDate(StatisticGroup group)
     {
         if (group.Of is not { } cells || (!ReferenceEquals(cells, _sheet.Cells) && !group.Ranges.TrueForAll(range => _sheet.Cells.HasSameValues(cells, range))))

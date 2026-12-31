@@ -1,4 +1,5 @@
 using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Reading;
@@ -267,7 +268,7 @@ internal sealed partial class WorkbookSession
         {
             try
             {
-                Scene(index)!.Rules.Prepare(_token);
+                Prepare(Scene(index)!.Rules, index, _token);
             }
             catch (OperationCanceledException) when (_token.IsCancellationRequested)
             {
@@ -277,6 +278,26 @@ internal sealed partial class WorkbookSession
             PublishScene(_workbook.Sheets[index], int.MaxValue, preparesRules: false);
             SetStatus();
             Tell();
+        }
+    }
+
+    // Rules that fail are not applied until a value has changed, and it is said that they are not.
+    private void Prepare(ConditionalRules rules, int sheet, CancellationToken token)
+    {
+        if (rules.IsPrepared)
+        {
+            return;
+        }
+
+        try
+        {
+            _seams.BeforeRules?.Invoke(sheet);
+            rules.Prepare(token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            _faultsBefore++;
+            rules.GiveUp();
         }
     }
 

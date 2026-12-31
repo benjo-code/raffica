@@ -336,6 +336,8 @@ internal static class SheetsStrings
     public static string NoteUnknownCurrent => Table.Get("NoteUnknownCurrent");
     public static string NoteNotCurrentNotShown => Table.Get("NoteNotCurrentNotShown");
     public static string AnnounceNotCurrent => Table.Get("AnnounceNotCurrent");
+    public static string StatusUnshown => Table.Get("StatusUnshown");
+    public static string NoteUnshown => Table.Get("NoteUnshown");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

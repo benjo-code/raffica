@@ -34,5 +34,8 @@ internal sealed record CalcStatus(CalcPhase Phase, int NotCurrent, bool IsManual
 /// <param name="Calculation">Where the calculation is.</param>
 internal sealed record EditStatus(long State, bool CanUndo, bool CanRedo, bool HasReadAll, CalcStatus Calculation)
 {
+    /// <summary>Whether a sheet is shown as it was before the last changes, because its scene could not be made. They are in the workbook, and are shown when a later scene can be.</summary>
+    public bool HasUnshown { get; init; }
+
     public static EditStatus Empty { get; } = new(0, false, false, false, CalcStatus.Idle);
 }

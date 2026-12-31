@@ -48,6 +48,12 @@ public abstract class SessionFixture : IAsyncDisposable
     /// <summary>Called instead of the look at the clock when it is there.</summary>
     private protected Func<double>? Clock { get; set; }
 
+    /// <summary>Called before a scene of a sheet is made.</summary>
+    private protected Action<int>? BeforeScene { get; set; }
+
+    /// <summary>Called before the colour rules of a sheet are prepared.</summary>
+    private protected Action<int>? BeforeRules { get; set; }
+
     /// <summary>The faults that the test caused itself in each of its sessions. No session may have met any other.</summary>
     private protected int ExpectedFaults { get; set; }
 
@@ -114,6 +120,8 @@ public abstract class SessionFixture : IAsyncDisposable
         AfterPublish = AfterPublish,
         Clock = NewClock(),
         Now = () => Now,
+        BeforeScene = sheet => BeforeScene?.Invoke(sheet),
+        BeforeRules = sheet => BeforeRules?.Invoke(sheet),
     };
 
     private protected async Task<WorkbookSession> OpenAsync(string path, CsvOptions? options = null, TimeSpan restHold = default, Func<string, XlsxFile>? openWorkbook = null)

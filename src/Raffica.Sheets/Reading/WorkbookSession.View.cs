@@ -13,6 +13,9 @@ internal sealed partial class WorkbookSession
     // Of the worker: what LookAtView saw last.
     private (Shown View, SheetScene? Scene) _looked = (Shown.Nothing, null);
 
+    // Of the worker: the view of whose cells nothing could be said.
+    private Shown _untold = Shown.Nothing;
+
     /// <summary>
     /// Says which cells of a sheet are on screen, without the frozen ones. The same ones again cost nothing, so whoever draws can say it with each frame.
     /// </summary>
@@ -65,13 +68,18 @@ internal sealed partial class WorkbookSession
     }
 
     private bool HasViewToTell() =>
-        _shown.Sheet >= 0 && HasMarks && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && !scene.Facts.Area.Contains(_shown.View);
+        _shown.Sheet >= 0 && _shown != _untold && HasMarks && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && !scene.Facts.Area.Contains(_shown.View);
 
     private void TellAboutView()
     {
         ReadyCalculator();
         PublishChanged([]);
-        if (Scene(_shown.Sheet)!.Facts.Marks.Any(mark => mark.Value == CellMark.Waiting && _shown.View.Contains(mark.Key)))
+        if (!Scene(_shown.Sheet)!.Facts.Area.Contains(_shown.View))
+        {
+            // It could not be done, and is not tried again for the same cells.
+            _untold = _shown;
+        }
+        else if (Scene(_shown.Sheet)!.Facts.Marks.Any(mark => mark.Value == CellMark.Waiting && _shown.View.Contains(mark.Key)))
         {
             (_isViewDue, _viewPart) = (true, 0);
         }
@@ -89,6 +97,7 @@ internal sealed partial class WorkbookSession
     /// </summary>
     private ViewFacts FactsOf(int sheet, GridSheet captured, ConditionalRules rules)
     {
+        _seams.BeforeScene?.Invoke(sheet);
         var facts = MarksOf(sheet, captured);
         return captured.IsComplete && AnswersToShow(sheet, rules.Formulas) is { } answers ? facts with { Answers = answers } : facts;
     }

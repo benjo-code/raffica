@@ -7,7 +7,8 @@ namespace Raffica.Sheets.Documents;
 /// <param name="NotCurrent">The cells whose value is not the one it should be though nothing waits: during a calculation those of before it.</param>
 /// <param name="HasUnknown">Whether there may be more of them of which nobody can say it.</param>
 /// <param name="IsManual">Whether the workbook is calculated only when the user asks.</param>
-internal readonly record struct ShownCalculation(CalcPhase Phase, int NotCurrent, bool HasUnknown, bool IsManual);
+/// <param name="HasUnshown">Whether a sheet is shown as it was before the last changes (<see cref="EditStatus.HasUnshown"/>).</param>
+internal readonly record struct ShownCalculation(CalcPhase Phase, int NotCurrent, bool HasUnknown, bool IsManual, bool HasUnshown);
 
 // Nearly every edit is calculated before its scene is there, and the others a moment later. Something is said, and the old values turn gray, only when it takes longer.
 internal sealed partial class SheetsTab
@@ -44,7 +45,8 @@ internal sealed partial class SheetsTab
             _isWaitShown ? status.Phase : CalcPhase.Idle,
             isCounted ? status.NotCurrent : Calculation.NotCurrent,
             isCounted ? status.HasUnknown : Calculation.HasUnknown,
-            status.IsManual);
+            status.IsManual,
+            Session.Status.HasUnshown);
         View.Cells.ShowsWaiting = _isWaitShown;
     }
 

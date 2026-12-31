@@ -957,4 +957,10 @@
   <data name="AnnounceNotCurrent" xml:space="preserve">
     <value>not up to date</value>
   </data>
+  <data name="StatusUnshown" xml:space="preserve">
+    <value>Not everything is shown</value>
+  </data>
+  <data name="NoteUnshown" xml:space="preserve">
+    <value>Part of the workbook could not be shown after a change. What you entered is kept: save the workbook and open it again.</value>
+  </data>
 </root>

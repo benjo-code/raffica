@@ -16,6 +16,7 @@ internal sealed partial class SheetsWindow
     private StatusItem? _calculatingItem;
     private StatusItem? _calculateItem;
     private StatusItem? _notCurrentItem;
+    private StatusItem? _unshownItem;
 
     // What the items say.
     private ShownCalculation _shownCalculation;
@@ -35,6 +36,11 @@ internal sealed partial class SheetsWindow
         if (calculation == _shownCalculation)
         {
             return;
+        }
+
+        if (calculation.HasUnshown && !_shownCalculation.HasUnshown)
+        {
+            SayUnshown();
         }
 
         _shownCalculation = calculation;
@@ -70,9 +76,17 @@ internal sealed partial class SheetsWindow
             });
         }
 
+        if (calculation.HasUnshown && _unshownItem is null)
+        {
+            _unshownItem = AddItem(new StatusItem { Text = SheetsStrings.StatusUnshown });
+            ToolTip.SetTip(_unshownItem, SheetsStrings.NoteUnshown);
+            _unshownItem.Click += (_, _) => SayUnshown();
+        }
+
         Show(_calculatingItem, calculation.Phase == CalcPhase.Calculating);
         Show(_calculateItem, calculation.Phase == CalcPhase.WaitsForUser);
         Show(_notCurrentItem, calculation is { NotCurrent: > 0 } or { HasUnknown: true });
+        Show(_unshownItem, calculation.HasUnshown);
         _figures.Fit();
 
         StatusItem AddItem(StatusItem item)
@@ -88,6 +102,13 @@ internal sealed partial class SheetsWindow
                 item.IsVisible = isShown;
             }
         }
+    }
+
+    private void SayUnshown()
+    {
+        // Out first, so that the same words again are read out again.
+        Status.Message = null;
+        Status.Message = SheetsStrings.NoteUnshown;
     }
 
     // The worker knows where they are, on whatever sheet.

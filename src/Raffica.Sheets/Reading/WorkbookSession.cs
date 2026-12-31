@@ -38,6 +38,8 @@ internal sealed partial class WorkbookSession : IDisposable
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // Of the worker alone.
+    private bool _isHandlerBroken;
+    private bool _cannotIndexTexts;
     private XlsxFile? _workbookFile;
     private CsvFile? _textFile;
     private CsvOptions _options = new();
@@ -442,35 +444,14 @@ internal sealed partial class WorkbookSession : IDisposable
             _countedFrom = Stopwatch.GetTimestamp();
             try
             {
-                switch (step)
+                try
                 {
-                    case Step.Job:
-                        job!.Run();
-                        break;
-                    case Step.Read:
-                        Read(sheet);
-                        break;
-                    case Step.LookAtView:
-                        LookAtView();
-                        break;
-                    case Step.TellAboutView:
-                        TellAboutView();
-                        break;
-                    case Step.IndexTexts:
-                        _workbook.Strings.IndexTexts(() => _token.IsCancellationRequested);
-                        break;
-                    case Step.PrepareRules:
-                        PrepareRules();
-                        break;
-                    case Step.CalculateEntered:
-                        CalculateEntered();
-                        break;
-                    case Step.AnswerRules:
-                        AnswerRules();
-                        break;
-                    default:
-                        Calculate(step == Step.CalculateAll);
-                        break;
+                    Do(step, job, sheet);
+                }
+                catch (Exception) when (!_isHandlerBroken && !_stop.IsCancellationRequested)
+                {
+                    // What was entered is in the workbook, and must not go with the worker because of what comes behind it.
+                    GiveUp(step);
                 }
 
                 // Outside the job: what a handler throws ends the session and is no failure of a change that was made.
@@ -482,6 +463,64 @@ internal sealed partial class WorkbookSession : IDisposable
                 EndStep();
             }
         }
+    }
+
+    private void Do(Step step, Job? job, int sheet)
+    {
+        switch (step)
+        {
+            case Step.Job:
+                job!.Run();
+                break;
+            case Step.Read:
+                Read(sheet);
+                break;
+            case Step.LookAtView:
+                LookAtView();
+                break;
+            case Step.TellAboutView:
+                TellAboutView();
+                break;
+            case Step.IndexTexts:
+                _workbook.Strings.IndexTexts(() => _token.IsCancellationRequested);
+                break;
+            case Step.PrepareRules:
+                PrepareRules();
+                break;
+            case Step.CalculateEntered:
+                CalculateEntered();
+                break;
+            case Step.AnswerRules:
+                AnswerRules();
+                break;
+            default:
+                Calculate(step == Step.CalculateAll);
+                break;
+        }
+    }
+
+    // Behind an exception that nobody expected. Whatever is given up here is not begun again at once, or the worker would do nothing else.
+    private void GiveUp(Step step)
+    {
+        switch (step)
+        {
+            case Step.IndexTexts:
+                _faultsBefore++;
+                _cannotIndexTexts = true;
+                break;
+            case Step.PrepareRules:
+                _faultsBefore++;
+                _rulesDue.Clear();
+                break;
+            case Step.TellAboutView or Step.CalculateView or Step.CalculateEntered or Step.CalculateAll or Step.AnswerRules:
+                GiveUpCalculation();
+                break;
+            default:
+                _faultsBefore++;
+                break;
+        }
+
+        SetStatus();
     }
 
     private void Read(int sheet)
@@ -606,7 +645,7 @@ internal sealed partial class WorkbookSession : IDisposable
             : IsByHand && _calculator?.HasEntered == true ? Step.CalculateEntered
             : HasRulesToAsk() ? Step.AnswerRules
             : sheet >= 0 ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
-            : (_isEdited || _isEditExpected) && !_workbook.Strings.IsIndexed ? Step.IndexTexts
+            : (_isEdited || _isEditExpected) && !_cannotIndexTexts && !_workbook.Strings.IsIndexed ? Step.IndexTexts
             : HasFormulasToRead || (_isRestDue && MayCalculate) ? Step.CalculateAll
             : _rulesDue.Count > 0 ? Step.PrepareRules
             : Step.None;
@@ -684,7 +723,7 @@ internal sealed partial class WorkbookSession : IDisposable
         if (preparesRules)
         {
             // Only the end of the session interrupts this: it begins from the start again, and would never be done for somebody who holds an arrow key down.
-            rules.Prepare(_stop.Token);
+            Prepare(rules, sheet.Index, _stop.Token);
         }
 
         if (rules.IsPrepared)
@@ -699,6 +738,8 @@ internal sealed partial class WorkbookSession : IDisposable
         _published[sheet.Index] = RevisionsOf(sheet);
         var scene = new SheetScene(captured, _styles, rules, sheet.Hyperlinks.Snapshot(), sheet.Formulas.Snapshot(), FactsOf(sheet.Index, captured, rules), _editor?.State ?? 0);
         Volatile.Write(ref _scenes[sheet.Index], scene);
+        _unshown.Remove(sheet.Index);
+        _untold = Shown.Nothing;
         _isNews = true;
     }
 
@@ -733,7 +774,10 @@ internal sealed partial class WorkbookSession : IDisposable
         {
             if (!_isDisposed)
             {
+                // What a handler throws ends the session, whatever the worker is doing.
+                _isHandlerBroken = true;
                 Changed?.Invoke();
+                _isHandlerBroken = false;
             }
         }
 

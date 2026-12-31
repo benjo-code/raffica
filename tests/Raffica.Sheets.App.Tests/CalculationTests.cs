@@ -106,6 +106,31 @@ public sealed class CalculationTests
         Assert.Equal(("6", "7"), (sheet.Value("B1"), sheet.Value("C1")));
     }
 
+    [AvaloniaFact]
+    public async Task ItIsSaidThatNotEverythingIsShown()
+    {
+        using var fixture = new WindowFixture();
+        var isBroken = false;
+        var seams = new SessionSeams { BeforeScene = _ => _ = isBroken ? throw new InvalidOperationException("a broken scene") : 0 };
+        fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
+            path, isCsv, csv, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), null, null, token, seams: seams);
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", Chain()));
+        var sheet = new EditedSheet(window, window.Workspace.Active!);
+        await WaitAsync(() => sheet.Cells.IsFocused);
+        await sheet.SettleAsync();
+
+        isBroken = true;
+        Enter(sheet, "A1", "5");
+        await WaitAsync(() => Shown(window) == "Not everything is shown");
+        Assert.StartsWith("Part of the workbook could not be shown", window.Status.Message, StringComparison.Ordinal);
+        Assert.True(sheet.Tab.IsDirty);
+
+        isBroken = false;
+        Enter(sheet, "A2", "6");
+        await WaitAsync(() => Shown(window).Length == 0);
+        Assert.Equal(("5", "6", "6"), (sheet.Value("A1"), sheet.Value("B1"), sheet.Value("A2")));
+    }
+
     // The worker is held behind the scene of the edit, whose formulas wait: at once nothing is said of them, and after a moment it is.
     [AvaloniaFact]
     public async Task ACalculationIsShownOnlyWhenItTakesAWhile()

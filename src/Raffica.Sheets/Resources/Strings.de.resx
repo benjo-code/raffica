@@ -957,4 +957,10 @@
   <data name="AnnounceNotCurrent" xml:space="preserve">
     <value>nicht aktuell</value>
   </data>
+  <data name="StatusUnshown" xml:space="preserve">
+    <value>Es wird nicht alles angezeigt</value>
+  </data>
+  <data name="NoteUnshown" xml:space="preserve">
+    <value>Ein Teil der Arbeitsmappe konnte nach einer Änderung nicht angezeigt werden. Ihre Eingaben sind erhalten: Speichern Sie die Arbeitsmappe und öffnen Sie sie erneut.</value>
+  </data>
 </root>
