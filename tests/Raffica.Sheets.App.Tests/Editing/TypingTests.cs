@@ -144,7 +144,7 @@ public sealed class TypingTests
         Assert.Equal(("1", "2", "3"), (sheet.Value("B10"), sheet.Value("C10"), sheet.Value("D10")));
     }
 
-    // What Excel answers to the same keys (Docs/sheets-excel-check.md, "Files the app saved (5.3c)"). A minus is the key with Shift.
+    // What Excel answers to the same keys (Docs/sheets-excel-check.md, "Files the app saved (5.3c)"). A minus is the key with Shift, a small letter is typed.
     [AvaloniaTheory]
     [InlineData("E11", "Tab -Tab -Tab Enter", "E12")]
     [InlineData("E11", "Tab -Tab -Tab Tab Tab Enter", "E12")]
@@ -152,6 +152,9 @@ public sealed class TypingTests
     [InlineData("E11", "Tab Tab -Enter", "G10")]
     [InlineData("E11", "Tab Tab -Enter Enter", "G11")]
     [InlineData("E11", "Tab Tab Enter Tab Enter", "E13")]
+    [InlineData("C5", "a Tab b Tab c Enter", "C6")]
+    [InlineData("E8", "x -Tab y -Tab z Enter", "C9")]
+    [InlineData("E11", "x Tab y -Tab z -Tab w Enter", "E12")]
     public async Task TheWayWithTabEndsWhereExcelEndsIt(string from, string keys, string to)
     {
         using var fixture = new WindowFixture();
@@ -159,6 +162,12 @@ public sealed class TypingTests
         sheet.GoTo(from);
         foreach (var key in keys.Split(' '))
         {
+            if (char.IsAsciiLetterLower(key[0]))
+            {
+                sheet.Type(key);
+                continue;
+            }
+
             sheet.Press(key.EndsWith("Tab", StringComparison.Ordinal) ? PhysicalKey.Tab : PhysicalKey.Enter, key[0] == '-' ? RawInputModifiers.Shift : RawInputModifiers.None);
         }
 

@@ -249,7 +249,9 @@ internal sealed partial class GridView
         box.VerticalContentAlignment = look.Vertical switch { VAlign.Top => VerticalAlignment.Top, VAlign.Center => VerticalAlignment.Center, _ => VerticalAlignment.Bottom };
     }
 
-    // The cells are drawn by FontCatalog, which takes the letters that ship for Calibri and for a font that is not installed. So does the entry.
+    // The cells are drawn by FontCatalog: with Carlito for Calibri and for most fonts that are not installed, and so is the entry. The other
+    // font that ships, Caladea, is in the assembly of FontCatalog, where a text box cannot take it from. So the entry of a cell in Cambria has
+    // the installed Cambria, and without one, as with any font with serifs that is not installed, Carlito: no serifs until the entry ends.
     private const string ShippedLetters = "avares://Raffica.Shell/Assets/Fonts#Carlito";
 
     // The name comes from the file: what has a meaning of its own in the name of a family is taken out of it.

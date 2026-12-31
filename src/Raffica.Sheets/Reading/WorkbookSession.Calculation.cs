@@ -63,8 +63,8 @@ internal sealed partial class WorkbookSession
     public async Task CalculateNowAsync() => await (await Add(new Job<Task>(-1, CalculateNow)).ConfigureAwait(false)).ConfigureAwait(false);
 
     /// <summary>
-    /// Whether the workbook is calculated only when the user asks (<see cref="CalculateNowAsync"/>). It belongs to the file and is saved with it, but it is no edit: it is
-    /// not taken back with one, and <see cref="EditStatus.State"/> stays.
+    /// Whether the workbook is calculated only when the user asks (<see cref="CalculateNowAsync"/>). It belongs to the file and is saved with the
+    /// next save, but it is no edit: it is not taken back with one, and <see cref="EditStatus.State"/> stays, so the switch alone does not turn Save on.
     /// </summary>
     public Task SetManualAsync(bool isManual) => Add(new Job<bool>(
         -1,
