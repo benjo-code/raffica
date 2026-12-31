@@ -528,10 +528,26 @@ public sealed class SaveFlowTests : IDisposable
     {
         using var fixture = new WindowFixture();
         var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Type(type).Sheet().Build(), name: name, isWhole: false);
-        var options = SheetsWindow.SaveOptionsFor(sheet.Tab);
+        var options = SheetsWindow.SaveOptionsFor(sheet.Tab, onLinux: false);
         var kind = options.FileTypeChoices!.SingleOrDefault();
         Assert.Equal((words, pattern, name), (kind?.Name, kind?.Patterns?[0], options.SuggestedFileName));
         Assert.Equal(pattern?[2..], options.DefaultExtension);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(XlsxBuilder.WorkbookType, "a.xlsx")]
+    [InlineData(XlsxBuilder.AddInType, "a.xlam")]
+    [InlineData("application/x-unknown", "a.kept")]
+    public async Task TheDialogOfLinuxIsGivenNoExtensionToAddAfterItsQuestion(string type, string name)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Type(type).Sheet().Build(), name: name, isWhole: false);
+        var options = SheetsWindow.SaveOptionsFor(sheet.Tab, onLinux: true);
+        Assert.Equal((null, name), (options.DefaultExtension, options.SuggestedFileName));
+
+        // A kind without a MIME type gets no filter at all: an empty one shows no file.
+        Assert.All(options.FileTypeChoices!, kind => Assert.True(kind is { Patterns: null, MimeTypes.Count: 1 }));
+        Assert.Equal(name == "a.kept" ? 0 : 1, options.FileTypeChoices!.Count);
     }
 
     [AvaloniaFact]
