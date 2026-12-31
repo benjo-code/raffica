@@ -17,4 +17,7 @@ internal sealed record SessionSeams
 
     /// <summary>Called by the worker before it prepares the colour rules of a sheet, and can throw as that could.</summary>
     public Action<int>? BeforeRules { get; init; }
+
+    /// <summary>Called on the thread that writes a recovery copy, before it begins. The token ends with the copy.</summary>
+    public Action<CancellationToken>? BeforeCopy { get; init; }
 }

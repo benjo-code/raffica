@@ -116,9 +116,9 @@ public sealed class RecoverySnapshotTests : IDisposable
         Assert.True(result.LeaseHeld <= result.Total);
         var entry = Assert.Single(store.List().Entries);
         Assert.Equal(subject.Id, entry.Id);
-        Assert.Equal(new FileInfo(store.DocxPathOf(subject.Id)).Length, entry.Bytes);
+        Assert.Equal(new FileInfo(store.CopyPathOf(subject.Id)).Length, entry.Bytes);
         Assert.Equal(Environment.ProcessId, entry.OwnerProcessId);
-        Assert.Equal(TextOfModel(subject.Docx), SaveHarness.TextOf(store.DocxPathOf(subject.Id)));
+        Assert.Equal(TextOfModel(subject.Docx), SaveHarness.TextOf(store.CopyPathOf(subject.Id)));
         Assert.Equal(1, subject.Taken);
         Assert.Equal(1, subject.Released);
     }
@@ -176,7 +176,7 @@ public sealed class RecoverySnapshotTests : IDisposable
 
         Assert.True(subject.RevisionReadInsideLease, "the revision is read while the lease is held");
         Assert.Equal(revisionAtStart, result.Revision);
-        Assert.Equal(textAtStart, SaveHarness.TextOf(store.DocxPathOf(subject.Id)));
+        Assert.Equal(textAtStart, SaveHarness.TextOf(store.CopyPathOf(subject.Id)));
         Assert.NotEqual(result.Revision, docx.Model.Edits.Revision);
         Assert.Contains("AFTER", TextOfModel(docx), StringComparison.Ordinal);
     }
@@ -209,7 +209,7 @@ public sealed class RecoverySnapshotTests : IDisposable
         Edit(docx, "FIRST");
         var firstText = TextOfModel(docx);
         Assert.IsType<SnapshotResult.Written>(await RecoverySnapshot.WriteAsync(subject, store, TestContext.Current.CancellationToken));
-        var docxPath = store.DocxPathOf(subject.Id);
+        var docxPath = store.CopyPathOf(subject.Id);
         var firstBytes = await File.ReadAllBytesAsync(docxPath, TestContext.Current.CancellationToken);
         var firstEntry = Assert.Single(store.List().Entries);
 
@@ -382,7 +382,7 @@ public sealed class RecoverySnapshotTests : IDisposable
 
         Assert.Equal([subject.Id + ".docx", subject.Id + ".json"], SaveHarness.Names(store.Folder));
         Assert.Equal(firstEntry, Assert.Single(store.List().Entries));
-        using var opened = DocxFile.Open(store.DocxPathOf(subject.Id));
+        using var opened = DocxFile.Open(store.CopyPathOf(subject.Id));
         Assert.NotNull(opened.Model);
     }
 
@@ -424,7 +424,7 @@ public sealed class RecoverySnapshotTests : IDisposable
         var result = Assert.IsType<SnapshotResult.Written>(await RecoverySnapshot.WriteAsync(subject, store, TestContext.Current.CancellationToken));
 
         Assert.Equal(docx.Model.Edits.Revision, result.Revision);
-        Assert.Equal(TextOfModel(docx), SaveHarness.TextOf(store.DocxPathOf(subject.Id)));
+        Assert.Equal(TextOfModel(docx), SaveHarness.TextOf(store.CopyPathOf(subject.Id)));
         Assert.Null(Assert.Single(store.List().Entries).OriginalPath);
         Assert.Null(docx.OriginPath);
         Assert.True(docx.Model.Edits.IsDirty);

@@ -70,7 +70,7 @@ public sealed class RecoveryFlowTests
     {
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
-        await File.WriteAllBytesAsync(store.DocxPathOf(id), bytes ?? await File.ReadAllBytesAsync(WindowFixture.Poi, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(store.CopyPathOf(id), bytes ?? await File.ReadAllBytesAsync(WindowFixture.Poi, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
         var entry = new RecoveryEntry(id, title, original, DateTimeOffset.UtcNow.AddMinutes(-minutesAgo), 10, pid, s_started);
         await store.WriteSidecarAsync(entry);
         return entry;
@@ -501,7 +501,7 @@ public sealed class RecoveryFlowTests
         // The good copy opened after the bad one failed; the bad file is still in the folder.
         Assert.Equal("good.docx", Assert.Single(window.Workspace.Tabs).Title);
         Assert.Contains(bad.Id, IdsOf(store));
-        Assert.True(File.Exists(store.DocxPathOf(bad.Id)));
+        Assert.True(File.Exists(store.CopyPathOf(bad.Id)));
         Assert.Contains(good.Id, IdsOf(store));
     }
 

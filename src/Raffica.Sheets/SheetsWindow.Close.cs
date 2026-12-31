@@ -32,7 +32,7 @@ internal sealed partial class SheetsWindow
 
         if (!NeedsWord(tab))
         {
-            Workspace.Close(tab);
+            CloseForGood(tab);
             return;
         }
 
@@ -44,7 +44,7 @@ internal sealed partial class SheetsWindow
             {
                 if (await MayCloseAsync(tab))
                 {
-                    Workspace.Close(tab);
+                    CloseForGood(tab);
                 }
             }
             finally
@@ -54,6 +54,13 @@ internal sealed partial class SheetsWindow
                 _handover.Drain();
             }
         });
+    }
+
+    // Nothing of it is wanted any more, so its copy goes with it.
+    private void CloseForGood(SheetsTab tab)
+    {
+        Workspace.Close(tab);
+        ReleaseRecovery([tab]);
     }
 
     // Again as long as something was entered during a save or a question: what the answer was about is not all there is.

@@ -57,8 +57,36 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
         {
             workspace.Closed.ThrowIfCancellationRequested();
             var session = await Task.Run(make);
-            Add(null, UntitledNames.Next(workspace.Tabs.Where(static t => t.Path is null).Select(static t => t.Title)), session);
+            Add(null, NextUntitled(), session);
             return null;
+        });
+    }
+
+    /// <summary>
+    /// Opens a recovery copy and shows it, behind the files that are being opened. It has the name that its workbook had, or that of a new one, and no file until it is saved. Null when
+    /// it does not open; tells the user nothing.
+    /// </summary>
+    /// <param name="open">Begins the session.</param>
+    /// <param name="originalPath">The file that the workbook had, null without one. It comes from a file and can be anything.</param>
+    /// <exception cref="OperationCanceledException">The window closed.</exception>
+    public Task<SheetsTab?> OpenRecoveredAsync(Func<CancellationToken, Task<WorkbookSession>> open, string? originalPath)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        return InTurnAsync(async () =>
+        {
+            var token = workspace.Closed;
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var session = await Task.Run(() => open(token), token);
+                var tab = Add(null, Path.GetFileName(originalPath) is { Length: > 0 } name ? name : NextUntitled(), session);
+                tab.RestoredFrom = originalPath;
+                return tab;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException && !token.IsCancellationRequested)
+            {
+                return null;
+            }
         });
     }
 
@@ -131,7 +159,9 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
         }
     }
 
-    private void Add(string? path, string title, WorkbookSession session)
+    private string NextUntitled() => UntitledNames.Next(workspace.Tabs.Where(static t => t.Path is null).Select(static t => t.Title));
+
+    private SheetsTab Add(string? path, string title, WorkbookSession session)
     {
         SheetsTab tab;
         try
@@ -150,6 +180,8 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
         {
             tab.Dispose();
         }
+
+        return tab;
     }
 
     private async Task<Found> ReadAsync(string path, IReadOnlyList<string> open, CancellationToken token)

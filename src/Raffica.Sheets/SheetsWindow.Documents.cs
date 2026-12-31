@@ -91,6 +91,7 @@ internal sealed partial class SheetsWindow
         {
             // The rest of the file was waiting for this picture.
             tab.Session.ReleaseRead();
+            RequestRecoveryOffer();
 
             // An empty sheet has no cells to wait for.
             if (tab.View.Cells.Scene?.Sheet is { IsComplete: true, UsedRows: 0 })
@@ -107,6 +108,7 @@ internal sealed partial class SheetsWindow
         AttachFixBar(tab);
         AttachNotes(tab);
         AttachSheetTabs(tab);
+        tab.DirtyChanged += () => FollowRecovery(tab);
         if (_options.IsMeasuring)
         {
             // The bar with the notes is made later and gets the same; the one of a text file speaks only of what was chosen in it.

@@ -73,8 +73,10 @@ public sealed class SheetsSettingsTests : IDisposable
         window.RunCommand(SheetsCommandIds.Settings);
         var card = Card(window);
 
-        // Sheets saves nothing by itself yet, so the switch for it is not offered.
-        Assert.DoesNotContain(card.GetVisualDescendants().OfType<CheckBox>(), c => c.Name == "PART_Autosave" && c.IsEffectivelyVisible);
+        // It is about the copies: no file of the user is ever saved by itself.
+        var copies = Named<CheckBox>(card, "PART_Autosave");
+        Assert.Equal(("Keep a recovery copy of unsaved work", true, true), (copies.Content, copies.IsEffectivelyVisible, copies.IsChecked));
+        copies.IsChecked = false;
         Named<CheckBox>(card, "PART_Compact").IsChecked = true;
         Click(Named<Button>(card, "PART_Ok"));
 
@@ -83,6 +85,7 @@ public sealed class SheetsSettingsTests : IDisposable
         Assert.True(window.Frame.IsCompact);
         var next = _fixture.Show();
         Assert.True(next.Ribbon.IsCompact);
+        Assert.False(new SheetsSettingsStore(_fixture.SettingsFile).Shell.Autosave);
     }
 
     [AvaloniaFact]

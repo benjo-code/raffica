@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Raffica.Sheets.RecoveryHarness</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The session of the app is internal and made visible to this assembly; no Avalonia type is reached at run time. -->
+    <ProjectReference Include="..\..\src\Raffica.Sheets\Raffica.Sheets.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\RecoverySteps.cs" Link="Shared\RecoverySteps.cs" />
+  </ItemGroup>
+</Project>

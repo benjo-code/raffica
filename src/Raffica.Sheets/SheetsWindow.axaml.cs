@@ -72,6 +72,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         AttachTitleBar(settings.Shell);
         AttachChips();
         AttachCardFocus();
+        AttachRecovery();
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -291,6 +292,12 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
         await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.Background);
         await GuardAsync(_recent.LoadAsync);
+
+        // With a workbook to show the offer waits for its first picture.
+        if (Workspace.Active?.View.Cells.Scene is null)
+        {
+            RequestRecoveryOffer();
+        }
     }
 
     // The files of a later launch, on the thread of the pipe.
@@ -324,6 +331,14 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
     {
         AppDomain.CurrentDomain.ProcessExit -= _processExit;
         Workspace.Dispose();
+
+        // A window that is ended without its questions leaves the copies.
+        if (IsClosing)
+        {
+            ReleaseRecovery([.. Workspace.Tabs]);
+        }
+
+        StopRecovery();
         _keyTips?.Dispose();
         if (Placement.ToStore() is { } placement)
         {

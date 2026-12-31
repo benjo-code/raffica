@@ -13,6 +13,9 @@ internal sealed partial class SheetsTab : IClosableDocument
     /// <summary>A full path, null for a new workbook that was never saved.</summary>
     public string? Path { get; private set; }
 
+    /// <summary>The file of the workbook before a crash, when the tab was made from a recovery copy; null when it had none. It names and places the first save, and nothing is read from it.</summary>
+    public string? RestoredFrom { get; set; }
+
     /// <summary>The name of the file, or that of a new workbook.</summary>
     public string Title => Chip.Title;
 
@@ -39,7 +42,7 @@ internal sealed partial class SheetsTab : IClosableDocument
     public bool NeedsName => Path is null || Session.Csv is not null;
 
     /// <summary>The name that is offered for the file of the workbook.</summary>
-    public string SuggestedName => Path is null ? Title + Extension
+    public string SuggestedName => (Path ?? RestoredFrom) is null ? Title + Extension
         : System.IO.Path.GetExtension(Title).Equals(Extension, StringComparison.OrdinalIgnoreCase) ? Title
         : System.IO.Path.ChangeExtension(Title, Extension);
 
@@ -54,7 +57,7 @@ internal sealed partial class SheetsTab : IClosableDocument
         PackageKind.Template => ".xltx",
         PackageKind.MacroTemplate => ".xltm",
         PackageKind.AddIn => ".xlam",
-        _ => System.IO.Path.GetExtension(Path) ?? string.Empty,
+        _ => System.IO.Path.GetExtension(Path ?? RestoredFrom) ?? string.Empty,
     };
 
     /// <summary>A save begins, or the last one is over. Meanwhile there is no other, and a text file is not read again.</summary>

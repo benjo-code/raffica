@@ -92,7 +92,7 @@ internal sealed partial class SheetsWindow
 
     private async Task<SavePick?> PickSaveWithSystemDialogAsync(SheetsTab tab)
     {
-        using var start = await PickerStart.ResolveAsync(StorageProvider, Path.GetDirectoryName(tab.Path));
+        using var start = await PickerStart.ResolveAsync(StorageProvider, Path.GetDirectoryName(tab.Path ?? tab.RestoredFrom));
         var options = SaveOptionsFor(tab);
         options.SuggestedStartLocation = start;
         var file = await StorageProvider.SaveFilePickerAsync(options);

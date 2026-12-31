@@ -188,7 +188,7 @@ internal sealed partial class WriteWindow
             throw new OperationCanceledException(_closeToken);
         }
 
-        var tab = await Flow.OpenRecoveredAsync(NewRecoveryStore().DocxPathOf(entry.Id), entry.OriginalPath, _closeToken);
+        var tab = await Flow.OpenRecoveredAsync(NewRecoveryStore().CopyPathOf(entry.Id), entry.OriginalPath, _closeToken);
 
         if (tab is null)
         {

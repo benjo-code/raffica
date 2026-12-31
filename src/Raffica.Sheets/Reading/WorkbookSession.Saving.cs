@@ -21,7 +21,7 @@ internal sealed partial class WorkbookSession
     /// <summary>What kind of workbook the file is, by its content. No save changes it, and a text file becomes an ordinary one.</summary>
     public PackageKind Kind { get; private set; }
 
-    // The number of the workbook that is in the file.
+    // The number of the workbook that is in the file, InNoFile for one that was restored.
     private long _savedState;
 
     /// <summary>
@@ -46,6 +46,7 @@ internal sealed partial class WorkbookSession
     {
         // What is typed meanwhile is made behind this, so it interrupts nothing.
         _token = _stop.Token;
+        EndCopy();
         if (_workbook.IsTruncated || (_textFile is not null && !_workbook.Sheets[0].IsLoaded))
         {
             return new SaveReply(new SaveFailure(SaveProblem.NotRead), 0, 0);

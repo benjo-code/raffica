@@ -12,9 +12,13 @@
     <PackageReference Include="xunit.v3" VersionOverride="3.2.2" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <ProjectReference Include="..\..\src\Raffica.Sheets\Raffica.Sheets.csproj" />
+    <!-- Started as a process of its own by KilledProcessTests; built with the tests, its assembly is not used. -->
+    <ProjectReference Include="..\Raffica.Sheets.RecoveryHarness\Raffica.Sheets.RecoveryHarness.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
+    <Compile Include="..\Shared\ManualRecoveryClock.cs" Link="Shared\ManualRecoveryClock.cs" />
+    <Compile Include="..\Shared\RecoverySteps.cs" Link="Shared\RecoverySteps.cs" />
     <!-- The key-tip and label fit checks of the shell tests (internal types), reused for the ribbon of Sheets. -->
     <Compile Include="..\Raffica.Shell.Tests\Frame\BadgeFit.cs" Link="Shared\BadgeFit.cs" />
     <Compile Include="..\Raffica.Shell.Tests\Frame\LabelFit.cs" Link="Shared\LabelFit.cs" />

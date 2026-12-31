@@ -38,8 +38,8 @@ internal sealed class RecoveryStore(string folder, string extension)
         }
     }
 
-    /// <summary>The path of the copy of an id (a DOCX for Raffica Write, hence the name; an XLSX for Raffica Sheets).</summary>
-    public string DocxPathOf(string id) => Path.Combine(Folder, CheckedId(id) + extension);
+    /// <summary>The path of the copy of an id (a DOCX for Raffica Write, an XLSX for Raffica Sheets).</summary>
+    public string CopyPathOf(string id) => Path.Combine(Folder, CheckedId(id) + extension);
 
     private string SidecarPathOf(string id) => Path.Combine(Folder, CheckedId(id) + SidecarExtension);
 
@@ -101,7 +101,7 @@ internal sealed class RecoveryStore(string folder, string extension)
             }
 
             var entry = Read(path);
-            if (entry is null || !IsComplete(entry) || entry.Id != id || !File.Exists(DocxPathOf(id)))
+            if (entry is null || !IsComplete(entry) || entry.Id != id || !File.Exists(CopyPathOf(id)))
             {
                 problems.Add(id);
                 continue;
@@ -123,7 +123,7 @@ internal sealed class RecoveryStore(string folder, string extension)
         }
 
         // The copy goes first: the sidecar is the commit marker, so a copy that cannot be removed stays listed and a later Delete retries it.
-        if (TryDelete(DocxPathOf(id)))
+        if (TryDelete(CopyPathOf(id)))
         {
             TryDelete(SidecarPathOf(id));
         }
@@ -175,8 +175,8 @@ internal sealed class RecoveryStore(string folder, string extension)
     private bool IsSweepable(string path, DateTimeOffset now, TimeSpan minAge)
     {
         var name = Path.GetFileName(path);
-        var orphanDocx = name.EndsWith(extension, StringComparison.Ordinal) && IsValidId(name[..^extension.Length]) && !File.Exists(SidecarPathOf(name[..^extension.Length]));
-        if (!orphanDocx && !IsTemporaryName(name))
+        var orphanCopy = name.EndsWith(extension, StringComparison.Ordinal) && IsValidId(name[..^extension.Length]) && !File.Exists(SidecarPathOf(name[..^extension.Length]));
+        if (!orphanCopy && !IsTemporaryName(name))
         {
             return false;
         }

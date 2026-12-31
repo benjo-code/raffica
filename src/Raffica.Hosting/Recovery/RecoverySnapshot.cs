@@ -23,7 +23,7 @@ internal abstract record SnapshotResult
 }
 
 /// <summary>
-/// Writes the recovery copy of one tab: the subject writes the file at <see cref="RecoveryStore.DocxPathOf"/> (<see cref="IRecoverySubject.WriteAsync"/>, which holds its own model
+/// Writes the recovery copy of one tab: the subject writes the file at <see cref="RecoveryStore.CopyPathOf"/> (<see cref="IRecoverySubject.WriteAsync"/>, which holds its own model
 /// while it reads it), and this class then writes the sidecar.
 /// </summary>
 /// <remarks>
@@ -133,7 +133,7 @@ internal static class RecoverySnapshot
             {
                 var self = Self();
                 store.EnsureFolder();
-                return (self.Id, self.Started, store.DocxPathOf(id), store.SidecarExists(id));
+                return (self.Id, self.Started, store.CopyPathOf(id), store.SidecarExists(id));
             }, CancellationToken.None).ConfigureAwait(false);
             hadSidecar = existing;
             var write = await subject.WriteAsync(path, token).ConfigureAwait(false);

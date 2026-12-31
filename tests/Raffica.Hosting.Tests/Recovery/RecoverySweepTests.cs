@@ -29,7 +29,7 @@ public sealed class RecoverySweepTests : IDisposable
     private static string NewId() => RecoveryStore.NewId();
 
     [Fact]
-    public void AnAgedOrphanDocxIsDeleted()
+    public void AnAgedOrphanCopyIsDeleted()
     {
         var store = Store;
         var orphan = Put(store, NewId() + ".docx", TimeSpan.FromHours(25));

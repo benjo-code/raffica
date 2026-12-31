@@ -87,6 +87,11 @@ internal static class SheetsStrings
     public static string FailuresTitle => Table.Get("FailuresTitle");
     public static string FailuresMessage => Table.Get("FailuresMessage");
     public static string FailuresMoreFormat => Table.Get("FailuresMoreFormat");
+    public static string RecoveryErrorTitle => Table.Get("RecoveryErrorTitle");
+    public static string RecoveryErrorReason => Table.Get("RecoveryErrorReason");
+    public static string RecoveryFailuresTitle => Table.Get("RecoveryFailuresTitle");
+    public static string RecoveryFailuresMessage => Table.Get("RecoveryFailuresMessage");
+    public static string SettingsAutosaveLabel => Table.Get("SettingsAutosaveLabel");
     public static string ReadFailedTitle => Table.Get("ReadFailedTitle");
     public static string ReadFailedReason => Table.Get("ReadFailedReason");
     public static string ReadFailedDamaged => Table.Get("ReadFailedDamaged");

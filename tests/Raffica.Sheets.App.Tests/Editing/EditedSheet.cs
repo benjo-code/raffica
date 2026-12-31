@@ -30,8 +30,9 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
     /// <summary>Opens a workbook and waits until its cells have the keyboard.</summary>
     /// <param name="isWhole">Whether to wait for the last row of the first sheet too.</param>
     /// <param name="prepare">Called with the file before it is read.</param>
+    /// <param name="seams">What the test holds of the session.</param>
     public static async Task<EditedSheet> OpenAsync(
-        WindowFixture fixture, byte[] content, string culture = "", bool isWhole = true, string name = "a.xlsx", Action<XlsxFile>? prepare = null)
+        WindowFixture fixture, byte[] content, string culture = "", bool isWhole = true, string name = "a.xlsx", Action<XlsxFile>? prepare = null, SessionSeams? seams = null)
     {
         fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
             path,
@@ -46,7 +47,8 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
                 prepare?.Invoke(file);
                 return file;
             },
-            token);
+            token,
+            seams: seams);
         var window = await fixture.ShowWithAsync(fixture.NewFile(name, content));
         var tab = window.Workspace.Active!;
         SetKeys(tab, fixture.IsMac);

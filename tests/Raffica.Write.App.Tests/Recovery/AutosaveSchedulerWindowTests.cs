@@ -357,7 +357,7 @@ public sealed class AutosaveSchedulerWindowTests
         }
 
         Assert.Empty(store.List().Entries);
-        Assert.False(File.Exists(store.DocxPathOf(subject.Id)));
+        Assert.False(File.Exists(store.CopyPathOf(subject.Id)));
         Assert.False(tab.Runner.IsLeased);
     }
 

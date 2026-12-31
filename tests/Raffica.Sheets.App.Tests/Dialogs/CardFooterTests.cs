@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Distribution.About;
 using Raffica.Hosting.Cards;
+using Raffica.Hosting.Recovery;
 using Raffica.Hosting.Saving;
 using Raffica.Sheets;
 using Raffica.Sheets.Commands;
@@ -24,24 +25,37 @@ public sealed class CardFooterTests
     {
         ["OpenErrorCard.Create"] = done => OpenErrorCard.Create("a.xlsx", OpenError.Other, done),
         ["OpenErrorCard.CreateForRest"] = done => OpenErrorCard.CreateForRest("a.xlsx", OpenError.Other, done),
+        ["OpenErrorCard.CreateForCopy"] = done => OpenErrorCard.CreateForCopy("a.xlsx", done),
         ["OpenFailuresCard.Create"] = done => OpenFailuresCard.Create(["a.xlsx", "b.xlsx"], done),
+        ["OpenFailuresCard.CreateForCopies"] = done => OpenFailuresCard.CreateForCopies(["a.xlsx", "b.xlsx"], done),
         ["CannotUndoCard.Create"] = done => CannotUndoCard.Create(done, done),
     };
 
     [Fact]
-    public void EveryCardOfTheAppIsListed()
+    public void EveryCardOfTheAppIsListed() => Assert.Equal(s_factories.Keys.Order(StringComparer.Ordinal), FactoriesOf(typeof(SheetsWindow).Assembly));
+
+    // A card that the apps share is made in Hosting. A new one there is tested in this class when Sheets shows it, and then moves to the first list.
+    [Fact]
+    public void EveryCardOfHostingIsTestedHereOrNotShownBySheets()
     {
-        var made = typeof(SheetsWindow).Assembly.GetTypes()
+        string[] tested = ["ChangedOriginalCard.Create", "LinkCard.Create", "RecoveryCard.Create", "SaveErrorCard.Create", "UnsavedChangesCard.Create"];
+        string[] ofOthers = ["CrashCard.Create", "NoticeCard.Create", "PrintCard.Create", "PrintMessageCard.Create"];
+        Assert.Equal(tested.Concat(ofOthers).Order(StringComparer.Ordinal), FactoriesOf(typeof(RecoveryCard).Assembly));
+    }
+
+    private static IOrderedEnumerable<string> FactoriesOf(Assembly assembly) =>
+        assembly.GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             .Where(m => m.ReturnType == typeof(Dialog) && !m.IsPrivate && !m.Name.Contains('<', StringComparison.Ordinal))
-            .Select(m => $"{m.DeclaringType!.Name}.{m.Name}");
-        Assert.Equal(s_factories.Keys.Order(StringComparer.Ordinal), made.Order(StringComparer.Ordinal));
-    }
+            .Select(m => $"{m.DeclaringType!.Name}.{m.Name}")
+            .Order(StringComparer.Ordinal);
 
     [AvaloniaTheory]
     [InlineData("OpenErrorCard.Create")]
     [InlineData("OpenErrorCard.CreateForRest")]
+    [InlineData("OpenErrorCard.CreateForCopy")]
     [InlineData("OpenFailuresCard.Create")]
+    [InlineData("OpenFailuresCard.CreateForCopies")]
     public async Task EveryCardOfTheAppClosesWithItsButtonAndWithEsc(string factory)
     {
         using var fixture = new WindowFixture();
@@ -72,7 +86,8 @@ public sealed class CardFooterTests
     [InlineData("changed", "PART_SaveAs", "PART_SaveAs:SaveAs", "PART_Overwrite:Overwrite", "PART_Cancel:Cancel")]
     [InlineData("unsaved", "PART_Save", "PART_Save:Save", "PART_DontSave:DontSave", "PART_Cancel:Cancel")]
     [InlineData("error", "PART_Ok", "PART_Ok:True")]
-    public async Task TheCardsOfASaveGiveTheAnswerOfTheirButton(string kind, string defaultButton, params string[] answers)
+    [InlineData("recovery", "PART_Restore", "PART_Restore:Restore", "PART_Discard:Discard", "PART_Cancel:Later")]
+    public async Task TheSharedCardsGiveTheAnswerOfTheirButton(string kind, string defaultButton, params string[] answers)
     {
         using var fixture = new WindowFixture();
         var window = fixture.Show();
@@ -82,6 +97,7 @@ public sealed class CardFooterTests
             {
                 "changed" => AsText(window.Dialogs.ShowAsync<ChangedChoice>(done => ChangedOriginalCard.Create("a.xlsx", done))),
                 "unsaved" => AsText(window.Dialogs.ShowAsync<CloseChoice>(done => UnsavedChangesCard.Create("a.xlsx", done))),
+                "recovery" => AsText(window.Dialogs.ShowAsync<RecoveryChoice>(done => RecoveryCard.Create([], "Raffica Sheets", done))),
                 _ => AsText(window.Dialogs.ShowAsync<bool>(done => SaveErrorCard.Create("a.xlsx", SheetsStrings.SaveOther, () => done(true)))),
             };
             var card = Card(window);

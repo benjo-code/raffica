@@ -202,13 +202,7 @@ internal sealed partial class WorkbookSession : IDisposable
         token.ThrowIfCancellationRequested();
 
         var session = new WorkbookSession(culture, today, beforeStep, openWorkbook, restHold, seams) { _options = (csv ?? new CsvOptions()) with { FirstRows = ReadSteps.First } };
-        session.Stopped = Task.Factory.StartNew(() => session.Run(path, isCsv), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        using (token.Register(() => session.CancelOpening(token)))
-        {
-            await session._opened.Task.ConfigureAwait(false);
-        }
-
-        return session;
+        return await session.StartAsync(path, isCsv, token).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -223,9 +217,7 @@ internal sealed partial class WorkbookSession : IDisposable
         ArgumentNullException.ThrowIfNull(sheetName);
         ArgumentNullException.ThrowIfNull(culture);
         var session = new WorkbookSession(culture, today, null, _ => XlsxFile.New(sheetName, letter), restHold, seams);
-        session.Stopped = Task.Factory.StartNew(() => session.Run(string.Empty, isCsv: false), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        await session._opened.Task.ConfigureAwait(false);
-        return session;
+        return await session.StartAsync(string.Empty, isCsv: false, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>The newest state of a sheet; null as long as nothing of it was read, and always for one that has no cells.</summary>
@@ -305,6 +297,18 @@ internal sealed partial class WorkbookSession : IDisposable
     }
 
     private void CheckSheet(int sheet) => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)_scenes.Length, nameof(sheet));
+
+    // Starts the worker, and ends with the first screen.
+    private async Task<WorkbookSession> StartAsync(string path, bool isCsv, CancellationToken token)
+    {
+        Stopped = Task.Factory.StartNew(() => Run(path, isCsv), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await using (token.Register(() => CancelOpening(token)).ConfigureAwait(false))
+        {
+            await _opened.Task.ConfigureAwait(false);
+        }
+
+        return this;
+    }
 
     private void CancelOpening(CancellationToken token)
     {

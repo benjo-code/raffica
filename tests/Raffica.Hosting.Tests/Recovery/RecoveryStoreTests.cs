@@ -20,7 +20,7 @@ public sealed class RecoveryStoreTests : IDisposable
     {
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
-        await File.WriteAllBytesAsync(store.DocxPathOf(id), [1, 2, 3], TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(store.CopyPathOf(id), [1, 2, 3], TestContext.Current.CancellationToken);
         await store.WriteSidecarAsync(EntryOf(id));
         return id;
     }
@@ -65,7 +65,7 @@ public sealed class RecoveryStoreTests : IDisposable
         Assert.Equal(id, entry.Id);
         Assert.Equal("Untitled", entry.Title);
         Assert.Null(entry.OriginalPath);
-        Assert.Equal(new FileInfo(store.DocxPathOf(id)).Length, entry.Bytes);
+        Assert.Equal(new FileInfo(store.CopyPathOf(id)).Length, entry.Bytes);
         Assert.Empty(store.List().Problems);
     }
 
@@ -97,7 +97,7 @@ public sealed class RecoveryStoreTests : IDisposable
         var id = RecoveryStore.NewId();
         Assert.Equal(32, id.Length);
         store.EnsureFolder();
-        await File.WriteAllBytesAsync(store.DocxPathOf(id), [1], TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(store.CopyPathOf(id), [1], TestContext.Current.CancellationToken);
         var entry = new RecoveryEntry(id, "Thesis.docx", @"C:\x\Thesis.docx", _started, 1, 77, _started);
         await store.WriteSidecarAsync(entry);
 
@@ -113,12 +113,12 @@ public sealed class RecoveryStoreTests : IDisposable
         var store = Store;
         var good = await AddPairAsync(store);
         var noSidecar = RecoveryStore.NewId();
-        await File.WriteAllBytesAsync(store.DocxPathOf(noSidecar), [1], TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(store.CopyPathOf(noSidecar), [1], TestContext.Current.CancellationToken);
 
         var listing = store.List();
         Assert.Equal(good, Assert.Single(listing.Entries).Id);
         Assert.Empty(listing.Problems);
-        Assert.True(File.Exists(store.DocxPathOf(noSidecar)));
+        Assert.True(File.Exists(store.CopyPathOf(noSidecar)));
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class RecoveryStoreTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(folder, "weird.json"), "{}", TestContext.Current.CancellationToken);
         foreach (var id in new[] { nonJsonId, truncatedId })
         {
-            await File.WriteAllBytesAsync(store.DocxPathOf(id), [1], TestContext.Current.CancellationToken);
+            await File.WriteAllBytesAsync(store.CopyPathOf(id), [1], TestContext.Current.CancellationToken);
         }
 
         await File.WriteAllTextAsync(Path.Combine(folder, nonJsonId + ".json"), "not json at all", TestContext.Current.CancellationToken);
@@ -162,7 +162,7 @@ public sealed class RecoveryStoreTests : IDisposable
         Assert.Equal(before.Count - 2, Directory.GetFiles(folder).Length);
         store.Delete("..\\..\\evil");
         store.Delete(RecoveryStore.NewId());
-        Assert.Throws<ArgumentException>(() => store.DocxPathOf("..\\x"));
+        Assert.Throws<ArgumentException>(() => store.CopyPathOf("..\\x"));
     }
 
     [Fact]
@@ -192,8 +192,8 @@ public sealed class RecoveryStoreTests : IDisposable
         // Sweep: each store deletes the aged orphan of its own extension in its own folder, never the other's and never a file of the other extension.
         var now = DateTimeOffset.UtcNow.AddDays(3);
         var clock = new ManualRecoveryClock { Now = now };
-        var documentOrphan = write.DocxPathOf(RecoveryStore.NewId());
-        var workbookOrphan = sheets.DocxPathOf(RecoveryStore.NewId());
+        var documentOrphan = write.CopyPathOf(RecoveryStore.NewId());
+        var workbookOrphan = sheets.CopyPathOf(RecoveryStore.NewId());
         var strayWorkbook = Path.Combine(write.Folder, RecoveryStore.NewId() + ".xlsx");
         var strayDocument = Path.Combine(sheets.Folder, RecoveryStore.NewId() + ".docx");
         foreach (var path in new[] { documentOrphan, workbookOrphan, strayWorkbook, strayDocument })
@@ -222,9 +222,9 @@ public sealed class RecoveryStoreTests : IDisposable
         store.Delete(a);
         store.Delete(a);
 
-        Assert.False(File.Exists(store.DocxPathOf(a)));
+        Assert.False(File.Exists(store.CopyPathOf(a)));
         Assert.Equal(b, Assert.Single(store.List().Entries).Id);
-        Assert.True(File.Exists(store.DocxPathOf(b)));
+        Assert.True(File.Exists(store.CopyPathOf(b)));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class RecoveryStoreTests : IDisposable
         var store = Store;
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
-        await File.WriteAllBytesAsync(store.DocxPathOf(id), [1], TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(store.CopyPathOf(id), [1], TestContext.Current.CancellationToken);
         await store.WriteSidecarAsync(EntryOf(id));
 
         var json = await File.ReadAllTextAsync(Path.Combine(store.Folder, id + ".json"), TestContext.Current.CancellationToken);
@@ -261,7 +261,7 @@ public sealed class RecoveryStoreTests : IDisposable
         var store = Store;
         var id = await AddPairAsync(store);
 
-        using (new FileStream(store.DocxPathOf(id), FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (new FileStream(store.CopyPathOf(id), FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             store.Delete(id);
             Assert.Equal(id, Assert.Single(store.List().Entries).Id);
@@ -282,12 +282,12 @@ public sealed class RecoveryStoreTests : IDisposable
         var store = Store;
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
-        await File.WriteAllBytesAsync(store.DocxPathOf(id), [1], TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(store.CopyPathOf(id), [1], TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(Path.Combine(store.Folder, id + ".json"), json.Replace("ID", id, StringComparison.Ordinal), TestContext.Current.CancellationToken);
 
         var listing = store.List();
         Assert.Empty(listing.Entries);
         Assert.Equal(id, Assert.Single(listing.Problems));
-        Assert.True(File.Exists(store.DocxPathOf(id)));
+        Assert.True(File.Exists(store.CopyPathOf(id)));
     }
 }
