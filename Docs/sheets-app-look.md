@@ -1,6 +1,6 @@
 # Raffica Sheets: the look at the app
 
-What the published (Native AOT) app of milestone 5.2b shows and does on a real display, one section per system. Claude looked, with real keys, mouse and wheel, UI Automation and pictures of the app window only; no person was watching. The files were generated (a CSV of 1,000,000 rows, a workbook with 31 sheets, `rules.xlsx`, damaged files) or come from the test data, and every start had its own settings file.
+What the published (Native AOT) app shows and does on a real display: the sections Windows, Linux and macOS for milestone 5.2b, one section per system, and "Editing (5.3c)" for milestone 5.3.3. Claude looked, with real keys, mouse and wheel, UI Automation and pictures of the app window only; no person was watching. The files were generated (a CSV of 1,000,000 rows, a workbook with 31 sheets, `rules.xlsx`, damaged files) or come from the test data, and every start had its own settings file.
 
 ## Windows
 
@@ -113,3 +113,60 @@ How often a step is missed, counted by a changed copy of the measurement at 100 
 | Command search (Shift+Command+K) | The keyboard is in the cells after a command and after a card. **Difference:** the font of the result list, as on Linux. |
 | German, dark, 800 points wide | As on Linux, with the same **Difference** in the labels of the ribbon. |
 | Not looked at | A real Mac, a file opened from Finder, VoiceOver, a signed bundle: the bare program was started. |
+
+## Editing (5.3c)
+
+2026-12-31, the branch of milestone 5.3.3. A script pressed real keys and moved the real mouse in the published app; **Claude read the pictures** of its window, and no person was watching. What a script alone checked (cells read back from the app or from a saved file, hashes, times) is marked "by script". The saved files in Excel and the answers of Excel are in [sheets-excel-check.md](sheets-excel-check.md), "Files the app saved (5.3c)" and "The clipboard (5.3c)".
+
+### Editing on Windows
+
+The same PC, 1920 x 1080 at 100 percent, a German Windows and keyboard.
+
+| Item | Result |
+|---|---|
+| Typing in the cell and in the formula bar | Yes: texts, umlauts, numbers with a decimal comma, dates and times by their keys, formulas with cells pointed at by keys and mouse, F2, F4, an entry of several lines. **Fixed:** the text of the formula bar stood a few pixels too high (`FormulaBarTests.TheContentStandsAtTheHeightOfTheName`). **Fixed:** Enter after Shift+Tab and Shift+Enter went to other cells than in Excel. The formula bar has one line, so of a longer entry it shows the line with the caret. |
+| Fill handle, moving and copying with the mouse | Yes: a series, the border dragged with a dashed outline, Ctrl held for a copy with moved references. |
+| Insert, hide, undo, redo | Yes. A row at the top of a workbook with 510,225 formulas takes 5 to 6 seconds; the status bar says "Working" meanwhile, and the window answers all the time (longest wait 17 ms, by script). Undo shows the old cells after 0.4 s and calculates afterwards ("Calculating"). |
+| Copying | The dashed outline, cut and paste. By script, a CSV of 1,000,000 rows, 8 columns: 100,000 rows are on the clipboard after 0.2 s and 500,000 after 1.1 s, and the window never waits longer than 26 ms. Above a limit the status bar says that other programs get only the text, or that the cells can be pasted only here. |
+| Refusals | In red in the status bar; the entry stays open. |
+| Calculation | "Calculating"; with calculation by hand waiting results are grey and "Calculate" calculates them by a click or F9. A function that is missing gets a mark in the corner of the cell and "2 cells not up to date", which goes to the next one by a click; a save says it again. |
+| Save, Save as, close | A new workbook, saving over a file, a CSV saved as a workbook, and the close question with Cancel and Don't save (the file is the same afterwards, by script). |
+| After a kill | The offer at the next start; Restore opens the copy as an unsaved document, and saving it removes the copy. |
+| German, dark | Everything above that was seen there is in German: import bar, save dialog, close question, offer, refusals. |
+| High contrast (`--high-contrast`, over light and dark) | Outlines, marks, refusal and close question can be read. **Difference:** 800 pixels wide, a long German refusal ends in an ellipsis. |
+| Narrator | Read from its own list of what it said. An entry: "P1, ab. Q1, empty", with a formula "Q1, 2, formula. P2, empty"; a refusal: its whole sentence; a missing function: "P2, #NAME?, formula. This function is not in Sheets yet.", and after a save "1 cell uses functions Sheets cannot calculate and keeps its last value."; F6 reaches "1 cell not up to date, button" with what it does; undo and redo say the cell. **Differences:** the sentence on a missing function comes twice, once with the cell; nothing is said when "Calculate" appears, nor when F9 is done; a copy is not said. |
+| Small things | **Differences:** a tooltip under a resting pointer stays open while one types. In Excel Ctrl and plus insert cells, in Sheets they zoom, on purpose. |
+| Not looked at | 125 and 150 percent on Windows: the display scale of the PC was not to be changed, and the app has no switch for it (Linux below has both a light and a dark round at 150 percent). |
+
+### Editing on Linux
+
+GitHub-hosted Ubuntu 24.04 with X11 (`xvfb`, `openbox`), runs 53017638958, 53021351114, 53023088176 and 53024152300 of a temporary branch.
+
+| Item | Result |
+|---|---|
+| Typing, keys, fill handle, refusal, undo, marks, "3 cells not up to date", CSV in German and dark, high contrast | As on Windows. **Fixed:** an open entry had other letters than its cell, because the font of the cell is not installed there (`TypingTests.TheEntryHasTheLettersOfTheCell`; the same on macOS). A font with serifs that is not installed is still shown without them while one types. `Ö` arrived as `ö`: the tool that presses the keys (`xdotool`) does that, not the app. |
+| 150 percent (`AVALONIA_GLOBAL_SCALE_FACTOR`) | Light in English and dark in German: entry, outline and marks are sharp and in their place. |
+| Clipboard | See the table in sheets-excel-check.md. **Difference:** copied cells are gone when Sheets ends, unless the desktop has a clipboard manager. |
+| Save dialogs (GTK) | Workbooks, templates and add-ins, each with its own kind of file. **Fixed, it lost a file:** a name typed without extension (`exists`) replaced `exists.xlsx` without a question, because the dialog asks first and gets its extension afterwards. Now the save is refused with the reason and the dialog comes again; with the extension the dialog asks, and nothing is replaced before the answer (`SaveFlowTests.TheDialogOfLinuxIsGivenNoExtensionToAddAfterItsQuestion`, and the hash of the file by script). |
+| Close and quit question, kill and restore | As on Windows; the restored document was not saved. |
+| Not looked at | Wayland, the dialogs of a desktop portal (the same fix applies there by the source of Avalonia), IME, a screen reader. |
+
+### Editing on macOS
+
+GitHub-hosted macOS 15 on Apple silicon and Intel, the runs 53017638958 and 53021351114, and Apple silicon in 53023088176. Of the first run the pictures of the Intel machine were not read, of the second a part of them.
+
+| Item | Result |
+|---|---|
+| Typing, keys, refusal, undo, marks, high contrast, German and dark | As on Linux, with Command. The mouse was not tried for filling and moving. |
+| Menu bar | Edit and Data have the new commands, grey while an entry is open; Undo works from the menu. |
+| Clipboard | **Fixed:** between two Sheets only values arrived (see sheets-excel-check.md). Copied formulas can be pasted after the first Sheets has ended. Seen on Apple silicon; on Intel the formats have their content, and the paste itself was not reached by the script. |
+| Save dialogs | macOS asks before it replaces a file, also when the name was typed without extension. **Difference:** the dialog for an add-in proposes `add.xlam.xlam`, because macOS knows no type for add-ins. |
+| Close question, Command+Q with Cancel and Don't save, kill and restore | Yes; the restored document was not saved. |
+| Not looked at | A real Mac, a backing scale of 2, IME, VoiceOver. |
+
+### Left for the owner
+
+1. An input method (Chinese or Japanese) in a cell and in the formula bar, on each system: the candidate window has to stand at the caret, and Enter must take the word, not the entry.
+2. The Intel Mac: typing, the fill handle and moving cells with the touch pad, copying between two windows of Sheets and to Numbers or Excel.
+3. The Linux laptop on its own desktop (Wayland): typing, a paste after Sheets was closed, and Save as over a file that exists, with and without the extension.
+4. Windows at 125 and 150 percent: an open entry stands exactly on its cell, and the fill handle can be caught.

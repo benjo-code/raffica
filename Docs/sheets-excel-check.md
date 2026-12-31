@@ -650,7 +650,7 @@ Every difference is to be explained here or fixed. The deliberate ones that are 
 
 ## The clipboard (5.3c)
 
-What programs put on the clipboard for copied cells, and what Excel takes. Asked on 2026-12-30 on the Windows PC with a script that drives Excel 16.0 (build 20625, German) and reads the clipboard; the clipboard was empty before and was emptied afterwards. **Open:** LibreOffice (it is not on this PC) and every program on Linux and macOS.
+What programs put on the clipboard for copied cells, and what Excel takes. Asked on 2026-12-30 on the Windows PC with a script that drives Excel 16.0 (build 20625, German) and reads the clipboard; the clipboard was empty before and was emptied afterwards. LibreOffice, Linux and macOS were asked on hosted machines on 2026-12-31 (below).
 
 **What Excel offers for a copied range:** a picture (`EnhancedMetafile`, `MetaFilePict`, `Bitmap`), its own forms (`Biff12`, `Biff8`, `Biff5`, `XML Spreadsheet`, `SymbolicLink`, `DataInterchangeFormat`), `HTML Format`, `Rich Text Format`, `Csv`, text (`UnicodeText`, `Text`) and links to the file. Sheets reads the text only.
 
@@ -662,7 +662,8 @@ What programs put on the clipboard for copied cells, and what Excel takes. Asked
 | A quotation mark inside of a cell (`say "hi"`) | as it is, and the field gets no quotation marks |
 | A no-break space, an emoji | as they are; `Csv` loses the emoji, as it has the code page of the system |
 | Cells that were cut | the same text |
-| After an edit elsewhere in the workbook, made by the script | the text is still there, and Excel is still in its copy mode; not asked with real keys |
+| After an edit elsewhere in the workbook, made by the script | the text is still there, and Excel is still in its copy mode |
+| After an entry that is typed with real keys (2026-12-31) | nothing is there: the entry ends the copy mode and empties the clipboard; moving to another cell does not |
 | After the copy mode has ended (Esc) | nothing is there |
 
 | A text that is pasted into Excel | What becomes of it |
@@ -671,7 +672,7 @@ What programs put on the clipboard for copied cells, and what Excel takes. Asked
 | LF or CR LF inside of quotation marks | stays in the cell as it is |
 | A tab inside of quotation marks, doubled quotation marks | a character of the cell; one quotation mark |
 
-**One text that is pasted into several selected cells** goes to the first cell only (`x` into B2:C4 gives B2, and B2 is selected afterwards), and two cells of a row are not repeated either (B2:E5, B2:D4). Asked with the script (`Worksheet.Paste`), not with real keys. Sheets does the same with a text.
+**One text that is pasted into several selected cells** goes to the first cell only (`x` into B2:C4 gives B2, and B2 is selected afterwards), and two cells of a row are not repeated either (B2:E5, B2:D4). Asked with the script (`Worksheet.Paste`) and, for B2:C4, with a real Ctrl+V (2026-12-31). Sheets does the same with a text.
 
 **The text boxes of Windows** stand for a text editor here (the plain and the rich one of Windows Forms, not Notepad): both take the tabs. The plain one offers `UnicodeText` and `Text` with the line ends as they were given, LF too; the rich one makes CR LF of them and offers `Rich Text Format` besides.
 
@@ -681,7 +682,15 @@ So Sheets writes CR LF behind every row and reads all three line ends (`TabText`
 - **An edit** ends the outline too, a paste among them, where Excel keeps its copy mode. What was copied can be pasted again all the same: it is what stood there at the copy, also when the cells have changed since.
 - **Cut cells** that are pasted into another workbook or program are copies, and the source stays. Excel moves them to another workbook that it has open. Sheets says so.
 
-**What Sheets offers** beside the text are two formats of its own, `application/x-raffica-sheets-cells` and `application/x-raffica-sheets-source`. On the Windows PC the code of the app wrote all three with the real clipboard, and another process read them back equal after the first had ended (2026-12-30). On Linux and macOS this is open.
+**What Sheets offers** beside the text are two formats of its own: `application/x-raffica-sheets-cells` and `application/x-raffica-sheets-source`, on macOS `io.github.benjo-code.raffica.sheets.cells` and `.source`. *Was a bug, fixed:* with the first names macOS gave another Sheets formats without content, so only values arrived there; it takes none but type identifiers (`ClipboardTests.TheFormatsHaveANameThatTheSystemTakes`). Tried with real keys on 2026-12-31, the cells read back from the saved files:
+
+| From, to | What arrives |
+|---|---|
+| Sheets to a second Sheets, Windows, Ubuntu and macOS (Apple silicon) | formulas, with their references moved (`=G1*2` is `=I1*2` two columns further) |
+| The same after the first Sheets has ended | on Windows (ended hard) and macOS (ended with Command+Q) the formulas; on Ubuntu nothing, and Sheets says that there is nothing to paste. X11 keeps a clipboard only as long as its program runs unless a clipboard manager takes it over; the hosted machine has none |
+| Excel to Sheets, Windows | texts, two lines in a cell, quotation marks, umlauts, `1234,5`, `50%`, `#DIV/0!` and the results of formulas as values. `WAHR` stays a text, and Sheets says that some of it did |
+| Sheets to Excel, Windows | the same kinds and a date; formulas as their values. Cells that were cut stay in Sheets |
+| Sheets to LibreOffice 24.2 and back, Ubuntu | the text, through the import dialog of LibreOffice; its cells arrive in Sheets as text that is converted as always |
 
 ## The state of the calculation (5.3c)
 
@@ -692,3 +701,37 @@ Asked on 2026-12-30 in the same Excel with `pwsh tools/excel-rule-probe.ps1 -Man
 - F9 calculates everything that waits.
 - **A colour rule with a formula** reads the old values of cells that wait. In Sheets such a rule colours nothing until they are calculated, on purpose, and holds back the rules below a `stopIfTrue`.
 - Not asked here, but known: Excel says "Calculate" in the status bar while cells wait for F9. It has no word for a formula that it cannot calculate, because it has none; "N cells not up to date" and the mark in the corner are of Sheets alone.
+
+## Files the app saved (5.3c)
+
+2026-12-31. The published (Native AOT) app was driven with real keys and mouse on the Windows PC, on hosted Ubuntu 24.04 and on hosted macOS 15; how it looked is in [sheets-app-look.md](sheets-app-look.md), "Editing (5.3c)". The files it saved were then checked by script in Excel 16.0 (build 20625, German) with `tools/excel-open-check.ps1`, `tools/excel-recalculate.ps1` and `sheets-corpus calculate --expect`.
+
+**29 of 29 workbooks and templates open without repair** (a few of them are the originals that lay beside the saved ones). Excel calculated 22 of them anew and Sheets has the same values in all but two cells: `=MEDIAN(B2:B13)` and the formula that reads it, which Sheets cannot calculate, marks as not up to date and says so at the save.
+
+| What was done | Files |
+|---|---|
+| A new workbook: texts, numbers, dates, formulas typed and pointed at with keys and mouse, a filled series, inserted rows, cells copied, cut and moved, undo and redo | one from each system, a shorter one from the hosted machines |
+| A workbook that Excel made, with a filter and an array that spills, edited and saved over; a workbook of the corpus the same way | Windows, Ubuntu, macOS |
+| A CSV file, edited and saved as a workbook (the CSV stays as it was) | one from each system |
+| An app that was killed 35 s after an edit: the copy it offers at the next start, restored and saved | Windows (on the other two it was restored and not saved) |
+| Cells pasted from a second Sheets; from the text of another program | one from each system; Ubuntu and macOS |
+| Save as of a template and of an add-in | Ubuntu, macOS |
+
+**Add-ins:** `excel-open-check.ps1` fails with every `.xlam`, also with the original, because it looks at the window and an add-in has none. The one saved on Ubuntu was opened by a script of its own: Excel takes it as an add-in, with its three sheets and the values that were looked at. An add-in saved on macOS was not opened in Excel.
+
+**Keys of an entry.** Asked with real keys in the same Excel, the cells read back afterwards. `TypingTests.TheWayWithTabEndsWhereExcelEndsIt` holds these answers. *Was a bug, fixed:* after Shift+Tab, Enter went back to a column that Excel does not go to, and Shift+Enter ended the way.
+
+| Keys, from the cell | Excel ends at |
+|---|---|
+| C5: `a` Tab `b` Tab `c` Enter | C6: Enter goes to the column where the way with Tab began |
+| E8: `x` Shift+Tab `y` Shift+Tab `z` Enter | C9: Shift+Tab begins no way |
+| E20: Shift+Tab, Enter | D21 |
+| E11: `x` Tab `y` Shift+Tab `z` Shift+Tab `w` Enter | E12: Shift+Tab does not change where the way began, also to the left of it |
+| E5: Tab, Shift+Tab, Shift+Tab, Tab, Tab, Enter | E6 |
+| E5: Tab, Tab, Shift+Enter; then Enter | G4, then G5: Shift+Enter stays in its column and ends the way |
+| E5: Tab, Tab, Enter, Tab, Enter | E7: the way goes on in the next row |
+| E23: `x` Tab, Right, `y` Enter | G24: an arrow key ends the way |
+
+- **F4** changes only the corner at the caret when a range was typed (`=SUM(A1:B2` becomes `=SUM(A1:$B$2`), and the whole range when it was pointed at (`$I$42:$I$43`). Sheets does the same.
+- **`=SUM(1` and Enter:** Excel adds the parenthesis. **Difference:** Sheets refuses the formula and says why.
+- **Ctrl+Enter over several cells** leaves out the rows that a filter hides and fills rows that were hidden by hand. While the sheet is filtered Excel leaves those out as well, also below the range of the filter. Sheets does the same.
