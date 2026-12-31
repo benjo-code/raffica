@@ -26,6 +26,9 @@ internal sealed class WindowFixture : IDisposable
     private readonly List<SheetsWindow> _windows = [];
     private Action? _restoreKeys;
 
+    // The dispatcher that a test of the end of the app has shut down. The next test has another one.
+    private static Dispatcher? s_ended;
+
     /// <param name="isMac">
     /// The keys of a Mac, on any system. Without it they are those of Windows, on a Mac too: the headless platform has Ctrl as its command key everywhere, so a test never asks the
     /// system which key to press.
@@ -34,6 +37,7 @@ internal sealed class WindowFixture : IDisposable
     {
         Folder = Directory.CreateTempSubdirectory("raffica-sheets-app-").FullName;
         IsMac = isMac;
+        Dispatcher.UIThread.ShutdownStarted += static (_, _) => s_ended = Dispatcher.UIThread;
         if (isMac)
         {
             _restoreKeys = UseMacKeys();
@@ -152,11 +156,25 @@ internal sealed class WindowFixture : IDisposable
         return page;
     }
 
+    /// <summary>
+    /// Runs what is there to do, and what comes of it, a few times over. It ends behind the jobs that were there and not when none is left: a run of the measurement asks for a frame
+    /// after the other until the worker is done, and while a test holds that one back the dispatcher never runs dry (<c>Dispatcher.RunJobs</c> then never came back).
+    /// </summary>
     public static void Pump()
     {
         for (var i = 0; i < 5; i++)
         {
-            Dispatcher.UIThread.RunJobs();
+            if (ReferenceEquals(Dispatcher.UIThread, s_ended))
+            {
+                // It takes no frames any more.
+                Dispatcher.UIThread.RunJobs();
+                continue;
+            }
+
+            // Behind all that is waiting: nothing here is posted with less than this.
+            var frame = new DispatcherFrame();
+            Dispatcher.UIThread.Post(() => frame.Continue = false, DispatcherPriority.ContextIdle);
+            Dispatcher.UIThread.PushFrame(frame);
         }
     }
 
