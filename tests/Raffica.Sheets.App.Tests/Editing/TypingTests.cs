@@ -143,6 +143,27 @@ public sealed class TypingTests
         Assert.Equal(("1", "2", "3"), (sheet.Value("B10"), sheet.Value("C10"), sheet.Value("D10")));
     }
 
+    // What Excel answers to the same keys (Docs/sheets-excel-check.md, "Files the app saved (5.3c)"). A minus is the key with Shift.
+    [AvaloniaTheory]
+    [InlineData("E11", "Tab -Tab -Tab Enter", "E12")]
+    [InlineData("E11", "Tab -Tab -Tab Tab Tab Enter", "E12")]
+    [InlineData("E11", "-Tab Enter", "D12")]
+    [InlineData("E11", "Tab Tab -Enter", "G10")]
+    [InlineData("E11", "Tab Tab -Enter Enter", "G11")]
+    [InlineData("E11", "Tab Tab Enter Tab Enter", "E13")]
+    public async Task TheWayWithTabEndsWhereExcelEndsIt(string from, string keys, string to)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture);
+        sheet.GoTo(from);
+        foreach (var key in keys.Split(' '))
+        {
+            sheet.Press(key.EndsWith("Tab", StringComparison.Ordinal) ? PhysicalKey.Tab : PhysicalKey.Enter, key[0] == '-' ? RawInputModifiers.Shift : RawInputModifiers.None);
+        }
+
+        Assert.Equal(SheetKit.Cell(to), sheet.Cells.Position.Selection.Input);
+    }
+
     [AvaloniaFact]
     public async Task ControlEnterFillsTheSelection()
     {
