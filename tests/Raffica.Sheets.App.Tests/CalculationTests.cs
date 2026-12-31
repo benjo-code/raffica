@@ -190,6 +190,46 @@ public sealed class CalculationTests
         Assert.Equal(("7", BoxMark.None, 0), (sheet.Value("C1"), MarkOf(sheet, "C1"), timers.Count));
     }
 
+    // The worker is at something long, as a save, and the user looks elsewhere: nobody has said of those cells what they are worth.
+    [AvaloniaTheory]
+    [InlineData("scroll")]
+    [InlineData("sheet")]
+    public async Task ACellOfWhichNothingIsKnownIsNotShownAsCurrent(string way)
+    {
+        const string Rows = "<row r=\"5000\"><c r=\"B5000\"><f>One!A1+1</f><v>2</v></c><c r=\"C5000\"><v>7</v></c><c r=\"D5000\"/></row>";
+        using var fixture = new WindowFixture();
+        using var gate = new ManualResetEventSlim();
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Workbook(after: ByHand)
+            .Sheet($"<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><f>A1+1</f><v>2</v></c></row>{Rows}", name: "One")
+            .Sheet(Rows, name: "Two").Build());
+        await sheet.SettleAsync();
+        await WaitAsync(() => !sheet.Tab.IsReading);
+
+        // Nothing waits: whatever is not known is quiet about it.
+        LookElsewhere();
+        Assert.Equal((BoxMark.None, BoxMark.None), (MarkOf(sheet, "B5000"), MarkOf(sheet, "C5000")));
+        await sheet.SettleAsync();
+        sheet.Tab.GoTo(0, SheetKit.Range("A1"));
+        Enter(sheet, "A1", "5");
+        await WaitAsync(() => Shown(sheet.Window) == "Calculate");
+        await sheet.SettleAsync();
+        Assert.Equal((BoxMark.Waits, BoxMark.None), (MarkOf(sheet, "B1"), MarkOf(sheet, "A1")));
+
+        _ = sheet.HoldWorker(gate);
+        LookElsewhere();
+        Assert.Equal((BoxMark.Waits, BoxMark.Waits), (MarkOf(sheet, "B5000"), MarkOf(sheet, "C5000")));
+        Assert.Null(Box(sheet, "D5000"));
+        gate.Set();
+        await sheet.SettleAsync();
+        Assert.Equal((BoxMark.Waits, BoxMark.None), (MarkOf(sheet, "B5000"), MarkOf(sheet, "C5000")));
+
+        void LookElsewhere()
+        {
+            sheet.Tab.GoTo(way == "sheet" ? 1 : 0, SheetKit.Range("B5000"));
+            Pump();
+        }
+    }
+
     [AvaloniaFact]
     public async Task AScreenReaderHearsThatAValueIsNotUpToDate()
     {

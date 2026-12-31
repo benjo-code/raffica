@@ -37,6 +37,20 @@ internal sealed record ViewFacts(CellRange Area, IReadOnlyDictionary<CellRef, Ce
     /// <summary>What the engine has said of the colour rules that need it, null as long as it has said nothing. It has an area of its own.</summary>
     public RuleAnswers? Answers { get; init; }
 
+    /// <summary>Whether there is nothing to say of any cell of the sheet.</summary>
+    public bool IsAllCurrent => Marks.Count == 0 && Area == AllCurrent.Area;
+
+    /// <summary>Whether a cell without a mark is what it should be: it is in the area, or frozen beside it (<see cref="Parts"/>).</summary>
+    /// <param name="frozen">The frozen rows and columns of the sheet from the first cell to the one behind the last.</param>
+    public bool Tells(CellRef cell, (CellRef From, CellRef To) frozen)
+    {
+        return Area.First.Row >= 0
+            && Covers(cell.Row, Area.First.Row, Area.Last.Row, frozen.From.Row, frozen.To.Row)
+            && Covers(cell.Col, Area.First.Col, Area.Last.Col, frozen.From.Col, frozen.To.Col);
+
+        static bool Covers(int at, int first, int last, int frozenFrom, int frozenTo) => (at >= first && at <= last) || (at >= frozenFrom && at < frozenTo);
+    }
+
     /// <summary>The part of a range that is on a sheet, the first cell when there is none.</summary>
     public static CellRange OnSheet(CellRange range)
     {

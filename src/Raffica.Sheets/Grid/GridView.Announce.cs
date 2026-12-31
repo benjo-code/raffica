@@ -48,7 +48,7 @@ internal sealed partial class GridView
 
         // #NAME? stands where a formula has no value at all: that is no old one, and what is wrong is said by its name.
         var instead = InsteadOf(input);
-        var isOld = instead is null && MarkOf(input) != BoxMark.None && scene.Sheet.Cells.Get(input.Row, input.Col) != CellValue.Err(CellError.Name);
+        var isOld = instead is null && KnownMarkOf(input) != BoxMark.None && scene.Sheet.Cells.Get(input.Row, input.Col) != CellValue.Err(CellError.Name);
         return CellAnnouncer.Describe(scene.Sheet, scene.Styles, before, after, scene.Sheet.Cells.Formula(input.Row, input.Col) >= 0, instead, isOld);
     }
 
@@ -58,7 +58,7 @@ internal sealed partial class GridView
         if (_isMarkUnknown && scene.Facts.Area.Contains(_selection.Input))
         {
             _isMarkUnknown = false;
-            if (_selection.IsOneCell(scene.Sheet) && MarkOf(_selection.Input) != BoxMark.None)
+            if (_selection.IsOneCell(scene.Sheet) && KnownMarkOf(_selection.Input) != BoxMark.None)
             {
                 Announce(_selection);
             }

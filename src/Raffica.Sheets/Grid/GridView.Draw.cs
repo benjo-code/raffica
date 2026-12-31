@@ -90,7 +90,7 @@ internal sealed partial class GridView
             if (_showsWaiting != value)
             {
                 _showsWaiting = value;
-                if (Scene?.Facts.Marks.Count > 0)
+                if (Scene?.Facts.IsAllCurrent == false)
                 {
                     _isStale = true;
                     InvalidateVisual();
@@ -188,7 +188,7 @@ internal sealed partial class GridView
         if (!isInPlace)
         {
             _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
-            _plain = _builder.Build(viewport, _selection, Scene!.Facts.Answers, Scene.Facts.Marks.Count == 0 ? null : MarkOf);
+            _plain = _builder.Build(viewport, _selection, Scene!.Facts.Answers, Scene.Facts.IsAllCurrent ? null : MarkOf);
         }
 
         LastFrame = WithPending(_plain!);
@@ -211,7 +211,14 @@ internal sealed partial class GridView
         return LastFrame;
     }
 
+    // While the worker is at something long it says nothing of the cells that are scrolled to or of another sheet. As long as anything waits any value there can be one that
+    // does, and is drawn as such: a snapshot does not say which cells an array fills, so that goes for all of them.
     private BoxMark MarkOf(CellRef cell) =>
+        KnownMarkOf(cell) is not BoxMark.None and var mark ? mark
+        : ShowsWaiting && !Scene!.Facts.Tells(cell, (Scene.Sheet.FrozenFrom, Scene.Sheet.FrozenTo)) && Scene.Sheet.Cells.KindOf(cell.Row, cell.Col) != CellKind.Empty ? BoxMark.Waits
+        : BoxMark.None;
+
+    private BoxMark KnownMarkOf(CellRef cell) =>
         !Scene!.Facts.Marks.TryGetValue(cell, out var mark) ? BoxMark.None
         : mark != CellMark.Waiting ? BoxMark.Wrong
         : ShowsWaiting ? BoxMark.Waits
