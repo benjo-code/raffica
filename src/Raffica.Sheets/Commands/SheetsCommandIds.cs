@@ -3,8 +3,10 @@ namespace Raffica.Sheets.Commands;
 /// <summary>The ids of the commands of Sheets; <see cref="SheetsCommandCatalog"/> says everything else about them.</summary>
 internal static class SheetsCommandIds
 {
+    public const string New = "file.new";
     public const string Open = "file.open";
     public const string Save = "file.save";
+    public const string SaveAs = "file.saveAs";
     public const string CloseTab = "file.closeTab";
     public const string Settings = "app.settings";
     public const string About = "app.about";

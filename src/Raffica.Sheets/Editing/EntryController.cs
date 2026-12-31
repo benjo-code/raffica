@@ -152,6 +152,34 @@ internal sealed partial class EntryController : IOpenEntry
         return _edit is null;
     }
 
+    /// <summary>
+    /// The same for a save, which the user does not wait for: what he enters meanwhile is none of it, whatever becomes of that. False when something was refused that was
+    /// entered before.
+    /// </summary>
+    public async Task<bool> CommitForSaveAsync()
+    {
+        if (_edit is not null && !(Close(EntryEnd.Stay) && _edit is null))
+        {
+            return false;
+        }
+
+        await Task.WhenAll([.. _running]);
+        if (_waiting.Count == 0)
+        {
+            // An entry that was refused at once is open again, with its reason.
+            return _reason is null;
+        }
+
+        if (_edit is null)
+        {
+            var refused = _waiting[0];
+            _waiting.RemoveAt(0);
+            BringBack(refused);
+        }
+
+        return false;
+    }
+
     public bool TryLeave()
     {
         if (_edit is null)

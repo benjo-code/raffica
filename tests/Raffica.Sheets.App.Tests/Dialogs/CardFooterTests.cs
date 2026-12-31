@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Distribution.About;
 using Raffica.Hosting.Cards;
+using Raffica.Hosting.Saving;
 using Raffica.Sheets;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Dialogs;
@@ -64,6 +65,45 @@ public sealed class CardFooterTests
             Assert.False(window.Host.IsOpen);
             Assert.True(await closed);
         }
+    }
+
+    // They are made in Hosting, where the list above does not look, and their answers are what a file depends on.
+    [AvaloniaTheory]
+    [InlineData("changed", "PART_SaveAs", "PART_SaveAs:SaveAs", "PART_Overwrite:Overwrite", "PART_Cancel:Cancel")]
+    [InlineData("unsaved", "PART_Save", "PART_Save:Save", "PART_DontSave:DontSave", "PART_Cancel:Cancel")]
+    [InlineData("error", "PART_Ok", "PART_Ok:True")]
+    public async Task TheCardsOfASaveGiveTheAnswerOfTheirButton(string kind, string defaultButton, params string[] answers)
+    {
+        using var fixture = new WindowFixture();
+        var window = fixture.Show();
+        foreach (var (name, answer) in answers.Select(static a => (a.Split(':')[0], a.Split(':')[1])).Append(("", answers[^1].Split(':')[1])))
+        {
+            var closed = kind switch
+            {
+                "changed" => AsText(window.Dialogs.ShowAsync<ChangedChoice>(done => ChangedOriginalCard.Create("a.xlsx", done))),
+                "unsaved" => AsText(window.Dialogs.ShowAsync<CloseChoice>(done => UnsavedChangesCard.Create("a.xlsx", done))),
+                _ => AsText(window.Dialogs.ShowAsync<bool>(done => SaveErrorCard.Create("a.xlsx", SheetsStrings.SaveOther, () => done(true)))),
+            };
+            var card = Card(window);
+            var buttons = card.GetVisualDescendants().OfType<Button>().Where(b => b.Name is { } each && answers.Any(a => a.StartsWith(each + ":", StringComparison.Ordinal))).ToList();
+            Assert.Equal(answers.Length, buttons.Count);
+            Assert.Equal(defaultButton, Assert.Single(buttons, b => b.IsDefault).Name);
+            if (name.Length == 0)
+            {
+                Press(window, PhysicalKey.Escape);
+            }
+            else
+            {
+                // An answer that loses something is locked for a moment, so that no key that was meant for the cells gives it.
+                await WaitAsync(() => buttons.TrueForAll(b => b.IsEffectivelyEnabled));
+                Click(buttons.Single(b => b.Name == name));
+            }
+
+            Assert.False(window.Host.IsOpen);
+            Assert.Equal(answer, await closed);
+        }
+
+        static async Task<string> AsText<T>(Task<T> answer) => $"{await answer}";
     }
 
     // The card starts on Cancel, so Enter and Space are no way to lose the history, and Esc leaves everything as it is.

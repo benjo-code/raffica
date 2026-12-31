@@ -15,6 +15,7 @@ using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Tests.Support;
+using Raffica.Sheets.Xlsx;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.SheetsApp.Tests.Grid;
 using Raffica.Shell.Frame;
@@ -28,11 +29,25 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
 {
     /// <summary>Opens a workbook and waits until its cells have the keyboard.</summary>
     /// <param name="isWhole">Whether to wait for the last row of the first sheet too.</param>
-    public static async Task<EditedSheet> OpenAsync(WindowFixture fixture, byte[] content, string culture = "", bool isWhole = true)
+    /// <param name="prepare">Called with the file before it is read.</param>
+    public static async Task<EditedSheet> OpenAsync(
+        WindowFixture fixture, byte[] content, string culture = "", bool isWhole = true, string name = "a.xlsx", Action<XlsxFile>? prepare = null)
     {
-        fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) =>
-            WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.GetCultureInfo(culture), new DateOnly(2026, 12, 25), token);
-        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", content));
+        fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
+            path,
+            isCsv,
+            csv,
+            CultureInfo.GetCultureInfo(culture),
+            new DateOnly(2026, 12, 25),
+            null,
+            p =>
+            {
+                var file = XlsxFile.Open(p);
+                prepare?.Invoke(file);
+                return file;
+            },
+            token);
+        var window = await fixture.ShowWithAsync(fixture.NewFile(name, content));
         var tab = window.Workspace.Active!;
         SetKeys(tab, fixture.IsMac);
         await WaitAsync(() => tab.View.Cells.Scene is { } scene && (!isWhole || scene.Sheet.IsComplete));

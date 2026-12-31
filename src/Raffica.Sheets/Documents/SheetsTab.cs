@@ -33,7 +33,7 @@ internal sealed partial class SheetsTab : IDisposable
     private CellRange? _awaited;
 
     // What the last Changed was about.
-    private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, bool IsReading, CsvDetails? Csv, bool CanUndo, bool CanRedo, ShownCalculation Calculation) _told;
+    private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, bool IsReading, CsvDetails? Csv, bool CanUndo, bool CanRedo, bool IsDirty, ShownCalculation Calculation) _told;
     private bool _isFailureTold;
 
     // Set while the shown sheet is loading.
@@ -41,21 +41,22 @@ internal sealed partial class SheetsTab : IDisposable
     private bool _isLoadingSaid;
     private bool _isDisposed;
 
-    /// <param name="path">A full path.</param>
+    /// <param name="path">A full path, null for a new workbook.</param>
+    /// <param name="title">The name of the file, or that of the new workbook.</param>
     /// <param name="session">Has its first screen. The tab ends it.</param>
     /// <param name="open">Reads the file again.</param>
     /// <param name="shaper">Shapes the text of the cells; all pages of a thread share one.</param>
     /// <param name="runLater">Runs something on the UI thread after a time, unless it is disposed before.</param>
-    public SheetsTab(string path, WorkbookSession session, SessionOpener open, TextShaper shaper, Func<Action, TimeSpan, IDisposable> runLater)
+    public SheetsTab(string? path, string title, WorkbookSession session, SessionOpener open, TextShaper shaper, Func<Action, TimeSpan, IDisposable> runLater)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentException.ThrowIfNullOrEmpty(title);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(open);
         ArgumentNullException.ThrowIfNull(runLater);
         Path = path;
         _open = open;
         _runLater = runLater;
-        Chip = new DocumentTab(System.IO.Path.GetFileName(path), path);
+        Chip = new DocumentTab(title, path);
         View = new SheetPage(shaper);
         View.Cells.InView = TellSession;
         _dispatcher = View.Dispatcher;
@@ -66,8 +67,8 @@ internal sealed partial class SheetsTab : IDisposable
     }
 
     /// <summary>
-    /// The scene, the sheet, the outline, what is known about the text file or whether something can be undone or redone is another one, what is said of the
-    /// calculation is, the rest of the sheet that is shown cannot be read, nothing is read any more, or a choice for the text file was made or taken back.
+    /// The scene, the sheet, the outline, what is known about the text file, whether something can be undone or redone or whether there are changes is another one, a save
+    /// began, takes long or is over, what is said of the calculation is another word, the rest of the sheet that is shown cannot be read, nothing is read any more, or a choice for the text file was made or taken back.
     /// </summary>
     public event Action? Changed;
 
@@ -82,8 +83,6 @@ internal sealed partial class SheetsTab : IDisposable
 
     /// <summary>Something is to be said about an entry, or null: what was said holds no more.</summary>
     public event Action<string?>? Noted;
-
-    public string Path { get; }
 
     /// <summary>The tab in the title bar.</summary>
     public DocumentTab Chip { get; }
@@ -172,14 +171,14 @@ internal sealed partial class SheetsTab : IDisposable
             return;
         }
 
-        if (Session.Csv is null)
+        if (Session.Csv is null || Path is not { } path)
         {
             throw new InvalidOperationException("Only a text file can be read with other options.");
         }
 
-        if (IsEdited)
+        if (ReasonNotToReread is { } reason)
         {
-            Note(SheetsStrings.ReasonFileEdited);
+            Note(reason);
             return;
         }
 
@@ -189,7 +188,7 @@ internal sealed partial class SheetsTab : IDisposable
         var token = stop.Token;
         try
         {
-            var session = await Task.Run(() => _open(Path, true, options, token), token);
+            var session = await Task.Run(() => _open(path, true, options, token), token);
             if (token.IsCancellationRequested)
             {
                 session.Dispose();
@@ -197,10 +196,10 @@ internal sealed partial class SheetsTab : IDisposable
             }
 
             _pending = null;
-            if (IsEdited)
+            if (ReasonNotToReread is { } since)
             {
                 session.Dispose();
-                Note(SheetsStrings.ReasonFileEdited);
+                Note(since);
                 Changed?.Invoke();
                 return;
             }
@@ -300,7 +299,7 @@ internal sealed partial class SheetsTab : IDisposable
         var scene = ActiveSheet < 0 ? null : Session.Scene(ActiveSheet);
         IsReading = HasMoreToRead();
         FollowCalculation();
-        _told = (scene, isLost, Session.Outline, IsReading, Session.Csv, Session.Status.CanUndo, Session.Status.CanRedo, Calculation);
+        _told = (scene, isLost, Session.Outline, IsReading, Session.Csv, Session.Status.CanUndo, Session.Status.CanRedo, IsDirty, Calculation);
         FollowDirty();
         var cells = View.Cells;
         var shown = _shown;

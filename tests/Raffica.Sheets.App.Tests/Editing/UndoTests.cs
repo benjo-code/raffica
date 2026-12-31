@@ -342,13 +342,13 @@ public sealed class UndoTests
             [TitleBarMetrics.SaveX + inset, TitleBarMetrics.UndoX + inset, TitleBarMetrics.RedoX + inset],
             buttons.Select(b => b.TranslatePoint(default, bar)!.Value.X));
         Assert.Equal([false, false, false], buttons.Select(b => b.IsEffectivelyEnabled));
-        Assert.Equal("Raffica Sheets cannot save workbooks yet.", ReasonOf(sheet, SheetsCommandIds.Save));
+        Assert.Equal("There are no changes to save.", ReasonOf(sheet, SheetsCommandIds.Save));
 
         await EnterAsync(sheet, "A5", "50");
         Layout(sheet.Window);
-        Assert.Equal([false, true, false], buttons.Select(b => b.IsEffectivelyEnabled));
+        Assert.Equal([true, true, false], buttons.Select(b => b.IsEffectivelyEnabled));
 
-        // Its key tips are 1 to 3, and one that is off does nothing.
+        // Its key tips are 1 to 3.
         foreach (var (key, value) in new[] { (PhysicalKey.Digit1, "50"), (PhysicalKey.Digit2, "5"), (PhysicalKey.Digit3, "50") })
         {
             TapAlt(sheet.Window);

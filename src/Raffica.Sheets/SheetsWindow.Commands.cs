@@ -98,8 +98,9 @@ internal sealed partial class SheetsWindow
     {
         Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
         Actions[SheetsCommandIds.CloseTab] = _ => CloseTab();
-        // It is off for every file (ReasonOfCells).
-        Actions[SheetsCommandIds.Save] = static _ => { };
+        Actions[SheetsCommandIds.New] = _ => _ = GuardAsync(NewWorkbookAsync);
+        Actions[SheetsCommandIds.Save] = _ => Save(isSaveAs: false);
+        Actions[SheetsCommandIds.SaveAs] = _ => Save(isSaveAs: true);
         Actions[SheetsCommandIds.Undo] = _ => StepBack(static entries => entries.Undo());
         Actions[SheetsCommandIds.Redo] = _ => StepBack(static entries => entries.Redo());
         Actions[SheetsCommandIds.EditCell] = _ => EditCell(static _ => null);

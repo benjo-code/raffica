@@ -86,11 +86,13 @@ internal sealed class SheetsMacMenu
         _recent = NewMenu();
         AddMenu(
             SheetsStrings.MenuFile,
+            CommandItem(SheetsCommandIds.New),
             CommandItem(SheetsCommandIds.Open),
             new NativeMenuItem(SheetsStrings.MenuOpenRecent) { Menu = _recent },
             new NativeMenuItemSeparator(),
             CommandItem(SheetsCommandIds.CloseTab),
-            CommandItem(SheetsCommandIds.Save));
+            CommandItem(SheetsCommandIds.Save),
+            CommandItem(SheetsCommandIds.SaveAs));
         AddMenu(
             SheetsStrings.MenuEdit,
             CommandItem(SheetsCommandIds.Undo),

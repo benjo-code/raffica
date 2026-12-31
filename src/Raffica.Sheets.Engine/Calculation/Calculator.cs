@@ -118,6 +118,9 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     /// <summary>The number of cells whose value is not the one Excel would show: stale ones and those of a circular reference.</summary>
     public int NotCurrentCells => (int)Math.Min(int.MaxValue, _stale.Count + _cycles.Count);
 
+    /// <summary>Those of <see cref="NotCurrentCells"/> with a former value, because they cannot be calculated or go by a cell that cannot. One of a circular reference has the value 0, as in Excel.</summary>
+    public int StaleCells => (int)Math.Min(int.MaxValue, _stale.Count);
+
     /// <summary>Whether every formula has the value it should have, so that no program needs to calculate when it opens the saved file.</summary>
     public bool CachedValuesAreCurrent =>
         IsPrepared && _edited is null && _waiting.Count + _placed.Count == 0 && NotCurrentCells == 0 && !HasDue

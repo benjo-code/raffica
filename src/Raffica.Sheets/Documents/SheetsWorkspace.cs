@@ -34,7 +34,7 @@ internal sealed class SheetsWorkspace : IDisposable
 
     /// <summary>The tab of a file by the spelling of its path, or null.</summary>
     /// <param name="fullPath">A full path.</param>
-    public SheetsTab? Find(string fullPath) => _tabs.FirstOrDefault(t => PathRules.AreEqual(t.Path, fullPath));
+    public SheetsTab? Find(string fullPath) => _tabs.FirstOrDefault(t => t.Path is { } path && PathRules.AreEqual(path, fullPath));
 
     /// <summary>Adds a tab next to the active one and makes it the active one. False, and nothing added, after <see cref="Dispose"/>.</summary>
     public bool TryAdd(SheetsTab tab)

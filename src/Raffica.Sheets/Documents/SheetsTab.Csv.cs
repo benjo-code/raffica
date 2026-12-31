@@ -22,12 +22,18 @@ internal sealed partial class SheetsTab
             var isBroken = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
             var column = View.Cells.Position.Selection.Input.Col;
             ColumnType? type = _pendingTypes.TryGetValue(column, out var chosen) ? chosen.Type : null;
-            return Session.Csv is { } csv ? new CsvChoices(csv, column, isBroken, _pending, type, IsEdited) : null;
+            return Session.Csv is { } csv ? new CsvChoices(csv, column, isBroken, _pending, type, IsEdited, IsSaving) : null;
         }
     }
 
     /// <summary>Whether anything was entered or changed that reading the file again would forget. An edit that was taken back counts too, as it can be made again.</summary>
     public bool IsEdited => _entries is { HasAny: true } || Session.Status is { State: not 0 } or { CanUndo: true } or { CanRedo: true };
+
+    /// <summary>Whether the text file is being read with other options, so that the cells that are shown are not the ones that were chosen.</summary>
+    public bool IsRereading => _pending is not null;
+
+    // A save makes a workbook of the file, which is none of its text any more.
+    private string? ReasonNotToReread => IsSaving ? SheetsStrings.ReasonSaving : IsEdited || Session.Csv is null ? SheetsStrings.ReasonFileEdited : null;
 
     /// <summary>What the last change of a type did, until the file is read again.</summary>
     public ColumnChange? LastChange { get; private set; }

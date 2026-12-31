@@ -18,5 +18,5 @@ internal sealed class SheetsCommandRules(Func<bool> hasWorkbook, Func<string, bo
     /// <summary>
     /// The commands that act on the window and not on the workbook in it: they run without one, and they keep Start on screen. Every other command leaves Start first.
     /// </summary>
-    public static bool ActsOnTheWindow(string id) => id is SheetsCommandIds.Open or SheetsCommandIds.Settings or SheetsCommandIds.About;
+    public static bool ActsOnTheWindow(string id) => id is SheetsCommandIds.New or SheetsCommandIds.Open or SheetsCommandIds.Settings or SheetsCommandIds.About;
 }

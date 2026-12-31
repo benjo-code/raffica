@@ -10,11 +10,8 @@ namespace Raffica.Sheets;
 /// <summary>Typing into the cells and the formula bar of the open files.</summary>
 internal sealed partial class SheetsWindow
 {
-    private bool _isWorkingShown;
-
-    // Whether a close waits for entries that are on their way, and whether the app is to end with it.
-    private bool _isEndingEntries;
-    private bool _isQuitWanted;
+    // What the status bar says is being done, null for nothing.
+    private string? _working;
 
     /// <summary>
     /// Ends the entry that is open in the active file and waits until everything entered is in the workbook. False when something was refused: the box is open, and the status bar
@@ -32,35 +29,6 @@ internal sealed partial class SheetsWindow
 
         Workspace.Select(tab);
         return false;
-    }
-
-    // The window closes once every entry is in its workbook. What is typed meanwhile is asked for again by that close.
-    private async Task CloseBehindEntriesAsync()
-    {
-        if (_isEndingEntries)
-        {
-            return;
-        }
-
-        _isEndingEntries = true;
-        try
-        {
-            foreach (var tab in Workspace.Tabs.ToList())
-            {
-                if (!await EndEntriesAsync(tab))
-                {
-                    _isQuitWanted = false;
-                    return;
-                }
-            }
-        }
-        finally
-        {
-            _isEndingEntries = false;
-        }
-
-        // Not from within the close that was put off.
-        Dispatcher.Post(Close);
     }
 
     // The keyboard is in the cells afterwards, whoever asked.
@@ -115,23 +83,26 @@ internal sealed partial class SheetsWindow
     // Beside the counts of a text file, which come back afterwards, and the words of the key tips, which are not touched.
     private void ShowWorking()
     {
-        var isWorking = Workspace.Active?.EntriesIfMade?.IsWorking == true;
-        if (isWorking == _isWorkingShown)
+        // Behind a save the entries wait too: that is what it is about.
+        var (tab, before) = (Workspace.Active, _working);
+        _working = tab is null ? null
+            : tab.IsSavingSaid ? SheetsStrings.StatusSaving
+            : tab.EntriesIfMade?.IsWorking == true ? SheetsStrings.StatusWorking
+            : null;
+        if (_working == before)
         {
             return;
         }
 
-        _isWorkingShown = isWorking;
-        if (isWorking && (Status.Hint is null || Status.Hint == _counts))
+        var isFree = Status.Hint is null || Status.Hint == _counts || Status.Hint == before;
+        if (isFree)
         {
-            Status.Hint = SheetsStrings.StatusWorking;
-
-            // The status bar does not read out a hint.
-            Workspace.Active!.View.Cells.Announcer.Say(SheetsStrings.StatusWorking);
-        }
-        else if (!isWorking && Status.Hint == SheetsStrings.StatusWorking)
-        {
-            Status.Hint = _counts;
+            Status.Hint = _working ?? _counts;
+            if (_working is not null)
+            {
+                // The status bar does not read out a hint.
+                tab!.View.Cells.Announcer.Say(_working);
+            }
         }
     }
 

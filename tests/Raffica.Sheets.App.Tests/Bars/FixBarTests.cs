@@ -445,7 +445,7 @@ public sealed class FixBarTests
         var (window, tab, bar) = await OpenAsync(fixture, Prices);
         var (session, scene, sentence) = (tab.Session, tab.View.Cells.Scene, bar.Sentence);
         await WaitAsync(() => tab.Session.Outline.IsComplete);
-        File.Delete(tab.Path);
+        File.Delete(tab.Path!);
 
         Choose(bar.Separators, "Tab");
         await WaitAsync(() => window.Host.IsOpen);
@@ -714,7 +714,7 @@ public sealed class FixBarTests
     {
         using var fixture = new WindowFixture();
         var (window, tab, bar) = await OpenAsync(fixture, Prices);
-        var content = File.ReadAllBytes(tab.Path);
+        var content = File.ReadAllBytes(tab.Path!);
         GoTo(tab, "C2");
         Choose(bar.Types, "Number");
         await WaitAsync(() => bar.Sentence.StartsWith("Column C", StringComparison.Ordinal));
@@ -723,7 +723,7 @@ public sealed class FixBarTests
         await WaitAsync(() => session.Stopped.IsCompleted);
         var workbook = session.StoppedWorkbook;
         Assert.False(workbook.IsDirty || workbook.Styles.IsDirty || workbook.Sheets[0].IsDirty);
-        Assert.Equal(content, File.ReadAllBytes(tab.Path));
+        Assert.Equal(content, File.ReadAllBytes(tab.Path!));
     }
 
     // ---- one path for the bar, the ribbon and the search ----

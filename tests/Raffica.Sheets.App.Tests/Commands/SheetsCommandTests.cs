@@ -33,7 +33,9 @@ public sealed class SheetsCommandTests
 
     [Theory]
     [InlineData(SheetsCommandIds.Open, "Ctrl+O", "Meta+O")]
+    [InlineData(SheetsCommandIds.New, "Ctrl+N", "Meta+N")]
     [InlineData(SheetsCommandIds.Save, "Ctrl+S", "Meta+S")]
+    [InlineData(SheetsCommandIds.SaveAs, "Ctrl+Shift+S", "Meta+Shift+S")]
     [InlineData(SheetsCommandIds.CloseTab, "Ctrl+W", "Meta+W")]
     [InlineData(SheetsCommandIds.Settings, "Ctrl+,", "Meta+,")]
     [InlineData(SheetsCommandIds.Undo, "Ctrl+Z", "Meta+Z")]
@@ -82,7 +84,7 @@ public sealed class SheetsCommandTests
     public void NoShortcutIsReservedOnMacOs()
     {
         var audited = SheetsCommandCatalog.Commands.Where(c => c.Shortcut is not null).ToList();
-        Assert.Equal(23, audited.Count);
+        Assert.Equal(25, audited.Count);
         Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.ShortcutFor(macOs: true)!.Matches(r.Key, r.Modifiers, Meta)));
         foreach (var mac in new[] { false, true })
         {
@@ -117,7 +119,7 @@ public sealed class SheetsCommandTests
     {
         using var fixture = new WindowFixture();
         var window = fixture.Show();
-        string[] always = [SheetsCommandIds.Open, SheetsCommandIds.Settings, SheetsCommandIds.About];
+        string[] always = [SheetsCommandIds.New, SheetsCommandIds.Open, SheetsCommandIds.Settings, SheetsCommandIds.About];
         foreach (var id in AllIds())
         {
             var command = CommandOf(window, id);

@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Csv;
@@ -81,10 +82,16 @@ internal sealed partial class SheetsWindow
 
         void Show()
         {
+            if (tab.Session.Csv is null && bar.IsVisible)
+            {
+                // It was saved as a workbook: nothing holds any more of what the bar says.
+                HideFixBar(tab, bar);
+            }
+
             if (tab.Choices is { } choices)
             {
                 column = choices.Column;
-                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange, choices.PendingType, choices.IsEdited);
+                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange, choices.PendingType, choices.IsEdited, choices.IsSaving);
             }
         }
 
@@ -151,19 +158,27 @@ internal sealed partial class SheetsWindow
     {
         if (Workspace.Active is { View.FixBar: { } bar } tab)
         {
-            var hadKeyboard = bar.IsKeyboardFocusWithin;
-            bar.IsVisible = isShown;
             if (isShown)
             {
+                bar.IsVisible = true;
                 ShowCounts(null);
             }
-
-            if (hadKeyboard && !isShown)
+            else
             {
-                FocusCells(tab);
+                HideFixBar(tab, bar);
             }
 
             RefreshCommandStates();
+        }
+    }
+
+    private void HideFixBar(SheetsTab tab, Control bar)
+    {
+        var hadKeyboard = bar.IsKeyboardFocusWithin;
+        bar.IsVisible = false;
+        if (hadKeyboard)
+        {
+            FocusCells(tab);
         }
     }
 

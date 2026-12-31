@@ -172,6 +172,7 @@ internal sealed partial class WorkbookSession
         var status = new EditStatus(_editor?.State ?? 0, _editor?.CanUndo ?? false, _editor?.CanRedo ?? false, _sheetsToRead == 0, CalculationStatus())
         {
             HasUnshown = _unshown.Count > 0,
+            SavedState = _savedState,
         };
         _faults = _faultsBefore + (_editor?.Failures ?? 0) + (_calculator?.Failures ?? 0);
         if (status != _status)

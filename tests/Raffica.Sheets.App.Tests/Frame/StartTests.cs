@@ -42,7 +42,7 @@ public sealed class StartTests
     [AvaloniaTheory]
     [InlineData("en")]
     [InlineData("de")]
-    public async Task StartShowsOpenAndRecentFilesAndNoTile(string language)
+    public async Task StartShowsOpenRecentFilesAndTheTileOfANewWorkbook(string language)
     {
         TestCulture.Use(language);
         using var fixture = new WindowFixture();
@@ -53,8 +53,8 @@ public sealed class StartTests
 
         Assert.True(window.IsStartShown);
         Assert.Same(window.Start, window.Frame.Document);
-        Assert.Empty(Buttons(window, "start-tile"));
-        Assert.DoesNotContain(window.Start.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == ShellStrings.StartNew);
+        Assert.Equal(SheetsStrings.StartBlankWorkbook, AutomationProperties.GetName(Assert.Single(Buttons(window, "start-tile"))));
+        Assert.Contains(window.Start.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == ShellStrings.StartNew);
         foreach (var name in new[] { SheetsStrings.CmdOpen, SheetsStrings.CmdSettings, SheetsStrings.CmdAbout })
         {
             Assert.Contains(window.Start.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == name && b.IsEffectivelyEnabled);
@@ -68,24 +68,23 @@ public sealed class StartTests
     }
 
     [AvaloniaFact]
-    public void PlusOpensTheFilePicker()
+    public async Task PlusMakesANewWorkbookAndAsksForNoFile()
     {
         using var fixture = new WindowFixture();
         var window = fixture.Show();
-        var file = fixture.NewFile("a.xlsx");
-        var folders = new List<string?>();
-        window.FilePicker = folder =>
+        var asked = 0;
+        window.FilePicker = _ =>
         {
-            folders.Add(folder);
-            return Task.FromResult<IReadOnlyList<string>>([file]);
+            asked++;
+            return Task.FromResult<IReadOnlyList<string>>([]);
         };
         var plus = Named<Button>(window.Bar, "PART_New");
-        Assert.Equal("Open file", AutomationProperties.GetName(plus));
+        Assert.Equal("New workbook", AutomationProperties.GetName(plus));
 
         Click(plus);
-
-        Assert.Equal([null], folders);
-        Assert.Equal([file], fixture.Arrived);
+        await WaitAsync(() => window.Workspace.Tabs.Count == 1);
+        Assert.Equal((0, false, null), (asked, window.IsStartShown, window.Workspace.Active!.Path));
+        Assert.Empty(fixture.Arrived);
     }
 
     [AvaloniaFact]

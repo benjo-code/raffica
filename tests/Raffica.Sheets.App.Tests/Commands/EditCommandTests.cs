@@ -820,6 +820,12 @@ public sealed class EditCommandTests
         sheet.Type("8");
         var session = sheet.Tab.Session;
         Do();
+        if (deed != "open")
+        {
+            await WaitAsync(() => window.Host.IsOpen);
+            Click(Named<Button>(Card(window), "PART_DontSave"));
+        }
+
         await WaitAsync(IsDone);
         Assert.Equal(1, session.Status.State);
     }

@@ -23,7 +23,6 @@ internal static class SheetsStrings
 
     public static string WindowTitle => Table.Get("WindowTitle");
     public static string SpineName => Table.Get("SpineName");
-    public static string OpenFileButton => Table.Get("OpenFileButton");
     public static string OpenDialogTitle => Table.Get("OpenDialogTitle");
     public static string OpenFilterAll => Table.Get("OpenFilterAll");
     public static string OpenFilterWorkbooks => Table.Get("OpenFilterWorkbooks");
@@ -68,7 +67,6 @@ internal static class SheetsStrings
     public static string CmdZoomReset => Table.Get("CmdZoomReset");
     public static string CmdNavigator => Table.Get("CmdNavigator");
     public static string DescNavigator => Table.Get("DescNavigator");
-    public static string ReasonCannotSave => Table.Get("ReasonCannotSave");
     public static string ReasonEntryOpen => Table.Get("ReasonEntryOpen");
     public static string ReasonNothingToUndo => Table.Get("ReasonNothingToUndo");
     public static string ReasonNothingToRedo => Table.Get("ReasonNothingToRedo");
@@ -338,6 +336,31 @@ internal static class SheetsStrings
     public static string AnnounceNotCurrent => Table.Get("AnnounceNotCurrent");
     public static string StatusUnshown => Table.Get("StatusUnshown");
     public static string NoteUnshown => Table.Get("NoteUnshown");
+    public static string CmdNew => Table.Get("CmdNew");
+    public static string DescNew => Table.Get("DescNew");
+    public static string CmdSaveAs => Table.Get("CmdSaveAs");
+    public static string StartBlankWorkbook => Table.Get("StartBlankWorkbook");
+    public static string NewSheetName => Table.Get("NewSheetName");
+    public static string SaveDialogTitle => Table.Get("SaveDialogTitle");
+    public static string SaveFilterMacro => Table.Get("SaveFilterMacro");
+    public static string StatusSaving => Table.Get("StatusSaving");
+    public static string ReasonNothingToSave => Table.Get("ReasonNothingToSave");
+    public static string ReasonSaving => Table.Get("ReasonSaving");
+    public static string ReasonPartNotSaved => Table.Get("ReasonPartNotSaved");
+    public static string NoteSavedOneNotCurrent => Table.Get("NoteSavedOneNotCurrent");
+    public static string NoteSavedNotCurrent => Table.Get("NoteSavedNotCurrent");
+    public static string SaveNotWritable => Table.Get("SaveNotWritable");
+    public static string SaveDiskFull => Table.Get("SaveDiskFull");
+    public static string SaveWriteFailed => Table.Get("SaveWriteFailed");
+    public static string SaveOriginalChanged => Table.Get("SaveOriginalChanged");
+    public static string SaveTargetExists => Table.Get("SaveTargetExists");
+    public static string SaveTargetIsNoWorkbook => Table.Get("SaveTargetIsNoWorkbook");
+    public static string SaveOpenElsewhere => Table.Get("SaveOpenElsewhere");
+    public static string SaveTableHeader => Table.Get("SaveTableHeader");
+    public static string SaveTooLarge => Table.Get("SaveTooLarge");
+    public static string SaveNotRead => Table.Get("SaveNotRead");
+    public static string SaveCheckFailed => Table.Get("SaveCheckFailed");
+    public static string SaveOther => Table.Get("SaveOther");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

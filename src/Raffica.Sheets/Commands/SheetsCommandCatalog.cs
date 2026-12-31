@@ -154,10 +154,12 @@ internal static class SheetsCommandCatalog
             [
                 new(SheetsCommandIds.Open, "CmdOpen", "FolderOpen", "11", new(Key.O, "O"), Size: CommandSize.Large),
                 new(SheetsCommandIds.Save, "CmdSave", "Save", "12", new(Key.S, "S")),
-                new(SheetsCommandIds.CloseTab, "CmdCloseTab", "X", "13", new(Key.W, "W")),
-                new(SheetsCommandIds.Settings, "CmdSettings", "Settings", "14", new(Key.OemComma, ",")),
-                new(SheetsCommandIds.About, "CmdAbout", "Info", "15", DescriptionKey: "DescAbout"),
-            ]),
+                new(SheetsCommandIds.SaveAs, "CmdSaveAs", "SaveAll", "13", new(Key.S, "S", Shift: true)),
+                new(SheetsCommandIds.New, "CmdNew", "FilePlus", "14", new(Key.N, "N"), DescriptionKey: "DescNew"),
+                new(SheetsCommandIds.CloseTab, "CmdCloseTab", "X", "15", new(Key.W, "W")),
+                new(SheetsCommandIds.Settings, "CmdSettings", "Settings", "16", new(Key.OemComma, ",")),
+                new(SheetsCommandIds.About, "CmdAbout", "Info", "17", DescriptionKey: "DescAbout"),
+            ], IconsOnly: true),
             new("GroupEdit", "2",
             [
                 new(SheetsCommandIds.Undo, "CmdUndo", "Undo2", "21", new(Key.Z, "Z", AllowsRepeat: true), DescriptionKey: "DescUndo"),

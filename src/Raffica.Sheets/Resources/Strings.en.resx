@@ -18,9 +18,6 @@
   <data name="SpineName" xml:space="preserve">
     <value>Raffica Sheets: start page</value>
   </data>
-  <data name="OpenFileButton" xml:space="preserve">
-    <value>Open file</value>
-  </data>
   <data name="OpenDialogTitle" xml:space="preserve">
     <value>Open files</value>
   </data>
@@ -152,9 +149,6 @@
   </data>
   <data name="DescNavigator" xml:space="preserve">
     <value>Lists the sheets, names, tables and drawings of the workbook.</value>
-  </data>
-  <data name="ReasonCannotSave" xml:space="preserve">
-    <value>Raffica Sheets cannot save workbooks yet.</value>
   </data>
   <data name="ReasonEntryOpen" xml:space="preserve">
     <value>Finish the entry in the cell first.</value>
@@ -962,5 +956,80 @@
   </data>
   <data name="NoteUnshown" xml:space="preserve">
     <value>Part of the workbook could not be shown after a change. What you entered is kept: save the workbook and open it again.</value>
+  </data>
+  <data name="CmdNew" xml:space="preserve">
+    <value>New workbook</value>
+  </data>
+  <data name="DescNew" xml:space="preserve">
+    <value>Makes an empty workbook in a new tab.</value>
+  </data>
+  <data name="CmdSaveAs" xml:space="preserve">
+    <value>Save as</value>
+  </data>
+  <data name="StartBlankWorkbook" xml:space="preserve">
+    <value>Blank workbook</value>
+  </data>
+  <data name="NewSheetName" xml:space="preserve">
+    <value>Sheet1</value>
+  </data>
+  <data name="SaveDialogTitle" xml:space="preserve">
+    <value>Save workbook as</value>
+  </data>
+  <data name="SaveFilterMacro" xml:space="preserve">
+    <value>Workbooks with macros</value>
+  </data>
+  <data name="StatusSaving" xml:space="preserve">
+    <value>Saving</value>
+  </data>
+  <data name="ReasonNothingToSave" xml:space="preserve">
+    <value>There are no changes to save.</value>
+  </data>
+  <data name="ReasonSaving" xml:space="preserve">
+    <value>The workbook is being saved.</value>
+  </data>
+  <data name="ReasonPartNotSaved" xml:space="preserve">
+    <value>Only a part of this file could be loaded, so it cannot be saved.</value>
+  </data>
+  <data name="NoteSavedOneNotCurrent" xml:space="preserve">
+    <value>1 cell uses functions Sheets cannot calculate and keeps its last value.</value>
+  </data>
+  <data name="NoteSavedNotCurrent" xml:space="preserve">
+    <value>{0} cells use functions Sheets cannot calculate and keep their last value.</value>
+  </data>
+  <data name="SaveNotWritable" xml:space="preserve">
+    <value>The file is read-only, or you are not allowed to change it or its folder. Choose Save as to keep your work in another place.</value>
+  </data>
+  <data name="SaveDiskFull" xml:space="preserve">
+    <value>The disk is full. Free some space, or choose Save as to save on another disk.</value>
+  </data>
+  <data name="SaveWriteFailed" xml:space="preserve">
+    <value>The file could not be written. It may be open in another program, or the drive may not be available. Try again, or choose Save as.</value>
+  </data>
+  <data name="SaveOriginalChanged" xml:space="preserve">
+    <value>The file was changed by another program after it was opened.</value>
+  </data>
+  <data name="SaveTargetExists" xml:space="preserve">
+    <value>There is already a file with this name. It was not replaced. Choose another name, or confirm in the dialog that it may be replaced.</value>
+  </data>
+  <data name="SaveTargetIsNoWorkbook" xml:space="preserve">
+    <value>The file with this name is not a workbook, so it was not replaced. Choose another name.</value>
+  </data>
+  <data name="SaveOpenElsewhere" xml:space="preserve">
+    <value>This file is open in another tab. Close that tab first, or choose another name.</value>
+  </data>
+  <data name="SaveTableHeader" xml:space="preserve">
+    <value>Cell {0} is the heading of a table column, but its text is not the name of that column. Type the heading into the cell again, then save.</value>
+  </data>
+  <data name="SaveTooLarge" xml:space="preserve">
+    <value>The workbook has a text or formula that is too long for a cell, or more content than Raffica Sheets could open again.</value>
+  </data>
+  <data name="SaveNotRead" xml:space="preserve">
+    <value>A part of the file could not be read, so it cannot be saved without losing something.</value>
+  </data>
+  <data name="SaveCheckFailed" xml:space="preserve">
+    <value>The saved file did not pass the check of Raffica Sheets, so nothing was replaced. Choose Save as to save in another file.</value>
+  </data>
+  <data name="SaveOther" xml:space="preserve">
+    <value>The workbook could not be saved because of an unexpected error.</value>
   </data>
 </root>

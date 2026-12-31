@@ -18,9 +18,6 @@
   <data name="SpineName" xml:space="preserve">
     <value>Raffica Sheets: Startseite</value>
   </data>
-  <data name="OpenFileButton" xml:space="preserve">
-    <value>Datei öffnen</value>
-  </data>
   <data name="OpenDialogTitle" xml:space="preserve">
     <value>Dateien öffnen</value>
   </data>
@@ -152,9 +149,6 @@
   </data>
   <data name="DescNavigator" xml:space="preserve">
     <value>Listet die Blätter, Namen, Tabellen und Zeichnungen der Arbeitsmappe auf.</value>
-  </data>
-  <data name="ReasonCannotSave" xml:space="preserve">
-    <value>Raffica Sheets kann Arbeitsmappen noch nicht speichern.</value>
   </data>
   <data name="ReasonEntryOpen" xml:space="preserve">
     <value>Schließen Sie zuerst die Eingabe in der Zelle ab.</value>
@@ -962,5 +956,80 @@
   </data>
   <data name="NoteUnshown" xml:space="preserve">
     <value>Ein Teil der Arbeitsmappe konnte nach einer Änderung nicht angezeigt werden. Ihre Eingaben sind erhalten: Speichern Sie die Arbeitsmappe und öffnen Sie sie erneut.</value>
+  </data>
+  <data name="CmdNew" xml:space="preserve">
+    <value>Neue Arbeitsmappe</value>
+  </data>
+  <data name="DescNew" xml:space="preserve">
+    <value>Legt eine leere Arbeitsmappe in einem neuen Tab an.</value>
+  </data>
+  <data name="CmdSaveAs" xml:space="preserve">
+    <value>Speichern unter</value>
+  </data>
+  <data name="StartBlankWorkbook" xml:space="preserve">
+    <value>Leere Arbeitsmappe</value>
+  </data>
+  <data name="NewSheetName" xml:space="preserve">
+    <value>Tabelle1</value>
+  </data>
+  <data name="SaveDialogTitle" xml:space="preserve">
+    <value>Arbeitsmappe speichern unter</value>
+  </data>
+  <data name="SaveFilterMacro" xml:space="preserve">
+    <value>Arbeitsmappen mit Makros</value>
+  </data>
+  <data name="StatusSaving" xml:space="preserve">
+    <value>Wird gespeichert</value>
+  </data>
+  <data name="ReasonNothingToSave" xml:space="preserve">
+    <value>Es gibt keine Änderungen zu speichern.</value>
+  </data>
+  <data name="ReasonSaving" xml:space="preserve">
+    <value>Die Arbeitsmappe wird gerade gespeichert.</value>
+  </data>
+  <data name="ReasonPartNotSaved" xml:space="preserve">
+    <value>Von dieser Datei konnte nur ein Teil geladen werden, sie lässt sich deshalb nicht speichern.</value>
+  </data>
+  <data name="NoteSavedOneNotCurrent" xml:space="preserve">
+    <value>1 Zelle verwendet Funktionen, die Sheets nicht berechnen kann, und behält ihren letzten Wert.</value>
+  </data>
+  <data name="NoteSavedNotCurrent" xml:space="preserve">
+    <value>{0} Zellen verwenden Funktionen, die Sheets nicht berechnen kann, und behalten ihren letzten Wert.</value>
+  </data>
+  <data name="SaveNotWritable" xml:space="preserve">
+    <value>Die Datei ist schreibgeschützt, oder Sie dürfen sie oder ihren Ordner nicht ändern. Wählen Sie „Speichern unter“, um Ihre Arbeit an einem anderen Ort zu behalten.</value>
+  </data>
+  <data name="SaveDiskFull" xml:space="preserve">
+    <value>Der Datenträger ist voll. Schaffen Sie Platz, oder wählen Sie „Speichern unter“, um auf einem anderen Datenträger zu speichern.</value>
+  </data>
+  <data name="SaveWriteFailed" xml:space="preserve">
+    <value>Die Datei konnte nicht geschrieben werden. Sie ist möglicherweise in einem anderen Programm geöffnet, oder das Laufwerk ist nicht erreichbar. Versuchen Sie es erneut, oder wählen Sie „Speichern unter“.</value>
+  </data>
+  <data name="SaveOriginalChanged" xml:space="preserve">
+    <value>Die Datei wurde nach dem Öffnen von einem anderen Programm geändert.</value>
+  </data>
+  <data name="SaveTargetExists" xml:space="preserve">
+    <value>Es gibt bereits eine Datei mit diesem Namen. Sie wurde nicht ersetzt. Wählen Sie einen anderen Namen, oder bestätigen Sie im Dialog, dass sie ersetzt werden darf.</value>
+  </data>
+  <data name="SaveTargetIsNoWorkbook" xml:space="preserve">
+    <value>Die Datei mit diesem Namen ist keine Arbeitsmappe und wurde deshalb nicht ersetzt. Wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="SaveOpenElsewhere" xml:space="preserve">
+    <value>Diese Datei ist in einem anderen Tab geöffnet. Schließen Sie zuerst diesen Tab, oder wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="SaveTableHeader" xml:space="preserve">
+    <value>Die Zelle {0} ist die Überschrift einer Tabellenspalte, ihr Text ist aber nicht der Name dieser Spalte. Geben Sie die Überschrift erneut in die Zelle ein, und speichern Sie dann.</value>
+  </data>
+  <data name="SaveTooLarge" xml:space="preserve">
+    <value>Die Arbeitsmappe enthält einen Text oder eine Formel, die für eine Zelle zu lang ist, oder mehr Inhalt, als Raffica Sheets wieder öffnen könnte.</value>
+  </data>
+  <data name="SaveNotRead" xml:space="preserve">
+    <value>Ein Teil der Datei konnte nicht gelesen werden. Beim Speichern ginge deshalb etwas verloren.</value>
+  </data>
+  <data name="SaveCheckFailed" xml:space="preserve">
+    <value>Die gespeicherte Datei hat die Prüfung von Raffica Sheets nicht bestanden, deshalb wurde nichts ersetzt. Wählen Sie „Speichern unter“, um in einer anderen Datei zu speichern.</value>
+  </data>
+  <data name="SaveOther" xml:space="preserve">
+    <value>Die Arbeitsmappe konnte wegen eines unerwarteten Fehlers nicht gespeichert werden.</value>
   </data>
 </root>

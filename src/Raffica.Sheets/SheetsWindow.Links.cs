@@ -20,7 +20,7 @@ internal sealed partial class SheetsWindow
     private bool _isStateOfCellPosted;
 
     // What the shown buttons and lists say about the active cell.
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste) _shownOfCell;
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste, string? Save) _shownOfCell;
 
     private void AttachCells(SheetsTab tab)
     {
@@ -63,7 +63,7 @@ internal sealed partial class SheetsWindow
     }
 
     // One for each group of commands that go on and off together.
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste) StateOfCell() => (
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste, string? Save) StateOfCell() => (
         ReasonOfCells(SheetsCommandIds.OpenLink),
         Workspace.Active?.Choices?.LabelOf(SheetsCommandIds.CsvColumnType),
         ReasonOfCells(SheetsCommandIds.CsvColumnType),
@@ -72,7 +72,8 @@ internal sealed partial class SheetsWindow
         ReasonOfCells(SheetsCommandIds.EditCell),
         ReasonOfCells(SheetsCommandIds.FillDown),
         ReasonOfCells(SheetsCommandIds.InsertCells),
-        ReasonOfCells(SheetsCommandIds.Paste));
+        ReasonOfCells(SheetsCommandIds.Paste),
+        ReasonOfCells(SheetsCommandIds.Save));
 
     private void SelectAllCells()
     {
@@ -94,7 +95,7 @@ internal sealed partial class SheetsWindow
     /// <summary>Why a command that acts on the cells cannot do anything with those of the active file, or null.</summary>
     private string? ReasonOfCells(string id) => Workspace.Active is not { } tab ? null : id switch
     {
-        SheetsCommandIds.Save => SheetsStrings.ReasonCannotSave,
+        SheetsCommandIds.Save or SheetsCommandIds.SaveAs => ReasonOfSave(tab, id),
         SheetsCommandIds.Undo or SheetsCommandIds.Redo => EntryController.ReasonOf(tab, id),
         SheetsCommandIds.Paste => EditCommands.ReasonOf(tab, id) ?? (Clips?.WouldMove(tab) == true ? EditCommands.ReasonOfMove(tab) : null),
         _ when EditCommands.ChangesCells(id) => EditCommands.ReasonOf(tab, id),

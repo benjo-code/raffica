@@ -357,8 +357,8 @@ internal sealed partial class WorkbookSession : IDisposable
 
     // Under the gate.
     private bool CanEnd(Job job) =>
-        job.Sheet < 0
-        || _failures[job.Sheet] is not null
+        job.Sheet < 0 ? job.Needs == EditNeeds.Sheet || !HasSheetsToRead
+        : _failures[job.Sheet] is not null
         || (IsWhole(job.Sheet) && (job.Needs == EditNeeds.Sheet || !HasSheetsToRead));
 
     private bool IsWhole(int sheet) => Scene(sheet)?.Sheet.IsComplete == true;
@@ -745,12 +745,12 @@ internal sealed partial class WorkbookSession : IDisposable
 
     private CsvRetype Retype(int column, ColumnType type)
     {
-        if (_editor is { } editor && (editor.State != 0 || editor.CanUndo || editor.CanRedo))
+        if (_import is null || (_editor is { } editor && (editor.State != 0 || editor.CanUndo || editor.CanRedo)))
         {
-            throw new OperationCanceledException("The file was edited.");
+            throw new OperationCanceledException("The file was edited or saved.");
         }
 
-        var retype = ColumnTypes.Set(_import!, column, type, _stop.Token);
+        var retype = ColumnTypes.Set(_import, column, type, _stop.Token);
 
         // The one before no longer describes the cells, and neither do the editor and the calculator, which were not told.
         _import = retype.Import;
