@@ -48,6 +48,7 @@ public sealed class ClipboardTests
     {
         await sheet.Window.OpenFilesAsync([fixture.NewFile("b.xlsx", content ?? Values())]);
         var other = new EditedSheet(sheet.Window, sheet.Window.Workspace.Active!);
+        EditedSheet.SetKeys(other.Tab, fixture.IsMac);
         await WaitAsync(() => other.Tab.Session.HasReadAll && !other.Tab.IsReading && other.Cells.IsFocused);
         return other;
     }
@@ -726,6 +727,7 @@ public sealed class ClipboardTests
         fixture.BeforeShow += window => window.OpenClipboard = () => clipboard;
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", Values()));
         var sheet = new EditedSheet(window, window.Workspace.Active!);
+        EditedSheet.SetKeys(sheet.Tab, fixture.IsMac);
         await WaitAsync(() => sheet.Cells.Scene is { Sheet.IsComplete: true });
         sheet.GoTo("A1");
 
@@ -756,6 +758,7 @@ public sealed class ClipboardTests
         fixture.BeforeShow += window => window.OpenClipboard = () => clipboard;
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.csv", "0443;x\n0815;y\n"u8.ToArray()));
         var sheet = new EditedSheet(window, window.Workspace.Active!);
+        EditedSheet.SetKeys(sheet.Tab, fixture.IsMac);
         await WaitAsync(() => sheet.Cells.Scene is { Sheet.IsComplete: true } && sheet.Cells.IsFocused && sheet.Tab.Session.IsIdle && !sheet.Tab.IsReading);
         Cut(sheet, "A1");
         await CopiedAsync(sheet);

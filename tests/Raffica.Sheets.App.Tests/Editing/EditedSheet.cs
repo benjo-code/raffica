@@ -87,7 +87,7 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
     public CellEdit? Entry => Tab.EntriesIfMade?.Edit;
 
     // In the app the cells and the formula bar ask the system.
-    private static void SetKeys(SheetsTab tab, bool isMac)
+    internal static void SetKeys(SheetsTab tab, bool isMac)
     {
         tab.View.Cells.MacOsKeys = isMac;
         ((FormulaBar)tab.View.FormulaBar!).ContentBox.MacOsKeys = isMac;
