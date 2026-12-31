@@ -76,6 +76,75 @@ public sealed class CriteriaTests
         Assert.Equal(101, evaluator.TextsJudged);
     }
 
+    // The ranges are walked block by block. Whatever blocks they begin in and wherever cells are missing, the result is that of looking at one cell after the other.
+    [Fact]
+    public void RangesThatBeginAnywhereInTheirBlocksGiveWhatTheirCellsSay()
+    {
+        const int Rows = 3_300;
+        string[] asked = [">=5", "a", "<>a", "a*", "", "<>", "=", "5", "TRUE", "#N/A", "<b"];
+        var random = new Random(533);
+        var book = new CalcBook();
+        var sheet = book.Workbook.Sheets[0];
+        for (var column = 0; column < 7; column++)
+        {
+            for (var row = 0; row < Rows; row++)
+            {
+                // The middle block of every other column was never written, one column has nothing but numbers, and one more texts than are remembered without a hash.
+                if (column % 2 == 0 || row is < 1_024 or >= 2_048)
+                {
+                    var value = column switch
+                    {
+                        5 => CellValue.Num(random.Next(12)),
+                        4 => CellValue.Str("abc"[random.Next(3)] + random.Next(700).ToString(s_culture)),
+                        _ => s_values[random.Next(s_values.Length)],
+                    };
+                    if (value.Kind != CellKind.Empty)
+                    {
+                        sheet.SetValue(new CellRef(row, column), value);
+                    }
+                }
+            }
+        }
+
+        var errors = 0;
+        for (var i = 0; i < 400; i++)
+        {
+            var (height, width) = (random.Next(1, 2_600), random.Next(1, 3));
+            var ranges = Enumerable.Range(0, 3).Select(_ => new CellRef(random.Next(0, 1_100), random.Next(0, 6))).ToArray();
+            var texts = new[] { asked[random.Next(asked.Length)], asked[random.Next(asked.Length)] };
+            var criteria = texts.Select(text => Criteria.Parse(CellValue.Str(text), s_culture)).ToArray();
+            var (count, sum) = (0, CellValue.Num(0));
+            for (var row = 0; row < height; row++)
+            {
+                for (var column = 0; column < width; column++)
+                {
+                    if (criteria[0].Matches(At(1, row, column)) && criteria[1].Matches(At(2, row, column)))
+                    {
+                        count++;
+                        sum = (sum.Kind, At(0, row, column)) switch
+                        {
+                            (CellKind.Error, _) => sum,
+                            (_, { Kind: CellKind.Error } error) => error,
+                            (_, { Kind: CellKind.Number } number) => CellValue.Num(sum.Number + number.Number),
+                            _ => sum,
+                        };
+                    }
+                }
+            }
+
+            var pairs = $"{Name(1)},\"{texts[0]}\",{Name(2)},\"{texts[1]}\"";
+            Assert.Equal(count, book.One($"COUNTIFS({pairs})", "J1").Number);
+            Assert.Equal(sum, book.One($"SUMIFS({Name(0)},{pairs})", "J1"));
+            errors += sum.Kind == CellKind.Error ? 1 : 0;
+
+            CellValue At(int range, int row, int column) => sheet.Cells.Get(ranges[range].Row + row, ranges[range].Col + column);
+
+            string Name(int range) => $"{ranges[range]}:{new CellRef(ranges[range].Row + height - 1, ranges[range].Col + width - 1)}";
+        }
+
+        Assert.InRange(errors, 20, 380);
+    }
+
     [Fact]
     public void WholeColumnsAreCountedWithoutWalkingThem()
     {

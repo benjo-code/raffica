@@ -106,6 +106,9 @@ internal sealed class Criteria
         && culture.NumberFormat.CurrencySymbol is { Length: > 0 } symbol
         && text.AsSpan().TrimStart(" +-(").StartsWith(symbol, StringComparison.Ordinal);
 
+    /// <summary>As <see cref="Matches"/>, for a number.</summary>
+    public bool MatchesNumber(double number) => _kind == CellKind.Number ? Holds(ExcelNumbers.Compare(number, _number)) : Matches(CellValue.Num(number));
+
     public bool Matches(in CellValue value)
     {
         switch (_kind)
@@ -120,7 +123,7 @@ internal sealed class Criteria
                     _ => false,
                 };
             case CellKind.Number:
-                return MatchesNumber(value);
+                return MatchesOrReadsAs(value);
             case CellKind.Bool:
                 return value.Kind == CellKind.Bool ? Holds(value.Number.CompareTo(_number)) : _test == Test.NotEqual;
             case CellKind.Error:
@@ -143,11 +146,11 @@ internal sealed class Criteria
     }
 
     // A text that reads as the number equals it, but only the number itself is left out by "<>" and counts for an order.
-    private bool MatchesNumber(in CellValue value)
+    private bool MatchesOrReadsAs(in CellValue value)
     {
         if (value.Kind == CellKind.Number)
         {
-            return Holds(ExcelNumbers.Compare(value.Number, _number));
+            return MatchesNumber(value.Number);
         }
 
         if (value.Kind == CellKind.Text && _test is Test.Plain or Test.Equal)
@@ -336,12 +339,12 @@ internal static class CriteriaFunctions
             }
         }
 
-        var judged = new Dictionary<int, bool>[criteria.Length];
+        var judged = new JudgedTexts[criteria.Length];
         var empty = new bool[criteria.Length];
         var allEmpty = true;
         for (var k = 0; k < criteria.Length; k++)
         {
-            judged[k] = [];
+            judged[k] = new JudgedTexts();
             empty[k] = criteria[k].Matches(default);
             allEmpty &= empty[k];
         }
@@ -349,6 +352,7 @@ internal static class CriteriaFunctions
         var (count, total, walked) = (0L, 0.0, 0L);
         var mask = Array.Empty<bool>();
         var active = new List<int>(columns.Count);
+        var added = new List<CellBlock?>();
         for (var band = 0; band < rows && columns.Count > 0; band += CellBlock.Rows)
         {
             context.CheckInterrupted();
@@ -385,61 +389,51 @@ internal static class CriteriaFunctions
                     for (var a = 0; a < active.Count; a++)
                     {
                         var column = cells[first + k].ColumnAt(start.Col + active[a]);
-                        for (var r = 0; r < height; r++)
+                        for (var r = 0; r < height;)
                         {
-                            var place = (r * active.Count) + a;
-                            if (!mask[place])
-                            {
-                                continue;
-                            }
-
                             var row = start.Row + top + r;
-                            var block = column?.BlockAt(row >> CellBlock.Shift);
-                            var index = row & CellBlock.Mask;
-                            switch (block is null ? CellKind.Empty : (CellKind)block.Kinds[index])
+                            var length = Math.Min(height - r, CellBlock.Rows - (row & CellBlock.Mask));
+                            var places = mask.AsSpan((r * active.Count) + a);
+                            if (column?.BlockAt(row >> CellBlock.Shift) is { } block)
                             {
-                                case CellKind.Empty:
-                                    mask[place] = empty[k];
-                                    break;
-                                case CellKind.Text:
-                                    var id = block!.Codes![index];
-                                    if (!judged[k].TryGetValue(id, out var matches))
-                                    {
-                                        matches = criteria[k].Matches(block.ValueAt(index, strings));
-                                        judged[k].Add(id, matches);
-                                        context.TextsJudged++;
-                                    }
-
-                                    mask[place] = matches;
-                                    break;
-                                default:
-                                    mask[place] = criteria[k].Matches(block!.ValueAt(index, strings));
-                                    break;
+                                Judge(context, criteria[k], judged[k], empty[k], block, row & CellBlock.Mask, length, places, active.Count);
                             }
+                            else if (!empty[k])
+                            {
+                                for (var place = 0; place < length * active.Count; place += active.Count)
+                                {
+                                    places[place] = false;
+                                }
+                            }
+
+                            r += length;
                         }
                     }
+                }
+
+                if (!hasSum)
+                {
+                    count += mask.AsSpan(0, height * active.Count).Count(true);
+                    continue;
                 }
 
                 // Row by row: the order of the additions and the first error depend on it.
                 for (var r = 0; r < height; r++)
                 {
+                    var row = areas[0].Range.First.Row + top + r;
+                    var index = row & CellBlock.Mask;
+                    if (r == 0 || index == 0)
+                    {
+                        added.Clear();
+                        foreach (var c in active)
+                        {
+                            added.Add(cells[0].ColumnAt(areas[0].Range.First.Col + c)?.BlockAt(row >> CellBlock.Shift));
+                        }
+                    }
+
                     for (var a = 0; a < active.Count; a++)
                     {
-                        if (!mask[(r * active.Count) + a])
-                        {
-                            continue;
-                        }
-
-                        count++;
-                        if (!hasSum)
-                        {
-                            continue;
-                        }
-
-                        var row = areas[0].Range.First.Row + top + r;
-                        var block = cells[0].ColumnAt(areas[0].Range.First.Col + active[a])?.BlockAt(row >> CellBlock.Shift);
-                        var index = row & CellBlock.Mask;
-                        if (block is null)
+                        if (!mask[(r * active.Count) + a] || added[a] is not { } block)
                         {
                             continue;
                         }
@@ -463,6 +457,80 @@ internal static class CriteriaFunctions
         }
 
         return CellValue.Num(allEmpty ? count + ((long)shape.Rows * shape.Columns) - walked : count);
+    }
+
+    // The cells of one block, from the one at index on. Of the places, every so many as there are columns, those stay on whose cells match. A large column spends its time here.
+    private static void Judge(
+        EvaluationContext context, Criteria criteria, JudgedTexts judged, bool isEmptyMatch, CellBlock block, int index, int length, Span<bool> places, int step)
+    {
+        var strings = context.Workbook.Strings;
+        for (var (i, place) = (index, 0); i < index + length; i++, place += step)
+        {
+            if (!places[place])
+            {
+                continue;
+            }
+
+            switch ((CellKind)block.Kinds[i])
+            {
+                case CellKind.Empty:
+                    places[place] = isEmptyMatch;
+                    break;
+                case CellKind.Number:
+                    places[place] = criteria.MatchesNumber(block.Numbers![i]);
+                    break;
+                case CellKind.Text:
+                    var id = block.Codes![i];
+                    if (!judged.TryGet(id, out var matches))
+                    {
+                        matches = criteria.Matches(block.ValueAt(i, strings));
+                        judged.Add(id, matches);
+                        context.TextsJudged++;
+                    }
+
+                    places[place] = matches;
+                    break;
+                default:
+                    places[place] = criteria.Matches(block.ValueAt(i, strings));
+                    break;
+            }
+        }
+    }
+
+    // What a criterion says of the texts it has seen, by their number in the pool. A column mostly has few of them, over and over: those need no hash.
+    private sealed class JudgedTexts
+    {
+        private const int Places = 256;
+
+        private readonly Dictionary<int, bool> _all = [];
+        private readonly int[] _ids = new int[Places];
+        private readonly bool[] _matches = new bool[Places];
+
+        public JudgedTexts() => _ids.AsSpan().Fill(-1);
+
+        public bool TryGet(int id, out bool matches)
+        {
+            var place = id & (Places - 1);
+            if (_ids[place] == id)
+            {
+                matches = _matches[place];
+                return true;
+            }
+
+            if (!_all.TryGetValue(id, out matches))
+            {
+                return false;
+            }
+
+            (_ids[place], _matches[place]) = (id, matches);
+            return true;
+        }
+
+        public void Add(int id, bool matches)
+        {
+            _all.Add(id, matches);
+            (_ids[id & (Places - 1)], _matches[id & (Places - 1)]) = (id, matches);
+        }
     }
 
     // Whether a range has a block in this column of it within these rows of it, both included.
