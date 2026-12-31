@@ -6,16 +6,25 @@ using Raffica.Sheets.Xlsx.Writing;
 
 namespace Raffica.Sheets.Xlsx;
 
-/// <summary>What a package says it is, whatever the name of its file. A save never changes it.</summary>
+/// <summary>What a package says it is, whatever the name of its file. A save never changes it, and Excel opens each only under the extension that belongs to it.</summary>
 public enum PackageKind
 {
-    /// <summary>A workbook without macros, which Excel opens as .xlsx only.</summary>
+    /// <summary>A workbook without macros, .xlsx.</summary>
     Workbook,
 
-    /// <summary>One with macros, which Excel opens as .xlsm only.</summary>
+    /// <summary>One with macros, .xlsm.</summary>
     MacroWorkbook,
 
-    /// <summary>A template or an add-in, or something that no program calls a workbook. Excel opens it under neither of the two names.</summary>
+    /// <summary>A template without macros, .xltx.</summary>
+    Template,
+
+    /// <summary>One with macros, .xltm.</summary>
+    MacroTemplate,
+
+    /// <summary>An add-in, .xlam.</summary>
+    AddIn,
+
+    /// <summary>Something that no program calls a workbook, so no extension is known to fit.</summary>
     Other,
 }
 

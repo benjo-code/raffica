@@ -222,10 +222,17 @@ internal sealed class PackageIndex : IDisposable
         }
     }
 
-    private static PackageKind KindOf(string contentType) =>
-        contentType.Equals(Names.WorkbookContentType, StringComparison.OrdinalIgnoreCase) ? PackageKind.Workbook
-        : contentType.Equals(Names.MacroWorkbookContentType, StringComparison.OrdinalIgnoreCase) ? PackageKind.MacroWorkbook
-        : PackageKind.Other;
+    private static PackageKind KindOf(string contentType)
+    {
+        return Is(Names.WorkbookContentType) ? PackageKind.Workbook
+            : Is(Names.MacroWorkbookContentType) ? PackageKind.MacroWorkbook
+            : Is(Names.TemplateContentType) ? PackageKind.Template
+            : Is(Names.MacroTemplateContentType) ? PackageKind.MacroTemplate
+            : Is(Names.AddInContentType) ? PackageKind.AddIn
+            : PackageKind.Other;
+
+        bool Is(string type) => contentType.Equals(type, StringComparison.OrdinalIgnoreCase);
+    }
 
     // What the package layer and the XML parts of its own raise for a file that is not as it should be.
     private static bool IsPackageFailure(Exception ex) => ex is InvalidDataException or IOException or XmlException or ArgumentException or FormatException

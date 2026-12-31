@@ -361,7 +361,10 @@ internal static class SheetsStrings
     public static string SaveNotRead => Table.Get("SaveNotRead");
     public static string SaveCheckFailed => Table.Get("SaveCheckFailed");
     public static string SaveOther => Table.Get("SaveOther");
-    public static string SaveNoWorkbook => Table.Get("SaveNoWorkbook");
+    public static string SaveFilterTemplate => Table.Get("SaveFilterTemplate");
+    public static string SaveFilterMacroTemplate => Table.Get("SaveFilterMacroTemplate");
+    public static string SaveFilterAddIn => Table.Get("SaveFilterAddIn");
+    public static string SaveFilterSameType => Table.Get("SaveFilterSameType");
 
     /// <summary>Fills the <c>{0}</c> of a template.</summary>
     public static string Fill(string template, object? value)

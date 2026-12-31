@@ -210,9 +210,10 @@ public sealed class RebindTests : IDisposable
     [InlineData("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml", PackageKind.Workbook)]
     [InlineData("application/vnd.ms-excel.sheet.macroEnabled.main+xml", PackageKind.MacroWorkbook)]
     [InlineData("application/vnd.ms-excel.sheet.macroenabled.main+xml", PackageKind.MacroWorkbook)]
-    [InlineData("application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml", PackageKind.Other)]
-    [InlineData("application/vnd.ms-excel.template.macroEnabled.main+xml", PackageKind.Other)]
-    [InlineData("application/vnd.ms-excel.addin.macroEnabled.main+xml", PackageKind.Other)]
+    [InlineData("application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml", PackageKind.Template)]
+    [InlineData("application/vnd.ms-excel.template.macroEnabled.main+xml", PackageKind.MacroTemplate)]
+    [InlineData("application/vnd.ms-excel.addin.macroEnabled.main+xml", PackageKind.AddIn)]
+    [InlineData("application/x-unknown", PackageKind.Other)]
     public async Task TheKindOfAFileIsWhatItSaysAndNoSaveChangesIt(string type, PackageKind kind)
     {
         await File.WriteAllBytesAsync(First, FullWorkbook.Builder().Type(type).Build(), Token);

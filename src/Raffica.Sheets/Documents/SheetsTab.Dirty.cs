@@ -7,9 +7,6 @@ namespace Raffica.Sheets.Documents;
 // The file of the tab, and whether the workbook is another one than that of it.
 internal sealed partial class SheetsTab : IClosableDocument
 {
-    private const string WorkbookExtension = ".xlsx";
-    private const string MacroExtension = ".xlsm";
-
     /// <summary>It has changes now, or none any more.</summary>
     public event Action? DirtyChanged;
 
@@ -46,14 +43,19 @@ internal sealed partial class SheetsTab : IClosableDocument
         : System.IO.Path.GetExtension(Title).Equals(Extension, StringComparison.OrdinalIgnoreCase) ? Title
         : System.IO.Path.ChangeExtension(Title, Extension);
 
-    /// <summary>What a file of this workbook ends in, whatever the name of the one that is open: the kind of a workbook never changes, and Excel opens none under the name of the other.</summary>
-    public string Extension => HasMacros ? MacroExtension : WorkbookExtension;
-
-    /// <summary>Whether the file is a workbook with macros.</summary>
-    public bool HasMacros => Session.Kind == PackageKind.MacroWorkbook;
-
-    /// <summary>Whether it is a template or an add-in, which has no right name but its own: called a workbook it is one that Excel does not open.</summary>
-    public bool KeepsItsName => Session.Kind == PackageKind.Other;
+    /// <summary>
+    /// What a file of this workbook ends in, whatever the name of the one that is open: the kind of a workbook never changes, and Excel opens none under the name of another
+    /// one. A file of a kind that is not known keeps what it has, which can be nothing.
+    /// </summary>
+    public string Extension => Session.Kind switch
+    {
+        PackageKind.Workbook => ".xlsx",
+        PackageKind.MacroWorkbook => ".xlsm",
+        PackageKind.Template => ".xltx",
+        PackageKind.MacroTemplate => ".xltm",
+        PackageKind.AddIn => ".xlam",
+        _ => System.IO.Path.GetExtension(Path) ?? string.Empty,
+    };
 
     /// <summary>A save begins, or the last one is over. Meanwhile there is no other, and a text file is not read again.</summary>
     internal void FollowSave(Task saving)

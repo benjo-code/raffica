@@ -7,6 +7,7 @@ using Raffica.Hosting.Saving;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Reading;
+using Raffica.Sheets.Xlsx;
 
 namespace Raffica.Sheets;
 
@@ -50,7 +51,6 @@ internal sealed partial class SheetsWindow
         : tab.Session.Csv is { RowsNotLoaded: > 0 } ? SheetsStrings.ReasonPartNotSaved
         : tab.Session is { Csv: not null, Failure: not null } ? SheetsStrings.SaveNotRead
         : tab.IsRereading ? SheetsStrings.SheetLoading
-        : id == SheetsCommandIds.SaveAs && tab.KeepsItsName ? SheetsStrings.SaveNoWorkbook
         : id == SheetsCommandIds.SaveAs || tab.IsDirty || tab.Path is null || tab.EntriesIfMade?.HasAny == true ? null
         : SheetsStrings.ReasonNothingToSave;
 
@@ -93,33 +93,44 @@ internal sealed partial class SheetsWindow
     private async Task<SavePick?> PickSaveWithSystemDialogAsync(SheetsTab tab)
     {
         using var start = await PickerStart.ResolveAsync(StorageProvider, Path.GetDirectoryName(tab.Path));
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = SheetsStrings.SaveDialogTitle,
-            SuggestedFileName = tab.SuggestedName,
-            DefaultExtension = tab.Extension[1..],
-            ShowOverwritePrompt = true,
-            SuggestedStartLocation = start,
-            FileTypeChoices =
-            [
-                tab.HasMacros
-                    ? new FilePickerFileType(SheetsStrings.SaveFilterMacro)
-                    {
-                        Patterns = ["*.xlsm", "*.XLSM"],
-                        MimeTypes = ["application/vnd.ms-excel.sheet.macroEnabled.12"],
-                        AppleUniformTypeIdentifiers = ["org.openxmlformats.spreadsheetml.sheet.macroenabled"],
-                    }
-                    : new FilePickerFileType(SheetsStrings.OpenFilterWorkbooks)
-                    {
-                        Patterns = ["*.xlsx", "*.XLSX"],
-                        MimeTypes = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
-                        AppleUniformTypeIdentifiers = ["org.openxmlformats.spreadsheetml.sheet"],
-                    },
-            ],
-        });
+        var options = SaveOptionsFor(tab);
+        options.SuggestedStartLocation = start;
+        var file = await StorageProvider.SaveFilePickerAsync(options);
 
         // The dialog has asked already whether a file that stands there may be replaced.
         return file?.TryGetLocalPath() is { } path ? new SavePick(path, File.Exists(path)) : null;
+    }
+
+    /// <summary>What the system dialog for a name is asked for: the one kind of file that comes out of it, whatever is typed.</summary>
+    internal static FilePickerSaveOptions SaveOptionsFor(SheetsTab tab)
+    {
+        var extension = tab.Extension;
+        var (words, mime, apple) = tab.Session.Kind switch
+        {
+            PackageKind.Workbook => (SheetsStrings.OpenFilterWorkbooks, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "org.openxmlformats.spreadsheetml.sheet"),
+            PackageKind.MacroWorkbook => (SheetsStrings.SaveFilterMacro, "application/vnd.ms-excel.sheet.macroEnabled.12", "org.openxmlformats.spreadsheetml.sheet.macroenabled"),
+            PackageKind.Template => (SheetsStrings.SaveFilterTemplate, "application/vnd.openxmlformats-officedocument.spreadsheetml.template", "org.openxmlformats.spreadsheetml.template"),
+            PackageKind.MacroTemplate => (SheetsStrings.SaveFilterMacroTemplate, "application/vnd.ms-excel.template.macroEnabled.12", "org.openxmlformats.spreadsheetml.template.macroenabled"),
+            PackageKind.AddIn => (SheetsStrings.SaveFilterAddIn, "application/vnd.ms-excel.addin.macroEnabled.12", null),
+            _ => (SheetsStrings.SaveFilterSameType, (string?)null, (string?)null),
+        };
+        return new FilePickerSaveOptions
+        {
+            Title = SheetsStrings.SaveDialogTitle,
+            SuggestedFileName = tab.SuggestedName,
+            DefaultExtension = extension.Length == 0 ? null : extension[1..],
+            ShowOverwritePrompt = true,
+            FileTypeChoices = extension.Length == 0 ? []
+                :
+                [
+                    new FilePickerFileType(words)
+                    {
+                        Patterns = ["*" + extension, "*" + extension.ToUpperInvariant()],
+                        MimeTypes = mime is null ? null : [mime],
+                        AppleUniformTypeIdentifiers = apple is null ? null : [apple],
+                    },
+                ],
+        };
     }
 
     Task<ChangedChoice> ISaveDesk.AskChangedAsync(SheetsTab tab)

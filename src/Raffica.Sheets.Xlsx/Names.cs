@@ -38,6 +38,9 @@ internal static class Names
 
     public const string WorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
     public const string MacroWorkbookContentType = "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
+    public const string TemplateContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml";
+    public const string MacroTemplateContentType = "application/vnd.ms-excel.template.macroEnabled.main+xml";
+    public const string AddInContentType = "application/vnd.ms-excel.addin.macroEnabled.main+xml";
     public const string StylesContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml";
     public const string CalcChainContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml";
 }

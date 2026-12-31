@@ -25,9 +25,6 @@ internal enum SaveProblem
     /// <summary>Another tab has the target open, or is being saved there.</summary>
     OpenElsewhere,
 
-    /// <summary>It is a template or an add-in, and would be a workbook under another name that Excel does not open.</summary>
-    NoWorkbook,
-
     /// <summary>A cell in the header of a table does not have the name of its column, <see cref="SaveFailure.Cell"/>.</summary>
     TableHeader,
 
@@ -78,7 +75,6 @@ internal static class SaveProblems
         SaveProblem.TargetExists => SheetsStrings.SaveTargetExists,
         SaveProblem.TargetIsNoWorkbook => SheetsStrings.SaveTargetIsNoWorkbook,
         SaveProblem.OpenElsewhere => SheetsStrings.SaveOpenElsewhere,
-        SaveProblem.NoWorkbook => SheetsStrings.SaveNoWorkbook,
         SaveProblem.TableHeader => SheetsStrings.Fill(SheetsStrings.SaveTableHeader, cell),
         SaveProblem.TooLarge => SheetsStrings.SaveTooLarge,
         SaveProblem.NotRead => SheetsStrings.SaveNotRead,

@@ -14,6 +14,8 @@ internal sealed class XlsxBuilder
     public const string WorkbookType = ContentTypePrefix + "sheet.main+xml";
     public const string MacroType = "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
     public const string TemplateType = ContentTypePrefix + "template.main+xml";
+    public const string MacroTemplateType = "application/vnd.ms-excel.template.macroEnabled.main+xml";
+    public const string AddInType = "application/vnd.ms-excel.addin.macroEnabled.main+xml";
 
     private const string ContentTypePrefix = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
 

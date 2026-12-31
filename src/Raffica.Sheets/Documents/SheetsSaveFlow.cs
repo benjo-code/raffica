@@ -32,8 +32,8 @@ internal interface ISaveDesk
 /// </summary>
 internal sealed class SheetsSaveFlow(ISaveDesk desk, SheetsWorkspace workspace)
 {
-    // The files that Sheets opens. A target that ends in one of them gets the one of a workbook in its place; everything else belongs to the name.
-    private static readonly string[] s_extensions = [".xlsx", ".xlsm", ".xls", ".xlsb", ".xltx", ".xltm", ".ods", ".csv", ".tsv", ".txt"];
+    // The files that Sheets opens. A target that ends in one of them gets the one that belongs to the workbook in its place; everything else belongs to the name.
+    private static readonly string[] s_extensions = [".xlsx", ".xlsm", ".xls", ".xlsb", ".xltx", ".xltm", ".xlam", ".ods", ".csv", ".tsv", ".txt"];
 
     // Where the saves under another name that are under way write. The tab has its new path only when its save is over.
     private readonly Dictionary<SheetsTab, string> _targets = [];
@@ -112,13 +112,6 @@ internal sealed class SheetsSaveFlow(ISaveDesk desk, SheetsWorkspace workspace)
     // Asks again as long as it is the name that is wrong.
     private async Task<bool> SaveUnderNameAsync(SheetsTab tab)
     {
-        if (tab.KeepsItsName)
-        {
-            // From the question about a changed file: the command is off.
-            await desk.ShowSaveFailureAsync(tab, tab.Title, new SaveFailure(SaveProblem.NoWorkbook));
-            return false;
-        }
-
         while (await desk.PickSavePathAsync(tab) is { } pick && !tab.IsClosed)
         {
             // The dialog asked whether a file may be replaced for the name that it returned, not for another one.
@@ -187,7 +180,7 @@ internal sealed class SheetsSaveFlow(ISaveDesk desk, SheetsWorkspace workspace)
     {
         var found = Path.GetExtension(path);
         return string.Equals(found, wanted, StringComparison.OrdinalIgnoreCase) ? path
-            : s_extensions.Contains(found, StringComparer.OrdinalIgnoreCase) ? Path.ChangeExtension(path, wanted)
+            : s_extensions.Contains(found, StringComparer.OrdinalIgnoreCase) ? Path.ChangeExtension(path, wanted.Length == 0 ? null : wanted)
             : path + wanted;
     }
 }

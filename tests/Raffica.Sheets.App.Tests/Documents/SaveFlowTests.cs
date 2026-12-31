@@ -432,47 +432,78 @@ public sealed class SaveFlowTests : IDisposable
         Assert.Equal([10, 2, 3], ColumnA(path));
     }
 
-    // Excel does not open one that is called .xlsx or .xlsm.
+    // Called .xlsx it is one that Excel does not open, so it stays what it is, wherever it goes.
     [AvaloniaTheory]
-    [InlineData("en", "This is a template or an add-in, and Sheets cannot make a workbook of it. It can only be saved under its own name.")]
-    [InlineData("de", "Dies ist eine Vorlage oder ein Add-in, und Sheets kann daraus keine Arbeitsmappe machen. Die Datei lässt sich nur unter ihrem eigenen Namen speichern.")]
-    public async Task ATemplateIsSavedInItsOwnFileOnly(string language, string reason)
+    [InlineData(XlsxBuilder.TemplateType, "a.xltx", "b.xlsx", "b.xltx")]
+    [InlineData(XlsxBuilder.TemplateType, "a.xltx", "b", "b.xltx")]
+    [InlineData(XlsxBuilder.MacroTemplateType, "a.xltm", "b.xltx", "b.xltm")]
+    [InlineData(XlsxBuilder.AddInType, "a.xlam", "b.xlsm", "b.xlam")]
+    [InlineData("application/x-unknown", "a.xlsx", "b.xlam", "b.xlsx")]
+    [InlineData("application/x-unknown", "a.kept", "b.xlsx", "b.kept")]
+    [InlineData("application/x-unknown", "a", "b.xlsx", "b")]
+    public async Task AnEditedFileOfAnyKindThatIsReadOnlyIsKeptInAnotherPlace(string type, string name, string typed, string saved)
     {
-        TestCulture.Use(language);
+        using var fixture = new WindowFixture();
+        var file = new XlsxBuilder().Type(type).Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>").Build();
+        var sheet = await EditedSheet.OpenAsync(fixture, file, name: name);
+        var path = sheet.Tab.Path!;
+        var target = Path.Combine(fixture.Folder, saved);
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        try
+        {
+            Enter(sheet, "A1", "10");
+            Save(sheet);
+            await WaitAsync(() => sheet.Window.Host.IsOpen);
+            Assert.Equal(SheetsStrings.SaveNotWritable, MessageOf(sheet));
+            await ClickAsync(sheet, "PART_Ok");
+            await SavedAsync(sheet);
+
+            // What the card says can be done.
+            Assert.Null(ReasonOf(sheet, SheetsCommandIds.SaveAs));
+            var offered = Pick(sheet, new SavePick(Path.Combine(fixture.Folder, typed), Existed: false));
+            SaveAs(sheet);
+            await SavedAsync(sheet);
+            Assert.Equal([name], offered);
+            Assert.Equal((target, false), (sheet.Tab.Path, sheet.Tab.IsDirty));
+            Assert.Equal(file, await File.ReadAllBytesAsync(path, Token));
+            Assert.Equal(10, ColumnA(target, 1)[0]);
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+
+        // The next save goes there without a question.
+        Enter(sheet, "A1", "20");
+        Save(sheet);
+        await SavedAsync(sheet);
+        Assert.Equal(20, ColumnA(target, 1)[0]);
+        using var before = XlsxFile.Open(path);
+        using var after = XlsxFile.Open(target);
+        Assert.Equal(before.Kind, after.Kind);
+    }
+
+    [AvaloniaFact]
+    public async Task ATemplateThatAnotherProgramChangedCanGoToAnotherPlace()
+    {
         using var fixture = new WindowFixture();
         var template = new XlsxBuilder().Type(XlsxBuilder.TemplateType).Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>").Build();
         var sheet = await EditedSheet.OpenAsync(fixture, template, name: "a.xltx");
-        var path = sheet.Tab.Path!;
-        Assert.Equal(reason, ReasonOf(sheet, SheetsCommandIds.SaveAs));
         Enter(sheet, "A1", "10");
         await sheet.SettleAsync();
-        var offered = Pick(sheet, new SavePick(Path.Combine(fixture.Folder, "b.xlsx"), Existed: false));
-        SaveAs(sheet);
-        await SavedAsync(sheet);
-        Assert.Empty(offered);
-
-        // The question about a changed file leads there too.
-        await File.WriteAllBytesAsync(path, template.Append((byte)0).ToArray(), Token);
+        await File.WriteAllBytesAsync(sheet.Tab.Path!, template.Append((byte)0).ToArray(), Token);
+        Pick(sheet, new SavePick(Path.Combine(fixture.Folder, "b.xltx"), Existed: false));
         Save(sheet);
         await ClickAsync(sheet, "PART_SaveAs");
-        await WaitAsync(() => MessageOf(sheet) == reason);
-        await ClickAsync(sheet, "PART_Ok");
         await SavedAsync(sheet);
-        Assert.Empty(offered);
-        Assert.Equal([path], Directory.GetFiles(fixture.Folder, "*.xl*"));
-
-        Save(sheet);
-        await ClickAsync(sheet, "PART_Overwrite");
-        await SavedAsync(sheet);
-        Assert.Equal((path, false), (sheet.Tab.Path, sheet.Tab.IsDirty));
-        Assert.Equal(10, ColumnA(path, 1)[0]);
-        using var saved = XlsxFile.Open(path);
-        Assert.Equal(PackageKind.Other, saved.Kind);
+        Assert.Equal(("b.xltx", false), (sheet.Tab.Title, sheet.Tab.IsDirty));
     }
 
     [AvaloniaTheory]
     [InlineData(XlsxBuilder.MacroType, "a.xlsx", "a.xlsm")]
     [InlineData(XlsxBuilder.WorkbookType, "a.xlsm", "a.xlsx")]
+    [InlineData(XlsxBuilder.TemplateType, "a.xlsx", "a.xltx")]
+    [InlineData(XlsxBuilder.MacroTemplateType, "a.xltx", "a.xltm")]
     public async Task AFileUnderAWrongNameGetsTheRightOne(string type, string name, string right)
     {
         using var fixture = new WindowFixture();
@@ -482,6 +513,25 @@ public sealed class SaveFlowTests : IDisposable
         await SavedAsync(sheet);
         Assert.Equal([right], offered);
         Assert.Equal("b" + Path.GetExtension(right), sheet.Tab.Title);
+    }
+
+    // The dialog names the kind that comes out of it, and nothing for a file without an extension.
+    [AvaloniaTheory]
+    [InlineData(XlsxBuilder.WorkbookType, "a.xlsx", "Workbooks", "*.xlsx")]
+    [InlineData(XlsxBuilder.MacroType, "a.xlsm", "Workbooks with macros", "*.xlsm")]
+    [InlineData(XlsxBuilder.TemplateType, "a.xltx", "Templates", "*.xltx")]
+    [InlineData(XlsxBuilder.MacroTemplateType, "a.xltm", "Templates with macros", "*.xltm")]
+    [InlineData(XlsxBuilder.AddInType, "a.xlam", "Add-ins", "*.xlam")]
+    [InlineData("application/x-unknown", "a.kept", "Files of the same type", "*.kept")]
+    [InlineData("application/x-unknown", "a", null, null)]
+    public async Task TheDialogOffersTheKindOfTheFile(string type, string name, string? words, string? pattern)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Type(type).Sheet().Build(), name: name, isWhole: false);
+        var options = SheetsWindow.SaveOptionsFor(sheet.Tab);
+        var kind = options.FileTypeChoices!.SingleOrDefault();
+        Assert.Equal((words, pattern, name), (kind?.Name, kind?.Patterns?[0], options.SuggestedFileName));
+        Assert.Equal(pattern?[2..], options.DefaultExtension);
     }
 
     [AvaloniaFact]
