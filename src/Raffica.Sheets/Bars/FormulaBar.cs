@@ -54,7 +54,16 @@ internal sealed class FormulaBar : UserControl
         NameBox.Bind(FontFamilyProperty, this.GetResourceObservable("Raffica.Font.Index"));
         AutomationProperties.SetName(NameBox, SheetsStrings.NameBoxName);
         AutomationProperties.SetHelpText(NameBox, SheetsStrings.NameBoxHelp);
-        ContentBox = new EntryTextBox { Text = _content, IsReadOnly = true, Padding = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
+
+        // It can hold several lines, and the text of such a box begins at its top edge unless it is told otherwise.
+        ContentBox = new EntryTextBox
+        {
+            Text = _content,
+            IsReadOnly = true,
+            Padding = new Thickness(6, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
         AutomationProperties.SetName(ContentBox, SheetsStrings.FormulaBarName);
         Avalonia.Controls.Grid.SetColumn(ContentBox, 1);
 
