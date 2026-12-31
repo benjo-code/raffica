@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using Raffica.Core.Documents;
 
 namespace Raffica.Write.Docx;
 
