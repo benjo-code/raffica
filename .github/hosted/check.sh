@@ -51,99 +51,78 @@ cells() { python3 "$HERE/cells.py" "$1" "${2:-40}"; }
 alive() { kill -0 "$PID" 2> /dev/null && echo running || echo ended; }
 B="$REPO/testdata/sheets-corpus/generated-formulas/generated-formulas.xlsx"
 
-say "== typing in a new workbook"
+make() { python3 - "$B" "$1" "$2" <<'PY'
+import sys, zipfile
+source, target, kind = sys.argv[1:]
+with zipfile.ZipFile(source) as z, zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED) as o:
+    for n in z.namelist():
+        data = z.read(n)
+        if n == '[Content_Types].xml':
+            data = data.replace(b'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml', kind.encode())
+        o.writestr(n, data)
+PY
+}
+saveas() { if [ "$SYSTEM" = Darwin ]; then k mod+shift+s "$1"; else k ctrl+shift+s "$1"; fi; }
+quit() { if [ "$SYSTEM" = Darwin ]; then k mod+q 1.5; else k alt+F4 1.5; fi; }
+
+say "== cells inside one Sheets and between two"
 start one --lang en --theme light
 k mod+n 1.2
-for row in "Item 3" "Käse 4" "Öl 5"; do t "${row% *}"; k Tab; t "${row#* }"; k Return; done
-t "Sum"; k Tab; t "=SUM(B1:B3)"; k Return 0.6
-shot 01-typed
-goto D1; k datekey; k Return
-if [ "$SYSTEM" = Darwin ]; then k mod+semicolon; else k ctrl+shift+semicolon; fi; k Return
-t "=B4"; k F4; k F4; k Return; t "x"; k Return; k Up; k F2; t "yz"; k Return; k Up; k Delete
-shot 02-keys
-goto D8; t "=SUM(1"; k Return 0.7; shot 03-refused; k Escape; k Escape
-goto A1:B4; k mod+c 0.8; shot 04-copied
-say "formats: $(targets)"
-say "text: $(clip_text | od -An -c | tr -s ' ' | tr '\n' ' ')"
-say "cells format: $(clip_bytes application/x-raffica-sheets-cells) source format: $(clip_bytes application/x-raffica-sheets-source)"
-goto F1; k mod+v 0.8; shot 05-pasted
-k mod+z 0.6; shot 06-undone
-if [ "$SYSTEM" = Darwin ]; then k mod+shift+z 0.6; else k mod+y 0.6; fi; shot 07-redone
-if [ "$SYSTEM" = Darwin ]; then
-  for m in File Edit Data View; do say "menu $m: $(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to get {name, enabled} of menu items of menu 1 of menu bar item \"$m\" of menu bar 1" 2>&1)"; done
-  say "menu undo: $(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to click menu item 1 of menu 1 of menu bar item \"Edit\" of menu bar 1" 2>&1)"; sleep 0.8; shot 08-menu-undo
-  front; goto B1; t "77"; say "menu while an entry is open: $(osascript -e "tell application \"System Events\" to tell (first process whose unix id is $PID) to get enabled of menu items of menu 1 of menu bar item \"Edit\" of menu bar 1" 2>&1)"; k Escape
-fi
-k mod+s 2.5; shot 09-save-dialog
-t "hosted-new"; k Return 2.5; shot 10-saved
-FOUND="$(find "$HOME" "$REPO" /tmp "$OUT" -name 'hosted-new*' -not -path '*/Library/*' 2> /dev/null | head -n 3)"
-say "saved: $(echo "$FOUND" | xargs -n1 basename 2> /dev/null | tr '\n' ' ')"
-F1="$(echo "$FOUND" | head -n 1)"; [ -n "$F1" ] && { cp "$F1" "$WORK/new.xlsx"; say "cells: $(cells "$WORK/new.xlsx")"; }
-k mod+s 0.8; shot 11-nothing-to-save
+t "Item gqy"; k Tab; t "3"; k Return; t "Sum"; k Tab; t "=B1*2"; k Return 0.6
+goto A4; t "Item gqy 123"; shot 40-entry-letters; k Return
+goto B2; k F2; shot 41-entry-formula; k Escape
+goto A1:B2; k mod+c 0.8; goto F1; k mod+v 0.8
+k mod+s 2.5; t "pair-one"; k Return 2.5
+P1="$(find "$HOME" "$REPO" /tmp "$OUT" -name 'pair-one*' -not -path '*/Library/*' 2> /dev/null | head -n 1)"; cp "$P1" "$WORK/pair-one.xlsx"; say "inside one: $(cells "$WORK/pair-one.xlsx")"
+goto A1:B2; k mod+c 0.8; say "formats: $(targets)"; FIRST=$PID
+start two --lang en --theme light "$WORK/pair-one.xlsx"
+goto H1; k mod+v 1; shot 42-between-two; k mod+s 1.5; say "between two: $(cells "$WORK/pair-one.xlsx")"
+SECOND=$PID; PID=$FIRST; front; quit; say "the first: $(alive)"; PID=$SECOND; front
+goto J1; k mod+v 1; shot 43-after-a-normal-end; k mod+s 1.5; say "after a normal end: $(cells "$WORK/pair-one.xlsx")"
 stop
 
-say "== saving, the close question, the quit question"
-cp "$B" "$WORK/edited.xlsx"; H0="$(hash "$WORK/edited.xlsx")"
-start two --lang en --theme light "$WORK/edited.xlsx"
-goto A2; t "5"; k Return 0.6; shot 12-edited
-k mod+s 1.5; say "saved over the file: $H0 -> $(hash "$WORK/edited.xlsx"); cells: $(cells "$WORK/edited.xlsx" 12)"; shot 13-saved
-goto A3; t "6"; k Return 0.6; H1="$(hash "$WORK/edited.xlsx")"
-k mod+w 1; shot 14-close-question
-k Escape 0.6; shot 15-close-cancelled
-k mod+w 1; k Return 1.5; shot 16-close-saved; say "close with save: $H1 -> $(hash "$WORK/edited.xlsx"); cells: $(cells "$WORK/edited.xlsx" 12)"
-stop
-start two --lang en --theme light "$WORK/edited.xlsx"
-goto A4; t "99"; k Return 0.6; H2="$(hash "$WORK/edited.xlsx")"
-if [ "$SYSTEM" = Darwin ]; then k mod+q 1.2; else k alt+F4 1.2; fi; shot 17-quit-question; say "app: $(alive)"
-k Escape 0.6; say "after cancel: $(alive)"
-if [ "$SYSTEM" = Darwin ]; then k mod+q 1.2; else k alt+F4 1.2; fi
-k Tab 0.3; shot 18-dont-save-focused; k Return 2; say "after don't save: $(alive), file $H2 -> $(hash "$WORK/edited.xlsx"), copies: $(ls "$OUT/settings/two/sheets-recovery" 2> /dev/null | wc -l | tr -d ' ')"
+say "== a name without extension that is there already"
+cp "$B" "$WORK/exists.xlsx"; cp "$B" "$WORK/other.xlsx"; H="$(hash "$WORK/exists.xlsx")"
+start three --lang en --theme light "$WORK/other.xlsx"
+goto A2; t "5"; k Return 0.6
+saveas 2.5; t "exists"; shot 44-name-typed; k Return 2; shot 45-name-that-exists; say "without extension: $H -> $(hash "$WORK/exists.xlsx")"
+k Escape 1; k Escape 1; shot 46-afterwards
+goto A3; t "6"; k Return 0.6; H="$(hash "$WORK/exists.xlsx")"
+saveas 2.5; if [ "$SYSTEM" = Linux ]; then k ctrl+a; fi; t "exists.xlsx"; k Return 2; shot 47-with-extension; say "with extension: $H -> $(hash "$WORK/exists.xlsx")"
+k Escape 1; k Escape 1
 stop
 
-say "== from one running Sheets to another"
-cp "$B" "$WORK/target.xlsx"
-start one --lang en --theme light "$WORK/new.xlsx"; FIRST=$PID
-goto A1:B4; k mod+c 0.8
-start three --lang en --theme light "$WORK/target.xlsx"
-goto H1; k mod+v 1; shot 20-second-app; k mod+s 1.5; say "cells: $(cells "$WORK/target.xlsx" 60)"
-kill -9 "$FIRST" 2> /dev/null; sleep 1; goto H10; k mod+v 1; shot 21-after-the-first-ended
-clip_set '5\t7\n8\t=H1\n"a\tb"\t1,5'; goto H20; k mod+v 1; shot 22-text-from-outside
-k mod+s 1.5; say "cells: $(cells "$WORK/target.xlsx" 80)"
-stop
+say "== templates and add-ins"
+make "$WORK/tem.xltx" application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml
+make "$WORK/add.xlam" application/vnd.ms-excel.addin.macroEnabled.main+xml
+for f in tem.xltx add.xlam; do
+  start "k-$f" --lang en --theme light "$WORK/$f"
+  goto A2; t "5"; k Return 0.6; saveas 2.5; shot "50-$f"; t "saved-${f%.*}"; k Return 2.5; shot "51-$f"
+  say "$f: $(find "$HOME" "$REPO" /tmp "$OUT" -name "saved-${f%.*}*" -not -path '*/Library/*' 2> /dev/null | xargs -n1 basename | tr '\n' ' ')"
+  for g in $(find "$HOME" "$REPO" /tmp "$OUT" -name "saved-${f%.*}*" -not -path '*/Library/*' 2> /dev/null | head -n 1); do cp "$g" "$WORK/"; done
+  stop
+done
 
-say "== a text file"
-printf 'Name;Menge\nKäse;4\nÖl;5\n' > "$WORK/text.csv"
-start four --lang de --theme dark "$WORK/text.csv"
-goto B4; t "=SUM(B2:B3)"; k Return 0.8; shot 23-text-file-german-dark
-k mod+s 2.5; shot 24-save-as-workbook; t "hosted-text"; k Return 2.5; shot 25-text-file-saved
-F2="$(find "$HOME" "$REPO" /tmp "$OUT" -name 'hosted-text*' -not -path '*/Library/*' 2> /dev/null | head -n 1)"; say "saved: $(basename "$F2")"
-[ -n "$F2" ] && { cp "$F2" "$WORK/from-text.xlsx"; say "cells: $(cells "$WORK/from-text.xlsx")"; }
-stop
-
-say "== killed and restored"
-cp "$B" "$WORK/killed.xlsx"; H3="$(hash "$WORK/killed.xlsx")"
-start five --lang en --theme light "$WORK/killed.xlsx"
-goto A2; t "123"; k Return 0.6; sleep 36; say "copies: $(ls "$OUT/settings/five/sheets-recovery" 2> /dev/null | wc -l | tr -d ' ')"
-stop
-start five --lang en --theme light; sleep 2; shot 26-offer
-k Return 2; shot 27-restored; say "file $H3 -> $(hash "$WORK/killed.xlsx")"
+say "== what is not up to date, calculation by hand"
+cp "$REPO/testdata/sheets-corpus/generated-unsupported/generated-unsupported.xlsx" "$WORK/unsupported.xlsx"
+start six --lang en --theme light "$WORK/unsupported.xlsx"
+shot 60-unsupported-open; goto A2; t "5"; k Return 1.5; shot 61-not-up-to-date
+goto A2:H12; k mod+c 1; say "text with old results: $(clip_text | wc -c | tr -d ' ') bytes"; shot 62-copied-old
+k F9 1.5; shot 63-f9
 stop
 
 if [ "$SYSTEM" = Linux ]; then
-  say "== LibreOffice"
-  soffice --version 2>&1 | cut -c1-40 | tee -a "$OUT/log.txt"
-  mkdir -p "$OUT/lo"; for f in new edited target from-text; do [ -f "$WORK/$f.xlsx" ] && soffice --headless --convert-to csv --outdir "$OUT/lo" "$WORK/$f.xlsx" > /dev/null 2>&1; [ -f "$OUT/lo/$f.csv" ] && say "$f in LibreOffice: $(head -n 6 "$OUT/lo/$f.csv" | tr '\n' '|')"; done
-  start one --lang en --theme light "$WORK/new.xlsx"; SHEETS=$PID
-  goto A1:B4; k mod+c 0.8
-  soffice --norestore --nologo --nofirststartwizard --calc > /dev/null 2>&1 &
-  for _ in $(seq 1 60); do sleep 1; LO="$(xdotool search --onlyvisible --name 'LibreOffice Calc' 2> /dev/null | tail -n 1)"; [ -n "$LO" ] && break; done
-  sleep 6; xdotool windowactivate --sync "$LO"; k Escape; k ctrl+v 2.5; shot 30-calc-paste
-  k Return 2; shot 31-calc-pasted
-  k ctrl+Home; k ctrl+a; k ctrl+c 1.5
-  say "formats of Calc: $(targets)"; say "text of Calc: $(clip_text | od -An -c | tr -s ' ' | tr '\n' ' ')"
-  PID=$SHEETS; front; goto F10; k mod+v 1.2; shot 32-from-calc
-  stop; pkill -f soffice
+  say "== the mouse"
+  start seven --lang en --theme light; k mod+n 1.2; t "1"; k Return; t "3"; k Return; goto A1:A2
+  xdotool mousemove 144 281; sleep 0.3; xdotool mousedown 1; for y in 300 320 340 360 380 400; do xdotool mousemove 120 $y; sleep 0.1; done; shot 70-filling; xdotool mouseup 1; sleep 0.8; shot 71-filled
+  stop
+  say "== 150 percent, high contrast"
+  export AVALONIA_GLOBAL_SCALE_FACTOR=1.5
+  start eight --lang en --theme light "$WORK/exists.xlsx"; goto B2:C4; k mod+c 0.6; goto E8; t "=SUM(A2:A4)"; shot 72-150-entry; k Return 1; goto B2:C4; k mod+c 0.6; shot 73-150-copied; stop
+  start nine --lang de --theme dark "$WORK/unsupported.xlsx"; goto A2; t "7"; k Return 1.5; shot 74-150-dark; stop
+  unset AVALONIA_GLOBAL_SCALE_FACTOR
 fi
+start ten --lang en --theme light --high-contrast "$WORK/unsupported.xlsx"; goto A3; t "7"; k Return 1.5; goto A2:B5; k mod+c 0.6; shot 75-high-contrast; stop
 [ "$SYSTEM" = Darwin ] && rm -f "$OUT/input"
 rm -rf "$OUT/settings"
 say "done"
