@@ -64,6 +64,14 @@ internal sealed partial class SheetsWindow
         }
 
         Workspace.Select(tab);
+        if (!tab.IsClosed && ReferenceEquals(Workspace.Active, tab))
+        {
+            // The entry says why it was refused, also one that was typed while the save waited, and nobody would see that there is no new file. Out first, so that the same words
+            // again are read out again.
+            Status.Message = null;
+            Status.Message = SheetsStrings.Fill(SheetsStrings.NoteNotSavedForEntry, entries.Reason ?? SheetsStrings.ReasonEntryOpen);
+        }
+
         return false;
     }
 

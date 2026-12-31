@@ -352,6 +352,7 @@ internal static class SheetsStrings
     public static string ReasonNothingToSave => Table.Get("ReasonNothingToSave");
     public static string ReasonSaving => Table.Get("ReasonSaving");
     public static string ReasonPartNotSaved => Table.Get("ReasonPartNotSaved");
+    public static string NoteNotSavedForEntry => Table.Get("NoteNotSavedForEntry");
     public static string NoteSavedOneNotCurrent => Table.Get("NoteSavedOneNotCurrent");
     public static string NoteSavedNotCurrent => Table.Get("NoteSavedNotCurrent");
     public static string SaveNotWritable => Table.Get("SaveNotWritable");

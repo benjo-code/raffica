@@ -1005,6 +1005,9 @@
   <data name="ReasonPartNotSaved" xml:space="preserve">
     <value>Von dieser Datei konnte nur ein Teil geladen werden, sie lässt sich deshalb nicht speichern.</value>
   </data>
+  <data name="NoteNotSavedForEntry" xml:space="preserve">
+    <value>Die Arbeitsmappe wurde nicht gespeichert. {0}</value>
+  </data>
   <data name="NoteSavedOneNotCurrent" xml:space="preserve">
     <value>1 Zelle verwendet Funktionen, die Sheets nicht berechnen kann, und behält ihren letzten Wert.</value>
   </data>

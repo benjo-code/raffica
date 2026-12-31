@@ -593,10 +593,37 @@ public sealed class SaveFlowTests : IDisposable
             sheet.Type(text);
             Save(sheet);
             await WaitAsync(() => !sheet.Tab.IsSaving && sheet.Entry is not null);
-            Assert.Equal((text, reason), (sheet.Entry?.Text, sheet.Window.Status.Message));
+            Assert.Equal((text, "The workbook was not saved. " + reason), (sheet.Entry?.Text, sheet.Window.Status.Message));
             sheet.Press(PhysicalKey.Escape);
+            Assert.Null(sheet.Window.Status.Message);
         }
 
+        Assert.Equal(content, await File.ReadAllBytesAsync(sheet.Tab.Path!, Token));
+    }
+
+    // The save waits for the first entry, and meanwhile the box of another is opened: the refused one waits, and the save says that it was given up.
+    [AvaloniaTheory]
+    [InlineData("en", "The workbook was not saved. C2 was not changed.")]
+    [InlineData("de", "Die Arbeitsmappe wurde nicht gespeichert. C2 wurde nicht geändert.")]
+    public async Task ASaveThatIsGivenUpForAnEntrySaysSo(string language, string note)
+    {
+        TestCulture.Use(language);
+        using var fixture = new WindowFixture();
+        using var gate = new ManualResetEventSlim();
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Sheet(
+            "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"C1\"><f t=\"array\" ref=\"C1:C3\">A1:A3</f><v>1</v></c></row>").Build());
+        var content = await File.ReadAllBytesAsync(sheet.Tab.Path!, Token);
+        await sheet.SettleAsync();
+        _ = sheet.HoldWorker(gate);
+        Enter(sheet, "C2", "7");
+        Enter(sheet, "A5", "5");
+        Save(sheet);
+        sheet.GoTo("A6");
+        sheet.Type("6");
+        gate.Set();
+        await WaitAsync(() => !sheet.Tab.IsSaving);
+        Assert.Equal("6", sheet.Entry?.Text);
+        Assert.StartsWith(note, sheet.Window.Status.Message, StringComparison.Ordinal);
         Assert.Equal(content, await File.ReadAllBytesAsync(sheet.Tab.Path!, Token));
     }
 
