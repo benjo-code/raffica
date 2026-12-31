@@ -94,18 +94,19 @@ internal sealed partial class Measurement
         BeginWork(tab);
         OnceTheWorkIsDone(tab, CopyAsync(), () => EndWork(tab, "copy", () => Save(tab)));
 
-        async Task<bool> CopyAsync() => await tab.Session.WriteCopyAsync(Beside("copy.xlsx"), CancellationToken.None) is { Skipped: null };
+        async Task<bool> CopyAsync() => await tab.Session.WriteCopyAsync(Beside("copy"), CancellationToken.None) is { Skipped: null };
     }
 
     // The way of the user behind the dialog: the entries end, the buttons follow, and the file is that of the tab from then on.
     private void Save(SheetsTab tab)
     {
-        _window.SavePicker = _ => Task.FromResult<SavePick?>(new SavePick(Beside("saved.xlsx"), Existed: false));
+        _window.SavePicker = _ => Task.FromResult<SavePick?>(new SavePick(Beside("saved"), Existed: false));
         BeginWork(tab);
         OnceTheWorkIsDone(tab, _window.Saves.SaveAsAsync(tab), () => EndWork(tab, "save", () => Finish(Success)));
     }
 
-    private string Beside(string name) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_options.SettingsFile!))!, name);
+    // Under a name that nothing has: the folder can be one of somebody's own, and a copy replaces what is there.
+    private string Beside(string name) => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_options.SettingsFile!))!, $"{name}-{Guid.NewGuid():N}.xlsx");
 
     // The first frame of another state of the workbook ends the time to it.
     private void WatchFrames(SheetsTab tab) => (_stateBefore, _paintedAt) = (tab.View.Cells.Scene!.State, 0);

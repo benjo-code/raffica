@@ -482,7 +482,7 @@ public sealed class MeasurementTests
         Assert.Equal((CellKind.Empty, "none"), (rules.KindOf(0, 0), rules.Get(1, 0).Text));
     }
 
-    // Neither of the two files is that of the user, and what was typed is in both.
+    // Neither of the two files is one that was there, and what was typed is in both.
     [AvaloniaFact]
     public async Task TheWorkRunWritesBesideTheSettings()
     {
@@ -490,13 +490,15 @@ public sealed class MeasurementTests
         using var rig = new Rig("--measure-work");
         var path = files.NewFile("a.xlsx", Doubled().Build());
         var before = File.ReadAllBytes(path);
+        string[] own = [rig.Fixture.NewFile("copy.xlsx", [1]), rig.Fixture.NewFile("saved.xlsx", [2])];
         rig.Fixture.Show(path);
         await rig.EndAsync();
         Assert.Equal((string.Empty, 3), (rig.Error, rig.Lines.Length));
         Assert.Equal(before, File.ReadAllBytes(path));
-        Assert.All(["copy.xlsx", "saved.xlsx"], name =>
+        Assert.Equal([1, 2], own.Select(file => (int)Assert.Single(File.ReadAllBytes(file))));
+        Assert.All(["copy", "saved"], name =>
         {
-            using var written = XlsxFile.Open(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(rig.Fixture.SettingsFile)!, name)));
+            using var written = XlsxFile.Open(File.ReadAllBytes(Assert.Single(Directory.GetFiles(rig.Fixture.Folder, $"{name}-*.xlsx"))));
             written.ReadAll();
             Assert.Equal((1234.0, 2468.0), (written.Workbook.Sheets[0].Cells.Get(1, 1).Number, written.Workbook.Sheets[0].Cells.Get(0, 1).Number));
         });
