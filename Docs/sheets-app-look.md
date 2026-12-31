@@ -118,6 +118,18 @@ How often a step is missed, counted by a changed copy of the measurement at 100 
 
 2026-12-31, the branch of milestone 5.3.3. A script pressed real keys and moved the real mouse in the published app; **Claude read the pictures** of its window, and no person was watching. What a script alone checked (cells read back from the app or from a saved file, hashes, times) is marked "by script". The saved files in Excel and the answers of Excel are in [sheets-excel-check.md](sheets-excel-check.md), "Files the app saved (5.3c)" and "The clipboard (5.3c)".
 
+**What was fixed, and what was seen again afterwards** (the app at 13d3f5ae was the first one looked at):
+
+| Fixed | Commit | Seen again in the app after the fix |
+|---|---|---|
+| The text of the formula bar stood too high | b793eeb4 | Not recorded; the test `FormulaBarTests.TheContentStandsAtTheHeightOfTheName` |
+| Where Enter goes after Shift+Tab and Shift+Enter | d4bf239c | Not recorded; the test `TypingTests.TheWayWithTabEndsWhereExcelEndsIt`, whose answers come from real keys in Excel |
+| An open entry in other letters than its cell (Linux, macOS) | 10f8d796 | Not recorded, though the later hosted runs had the fix; the test `TypingTests.TheEntryHasTheLettersOfTheCell` |
+| Only values between two Sheets on macOS | c219f341 | Yes, by script: the cells read back from the saved file on hosted Apple silicon (run 53021351114) |
+| A file replaced without a question on Linux | 3498b74f | Yes, by script and in the pictures on hosted Ubuntu (run 53024152300) |
+
+The fixes after the final review of the milestone (known values while one scrolls, closing during a recovery copy, the note of a save that was given up) were tested and not looked at in the app.
+
 ### Editing on Windows
 
 The same PC, 1920 x 1080 at 100 percent, a German Windows and keyboard.
@@ -144,7 +156,7 @@ GitHub-hosted Ubuntu 24.04 with X11 (`xvfb`, `openbox`), runs 53017638958, 53021
 
 | Item | Result |
 |---|---|
-| Typing, keys, fill handle, refusal, undo, marks, "3 cells not up to date", CSV in German and dark, high contrast | As on Windows. **Fixed:** an open entry had other letters than its cell, because the font of the cell is not installed there (`TypingTests.TheEntryHasTheLettersOfTheCell`; the same on macOS). A font with serifs that is not installed is still shown without them while one types. `Ö` arrived as `ö`: the tool that presses the keys (`xdotool`) does that, not the app. |
+| Typing, keys, fill handle, refusal, undo, marks, "3 cells not up to date", CSV in German and dark, high contrast | As on Windows. **Fixed:** an open entry had other letters than its cell, because the font of the cell is not installed there (`TypingTests.TheEntryHasTheLettersOfTheCell`; the same on macOS). **Difference:** a font with serifs that is not installed, Cambria too, is shown without them while one types, and with them (Caladea) as soon as the entry ends. Where Cambria is installed the entry has Cambria and the cell Caladea, which is as wide. `Ö` arrived as `ö`: the tool that presses the keys (`xdotool`) does that, not the app. |
 | 150 percent (`AVALONIA_GLOBAL_SCALE_FACTOR`) | Light in English and dark in German: entry, outline and marks are sharp and in their place. |
 | Clipboard | See the table in sheets-excel-check.md. **Difference:** copied cells are gone when Sheets ends, unless the desktop has a clipboard manager. |
 | Save dialogs (GTK) | Workbooks, templates and add-ins, each with its own kind of file. **Fixed, it lost a file:** a name typed without extension (`exists`) replaced `exists.xlsx` without a question, because the dialog asks first and gets its extension afterwards. Now the save is refused with the reason and the dialog comes again; with the extension the dialog asks, and nothing is replaced before the answer (`SaveFlowTests.TheDialogOfLinuxIsGivenNoExtensionToAddAfterItsQuestion`, and the hash of the file by script). |

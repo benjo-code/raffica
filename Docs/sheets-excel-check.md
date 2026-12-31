@@ -706,7 +706,7 @@ Asked on 2026-12-30 in the same Excel with `pwsh tools/excel-rule-probe.ps1 -Man
 
 2026-12-31. The published (Native AOT) app was driven with real keys and mouse on the Windows PC, on hosted Ubuntu 24.04 and on hosted macOS 15; how it looked is in [sheets-app-look.md](sheets-app-look.md), "Editing (5.3c)". The files it saved were then checked by script in Excel 16.0 (build 20625, German) with `tools/excel-open-check.ps1`, `tools/excel-recalculate.ps1` and `sheets-corpus calculate --expect`.
 
-**29 of 29 workbooks and templates open without repair** (a few of them are the originals that lay beside the saved ones). Excel calculated 22 of them anew and Sheets has the same values in all but two cells: `=MEDIAN(B2:B13)` and the formula that reads it, which Sheets cannot calculate, marks as not up to date and says so at the save.
+**29 of 29 workbooks and templates of these runs open without repair.** Most of them were saved by the app; a few are the originals that lay beside them, and how many was not written down. Excel calculated 22 of them anew and Sheets has the same values in all but two cells: `=MEDIAN(B2:B13)` and the formula that reads it, which Sheets cannot calculate, marks as not up to date and says so at the save.
 
 | What was done | Files |
 |---|---|
@@ -719,7 +719,7 @@ Asked on 2026-12-30 in the same Excel with `pwsh tools/excel-rule-probe.ps1 -Man
 
 **Add-ins:** `excel-open-check.ps1` fails with every `.xlam`, also with the original, because it looks at the window and an add-in has none. The one saved on Ubuntu was opened by a script of its own: Excel takes it as an add-in, with its three sheets and the values that were looked at. An add-in saved on macOS was not opened in Excel.
 
-**Keys of an entry.** Asked with real keys in the same Excel, the cells read back afterwards. `TypingTests.TheWayWithTabEndsWhereExcelEndsIt` holds these answers. *Was a bug, fixed:* after Shift+Tab, Enter went back to a column that Excel does not go to, and Shift+Enter ended the way.
+**Keys of an entry.** Asked with real keys in the same Excel, the cells read back afterwards. `TypingTests.TheWayWithTabEndsWhereExcelEndsIt` holds these answers, some from another cell; the arrow key of the last row is in `EnterAfterTabsGoesBackToTheFirstColumn`. *Was a bug, fixed:* after Shift+Tab, Enter went back to a column that Excel does not go to, and Shift+Enter ended the way.
 
 | Keys, from the cell | Excel ends at |
 |---|---|

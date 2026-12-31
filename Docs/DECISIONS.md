@@ -30,11 +30,11 @@ Log of architecture and technology decisions. Newest entries on top.
 4. Save as goes on with the new file. The extension follows the kind of the package (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xlam`), because Excel does not open a file whose name and content disagree.
 5. The save of an edited text file is Save as XLSX: the text file is never written. Separator, decimal mark and column types are off from the first entry on, because reading the text again would drop the edits.
 6. A workbook that was not read whole because of a limit cannot be edited (`EditRefusal.Truncated`).
-7. After 200 ms a value that is not calculated yet turns to the quiet colour. One that stays old, or stands in a circle, has a mark in the corner of its cell; its reason is in the status bar.
+7. After 200 ms a value that is not calculated yet turns to the quiet colour, and so does a cell the worker has not said anything about yet, as after a scroll during a calculation (`ViewFacts.Tells`). One that stays old, or stands in a circle, has a mark in the corner of its cell; its reason is in the status bar.
 8. A formula is written by pointing at cells, with the mouse or the keys, also on another sheet; F4 changes the kind of a reference.
 9. Inserting and deleting cells has no key: Ctrl with plus and minus zooms, as in the other apps.
 10. Cut cells move when they are pasted. Pasted into another workbook or program they are a copy, and Sheets says so.
-11. The milestone reached `dev` in two pull requests, the first after typing, undo and the measurement.
+11. The milestone goes to `dev` in two pull requests, the first (207) after typing, undo and the measurement; the second has the rest and is not merged as this is written.
 
 **Decided while building:**
 - **A refusal never takes the keyboard from somebody who has gone on.** It waits, and its text comes back in the box at that cell or at the next commit. The move of the ending key itself belongs to the entry: a refusal that arrives before the next key opens the box again.
@@ -43,6 +43,8 @@ Log of architecture and technology decisions. Newest entries on top.
 - **"Convert"** stands beside the note "kept as text" and makes the number (`WorkbookEditor.EnterNumber`), but only where that loses nothing: not for more than 15 digits, a date or a cell with the text format.
 - **In manual mode a typed formula shows its own result at once,** as in Excel; what depends on it waits for F9.
 - **Somebody who only looks pays nothing.** The index of the texts, 64 MiB on `firewall-1m.csv`, is built only from the first opened entry or cut on, behind it, in pieces. Until it is complete a text that is not found is stored again.
+- **Closing a document waits for no recovery copy.** Only the end of the window waits, at most one second for all of them together, and deletes the copies of what was saved or given up.
+- **A save that an entry stops says so:** "The workbook was not saved." and the reason of the entry.
 - **No file is replaced without a question.** A target that did not exist when it was chosen must still not exist at the replace (`TargetMustNotExist`), a target of a running save counts as open elsewhere, and the "changed by another program" card is not asked a second time when the system's dialog has just asked about the same file.
 - **On Linux the save dialog gets neither an extension nor patterns.** GTK appends the extension after its own question about overwriting, so a file was replaced unasked. It happened in the check on a hosted Ubuntu (run 53023088176). Sheets now adds the extension itself and asks (3498b74f, seen in run 53024152300).
 - **An old value never leaves the app unmarked.** Copied cells carry no text for other programs when one result in the range is not current, when the sheet has formulas that could not be read and something changed, or when they stand in a circle of an iterative workbook. The copy inside Sheets works all the same.
@@ -52,7 +54,7 @@ Log of architecture and technology decisions. Newest entries on top.
 **What Excel does** (16.0 build 20625, German; all in `Docs/sheets-excel-check.md`):
 - 256 rules with a formula, compared by `FormulaRuleTests.EveryProbedFormulaRuleEqualsExcel`; 14 of them use functions that Sheets does not have and are counted as left out.
 - Where the way with Tab ends, F4 in a typed and in a pointed range, Ctrl+Enter over filtered rows: Sheets does the same. Its way with Tab was wrong in two cases before the check and is fixed.
-- **29 of 29 saved workbooks and templates open without repair** (Windows, hosted Ubuntu and hosted macOS). Excel calculated 22 of them anew: the same values in all but two cells, which use `MEDIAN` and which Sheets marks as not up to date.
+- **29 of 29 workbooks and templates open without repair:** those the app saved on Windows, hosted Ubuntu and hosted macOS, and a few of the originals that lay beside them. Excel calculated 22 of them anew: the same values in all but two cells, which use `MEDIAN` and which Sheets marks as not up to date.
 - **Different on purpose:** filling and pasting calculate in manual mode; a rule never reads an old value; Esc and an edit keep what was copied; `=SUM(1` is refused where Excel adds the parenthesis; no text is offered for a range with an old result.
 
 **Figures.** Those of the Windows PC (Core i5-9500T, Native AOT, commit 3e164a87) are in the entry below. In short: an edit with few dependents 5.4 ms on `formulas-1m.xlsx` and 10.4 ms on `formulas-50k.xlsx` (limit 16, which binds on the Linux laptop); the longest wait of a key while the app calculated, copied or saved was 70 ms, the median about 33; a save of `formulas-1m.xlsx` takes 28.4 s and a recovery copy 16.4 s. An early first edit, made while `formulas-1m.xlsx` is still read, is recorded and not judged.
@@ -65,7 +67,10 @@ Log of architecture and technology decisions. Newest entries on top.
 - A file that another tab is still opening is not seen as the target of a save. A plain Save of a workbook with macros that is named `.xlsx` keeps the wrong name.
 - A copy is not lost at the end of the app on Windows and macOS; on X11 without a clipboard manager it is.
 - Pasting has no Enter key, "Convert" has no key, dragging the fill square inwards does nothing, and there are no handles on cells below 12 px.
-- An entry that waits behind an insert keeps its address and so lands beside the row it was typed in.
+- An entry that waits behind an insert keeps its address and so lands beside the row it was typed in. A drag that is still going on when a slow insert ends lands at the addresses it began with.
+- Switching to calculation by hand, or back, is no edit: Save stays off after it alone, closing asks nothing, and the switch is lost unless something else is saved too.
+- The corner marks of cells one has just scrolled to appear when the worker is free; until then they are in the quiet colour, and a screen reader hears neither. The count in the status bar has them. In manual mode a far jump can show current cells in the quiet colour for a frame.
+- An open entry of a cell with a font with serifs that is not installed (Cambria too) has no serifs until it ends.
 - Narrator is silent on the word "Calculate", on F9 and on a copy, and says a missing function twice.
 
 **Known limits, small ones:** clearing several ranges keeps their links; cut, paste, paste in quick succession can give the wrong note; pasting values of an iterative circle takes the number shown; hiding a row or changing its height after a recovery copy copies the table of rows first (108 to 202 ms at 1,000,000 rows, on the worker); the ids of formula texts are not used again, so on `formulas-50k.xlsx` about 4,200 inserts at the top are possible before the edit is refused; `mx:PLV` was never seen in a file of a real Excel for Mac here; the open dialog does not offer templates and add-ins, and macOS proposes `add.xlam.xlam`; no measurement covers the memory of an edited workbook.

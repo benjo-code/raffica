@@ -1746,12 +1746,12 @@
             {
               "text": "Recovery after a killed process restores the workbook (test)",
               "done": true,
-              "evidence": "`KilledProcessTests.RecoveryAfterAKilledProcessRestoresTheWorkbook` (Raffica.Sheets.App.Tests, Windows PC, 2026-12-31; Linux and macOS run it in CI). By hand with the published app killed after an edit on Windows and hosted Ubuntu and macOS: `Docs/sheets-excel-check.md`, \"Files the app saved (5.3c)\""
+              "evidence": "`KilledProcessTests.RecoveryAfterAKilledProcessRestoresTheWorkbook` (Raffica.Sheets.App.Tests, Windows PC, 2026-12-31; it has not run on Linux and macOS yet, the pull request of this branch runs it there). By hand with the published app killed after an edit on Windows and hosted Ubuntu and macOS: `Docs/sheets-excel-check.md`, \"Files the app saved (5.3c)\""
             },
             {
               "text": "A file the app saved after editing opens in Excel without repair (recorded)",
               "done": true,
-              "evidence": "29 of 29 workbooks and templates saved by the published app on Windows and hosted Ubuntu and macOS, Excel 16.0 build 20625, 2026-12-31: `Docs/sheets-excel-check.md`, \"Files the app saved (5.3c)\""
+              "evidence": "0 of 29 workbooks and templates need a repair: those the published app saved on Windows and hosted Ubuntu and macOS, and a few of the originals that lay beside them (the number was not written down); Excel 16.0 build 20625, 2026-12-31: `Docs/sheets-excel-check.md`, \"Files the app saved (5.3c)\""
             },
             {
               "text": "The Write tests stay green after the recovery store has moved",
