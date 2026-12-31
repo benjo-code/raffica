@@ -69,7 +69,7 @@ Log of architecture and technology decisions. Newest entries on top.
 - Pasting has no Enter key, "Convert" has no key, dragging the fill square inwards does nothing, and there are no handles on cells below 12 px.
 - An entry that waits behind an insert keeps its address and so lands beside the row it was typed in. A drag that is still going on when a slow insert ends lands at the addresses it began with.
 - Switching to calculation by hand, or back, is no edit: Save stays off after it alone, closing asks nothing, and the switch is lost unless something else is saved too.
-- The corner marks of cells one has just scrolled to appear when the worker is free; until then they are in the quiet colour, and a screen reader hears neither. The count in the status bar has them. In manual mode a far jump can show current cells in the quiet colour for a frame.
+- The corner marks of cells one has just scrolled to appear when the worker is free; until then they are in the quiet colour, and a screen reader hears neither. The count in the status bar has them. In manual mode a far jump can show current cells in the quiet colour for a frame, and the text of a merged range or of an overflowing cell that starts far outside the view can stay quiet until F9 or a scroll. A workbook that asks for a full calculation at opening shows every filled cell quiet, constants too, until its sheet is read.
 - An open entry of a cell with a font with serifs that is not installed (Cambria too) has no serifs until it ends.
 - Narrator is silent on the word "Calculate", on F9 and on a copy, and says a missing function twice.
 
