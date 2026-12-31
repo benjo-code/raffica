@@ -65,64 +65,28 @@ PY
 saveas() { if [ "$SYSTEM" = Darwin ]; then k mod+shift+s "$1"; else k ctrl+shift+s "$1"; fi; }
 quit() { if [ "$SYSTEM" = Darwin ]; then k mod+q 1.5; else k alt+F4 1.5; fi; }
 
-say "== cells inside one Sheets and between two"
-start one --lang en --theme light
-k mod+n 1.2
-t "Item gqy"; k Tab; t "3"; k Return; t "Sum"; k Tab; t "=B1*2"; k Return 0.6
-goto A4; t "Item gqy 123"; shot 40-entry-letters; k Return
-goto B2; k F2; shot 41-entry-formula; k Escape
-goto A1:B2; k mod+c 0.8; goto F1; k mod+v 0.8
-k mod+s 2.5; t "pair-one"; k Return 2.5
-P1="$(find "$HOME" "$REPO" /tmp "$OUT" -name 'pair-one*' -not -path '*/Library/*' 2> /dev/null | head -n 1)"; cp "$P1" "$WORK/pair-one.xlsx"; say "inside one: $(cells "$WORK/pair-one.xlsx")"
-goto A1:B2; k mod+c 0.8; say "formats: $(targets)"; FIRST=$PID
-start two --lang en --theme light "$WORK/pair-one.xlsx"
-goto H1; k mod+v 1; shot 42-between-two; k mod+s 1.5; say "between two: $(cells "$WORK/pair-one.xlsx")"
-SECOND=$PID; PID=$FIRST; front; quit; say "the first: $(alive)"; PID=$SECOND; front
-goto J1; k mod+v 1; shot 43-after-a-normal-end; k mod+s 1.5; say "after a normal end: $(cells "$WORK/pair-one.xlsx")"
-stop
+say "== the clipboard after a normal end"
+cp "$B" "$WORK/first.xlsx"; cp "$B" "$WORK/second.xlsx"
+start one --lang en --theme light "$WORK/first.xlsx"
+goto B2:B4; k mod+c 0.8; say "formats: $(targets)"; quit; sleep 1; say "the first: $(alive); formats: $(targets)"
+start two --lang en --theme light "$WORK/second.xlsx"
+goto H1; k mod+v 1.2; shot 80-after-a-normal-end; k mod+s 1.5; stop
+say "after a normal end: $(cells "$WORK/second.xlsx" 400 | tr ';' '\n' | grep -E ' H[1-4]' | tr '\n' ';')"
 
 say "== a name without extension that is there already"
 cp "$B" "$WORK/exists.xlsx"; cp "$B" "$WORK/other.xlsx"; H="$(hash "$WORK/exists.xlsx")"
 start three --lang en --theme light "$WORK/other.xlsx"
 goto A2; t "5"; k Return 0.6
-saveas 2.5; t "exists"; shot 44-name-typed; k Return 2; shot 45-name-that-exists; say "without extension: $H -> $(hash "$WORK/exists.xlsx")"
-k Escape 1; k Escape 1; shot 46-afterwards
-goto A3; t "6"; k Return 0.6; H="$(hash "$WORK/exists.xlsx")"
-saveas 2.5; if [ "$SYSTEM" = Linux ]; then k ctrl+a; fi; t "exists.xlsx"; k Return 2; shot 47-with-extension; say "with extension: $H -> $(hash "$WORK/exists.xlsx")"
-k Escape 1; k Escape 1
-stop
-
-say "== templates and add-ins"
-make "$WORK/tem.xltx" application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml
-make "$WORK/add.xlam" application/vnd.ms-excel.addin.macroEnabled.main+xml
-for f in tem.xltx add.xlam; do
-  start "k-$f" --lang en --theme light "$WORK/$f"
-  goto A2; t "5"; k Return 0.6; saveas 2.5; shot "50-$f"; t "saved-${f%.*}"; k Return 2.5; shot "51-$f"
-  say "$f: $(find "$HOME" "$REPO" /tmp "$OUT" -name "saved-${f%.*}*" -not -path '*/Library/*' 2> /dev/null | xargs -n1 basename | tr '\n' ' ')"
-  for g in $(find "$HOME" "$REPO" /tmp "$OUT" -name "saved-${f%.*}*" -not -path '*/Library/*' 2> /dev/null | head -n 1); do cp "$g" "$WORK/"; done
-  stop
-done
-
-say "== what is not up to date, calculation by hand"
-cp "$REPO/testdata/sheets-corpus/generated-unsupported/generated-unsupported.xlsx" "$WORK/unsupported.xlsx"
-start six --lang en --theme light "$WORK/unsupported.xlsx"
-shot 60-unsupported-open; goto A2; t "5"; k Return 1.5; shot 61-not-up-to-date
-goto A2:H12; k mod+c 1; say "text with old results: $(clip_text | wc -c | tr -d ' ') bytes"; shot 62-copied-old
-k F9 1.5; shot 63-f9
+saveas 2.5; k mod+a; t "exists"; shot 81-name-typed; k Return 2; shot 82-name-that-exists; say "without extension: $H -> $(hash "$WORK/exists.xlsx")"
+k Escape 1; k Escape 1; shot 83-afterwards; say "at the end: $H -> $(hash "$WORK/exists.xlsx")"; ls "$WORK"
 stop
 
 if [ "$SYSTEM" = Linux ]; then
   say "== the mouse"
   start seven --lang en --theme light; k mod+n 1.2; t "1"; k Return; t "3"; k Return; goto A1:A2
-  xdotool mousemove 144 281; sleep 0.3; xdotool mousedown 1; for y in 300 320 340 360 380 400; do xdotool mousemove 120 $y; sleep 0.1; done; shot 70-filling; xdotool mouseup 1; sleep 0.8; shot 71-filled
+  xdotool mousemove 152 290; sleep 0.3; xdotool mousedown 1; for y in 300 320 340 360 380 400; do xdotool mousemove 120 $y; sleep 0.1; done; shot 84-filling; xdotool mouseup 1; sleep 0.8; shot 85-filled
   stop
-  say "== 150 percent, high contrast"
-  export AVALONIA_GLOBAL_SCALE_FACTOR=1.5
-  start eight --lang en --theme light "$WORK/exists.xlsx"; goto B2:C4; k mod+c 0.6; goto E8; t "=SUM(A2:A4)"; shot 72-150-entry; k Return 1; goto B2:C4; k mod+c 0.6; shot 73-150-copied; stop
-  start nine --lang de --theme dark "$WORK/unsupported.xlsx"; goto A2; t "7"; k Return 1.5; shot 74-150-dark; stop
-  unset AVALONIA_GLOBAL_SCALE_FACTOR
 fi
-start ten --lang en --theme light --high-contrast "$WORK/unsupported.xlsx"; goto A3; t "7"; k Return 1.5; goto A2:B5; k mod+c 0.6; shot 75-high-contrast; stop
 [ "$SYSTEM" = Darwin ] && rm -f "$OUT/input"
 rm -rf "$OUT/settings"
 say "done"
