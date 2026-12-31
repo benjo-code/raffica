@@ -15,6 +15,59 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-31 – Raffica Sheets: what editing costs in the app (M5.3c)
+
+**Context:** Notes of milestone 5.3.3 for its decision "M5.3c". The spec allows an edit with few dependents 16 ms of processor time in the app, on the Linux laptop. Before this task the edit in `formulas-50k.xlsx` stood at 15 to 16 ms on the Windows PC.
+
+**Decision: criteria walk the blocks of cells.** The edited cell of that case is read by ten `COUNTIFS` over 50,000 rows and two columns, and they were most of the time. `CriteriaFunctions` (`Criteria.cs`) now judges a block at a time, remembers the verdict of each text in a small table and fetches the blocks of a sum range once. The results are the same (`CriteriaTests`, compared with a walk cell by cell).
+
+| Edit with few dependents, `formulas-50k.xlsx`, Windows PC (ms, medians, builds in turn) | First edit | Later ones |
+|---|---|---|
+| Task 6 (4a4c3227), the buttons not counted | 13.98 | 14.43 |
+| Task 7 (76c347b4), the buttons counted from here on | 14.87 | 15.14 |
+| Task 8 (dfdc8e7c) | 14.98 | 15.10 |
+| Task 9 (ce881fce) | 15.02 | 15.23 |
+| Task 11 (aad540f8) | 14.98 | 15.36 |
+| Before and after the change, another set of rounds | 15.21, 10.41 | 15.30, 10.66 |
+
+- Nothing had become slower between task 6 and task 11: the worker needed about 12.3 ms in both. What was added is the part `buttons` (0.5 to 0.9 ms), which task 6 paid too and did not count.
+- The worker shows an edit after 8 ms and brings the rest in a second scene. The ten formulas now fit in the first one, so there is one frame and not two.
+- Marking the tab as changed for the recovery copy costs 0.03 ms at the first edit and about 0.002 ms at each later one. It is in no figure, because a measurement run writes no copies.
+
+**The Windows PC after it** (commit 3e164a87, 2026-12-31, by hand with the steps of `measure.yml`, CSVs in `Docs/measurements/sheets-app-2026-12-31/windows/`). Every budget and the bench hold; no limit was changed.
+
+| Metric | 2026-12-26 | 2026-12-31 | Limit |
+|---|---|---|---|
+| Cold, warm start (ms) | 234.0, 237.6 | 229.6, 233.5 | 300, 300 |
+| Start with the CSV, the XLSX of 1,000,000 rows (ms) | 302.4, 275.2 | 279.8, 249.7 | 387.5, 350 |
+| Second file, small (ms) | 35.9 | 22.3 | 50 |
+| Second file, CSV of 1,000,000 rows (ms) | 86.8 | **101.0** (96 to 113) | 100, Linux only |
+| Second file, XLSX of 1,000,000 rows (ms) | 75.0 | 82.8 | 100, Linux only |
+| The same two, until the first cells (ms) | 39.8, 55.0 | 28.7, 64.6 | none |
+| Scrolled frame, 95th and 99th percentile, worse file (ms) | 5.11, 6.90 | 3.97, 6.03 | 16 and 25, Linux only |
+| Jump, worst (ms) | 2.45 | 2.43 | 50, Linux only |
+| Edit with few dependents, `formulas-1m.xlsx`: first, later (ms) | – | 5.36, 5.25 | 16, Linux only |
+| Edit with few dependents, `formulas-50k.xlsx`: first, later (ms) | – | 10.09, 10.36 | 16, Linux only |
+| Memory, CSV, XLSX (MiB) | 261.1, 459.9 | 263.8, 468.0 | 331.25, 575 |
+| Published size, as a zip (MiB) | 53.87, 22.60 | 58.65, 24.55 | 67.5, 28.75 |
+
+**Recorded, never judged** (medians; the work cases have 3 runs). A key is an arrow key pressed about every 10 ms while the app works, timed from another thread to the end of the painting behind it.
+
+| Work | Until it is shown | Until it is done | Longest wait of a key (worst run) | Median key |
+|---|---|---|---|---|
+| An edit that 50,000 formulas read (`formulas-50k.xlsx`) | 51 ms | 0.58 s | 49 ms (66) | 28 ms |
+| A row inserted at the top (`formulas-50k.xlsx`) | 5.8 s | 13.2 s | 59 ms (70) | 33 ms |
+| A recovery copy (`formulas-1m.xlsx`) | – | 16.4 s | 51 ms (61) | 34 ms |
+| A save (`formulas-1m.xlsx`) | – | 28.4 s | 67 ms (67) | 33 ms |
+
+So no key waits for a calculation, a copy or a save. An entry that is typed while the file is still read is shown only when all its sheets are read: 9.7 s after the key in `formulas-1m.xlsx`, 0.42 s in `formulas-50k.xlsx`.
+
+**Open, for the owner: the second CSV of 1,000,000 rows.** Its limit of 100 ms binds on the Linux laptop, which had 77.4 ms; the Windows PC went from 87 to 101. In turn on the same day: 87 ms before the app could edit, 112 now (16 launches each).
+- Found with a trace in test builds: the reader allocates the same as before, and its first cells come 11 ms earlier. The app allocates 3 MiB more before the file arrives (16.3 against 13.4), so the garbage collection of 13 to 20 ms that used to fall in front of the first cells now falls behind them, together with those of the read. The figure ends two animation frames later, so it moves by whole frames.
+- Candidates, none of them made: **(a)** let the read of the rest wait two frames longer than the first one (`WorkbookSession.ReleaseRead`): tried, 93 against 112 ms for the CSV and no change for the XLSX, but the whole file is there about two frames later and it changes a decision of M5.2c; **(b)** a larger first generation of the collector, whose memory was never measured (setting it by an environment variable changed nothing in the published app); **(c)** allocate less at the start.
+
+**Open: the machines that bind.** `measure.yml` for `platform=linux` and `platform=macos` with `target=sheets`, after the merge into `dev`. Until then the 16 ms of an edit and the 100 ms of a second file are not shown on the Linux laptop.
+
 ## 2026-12-29 – Raffica Sheets: the editing library (M5.3b)
 
 **Context:** Milestone 5.3.2 makes every edit of 5.3 an operation on the model that can be undone and saved. No app uses it yet: entry in the grid, the clipboard of the system, background calculation, Save and recovery are 5.3c. Plan: `Docs/superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md`. Excel's answers: the sections marked (5.3b) of `Docs/sheets-excel-check.md`; differences on purpose: the README files of `testdata/sheets-entry`, `sheets-shifts`, `sheets-structure`, `sheets-series` and `sheets-copies`.

@@ -5452,7 +5452,8 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
 
     /// <summary>
     /// The committed CSVs of the Sheets app (<c>Docs/measurements/sheets-app-2026-12-26</c>) pass the recorded limits, and every app budget is the median of its platform rounded up, so neither the table nor the files
-    /// can change alone. They are from before the edit run, whose limit therefore finds nothing in those of Linux: that is the only thing that is missing there. The machine column holds the platform and no host name, which can hold the name of a person.
+    /// can change alone. They are from before the edit run, whose limit therefore finds nothing in those of Linux: that is the only thing that is missing there. Those of the Windows PC with the edits
+    /// (<c>sheets-app-2026-12-31</c>) pass the same limits, which were not taken from them. The machine column holds the platform and no host name, which can hold the name of a person.
     /// </summary>
     private static void SheetsMeasurementsTests()
     {
@@ -5485,6 +5486,16 @@ Expect("write limits: the app rows are the medians of 2026-11-21 rounded up, lim
                 Expect($"sheets measurements {platform}: the budget of {result.Key} is the median rounded up", result.Budget, roundedUp);
             }
         }
+
+        var edited = Path.Combine(folder, "sheets-app-2026-12-31", "windows", "*.csv");
+        var rows = CommittedRows(edited);
+        Expect("sheets measurements with the edits: the machine column is the platform", string.Join(',', rows.Select(r => r.Machine).Distinct()), "windows");
+        Expect("sheets measurements with the edits: every case is there", string.Join(',', SheetsRun.Cases.Select(c => c.Name).Where(name => !rows.Any(r => r.Case == name))), "");
+        Expect("sheets measurements with the edits: check exits 0", CheckCommand.Execute(Options.Parse(["--target", "sheets", "--platform", "windows", "--in", edited], out _)!), 0);
+
+        // The limit of an edit binds on the Linux laptop alone, but its figure is there.
+        var edit = CheckCommand.EvaluateSheets("linux", rows).Single(r => r.Key == "edit");
+        Expect("sheets measurements with the edits: an edit is within the limit of Linux", edit.Verdict, "ok");
     }
 
     private static void SheetsCommandTests()

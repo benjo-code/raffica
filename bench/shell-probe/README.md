@@ -256,7 +256,7 @@ dotnet run bench/shell-probe/measure.cs -- check --target sheets --platform wind
 
 A metric whose parts are not all there is `missing`, so half a run never passes. The limit table is `s_sheetsBudgets` in `CheckCommand` of `measure.cs`
 (`Docs/DECISIONS.md`, "Raffica Sheets: speed and memory budgets (M5.2c)"). It holds the app budgets of Windows, Linux and macOS, medians of the runs in
-`Docs/measurements/sheets-app-2026-12-26/` (from before the edit cases, so those of Linux lack `edit`), and **the fixed limits for Linux only**: Windows and macOS list those six as `not judged`. The time and memory
+`Docs/measurements/sheets-app-2026-12-26/` (from before the edit cases, so those of Linux lack `edit`; the Windows PC with them is in `Docs/measurements/sheets-app-2026-12-31/`, judged by the same limits), and **the fixed limits for Linux only**: Windows and macOS list those six as `not judged`. The time and memory
 budgets bind the machine they were measured on (the Linux laptop on mains, the Windows PC, the Intel Mac). CI judges the size alone
 (`size --check <rid> --target sheets`).
 
