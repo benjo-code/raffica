@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -87,6 +88,33 @@ public sealed class FormulaBarTests
     private static (string? Address, string? Content) Shown(FormulaBar bar) => (bar.NameBox.Text, bar.ContentBox.Text);
 
     // ---- the name box ----
+
+    [AvaloniaTheory]
+    [InlineData("A6", true)]
+    [InlineData("A7", false)]
+    public async Task TheContentStandsAtTheHeightOfTheName(string cell, bool isOneLine)
+    {
+        using var fixture = new WindowFixture();
+        var (window, cells, bar) = await OpenAsync(fixture, Values());
+        cells.GoTo(SheetKit.Range($"{cell}:{cell}"));
+        Layout(window);
+        var (name, content) = (Text(bar.NameBox), Text(bar.ContentBox));
+        if (isOneLine)
+        {
+            Assert.InRange(content.Center.Y, name.Center.Y - 1, name.Center.Y + 1);
+        }
+        else
+        {
+            // Of several lines the first one is shown.
+            Assert.InRange(content.Top, bar.ContentBox.TranslatePoint(default, bar)!.Value.Y, name.Top + 1);
+        }
+
+        Rect Text(TextBox box)
+        {
+            var text = box.GetVisualDescendants().OfType<TextPresenter>().Single();
+            return new Rect(text.TranslatePoint(default, bar)!.Value, text.Bounds.Size);
+        }
+    }
 
     [AvaloniaFact]
     public async Task F5FocusesTheNameBoxAndEnterGoesThere()
