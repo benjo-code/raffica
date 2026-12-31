@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
@@ -162,6 +163,23 @@ public sealed class TypingTests
         }
 
         Assert.Equal(SheetKit.Cell(to), sheet.Cells.Position.Selection.Input);
+    }
+
+    // The cells draw Calibri and a font that is not installed with Carlito, which comes with the app, on every system.
+    [AvaloniaTheory]
+    [InlineData("Calibri")]
+    [InlineData("calibri light")]
+    [InlineData("Nowhere Sans")]
+    public async Task TheEntryHasTheLettersOfTheCell(string font)
+    {
+        using var fixture = new WindowFixture();
+        var styles = $"<styleSheet xmlns=\"{XlsxBuilder.Main}\"><fonts><font><sz val=\"11\"/><name val=\"{font}\"/></font></fonts><cellXfs><xf fontId=\"0\"/></cellXfs></styleSheet>";
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Styles(styles).Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>").Build());
+        sheet.GoTo("A2");
+        sheet.Type("x");
+        var box = sheet.Box;
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(box.FontFamily, box.FontStyle, box.FontWeight), out var face));
+        Assert.Equal("Carlito", face.FamilyName);
     }
 
     [AvaloniaFact]

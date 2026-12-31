@@ -249,11 +249,15 @@ internal sealed partial class GridView
         box.VerticalContentAlignment = look.Vertical switch { VAlign.Top => VerticalAlignment.Top, VAlign.Center => VerticalAlignment.Center, _ => VerticalAlignment.Bottom };
     }
 
+    // The cells are drawn by FontCatalog, which takes the letters that ship for Calibri and for a font that is not installed. So does the entry.
+    private const string ShippedLetters = "avares://Raffica.Shell/Assets/Fonts#Carlito";
+
     // The name comes from the file: what has a meaning of its own in the name of a family is taken out of it.
     private static FontFamily FamilyOf(string name)
     {
         var plain = string.Concat(name.Where(c => !char.IsControl(c) && c is not (',' or '#' or ':' or '/' or '\\' or '?'))).Trim();
-        return plain.Length == 0 ? FontFamily.Default : new FontFamily(plain);
+        var isShipped = plain.Length == 0 || plain.ToUpperInvariant() is "CALIBRI" or "CALIBRI LIGHT" or "CARLITO";
+        return new FontFamily(isShipped ? ShippedLetters : $"{plain}, {ShippedLetters}");
     }
 
     private void PlaceBox()
