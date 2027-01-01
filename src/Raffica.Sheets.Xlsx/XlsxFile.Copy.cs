@@ -27,6 +27,9 @@ internal sealed class FrozenWorkbook
     /// <summary>The sheets that are not in that file any more.</summary>
     public required FormerParts Former { get; init; }
 
+    /// <summary>What is left of the texts that only removed sheets had.</summary>
+    public required FormerTexts Texts { get; init; }
+
     public required SheetNumbers Numbers { get; init; }
 
     /// <summary>Knows the parts that go with the cells.</summary>
@@ -82,6 +85,7 @@ public sealed partial class XlsxFile
             Limits = _source.Limits,
             Sheets = _source.Sheets,
             Former = _source.Former,
+            Texts = _source.Texts,
             Numbers = _source.Numbers,
             Moving = _moving.ForCopy(),
 
@@ -134,7 +138,7 @@ public sealed partial class XlsxFile
             // An index of its own: that of the opened file belongs to the thread of the workbook.
             var image = new FileImage(BytesOf(frozen.Image));
             using var package = PackageIndex.Open(image, frozen.Limits);
-            var source = new SaveSource(image, package, frozen.Limits, frozen.Sheets) { Former = frozen.Former, Numbers = frozen.Numbers };
+            var source = new SaveSource(image, package, frozen.Limits, frozen.Sheets) { Former = frozen.Former, Texts = frozen.Texts, Numbers = frozen.Numbers };
             var options = new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent, RewriteAll: frozen.IsConverted);
             var plan = new SavePlan(source, frozen.Workbook, sheet => frozen.TableParts[sheet.Id], frozen.KnownStyles, frozen.Selection, frozen.Moving, frozen.Shifted, options, frozen.KeepCalcChain, token);
             long length;

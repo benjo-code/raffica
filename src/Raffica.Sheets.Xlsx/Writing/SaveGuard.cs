@@ -237,6 +237,10 @@ internal sealed class SaveGuard : IDisposable
         {
             CheckChildren(name, _before.Former.Find(name), _ => false, child => child is { Name: "Relationship", Relationship: { IsExternal: true, Type: Names.HyperlinkType } });
         }
+        else if (name == _plan.SharedStrings)
+        {
+            CheckTexts(entry);
+        }
         else if (_plan.Selected.TryGetValue(name, out var copy))
         {
             CheckSelected(entry, copy);
@@ -261,6 +265,20 @@ internal sealed class SaveGuard : IDisposable
 
             using var expected = former.Content.Open();
             CheckSame(expected, entry);
+        }
+    }
+
+    /// <summary>The shared strings after a sheet was removed: no entry has another place, one that a cell says is what it was, and nothing is left of the others.</summary>
+    private void CheckTexts(ZipArchiveEntry entry)
+    {
+        using var expected = _plan.Texts.OpenExpected();
+        if (expected is not null)
+        {
+            CheckSame(expected, entry);
+        }
+        else if (!_plan.Texts.Matches(entry.Open()))
+        {
+            throw Changed(entry.FullName);
         }
     }
 

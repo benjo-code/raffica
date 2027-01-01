@@ -50,6 +50,9 @@ internal sealed record SaveSource(FileImage Image, PackageIndex Package, XlsxLim
     /// <summary>The sheets that are not in the file any more, with their parts.</summary>
     public FormerParts Former { get; init; } = FormerParts.None;
 
+    /// <summary>What is left of the texts that only removed sheets had.</summary>
+    public FormerTexts Texts { get; init; } = FormerTexts.None;
+
     public SheetNumbers Numbers { get; init; } = SheetNumbers.Of(Package, new SheetId(Sheets.Max(sheet => sheet.Value)));
 
     /// <summary>The sheet that is active in the file.</summary>

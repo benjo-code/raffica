@@ -5,7 +5,7 @@ namespace Raffica.Sheets.Xlsx.Writing;
 /// <summary>A relationship a save adds: to an address outside the package or to a part, for the first styles and for a sheet.</summary>
 internal readonly record struct NewRelationship(string Id, string Type, string Target, bool IsExternal = true);
 
-/// <summary>Copies the two kinds of parts that hold the package together, with single children left out or added and everything else as it was.</summary>
+/// <summary>Copies a part that is a list, such as the two kinds that hold the package together, with single children left out, replaced or added and everything else as it was.</summary>
 internal static class PackageXml
 {
     public static void WriteRelationships(Stream part, XmlReader? old, Func<PartRelationship, bool> isRemoved, IReadOnlyList<NewRelationship> added)
@@ -61,7 +61,12 @@ internal static class PackageXml
         });
     }
 
-    private static void Copy(XmlReader reader, XmlWriter writer, Func<XmlReader, bool> isLeftOut, Action append)
+    /// <summary>Copies what <paramref name="reader"/> gives.</summary>
+    /// <param name="reader">Stands before the root element.</param>
+    /// <param name="writer">Takes the copy.</param>
+    /// <param name="isLeftOut">Asked once on every child of the root, in their order. Before it says yes it can write something else in the place of the child.</param>
+    /// <param name="append">Writes what comes behind the last child.</param>
+    public static void Copy(XmlReader reader, XmlWriter writer, Func<XmlReader, bool> isLeftOut, Action append)
     {
         writer.WriteStartDocument(standalone: true);
         reader.Read();

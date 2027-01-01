@@ -173,7 +173,7 @@ public sealed partial class XlsxFile
             if (isOrigin || _isNew || options.Binding == SaveBinding.Target)
             {
                 // Before the replace: what cannot be read fails the save, and not what comes after it.
-                next = next with { Former = KeepRemoved(plan) };
+                next = KeepRemoved(next, plan);
             }
 
             token.ThrowIfCancellationRequested();
@@ -322,11 +322,11 @@ public sealed partial class XlsxFile
         }
     }
 
-    private static FormerParts KeepRemoved(SavePlan plan)
+    private static SaveSource KeepRemoved(SaveSource next, SavePlan plan)
     {
         try
         {
-            return plan.List.KeepRemoved();
+            return next with { Former = plan.List.KeepRemoved(), Texts = plan.Texts.Keep() };
         }
         catch (Exception ex) when (ex is XlsxFormatException or InvalidDataException)
         {
@@ -335,8 +335,8 @@ public sealed partial class XlsxFile
     }
 
     /// <summary>
-    /// Makes the file just written the opened one. What was not read yet still comes from the package the file was opened with: a save changes no sheet that is not read
-    /// and never the shared strings.
+    /// Makes the file just written the opened one. What was not read yet still comes from the package the file was opened with: a save changes no sheet that is not read,
+    /// and the shared strings only by emptying those that no cell has any more, see <see cref="SharedStringsWriter"/>.
     /// </summary>
     private void Take(SaveSource next, FileStamp? stamp, SavePlan plan)
     {

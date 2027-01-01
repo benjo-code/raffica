@@ -46,6 +46,13 @@ internal sealed class SavePlan
         var tables = sheets.ConvertAll(sheet => MatchTables(sheet, tableParts(sheet)));
 
         sheets.ForEach(CheckTableHeaders);
+        Texts = new SharedStringsWriter(source, workbook, List, sheets, token);
+        if (Texts.IsWritten)
+        {
+            SharedStrings = _names.Of(package.SharedStrings!);
+            Replace[SharedStrings] = Texts.Write;
+        }
+
         foreach (var sheet in List.New)
         {
             NewWorkbook.FillSheet(sheet, List.Of(sheet.Id).Part.OriginalString, source.Limits);
@@ -133,6 +140,12 @@ internal sealed class SavePlan
 
     /// <summary>The entry of the styles, for a file that had none.</summary>
     public string? FirstStyles { get; }
+
+    /// <summary>The shared strings of the new file.</summary>
+    public SharedStringsWriter Texts { get; }
+
+    /// <summary>Their entry, null when it is copied as it is.</summary>
+    public string? SharedStrings { get; }
 
     /// <summary>The sheets whose parts are written from the model.</summary>
     public IReadOnlyList<Worksheet> Sheets { get; }
