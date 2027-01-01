@@ -4,11 +4,13 @@ using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Editing.Structure;
 
-/// <summary>What the formulas of a workbook are after one of its sheets got another name, is deleted or stands in another place.</summary>
+/// <summary>What the formulas of a workbook are after one of its sheets got another name, is deleted or stands in another place, or a new one came.</summary>
 internal sealed class SheetFollower : IFormulaFollower
 {
     private readonly Workbook _workbook;
-    private readonly Worksheet _sheet;
+
+    // Null for a new one.
+    private readonly Worksheet? _sheet;
     private readonly string? _to;
     private readonly HashSet<string> _tables = [];
 
@@ -17,24 +19,27 @@ internal sealed class SheetFollower : IFormulaFollower
     private readonly bool _isPlain;
     private readonly HashSet<(string Word, SheetId? Reader)> _read = [];
 
-    private SheetFollower(Workbook workbook, Worksheet sheet, string? to, bool isMove)
+    private SheetFollower(Workbook workbook, Worksheet? sheet, string? to, bool onlyAsks)
     {
-        (_workbook, _sheet, _to, IsMove) = (workbook, sheet, to, isMove);
-        if (to is null && !isMove)
+        (_workbook, _sheet, _to, OnlyAsks) = (workbook, sheet, to, onlyAsks);
+        if (IsDelete)
         {
-            _tables.UnionWith(sheet.Tables.Select(table => table.Name));
+            _tables.UnionWith(sheet!.Tables.Select(table => table.Name));
         }
 
-        var names = to is null ? new[] { sheet.Name } : [sheet.Name, to];
+        List<string> names = [.. new[] { sheet?.Name, to }.OfType<string>()];
         _words = [.. names.Concat(names.Select(name => name.Replace("'", "''", StringComparison.Ordinal))).Concat(_tables).Distinct().Select(word => (word, ExcelCase.ForSearch(word)))];
         _isPlain = Array.TrueForAll(_words, word => Ascii.IsValid(word.Word));
     }
 
-    /// <summary>Whether the sheet only goes to another place: no formula changes, but one over several sheets that begins or ends with it would mean other ones.</summary>
-    public bool IsMove { get; }
+    /// <summary>
+    /// Whether no formula changes, and one can only stand in the way: one over several sheets that begins or ends with the sheet that goes to another place would mean other
+    /// ones, and one that has the name of a new sheet already would begin to read it.
+    /// </summary>
+    public bool OnlyAsks { get; }
 
     /// <summary>Whether the sheet is deleted.</summary>
-    public bool IsDelete => _to is null && !IsMove;
+    public bool IsDelete => _to is null && !OnlyAsks;
 
     /// <summary>Why a formula could not be followed, when it says more than where it stands.</summary>
     public Reason Why { get; private set; }
@@ -45,11 +50,13 @@ internal sealed class SheetFollower : IFormulaFollower
     /// </summary>
     public IReadOnlyCollection<(string Word, SheetId? Reader)> Read => _read;
 
-    public static SheetFollower OfRename(Workbook workbook, Worksheet sheet, string to) => new(workbook, sheet, to, isMove: false);
+    public static SheetFollower OfRename(Workbook workbook, Worksheet sheet, string to) => new(workbook, sheet, to, onlyAsks: false);
 
-    public static SheetFollower OfDelete(Workbook workbook, Worksheet sheet) => new(workbook, sheet, null, isMove: false);
+    public static SheetFollower OfDelete(Workbook workbook, Worksheet sheet) => new(workbook, sheet, null, onlyAsks: false);
 
-    public static SheetFollower OfMove(Workbook workbook, Worksheet sheet) => new(workbook, sheet, null, isMove: true);
+    public static SheetFollower OfMove(Workbook workbook, Worksheet sheet) => new(workbook, sheet, null, onlyAsks: true);
+
+    public static SheetFollower OfAdd(Workbook workbook, string name) => new(workbook, null, name, onlyAsks: true);
 
     public bool MayRefer(SheetId sheet, string text) => MayRefer(text);
 
@@ -61,7 +68,7 @@ internal sealed class SheetFollower : IFormulaFollower
     public bool TryFollow(DefinedName name, out string result)
     {
         result = name.Formula;
-        return (IsDelete && name.Sheet == _sheet.Id) || TryFollow(name.Formula, name.Sheet, out result);
+        return (IsDelete && name.Sheet == _sheet!.Id) || TryFollow(name.Formula, name.Sheet, out result);
     }
 
     /// <summary>The formula afterwards; the same string when it stays.</summary>
@@ -73,13 +80,19 @@ internal sealed class SheetFollower : IFormulaFollower
             return true;
         }
 
+        if (_sheet is null)
+        {
+            Why = ReferenceRewrite.NamesSheet(text, _to!) ? SheetNameProblem.InFormula : Why;
+            return !Why.IsRefused;
+        }
+
         if (ReferenceRewrite.IsEndOfSpan(text, _sheet.Name, _workbook))
         {
             Why = EditRefusal.SheetSpan;
             return false;
         }
 
-        if (IsMove)
+        if (OnlyAsks)
         {
             return true;
         }

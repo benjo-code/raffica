@@ -20,7 +20,10 @@ public enum SheetNameProblem
     /// <summary>Another sheet has it, in whatever case.</summary>
     Taken,
 
-    /// <summary>A formula names a sheet like it that is not there, and would begin to read the sheet that gets the name. Only said of a sheet that is renamed.</summary>
+    /// <summary>
+    /// A formula names a sheet like it that is not there, and would begin to read the sheet that gets the name, a new one or a renamed one. An edit says this, not
+    /// <see cref="SheetNameRules.Check"/>.
+    /// </summary>
     InFormula,
 }
 

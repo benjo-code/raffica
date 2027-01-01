@@ -18,7 +18,7 @@ public sealed partial class WorkbookEditor
 
     /// <summary>Adds an empty sheet, which is the active one then.</summary>
     /// <param name="at">Its place.</param>
-    /// <param name="name">Its name, which <see cref="SheetNameRules"/> must allow.</param>
+    /// <param name="name">Its name, which <see cref="SheetNameRules"/> must allow and no formula may hold already.</param>
     public EditOutcome AddSheet(int at, string name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -37,6 +37,11 @@ public sealed partial class WorkbookEditor
         if (workbook.Sheets.Count >= SheetLimits.MaxSheets)
         {
             return EditOutcome.Refused(EditRefusal.TooLarge);
+        }
+
+        if (new SheetListPlan(workbook, null, SheetFollower.OfAdd(workbook, name)).Make() is { IsRefused: true } reason)
+        {
+            return EditOutcome.Refused(reason);
         }
 
         return EditSheets(workbook.NextId, null, () => workbook.ActiveSheet = workbook.InsertSheet(at, name).Id);

@@ -5,13 +5,14 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Editing.Structure;
 
 /// <summary>
-/// What follows in the whole workbook when a sheet gets another name, is deleted or goes to another place: formulas, names, rules, validations and tables.
+/// What follows in the whole workbook when a sheet gets another name, is deleted or goes to another place: formulas, names, rules, validations and tables. Or what stands in
+/// the way of a new one.
 /// <see cref="Make"/> finds it out and changes nothing; <see cref="Apply"/> does it and cannot be refused any more. The list of sheets itself is the caller's.
 /// </summary>
 /// <param name="workbook">The workbook before the change.</param>
-/// <param name="sheet">The sheet.</param>
+/// <param name="sheet">The sheet, null for a new one.</param>
 /// <param name="follower">What becomes of a formula.</param>
-internal sealed class SheetListPlan(Workbook workbook, Worksheet sheet, SheetFollower follower)
+internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFollower follower)
 {
     private const string BuiltIn = "_xlnm.";
 
@@ -60,8 +61,8 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet sheet, SheetFol
         }
     }
 
-    // A sheet that only goes to another place changes no formula, so what cannot be read is no matter there.
-    private Reason Refused(MoveObstacle obstacle) => follower.Why.IsRefused ? follower.Why : follower.IsMove ? EditRefusal.None : Reason.OfSheet(obstacle);
+    // Where no formula changes, what cannot be read is no matter.
+    private Reason Refused(MoveObstacle obstacle) => follower.Why.IsRefused ? follower.Why : follower.OnlyAsks ? EditRefusal.None : Reason.OfSheet(obstacle);
 
     private Reason Make(Worksheet other, IReadOnlyCollection<string> changedNames)
     {
@@ -86,7 +87,7 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet sheet, SheetFol
             return newer;
         }
 
-        if (!follower.IsMove)
+        if (!follower.OnlyAsks)
         {
             SheetLists.Note(other.Tables, tables, lists);
             SheetLists.Note(other.ConditionalFormats, formats, lists);
@@ -170,7 +171,7 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet sheet, SheetFol
     /// </summary>
     private Reason KeepReadNames()
     {
-        var own = workbook.Names.Where(name => name.Sheet == sheet.Id).ToList();
+        var own = workbook.Names.Where(name => name.Sheet == sheet!.Id).ToList();
         var kept = new Dictionary<DefinedName, DefinedName>(ReferenceEqualityComparer.Instance);
         var (open, seen) = (new Queue<(string Word, SheetId? Reader, bool HadSheet)>(), new HashSet<(string, SheetId?, bool)>());
         foreach (var (word, reader) in follower.Read)
@@ -217,7 +218,7 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet sheet, SheetFol
             kept.Add(name, name with { Sheet = null, Formula = formula });
             foreach (var (on, word) in ReferenceRewrite.WordsOf(name.Formula))
             {
-                if (on is null || ReferenceRewrite.IsSameWord(on, sheet.Name))
+                if (on is null || ReferenceRewrite.IsSameWord(on, sheet!.Name))
                 {
                     Read(word, null, on is not null);
                 }
@@ -242,7 +243,7 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet sheet, SheetFol
 
     // A name of the workbook is read from every sheet.
     private bool IsLimitedFor(string word, SheetId? reader) =>
-        workbook.Names.Any(name => name.Sheet is { } on && on != sheet.Id && (reader is null || on == reader) && ReferenceRewrite.IsSameWord(name.Name, word));
+        workbook.Names.Any(name => name.Sheet is { } on && on != sheet!.Id && (reader is null || on == reader) && ReferenceRewrite.IsSameWord(name.Name, word));
 
     private bool IsTable(string word) => workbook.Sheets.Any(other => other != sheet && other.Tables.Any(table => ReferenceRewrite.IsSameWord(table.Name, word)));
 

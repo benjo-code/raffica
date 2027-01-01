@@ -245,6 +245,42 @@ public sealed partial class SheetEditTests
         }
     }
 
+    // The cell said "#REF!" and would say 0 without a word. Names, rules and validations read a sheet too.
+    [Fact]
+    public void ANewSheetDoesNotGetANameThatAFormulaHoldsAlready()
+    {
+        Action<EditBook>[] readers =
+        [
+            .. ((string[])["Plain!A1", "plain!A1+B!A1", "SUM(Plain:B!A1)", "SUM(B:Plain!A1)"]).Select(
+                formula => (Action<EditBook>)(book => book.Workbook.Sheets[0].SetFormula(At("A1"), formula))),
+            book => book.Workbook.Names.Add(new DefinedName("rate", null, "Plain!$A$1", false, [])),
+            book => book.Workbook.Names.Add(new DefinedName("rate", Id(book, "B"), "Plain!$A$1", false, [])),
+        ];
+        foreach (var put in readers)
+        {
+            var book = Book("*A/B");
+            put(book);
+            book = new EditBook(book.Workbook);
+
+            AssertRefused(book, EditRefusal.SheetName, () => book.Editor.AddSheet(1, "Plain"), problem: SheetNameProblem.InFormula);
+            DoUndoRedo(book, () => book.Editor.AddSheet(1, "Other"));
+        }
+    }
+
+    // A text is no reference, and what cannot be read counts only with the name in it.
+    [Fact]
+    public void ANewSheetGetsANameThatNoFormulaReads()
+    {
+        var book = Book("*A/B");
+        book.Workbook.Sheets[0].SetFormula(At("A1"), "\"Plain!A1\"");
+        book.Workbook.Sheets[0].SetFormula(At("A2"), "1+");
+        book.Workbook.Sheets[0].SetFormula(At("A3"), "[1]Plain!A1");
+        book.Workbook.Sheets[0].SetFormula(At("A4"), "Plainer!A1");
+        book = new EditBook(book.Workbook);
+
+        DoUndoRedo(book, () => book.Editor.AddSheet(1, "Plain"));
+    }
+
     // A word that is no name of a sheet refuses nothing, and no formula without the name is read at all.
     [Fact]
     public void AFormulaThatDoesNotNameTheSheetIsNotAskedFor()
