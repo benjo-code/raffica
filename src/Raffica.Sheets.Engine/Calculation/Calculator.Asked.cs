@@ -38,7 +38,7 @@ public sealed partial class Calculator
         return outcome == Outcome.Calculated && !watcher.HasReadOld ? result![0, 0] : null;
     }
 
-    /// <summary>Whether <see cref="EvaluateFrom(int, CellRef, string, CellRef)"/> can have an answer for a formula, as far as its text tells.</summary>
+    /// <summary>Whether <see cref="EvaluateFrom(SheetId, CellRef, string, CellRef)"/> can have an answer for a formula, as far as its text tells.</summary>
     internal bool IsSupported(SheetId sheet, string formula, CellRef anchor) =>
         _evaluator.Trees.OfMoving(sheet, anchor, formula) is { NotSupported: NotSupported.None, UnknownFunction: null };
 

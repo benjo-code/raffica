@@ -35,7 +35,7 @@ internal sealed partial class GridView
     internal int Overlays { get; private set; }
 
     /// <summary>Shows these entries over the cells of a sheet, those of other sheets not.</summary>
-    /// <param name="sheet">The place of the sheet that is shown.</param>
+    /// <param name="sheet">The id of the sheet that is shown.</param>
     public void ShowPending(PendingEntries pending, SheetId sheet)
     {
         ArgumentNullException.ThrowIfNull(pending);

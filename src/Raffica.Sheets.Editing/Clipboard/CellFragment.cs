@@ -88,7 +88,7 @@ public sealed class CellFragment
     /// </summary>
     /// <param name="workbook">The workbook.</param>
     /// <param name="calculator">Its calculator, which knows the results that are not right.</param>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="range">The cells.</param>
     public static byte[]? Write(Workbook workbook, Calculator calculator, SheetId sheet, CellRange range)
     {

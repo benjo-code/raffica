@@ -11,7 +11,7 @@ public sealed partial class WorkbookEditor
     /// Inserts empty cells, whole rows or whole columns. What stood there goes down or to the right, and everything that refers to it follows: formulas, names, merged
     /// cells, rules, links, tables, filters, page breaks. New cells look like the ones above them or on their left. When something cannot follow, nothing is changed.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="area">Where the new cells are; of whole rows or columns only these count.</param>
     /// <param name="kind">One of the four kinds that insert.</param>
     public EditOutcome Insert(SheetId sheet, CellRange area, ShiftKind kind) =>
@@ -24,7 +24,7 @@ public sealed partial class WorkbookEditor
     /// brings it back. Rows that a filter hides are not deleted with those around them, which is refused with <see cref="EditRefusal.HiddenByFilter"/>. Otherwise as
     /// <see cref="Insert"/>.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="area">The cells that go; of whole rows or columns only these count.</param>
     /// <param name="kind">One of the four kinds that delete.</param>
     public EditOutcome Delete(SheetId sheet, CellRange area, ShiftKind kind) =>
@@ -33,7 +33,7 @@ public sealed partial class WorkbookEditor
             : throw new ArgumentOutOfRangeException(nameof(kind));
 
     /// <summary>Hides whole rows or columns, or shows them again. Hidden rows are left out by some functions, SUBTOTAL for example.</summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="first">The first row or column.</param>
     /// <param name="count">How many.</param>
     /// <param name="rows">Whether these are rows, and not columns.</param>
@@ -69,9 +69,9 @@ public sealed partial class WorkbookEditor
     /// Moves cells to another place, where they replace what is there. What refers to them follows, wherever it is, and formulas among them go on reading the same cells.
     /// Whole rows and columns take along what they have of their own. When something cannot follow, nothing is changed.
     /// </summary>
-    /// <param name="sheet">The place of the sheet with the cells.</param>
+    /// <param name="sheet">The id of the sheet with the cells.</param>
     /// <param name="source">The cells.</param>
-    /// <param name="toSheet">The place of the sheet they go to, which may be the same.</param>
+    /// <param name="toSheet">The id of the sheet they go to, which may be the same.</param>
     /// <param name="to">Where the first of them goes.</param>
     public EditOutcome Move(SheetId sheet, CellRange source, SheetId toSheet, CellRef to)
     {

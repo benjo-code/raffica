@@ -11,7 +11,7 @@ namespace Raffica.Sheets.Editing;
 
 public sealed partial class WorkbookEditor
 {
-    /// <summary>Pastes cells once, from a cell on. See <see cref="Paste(int, CellRange, CellFragment, PasteWhat)"/>.</summary>
+    /// <summary>Pastes cells once, from a cell on. See <see cref="Paste(SheetId, CellRange, CellFragment, PasteWhat)"/>.</summary>
     public EditOutcome Paste(SheetId sheet, CellRef at, CellFragment fragment, PasteWhat what) => Paste(sheet, new CellRange(at, at), fragment, what);
 
     /// <summary>
@@ -20,7 +20,7 @@ public sealed partial class WorkbookEditor
     /// workbooks, results that spill, and dates when the days of the two count from different years. Their values can still be pasted, but for the dates. Colour rules, links
     /// and what else a fragment does not hold are named in <see cref="EditOutcome.LeftOut"/>.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="target">Where they go: a cell, or cells that are filled with copies.</param>
     /// <param name="fragment">The cells.</param>
     /// <param name="what">What of them.</param>
@@ -63,7 +63,7 @@ public sealed partial class WorkbookEditor
     /// its cell; cells beside the end of a shorter line stay as they are. A field with something in it that would come under merged cells, where nobody sees it, is refused with
     /// <see cref="EditRefusal.SplitsMerge"/>.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="at">The cell of the first field.</param>
     /// <param name="text">The text.</param>
     /// <param name="culture">How numbers and dates are written.</param>

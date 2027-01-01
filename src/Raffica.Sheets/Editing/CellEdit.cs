@@ -5,7 +5,7 @@ namespace Raffica.Sheets.Editing;
 /// <summary>
 /// The entry that is open: one text for the box in the cell and the formula bar. It belongs to the UI thread.
 /// </summary>
-/// <param name="sheet">The place of the sheet of the cell.</param>
+/// <param name="sheet">The id of the sheet of the cell.</param>
 /// <param name="cell">The cell, the first one of a merge.</param>
 /// <param name="original">The content of the cell as an edit shows it. Null when it is not known.</param>
 /// <param name="text">What the entry begins with; the caret stands behind it.</param>

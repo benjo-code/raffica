@@ -20,7 +20,7 @@ public static class TabText
     /// <see cref="Read"/> gives it back. Whole columns and rows end with the last cell of the sheet; rows that a filter hides are left out.
     /// </summary>
     /// <param name="workbook">The workbook.</param>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="range">The cells.</param>
     /// <param name="culture">How numbers and dates are written.</param>
     /// <returns>The text; null when the sheet is not read to its end, or for more than 67 million characters.</returns>

@@ -17,7 +17,7 @@ public sealed partial class WorkbookEditor
     /// Puts values into cells, from <paramref name="at"/> on; an empty one empties its cell. Formulas there go, styles stay. Cells under a merged one are left out.
     /// One text for one cell in the header of a table gives the column another name, in the table and in every formula.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="at">The first cell.</param>
     /// <param name="values">Rows and columns.</param>
     public EditOutcome SetValues(SheetId sheet, CellRef at, CellValue[,] values)
@@ -58,7 +58,7 @@ public sealed partial class WorkbookEditor
     }
 
     /// <summary>Gives a cell a formula. The style stays.</summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="at">The cell.</param>
     /// <param name="text">The formula in the form of the file, without "=": see <see cref="FormulaText.Read"/>.</param>
     public EditOutcome SetFormula(SheetId sheet, CellRef at, string text)

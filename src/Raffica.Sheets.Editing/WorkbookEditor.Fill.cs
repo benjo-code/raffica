@@ -12,9 +12,9 @@ public sealed partial class WorkbookEditor
     /// written, so source and target may overlap. A target under merged cells stands for all of them. When these are all there is, and one cell or a merged range of another
     /// size is copied, they stay as they are and get its value only.
     /// </summary>
-    /// <param name="sheet">The place of the sheet with the cells.</param>
+    /// <param name="sheet">The id of the sheet with the cells.</param>
     /// <param name="source">The cells.</param>
-    /// <param name="toSheet">The place of the sheet they go to.</param>
+    /// <param name="toSheet">The id of the sheet they go to.</param>
     /// <param name="target">Where they go.</param>
     /// <param name="what">What of them.</param>
     public EditOutcome Copy(SheetId sheet, CellRange source, SheetId toSheet, CellRange target, PasteWhat what)
@@ -85,7 +85,7 @@ public sealed partial class WorkbookEditor
     /// Does what the fill handle does: goes on with the series that cells begin (numbers, dates, times, names of days and months, texts with a number) and repeats
     /// everything else, formats and rules too.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="source">The cells that are there.</param>
     /// <param name="target">These and the ones to be filled, on one side of them.</param>
     /// <param name="culture">The language of the user: how the formats of dates are read, and which of two languages a name is taken for.</param>
