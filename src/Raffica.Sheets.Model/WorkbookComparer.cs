@@ -91,6 +91,7 @@ public static class WorkbookComparer
         }
 
         report.AddIf(PlaceOf(expected, expected.ActiveSheet) != PlaceOf(actual, actual.ActiveSheet), Where, "active sheet");
+        report.AddIf(!OtherPlaces(expected).SequenceEqual(OtherPlaces(actual)), Where, "windows");
         report.AddIf(expected.Date1904 != actual.Date1904, Where, "date1904");
         report.AddIf(expected.CompatibilityVersion != actual.CompatibilityVersion, Where, "compatibility version");
         report.AddIf(expected.IsTruncated != actual.IsTruncated, Where, "truncated");
@@ -98,6 +99,9 @@ public static class WorkbookComparer
         report.AddIf(!Same(expected.Theme, actual.Theme), Where, "theme");
         CompareLists(expected.Names, actual.Names, (e, a) => Same(expected, e, actual, a), Where, "name", report);
         CompareUnknown(expected.Unknown, actual.Unknown, Where, report);
+
+        // The first window has the active sheet of the workbook.
+        static IEnumerable<(int Active, int First)> OtherPlaces(Workbook workbook) => workbook.WindowPlaces().Select((places, i) => i == 0 ? places with { Active = 0 } : places);
     }
 
     private static void CompareStyles(StyleTable expected, StyleTable actual, Report report)

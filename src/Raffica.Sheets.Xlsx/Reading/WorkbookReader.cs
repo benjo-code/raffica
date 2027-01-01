@@ -1,13 +1,15 @@
 using System.Globalization;
 using System.Xml;
+using System.Xml.Linq;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Xlsx.Writing;
 
 namespace Raffica.Sheets.Xlsx.Reading;
 
 /// <summary>
-/// Reads what the workbook part says besides its list of sheets (<see cref="PackageIndex"/> reads that one): date system, names, calculation. The rest stays as
-/// unknown elements, the <c>sheets</c> element too, with two exceptions: <c>fileVersion</c> is dropped, because Sheets never writes it, and the active sheet is taken
-/// out of <c>bookViews</c>, because the model holds it.
+/// Reads what the workbook part says besides its sheets (<see cref="PackageIndex"/> reads those): date system, names, calculation. The rest stays as unknown elements,
+/// with three exceptions: <c>fileVersion</c> is dropped, because Sheets never writes it, of the <c>sheets</c> element only what it has besides the sheets is kept, and the
+/// places of sheets are taken out of <c>bookViews</c>, because the model holds them (<see cref="Workbook.Windows"/>).
 /// </summary>
 internal static class WorkbookReader
 {
@@ -41,8 +43,14 @@ internal static class WorkbookReader
                     ReadExtensions(reader, workbook, partName, totals);
                     break;
                 case "bookViews":
-                    // Element 1 is the first view, whose active tab counts.
-                    Keep(reader, workbook, partName, totals, (attribute, element) => element == 1 && attribute.LocalName == "activeTab" && attribute.Prefix.Length == 0);
+                    ReadViews(reader, workbook, partName, totals);
+                    break;
+                case "sheets":
+                    using (var list = new ListShell(workbook.Unknown, totals, partName))
+                    {
+                        list.Read(reader, "sheet", sheet => sheet.Skip(), counts: false);
+                    }
+
                     break;
                 default:
                     Keep(reader, workbook, partName, totals);
@@ -56,6 +64,30 @@ internal static class WorkbookReader
         totals.AddItems(1, partName);
         var name = reader.LocalName;
         workbook.Unknown.Elements.Fill(new UnknownElement(name, XmlCapture.Element(reader, partName, leaveOut)));
+    }
+
+    /// <summary>A file says a sheet by its place, which is another one when the sheets change.</summary>
+    private static void ReadViews(XmlReader reader, Workbook workbook, string partName, ReadTotals totals)
+    {
+        totals.AddItems(1, partName);
+        var (name, xml) = (reader.LocalName, XmlCapture.Element(reader, partName));
+        if (workbook.Windows.Count == 0)
+        {
+            var element = Fragment.Parse(xml, partName, totals.Limits);
+            workbook.Windows = [.. element.Descendants(Fragment.Main + "workbookView").Select(view => new WindowSheets(SheetAt(Take(view, "activeTab")), Take(view, "firstSheet") is > 0 and var first ? SheetAt(first) : null))];
+            xml = workbook.Windows.Count > 0 ? Fragment.TextOf(element, partName, totals.Limits) : xml;
+        }
+
+        workbook.Unknown.Elements.Fill(new UnknownElement(name, xml));
+
+        static int Take(XElement view, string attribute)
+        {
+            var value = view.Attribute(attribute);
+            value?.Remove();
+            return int.TryParse(value?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var place) ? place : 0;
+        }
+
+        SheetId? SheetAt(int place) => place < workbook.Sheets.Count ? workbook.Sheets[place].Id : null;
     }
 
     // The list is kept whole; only the version is read from it, the one attribute of its name.

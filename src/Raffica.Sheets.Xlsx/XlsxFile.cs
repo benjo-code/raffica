@@ -39,7 +39,7 @@ public sealed partial class XlsxFile : IDisposable
     private PackageIndex _package;
     private readonly SharedStrings _strings;
 
-    // One for each sheet of the workbook, null for a sheet that is no worksheet.
+    // One for each sheet that the file had when it was opened, null for a sheet that is no worksheet. A removed sheet keeps its reader, for when it comes back.
     private readonly Dictionary<SheetId, SheetReader?> _sheets = [];
     private string? _fullPath;
 
@@ -137,7 +137,7 @@ public sealed partial class XlsxFile : IDisposable
 
         foreach (var sheet in workbook.Sheets)
         {
-            NewWorkbook.FillSheet(sheet, _source.PartOf(sheet.Id).OriginalString, limits);
+            NewWorkbook.FillSheet(sheet, _source.Find(sheet.Id)!.Part.OriginalString, limits);
             _sheets.Add(sheet.Id, null);
         }
 
@@ -292,7 +292,7 @@ public sealed partial class XlsxFile : IDisposable
     }
 
     // The cells of a macro sheet have formulas, and nobody knows what a sheet of another kind has. A dialog has controls, which are parts of their own, and no cells.
-    private bool HasUnreadFormulas(Worksheet sheet) => sheet.Kind == SheetKind.Other && _source.Find(sheet.Id)?.RelationshipType != Names.DialogsheetType;
+    private bool HasUnreadFormulas(Worksheet sheet) => sheet.Kind == SheetKind.Other && _source.Describe(sheet.Id)?.RelationshipType != Names.DialogsheetType;
 
     private static XlsxFile Open(string? path, FileStamp? stamp, FileImage file, XlsxLimits limits)
     {
@@ -318,8 +318,8 @@ public sealed partial class XlsxFile : IDisposable
     {
         ArgumentNullException.ThrowIfNull(sheet);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        return Workbook.TrySheet(sheet.Id, out var own) && ReferenceEquals(own, sheet) && _sheets.TryGetValue(sheet.Id, out var reader)
-            ? reader
+        return Workbook.TrySheet(sheet.Id, out var own) && ReferenceEquals(own, sheet)
+            ? _sheets.GetValueOrDefault(sheet.Id)
             : throw new ArgumentException("The sheet does not belong to this file.", nameof(sheet));
     }
 }

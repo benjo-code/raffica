@@ -289,10 +289,10 @@ public sealed class ReaderElementTests
         Assert.Equal((true, true), (workbook.Calc.Manual, workbook.Calc.FullCalcOnLoad));
         Assert.Equal([Attr("calcId", "191029")], workbook.Calc.OtherAttributes);
 
-        // The active sheet is only in the model, the file version nowhere; the sheets element stays as it is.
-        Assert.Equal(["workbookPr", "bookViews", "sheets"], workbook.Unknown.Elements.Select(e => e.LocalName));
-        Assert.Equal($"<bookViews{Ns}><workbookView xWindow=\"1\" /><workbookView activeTab=\"1\" /></bookViews>", workbook.Unknown.Elements[1].Xml);
-        Assert.Contains("sheetId=\"3\"", workbook.Unknown.Elements[2].Xml, StringComparison.Ordinal);
+        // The sheets, and those that the windows show, are only in the model, the file version nowhere.
+        Assert.Equal(["workbookPr", "bookViews"], workbook.Unknown.Elements.Select(e => e.LocalName));
+        Assert.Equal($"<bookViews{Ns}><workbookView xWindow=\"1\" /><workbookView /></bookViews>", workbook.Unknown.Elements[1].Xml);
+        Assert.Equal([new WindowSheets(Nth(2), null), new WindowSheets(Nth(1), null)], workbook.Windows);
         Assert.False(workbook.IsDirty);
     }
 

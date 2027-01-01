@@ -82,6 +82,18 @@ internal sealed class MovingParts
     /// <summary>For tests: how many parts were read.</summary>
     public int Reads { get; private set; }
 
+    /// <summary>One that has read no part yet, for another thread. It knows what the workbook says no more.</summary>
+    public MovingParts ForCopy()
+    {
+        var copy = new MovingParts();
+        foreach (var (sheet, ids) in _ofPages)
+        {
+            copy._ofPages.Add(sheet, ids);
+        }
+
+        return copy;
+    }
+
     /// <summary>What would keep a save from writing the file after one more change, <see cref="MoveObstacle.None"/> when nothing does.</summary>
     /// <param name="source">The file as it is.</param>
     /// <param name="workbook">The workbook, with the changes since the last save.</param>
@@ -93,13 +105,14 @@ internal sealed class MovingParts
 
     /// <param name="source">The file as it is.</param>
     /// <param name="names">Its entries.</param>
+    /// <param name="isInNewFile">Whether an entry is in the file after the save. Nothing is written of one that went with its sheet; it is kept as it was last.</param>
     /// <param name="workbook">The workbook, with the changes since the last save.</param>
     /// <param name="before">What that save left.</param>
     /// <param name="after">What this one leaves when it is done.</param>
     /// <param name="token">Asked while the parts are read.</param>
     /// <returns>The parts that are written.</returns>
     /// <exception cref="XlsxSaveException">Something cannot follow. An edit has asked before, so this is only for changes that came in another way.</exception>
-    public IReadOnlyList<MovedPart> Plan(SaveSource source, EntryNames names, Workbook workbook, ShiftedParts before, out ShiftedParts after, CancellationToken token)
+    public IReadOnlyList<MovedPart> Plan(SaveSource source, EntryNames names, Func<string, bool> isInNewFile, Workbook workbook, ShiftedParts before, out ShiftedParts after, CancellationToken token)
     {
         after = before;
         if (workbook.Changes.Count == 0)
@@ -119,6 +132,16 @@ internal sealed class MovingParts
         {
             token.ThrowIfCancellationRequested();
             var former = before.Parts.GetValueOrDefault(part.Name);
+            if (!isInNewFile(part.Name))
+            {
+                if (former is not null)
+                {
+                    shifted.Add(part.Name, former);
+                }
+
+                continue;
+            }
+
             if (!state.Moved.TryGetValue(part, out var items) || AreSame(part.Items!, items))
             {
                 if (former is not null)
@@ -197,7 +220,7 @@ internal sealed class MovingParts
             if (_parts is null)
             {
                 // With one of these nothing else has to be looked at.
-                _fixed = source.Package.Parts().Any(part => s_refused.Any(word => part.ContentType.Contains(word, StringComparison.OrdinalIgnoreCase))) ? MoveObstacle.Controls : MoveObstacle.None;
+                _fixed = source.Parts().Any(part => s_refused.Any(word => part.ContentType.Contains(word, StringComparison.OrdinalIgnoreCase))) ? MoveObstacle.Controls : MoveObstacle.None;
                 _parts = _fixed == MoveObstacle.None ? Find(source) : [];
             }
         }
@@ -329,7 +352,7 @@ internal sealed class MovingParts
 
     /// <summary>
     /// The relationships of a sheet to the pictures of its headers and footers. The sheet is loaded when its cells move, and an edit asks before it moves them, so they are
-    /// known of a sheet that is removed later. What begins with nothing read, as a copy does, takes those of a removed sheet for boxes of notes and refuses them.
+    /// known of a sheet that is removed later. A copy, which has no such sheet, begins with what is known (<see cref="ForCopy"/>).
     /// </summary>
     private HashSet<string> OfPages(Workbook workbook, SheetId id, XlsxLimits limits)
     {
@@ -368,7 +391,7 @@ internal sealed class MovingParts
     /// read there would be moved twice. A part no save has moved is in the file as it was.
     /// </summary>
     private static Stream OpenOriginal(Part part, SaveSource source, ShiftedParts before) =>
-        before.Parts.TryGetValue(part.Name, out var shifted) ? shifted.Original.Open() : source.Package.OpenPart(part.Uri);
+        before.Parts.TryGetValue(part.Name, out var shifted) ? shifted.Original.Open() : source.OpenPart(part.Uri);
 
     /// <summary>
     /// Reads the items of a part that was not looked at yet. That can be after a save: a copy begins with nothing read, whatever was saved before it. Says what it is
@@ -407,9 +430,9 @@ internal sealed class MovingParts
     /// <summary>The parts to look at, each once.</summary>
     private static List<Part> Find(SaveSource source)
     {
-        var (package, names) = (source.Package, new EntryNames(source.Bytes));
+        var names = source.ReadNames();
         var found = new Dictionary<string, Part>(StringComparer.Ordinal);
-        foreach (var (uri, type) in package.Parts())
+        foreach (var (uri, type) in source.Parts())
         {
             PartKind? kind = type.EndsWith("officedocument.drawing+xml", StringComparison.OrdinalIgnoreCase) ? PartKind.Drawing
                 : type.EndsWith(".chartshapes+xml", StringComparison.OrdinalIgnoreCase) ? PartKind.ChartShapes
@@ -423,10 +446,10 @@ internal sealed class MovingParts
             }
         }
 
-        foreach (var sheet in source.Sheets)
+        foreach (var sheet in source.KnownSheets)
         {
-            var own = source.PartOf(sheet);
-            foreach (var (id, relationship) in package.Relationships(own))
+            var own = source.Describe(sheet)!.Part;
+            foreach (var (id, relationship) in source.Relationships(own))
             {
                 PartKind? kind = FixedParts.KindOf(relationship) switch
                 {
@@ -441,7 +464,7 @@ internal sealed class MovingParts
                     continue;
                 }
 
-                var uri = package.TargetOf(own, relationship);
+                var uri = source.TargetOf(own, relationship);
                 var name = names.Of(uri);
                 if (!found.TryGetValue(name, out var part))
                 {
@@ -492,10 +515,10 @@ internal sealed class MovingParts
             {
                 try
                 {
-                    foreach (var relationship in source.Package.Relationships(part.Uri).Values)
+                    foreach (var relationship in source.Relationships(part.Uri).Values)
                     {
                         if (relationship.IsExternal || !kinds.Contains(FixedParts.KindOf(relationship))
-                            || !found.TryGetValue(names.Of(source.Package.TargetOf(part.Uri, relationship)), out var target) || target.Kind != to)
+                            || !found.TryGetValue(names.Of(source.TargetOf(part.Uri, relationship)), out var target) || target.Kind != to)
                         {
                             continue;
                         }

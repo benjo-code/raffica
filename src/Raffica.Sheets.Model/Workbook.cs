@@ -18,6 +18,9 @@ public sealed partial class Workbook : IChangeOwner
     private long _cleanRevision;
     private readonly List<RecordedChange> _changes = [];
     private readonly Stack<long> _formerPlaces = [];
+
+    // The sheets that are in the file as it was read or saved last.
+    private readonly HashSet<SheetId> _inFile = [];
     private long _lastPlaces;
     private Guid? _id;
 
@@ -204,6 +207,7 @@ public sealed partial class Workbook : IChangeOwner
 
         _sheets.Insert(at, removed);
         _byId[removed.Id.Value] = removed;
+        MarkIfUnsaved(removed);
         if (_activeSheet == SheetId.None)
         {
             _activeSheet = removed.Id;
@@ -284,6 +288,7 @@ public sealed partial class Workbook : IChangeOwner
             {
                 _sheets.Add(sheet);
                 (_byId[sheet.Id.Value], sheet.Name) = (sheet, name);
+                MarkIfUnsaved(sheet);
             }
 
             Renumber(0);
@@ -315,6 +320,15 @@ public sealed partial class Workbook : IChangeOwner
     {
         ArgumentOutOfRangeException.ThrowIfNegative(at);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(at, last);
+    }
+
+    // A sheet that the file does not have is changed against it, whatever was done on the sheet itself: a new one, and one that comes back after a save without it.
+    private void MarkIfUnsaved(Worksheet sheet)
+    {
+        if (HasFile && !_inFile.Contains(sheet.Id))
+        {
+            sheet.MarkUnsaved();
+        }
     }
 
     // From the first place that has another sheet now.
@@ -373,8 +387,10 @@ public sealed partial class Workbook : IChangeOwner
         ChangedCells = false;
         ChangedInputs = false;
         Styles.MarkClean();
+        _inFile.Clear();
         foreach (var sheet in _sheets)
         {
+            _inFile.Add(sheet.Id);
             sheet.MarkClean();
         }
     }

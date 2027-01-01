@@ -28,12 +28,15 @@ internal sealed class SheetHead
     public IReadOnlyList<RawAttr> OtherAttributes { get; private init; } = [];
 
     /// <summary>Reads the beginning of a part. Null when it has no view of the first window, or is no XML that can be read: such a part stays as it is.</summary>
-    public static SheetHead? Read(PackageIndex package, Uri part, XlsxLimits limits)
+    /// <param name="content">The part, which is closed.</param>
+    /// <param name="partName">For a failure.</param>
+    /// <param name="limits">For reading it.</param>
+    public static SheetHead? Read(Stream content, string partName, XlsxLimits limits)
     {
-        using var stream = new Recorder(package.OpenPart(part));
+        using var stream = new Recorder(content);
         try
         {
-            using var reader = LimitedReader.CreateReader(stream, part.OriginalString, new NameTable(), limits);
+            using var reader = LimitedReader.CreateReader(stream, partName, new NameTable(), limits);
             if (!FindView(reader))
             {
                 return null;

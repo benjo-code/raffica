@@ -22,6 +22,7 @@ public sealed partial class Workbook
             _activeSheet = _activeSheet,
             _calc = _calc,
             _lastPlaces = _lastPlaces,
+            Windows = Windows,
         };
         frozen.Names.FillFrom(Names);
         frozen.Unknown.FillFrom(Unknown);
@@ -34,6 +35,7 @@ public sealed partial class Workbook
         }
 
         frozen._changes.AddRange(_changes);
+        frozen._inFile.UnionWith(_inFile);
 
         // A stack is read from its top.
         foreach (var places in _formerPlaces.Reverse())

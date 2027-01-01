@@ -121,7 +121,7 @@ public sealed class CopyTests : IDisposable
         Assert.True(copies > 30 && during > 1_000 && inserts > 15, $"{copies} copies, {during} edits, {inserts} inserts: too little was done.");
 
         static bool Insert(params EditBook[] books) =>
-            Array.ConvertAll(books, each => each.Editor.Insert(Nth(0), new CellRange(new CellRef(1, 0), new CellRef(1, 0)), ShiftKind.InsertRows).IsDone).All(isDone => isDone);
+            Array.ConvertAll(books, each => each.Editor.Insert(each.Workbook.Sheets.First(sheet => sheet.Kind == SheetKind.Cells).Id, new CellRange(new CellRef(1, 0), new CellRef(1, 0)), ShiftKind.InsertRows).IsDone).All(isDone => isDone);
     }
 
     [Fact]

@@ -24,6 +24,14 @@ internal sealed class FrozenWorkbook
     /// <summary>The sheets of that file, in its order.</summary>
     public required IReadOnlyList<SheetId> Sheets { get; init; }
 
+    /// <summary>The sheets that are not in that file any more.</summary>
+    public required FormerParts Former { get; init; }
+
+    public required SheetNumbers Numbers { get; init; }
+
+    /// <summary>Knows the parts that go with the cells.</summary>
+    public required MovingParts Moving { get; init; }
+
     /// <summary>The table parts of each sheet.</summary>
     public required IReadOnlyDictionary<SheetId, IReadOnlyList<TablePart>> TableParts { get; init; }
 
@@ -73,6 +81,9 @@ public sealed partial class XlsxFile
             Image = _source.Image,
             Limits = _source.Limits,
             Sheets = _source.Sheets,
+            Former = _source.Former,
+            Numbers = _source.Numbers,
+            Moving = _moving.ForCopy(),
 
             // The reader of a sheet that is not read to its end still adds to its list. Nothing is written of such a sheet.
             TableParts = Workbook.Sheets.ToDictionary(sheet => sheet.Id, sheet => sheet.IsLoaded ? [.. TablePartsOf(sheet)] : (IReadOnlyList<TablePart>)[]),
@@ -95,7 +106,7 @@ public sealed partial class XlsxFile
     /// <returns>The length of the file.</returns>
     /// <exception cref="SaveFailureException">The file could not be written, or the opened one could not be read.</exception>
     /// <exception cref="XlsxSaveException">The workbook holds something Excel refuses a file for, or the written file failed its check.</exception>
-    /// <exception cref="NotSupportedException">A sheet or table was added.</exception>
+    /// <exception cref="NotSupportedException">A table was added.</exception>
     /// <exception cref="InvalidOperationException">A copy was written from the frozen workbook before.</exception>
     /// <exception cref="XlsxLimitException">A text or formula is longer than a cell can hold.</exception>
     internal static Task<long> WriteCopyAsync(FrozenWorkbook frozen, string path, CancellationToken token)
@@ -123,9 +134,9 @@ public sealed partial class XlsxFile
             // An index of its own: that of the opened file belongs to the thread of the workbook.
             var image = new FileImage(BytesOf(frozen.Image));
             using var package = PackageIndex.Open(image, frozen.Limits);
-            var source = new SaveSource(image, package, frozen.Limits, frozen.Sheets);
+            var source = new SaveSource(image, package, frozen.Limits, frozen.Sheets) { Former = frozen.Former, Numbers = frozen.Numbers };
             var options = new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent, RewriteAll: frozen.IsConverted);
-            var plan = new SavePlan(source, frozen.Workbook, sheet => frozen.TableParts[sheet.Id], frozen.KnownStyles, frozen.Selection, new MovingParts(), frozen.Shifted, options, frozen.KeepCalcChain, token);
+            var plan = new SavePlan(source, frozen.Workbook, sheet => frozen.TableParts[sheet.Id], frozen.KnownStyles, frozen.Selection, frozen.Moving, frozen.Shifted, options, frozen.KeepCalcChain, token);
             long length;
 
             // A new copy is for the user alone: it lies where nobody was asked about it.

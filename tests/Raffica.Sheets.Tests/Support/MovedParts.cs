@@ -9,8 +9,8 @@ using static Raffica.Sheets.Tests.Editing.EditBook;
 namespace Raffica.Sheets.Tests.Support;
 
 /// <summary>
-/// What a save would make of the parts that belong to cells or read them, for a workbook that cannot be saved as a whole: every change since the file was opened is
-/// followed from the start, as for a copy, which begins with nothing read.
+/// What a save would make of the parts that belong to cells or read them, without one: the workbook stays as it is, and every change since the file was opened is followed
+/// from the start, as for a copy, which begins with nothing read.
 /// </summary>
 internal sealed class MovedParts
 {
@@ -23,7 +23,7 @@ internal sealed class MovedParts
         var image = new FileImage(content);
         using var package = PackageIndex.Open(image, XlsxLimits.Default);
         var source = new SaveSource(image, package, XlsxLimits.Default, [.. package.Sheets.Select((_, i) => Nth(i))]);
-        foreach (var part in new MovingParts().Plan(source, new EntryNames(source.Bytes), workbook, ShiftedParts.None, out _, TestContext.Current.CancellationToken))
+        foreach (var part in new MovingParts().Plan(source, new EntryNames(source.Bytes), _ => true, workbook, ShiftedParts.None, out _, TestContext.Current.CancellationToken))
         {
             using var written = new MemoryStream();
             part.Write(written);

@@ -42,6 +42,16 @@ What the model does not hold follows a rename or a delete as the `file` lines sa
 - a rename or a delete of any sheet is refused as long as the workbook has an Excel 4 macro sheet, or a sheet of a kind that Sheets does not know: its formulas are not read, and could name the sheet. Deleting the only such sheet is possible. A dialog sheet has no formulas but those of its controls. Adding and moving sheets does not look at macro sheets, and neither does inserting and deleting rows and columns (unchanged since 5.3b);
 - a rename or a delete of one sheet is refused when a pivot table stands on it or reads it, or when cells were consolidated from it. That also holds for a new name that such a part says already.
 
+## The saved file
+
+A save after one of the operations gives what the `file` lines say: a new sheet gets the highest `sheetId` ever given plus 1, `localSheetId` and `activeTab` follow, a custom view stays as it is, the part of a removed sheet goes with everything that only it leads to, and `docProps/app.xml` lists the sheets and names in Excel's order. Different on purpose:
+
+- Excel numbers the parts and relationships of every sheet anew with each save. Sheets keeps those a sheet has, gives a new sheet the first free ones, and copies every part that did not change byte for byte;
+- `firstSheet`, the first tab that is shown, stays with its sheet when sheets change before it. Excel was asked in a hidden window only, which says little about it;
+- the headings in `app.xml` and the names of the print areas there are words of the language of the Excel that saved last. Sheets keeps the headings that are there. It knows the other words in English and German: in a file in another language a print area is listed with its English name, and a kind of sheet that had no heading so far is left out;
+- a name that reads another workbook is left out of `app.xml`, and the lists stay untouched when they do not have the form Excel gives them. Excel writes them anew with its next save. Nothing else reads them;
+- a macro project is copied as it is, also without the sheet that one of its modules belongs to. Excel takes the module of a deleted sheet out of it.
+
 ## Not asked
 
 Pivot tables, slicers, form controls and connections that read a renamed or deleted sheet; the caches of links to other workbooks; the preview picture; revisions of a shared workbook; a macro that runs after its sheet is gone; older versions of Excel; Excel for Mac.

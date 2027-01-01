@@ -85,6 +85,8 @@ public sealed class WorkbookComparerTests
         ("sheet 1: kind", w => First(w).Kind = SheetKind.Chart),
         ("sheet 1: visibility", w => First(w).Visibility = SheetVisibility.Hidden),
         ("workbook: active sheet", w => w.ActiveSheet = Nth(1)),
+        ("workbook: windows", w => w.Windows = [new WindowSheets(null, Nth(1))]),
+        ("workbook: windows", w => w.Windows = [default, new WindowSheets(Nth(1), null)]),
         ("workbook: date1904", w => w.Date1904 = true),
         ("workbook: truncated", w => w.IsTruncated = true),
         ("workbook: calc settings", w => w.Calc = w.Calc with { FullCalcOnLoad = true }),

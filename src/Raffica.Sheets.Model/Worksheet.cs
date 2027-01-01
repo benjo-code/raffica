@@ -314,6 +314,9 @@ public sealed partial class Worksheet : IChangeOwner
         ResultsChanged = false;
     }
 
+    /// <summary>Makes the sheet a changed one until the next <see cref="MarkClean"/>, whatever is done on it or taken back.</summary>
+    internal void MarkUnsaved() => _cleanRevision = -1;
+
     /// <summary>
     /// Keeps a cell that has nothing any more as a blank one when its row or column has a style: without the cell that style would show, in a file too.
     /// A style of the row, the default one included, goes before the style of the column. Gives whether the cell was not there.

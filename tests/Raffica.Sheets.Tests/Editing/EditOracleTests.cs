@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Engine.Calculation;
@@ -24,8 +26,7 @@ namespace Raffica.Sheets.Tests.Editing;
 /// In the end every step is undone and done again, and each leads to the workbook that was there before. Now and then nothing is calculated between a few of them, as when
 /// somebody holds the keys down; the twin is calculated after each all the same.
 /// <para>
-/// Sheets are added, renamed, deleted and moved in rounds of their own, with some other edits between them. A save does not follow these yet, so there the states are
-/// frozen workbooks, and the whole calculation is that of a new calculator for the twin.
+/// Sheets are added, renamed, deleted and moved among the others, and in rounds of their own with some other edits between them.
 /// </para>
 /// </summary>
 [Collection(WallClockGroup.Name)]
@@ -38,10 +39,11 @@ public sealed class EditOracleTests
     [InlineData(2)]
     public void SeededOperationsUndoToTheOriginalAndRedoToTheEdited(int seed)
     {
-        var (files, made) = PlayAll($"edits {seed}", EditSteps.OfCells, withSheets: false);
+        var kinds = Enum.GetValues<StepKind>();
+        var (files, made) = PlayAll($"edits {seed}", kinds);
 
         // Only three files of the corpus have a table with a header.
-        Assert.All(EditSteps.OfCells, kind => Assert.True(made.GetValueOrDefault(kind) >= (kind == StepKind.RenameHeader ? 1 : 10), $"{kind}: made {made.GetValueOrDefault(kind)} times."));
+        Assert.All(kinds, kind => Assert.True(made.GetValueOrDefault(kind) >= (kind == StepKind.RenameHeader ? 1 : 10), $"{kind}: made {made.GetValueOrDefault(kind)} times."));
         Assert.True(files.Sum(file => file.CellsCompared) > 1_000_000 && files.Sum(file => file.Tally.Formulas.GetValueOrDefault(CellState.Current)) > 500_000, "Too little was compared.");
         Assert.True(files.Sum(file => file.Uncalculated) > 500, "Something was calculated after nearly every step.");
         Assert.True(files.Sum(file => file.Released) > 20_000, "Nearly no formula was let go of.");
@@ -60,7 +62,7 @@ public sealed class EditOracleTests
             StepKind.DeleteColumns, StepKind.CopyAll, StepKind.MoveToAnotherSheet, StepKind.PasteCells,
             .. Enumerable.Repeat(StepKind.Formula, 8),
         ];
-        var (files, made) = PlayAll($"sheets {seed}", kinds, withSheets: true);
+        var (files, made) = PlayAll($"sheets {seed}", kinds);
 
         Assert.All(kinds, kind => Assert.True(made.GetValueOrDefault(kind) >= 10, $"{kind}: made {made.GetValueOrDefault(kind)} times."));
         Assert.True(files.Sum(file => file.CellsCompared) > 500_000, "Too little was compared.");
@@ -68,10 +70,10 @@ public sealed class EditOracleTests
         Assert.True(files.Sum(file => file.Undone) > 500 && files.Sum(file => file.Redone) > 500 && files.Sum(file => file.Uncalculated) > 100, "Too little was undone and done again.");
     }
 
-    private static (List<PlayedFile> Files, Dictionary<StepKind, int> Made) PlayAll(string purpose, StepKind[] kinds, bool withSheets)
+    private static (List<PlayedFile> Files, Dictionary<StepKind, int> Made) PlayAll(string purpose, StepKind[] kinds)
     {
         var entries = CorpusManifest.Load(s_root).Files.ToList();
-        var files = entries.ConvertAll(entry => new PlayedFile(entry.Id, new Random(unchecked((int)Fnv1a($"{purpose} {entry.Id}"))), kinds, withSheets));
+        var files = entries.ConvertAll(entry => new PlayedFile(entry.Id, new Random(unchecked((int)Fnv1a($"{purpose} {entry.Id}"))), kinds));
         Parallel.For(0, files.Count, i =>
         {
             try
@@ -122,10 +124,10 @@ public sealed class EditOracleTests
 
     private static uint Fnv1a(string text) => text.Aggregate(2166136261u, (hash, c) => unchecked((hash ^ c) * 16777619));
 
-    private sealed class PlayedFile(string id, Random random, StepKind[] played, bool withSheets)
+    private sealed class PlayedFile(string id, Random random, StepKind[] played)
     {
-        /// <summary>The workbook after each step that is done, the opened one first.</summary>
-        private readonly List<Workbook> _states = [];
+        /// <summary>What a save makes of the workbook after each step that is done, the opened one first, with the ids its sheets have here: a file has others.</summary>
+        private readonly List<(Workbook Saved, SheetId[] Ids)> _states = [];
 
         /// <summary>What each of these steps was.</summary>
         private readonly List<string> _steps = [];
@@ -211,7 +213,7 @@ public sealed class EditOracleTests
             var tooLarge = step.Make(book);
             book.Editor.Options = new EditOptions();
             AssertNothingChanged(marks, styles, book, file);
-            if (withSheets)
+            if (EditSteps.OfSheets.Contains(step.Kind))
             {
                 // A sheet that was taken back has used its id, and the steps name the sheets of both workbooks by the same ids.
                 twin.Editor.Options = new EditOptions(MaxSteps: 1_000, MaxBytes: 0);
@@ -249,14 +251,15 @@ public sealed class EditOracleTests
         }
 
         // The twin follows a sheet with the same code, so a formula that was forgotten would be wrong in both. But no value depends on what a sheet is called or where it is.
-        private void AssertSameValues(Workbook before, EditBook book)
+        private void AssertSameValues((Workbook Saved, SheetId[] Ids) before, EditBook book)
         {
-            foreach (var sheet in before.Sheets)
+            foreach (var (sheet, sheetId) in before.Saved.Sheets.Zip(before.Ids))
             {
-                var now = book.Workbook.Sheet(sheet.Id);
-                foreach (var at in now.Cells.CellsInRowOrder().Where(at => book.Calculator.StateOf(sheet.Id, at) == CellState.Current))
+                var now = book.Workbook.Sheet(sheetId);
+                foreach (var at in now.Cells.CellsInRowOrder().Where(at => book.Calculator.StateOf(sheetId, at) == CellState.Current))
                 {
-                    Assert.True(sheet.Cells.Get(at.Row, at.Col) == now.Cells.Get(at.Row, at.Col), $"{Label}: sheet {now.Index + 1} {at} has another value than before.");
+                    var (then, value) = (sheet.Cells.Get(at.Row, at.Col), now.Cells.Get(at.Row, at.Col));
+                    Assert.True(then == value || IsWithoutName(then, value), $"{Label}: sheet {now.Index + 1} {at} has another value than before.");
                     ValuesKept += now.Cells.Formula(at.Row, at.Col) >= 0 && now.FormulaText(at)!.Contains('!', StringComparison.Ordinal) ? 1 : 0;
                 }
             }
@@ -290,7 +293,7 @@ public sealed class EditOracleTests
 
                 uncalculated = Together();
                 book.Run();
-                AssertIsState(file.Workbook, Label, [.. KeptValues(book), .. EmptiedResults(_states[_at], file.Workbook)]);
+                AssertIsState(file.Workbook, Label, [.. KeptValues(book), .. EmptiedResults(_states[_at].Saved, file.Workbook)]);
                 Compare(book, twin, file);
             }
         }
@@ -301,23 +304,14 @@ public sealed class EditOracleTests
         private void Compare(EditBook book, EditBook twin, XlsxFile file)
         {
             CalculationOracle.AssertSameResults(twin.Workbook, twin.Calculator, book.Workbook, book.Calculator, Label, Tally);
-            if (!withSheets)
-            {
-                CellsCompared += SavedBook.AssertEqualToFull(book, file, _states[_at], Label);
-                return;
-            }
-
-            // A calculator that has met no change of the sheets. The twin has the results already, which are the same, and keeps its own calculator for the next edit.
-            var calc = twin.Workbook.Calc;
-            CellsCompared += SavedBook.AssertEqualToFull(book, null, twin.Workbook, Label);
-            twin.Workbook.Calc = calc;
+            CellsCompared += SavedBook.AssertEqualToFull(book, file, _states[_at].Saved, Label);
         }
 
         // The formats that an edit has added to the tables of the workbook stay there when it is undone (Docs/DECISIONS.md): they are behind the ones that were there, and no
         // cell has them. Nothing else may differ: neither a format that was there nor one that is gone.
         private void AssertIsState(Workbook now, string label, IEnumerable<string>? others = null)
         {
-            var (then, styles) = (_states[_at].Styles, now.Styles);
+            var (then, styles) = (_states[_at].Saved.Styles, now.Styles);
             var expected = new List<string>(others ?? []) { "workbook: calc settings" };
             foreach (var (what, before, after) in ((string, int, int)[])[
                 ("cell format", then.CellFormats.Count, styles.CellFormats.Count), ("font", then.Fonts.Count, styles.Fonts.Count),
@@ -332,26 +326,32 @@ public sealed class EditOracleTests
             expected.AddRange(styles.NumberFormats.Keys.Except(then.NumberFormats.Keys).Select(id => string.Create(CultureInfo.InvariantCulture, $"styles number format {id}: code")));
 
             // The state comes from a file, which has no name for #SPILL! and #CALC! and says #VALUE! for them.
-            foreach (var (before, sheet) in _states[_at].Sheets.Zip(now.Sheets).Where(each => each.Second.Cells.HasErrorsWithoutName()))
+            foreach (var (before, sheet) in _states[_at].Saved.Sheets.Zip(now.Sheets).Where(each => each.Second.Cells.HasErrorsWithoutName()))
             {
                 expected.AddRange(sheet.Cells.CellsInRowOrder()
-                    .Where(at => sheet.Cells.Get(at.Row, at.Col) is { Kind: CellKind.Error } value && value.Error.IsWithoutName() && before.Cells.Get(at.Row, at.Col) == CellValue.Err(CellError.Value))
+                    .Where(at => IsWithoutName(before.Cells.Get(at.Row, at.Col), sheet.Cells.Get(at.Row, at.Col)))
                     .Select(at => $"sheet {sheet.Index + 1} {at}: value"));
             }
 
-            if (withSheets)
+            // A save selects the active sheet and gives a file without views one when another sheet than the first is active. An undo brings the sheet back and leaves both to
+            // the next save.
+            expected.AddRange(_states[_at].Saved.Sheets.Zip(now.Sheets)
+                .Where(each => each.First.View != each.Second.View && WithoutSelection(each.First.View) == WithoutSelection(each.Second.View))
+                .Select(each => $"sheet {each.Second.Index + 1}: view"));
+            if (WithoutViews(_states[_at].Saved).SequenceEqual(WithoutViews(now)))
             {
-                Assert.Equal(_states[_at].Sheets.Select(sheet => sheet.Id), now.Sheets.Select(sheet => sheet.Id));
-                Assert.Equal(_states[_at].ActiveSheet, now.ActiveSheet);
+                expected.Add("workbook: unknown element count");
+                expected.AddRange(now.Unknown.Elements.Select((_, i) => string.Create(CultureInfo.InvariantCulture, $"workbook: unknown element {i + 1}")));
             }
 
-            var differences = WorkbookComparer.Differences(_states[_at], now, limit: 100_000).Except(expected).ToList();
+            Assert.Equal(_states[_at].Ids, now.Sheets.Select(sheet => sheet.Id));
+            var differences = WorkbookComparer.Differences(_states[_at].Saved, now, limit: 100_000).Except(expected).ToList();
             Assert.True(differences.Count == 0, label + ": " + string.Join("; ", differences.Take(4)));
         }
 
         private void Keep(EditBook book, XlsxFile file)
         {
-            _states.Add(withSheets ? book.Workbook.Freeze() : SavedBook.Of(file));
+            _states.Add((SavedBook.Of(file), [.. file.Workbook.Sheets.Select(sheet => sheet.Id)]));
             _stale.Add([.. StaleCells(book)]);
         }
 
@@ -375,6 +375,17 @@ public sealed class EditOracleTests
             where pair.First.Cells.Contains(at.Row, at.Col) != pair.Second.Cells.Contains(at.Row, at.Col)
                 && IsEmpty(pair.First, at) && IsEmpty(pair.Second, at) && EditBook.Shown(pair.First, at) == EditBook.Shown(pair.Second, at)
             select $"sheet {pair.Second.Index + 1} {at}: style";
+
+        private static SheetView WithoutSelection(SheetView view) => view with { Xml = view.Xml is { } xml ? Regex.Replace(xml, " tabSelected=\"[^\"]*\"", string.Empty) : null };
+
+        // Views that say nothing are as good as none.
+        private static IEnumerable<string> WithoutViews(Workbook workbook) =>
+            workbook.Unknown.Elements
+                .Where(each => each.LocalName != "bookViews" || XElement.Parse(each.Xml).DescendantsAndSelf().Attributes().Any(attribute => !attribute.IsNamespaceDeclaration))
+                .Select(each => each.Xml);
+
+        // An error that a file has no name for, and what the file says instead.
+        private static bool IsWithoutName(CellValue inFile, CellValue value) => value.Kind == CellKind.Error && value.Error.IsWithoutName() && inFile == CellValue.Err(CellError.Value);
 
         private static bool IsEmpty(Worksheet sheet, CellRef at) => sheet.Cells.Get(at.Row, at.Col).Kind == CellKind.Empty && sheet.Cells.Formula(at.Row, at.Col) < 0;
 

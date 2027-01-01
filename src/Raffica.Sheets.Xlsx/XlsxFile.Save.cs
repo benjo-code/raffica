@@ -94,7 +94,7 @@ public sealed partial class XlsxFile
     /// target is a file that was the opened one before a save under another name, and <see cref="XlsxSaveOptions.OverwriteChangedOriginal"/> is not set, or
     /// (<see cref="SaveFailureReason.TargetExists"/>) there is a file with <see cref="XlsxSaveOptions.TargetMustNotExist"/>. The target is as it was.
     /// </exception>
-    /// <exception cref="NotSupportedException">A sheet or table was added.</exception>
+    /// <exception cref="NotSupportedException">A table was added.</exception>
     /// <exception cref="XlsxSaveException">
     /// The workbook holds something Excel refuses a file for, the written file failed its check, or another file that is no workbook package would be replaced. The
     /// target is as it was.
@@ -170,6 +170,12 @@ public sealed partial class XlsxFile
             AtomicFile.FlushToDisk(temporary);
             metadata.ApplyTo(temporary);
             var stamp = FileStamp.Of(temporary);
+            if (isOrigin || _isNew || options.Binding == SaveBinding.Target)
+            {
+                // Before the replace: what cannot be read fails the save, and not what comes after it.
+                next = next with { Former = KeepRemoved(plan) };
+            }
+
             token.ThrowIfCancellationRequested();
             BeforeReplace?.Invoke(temporary);
             token.ThrowIfCancellationRequested();
@@ -308,11 +314,23 @@ public sealed partial class XlsxFile
         try
         {
             var image = FileImage.Read(temporary, BeforeReadBack);
-            return new SaveSource(image, PackageIndex.Open(image, _source.Limits), _source.Limits, IdsOf(Workbook));
+            return new SaveSource(image, PackageIndex.Open(image, _source.Limits), _source.Limits, IdsOf(Workbook)) { Numbers = _source.Numbers };
         }
         catch (Exception ex) when (ex is XlsxFormatException or XlsxLimitException)
         {
             throw new XlsxSaveException(XlsxSaveProblem.PartsChanged, string.Empty);
+        }
+    }
+
+    private static FormerParts KeepRemoved(SavePlan plan)
+    {
+        try
+        {
+            return plan.List.KeepRemoved();
+        }
+        catch (Exception ex) when (ex is XlsxFormatException or InvalidDataException)
+        {
+            throw new SaveFailureException(SaveFailureReason.WriteFailed, "A part of a removed sheet could not be read.");
         }
     }
 

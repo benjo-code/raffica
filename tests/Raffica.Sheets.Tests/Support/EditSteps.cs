@@ -62,10 +62,8 @@ internal sealed class EditSteps(EditBook book, Random random)
     private const int Rows = 200;
     private const int Columns = 40;
 
-    /// <summary>The kinds that change the list of the sheets. A workbook cannot be saved after all of them yet, so a caller that saves takes the others.</summary>
+    /// <summary>The kinds that change the list of the sheets.</summary>
     public static StepKind[] OfSheets { get; } = [StepKind.AddSheet, StepKind.RenameSheet, StepKind.DeleteSheet, StepKind.MoveSheet];
-
-    public static StepKind[] OfCells { get; } = [.. Enum.GetValues<StepKind>().Except(OfSheets)];
 
     private static readonly CultureInfo[] s_cultures = [CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("de-DE"), CultureInfo.GetCultureInfo("en-US")];
 

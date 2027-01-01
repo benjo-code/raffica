@@ -17,11 +17,14 @@ internal sealed class EntryNames
 
     public EntryNames(ZipArchive zip) => Add(zip);
 
+    /// <summary>Takes one more name, which a save will give an entry or has to keep free.</summary>
+    public void Add(string entry) => _names.TryAdd(Uri.UnescapeDataString(entry), entry);
+
     private void Add(ZipArchive zip)
     {
         foreach (var entry in zip.Entries)
         {
-            _names.TryAdd(Uri.UnescapeDataString(entry.FullName), entry.FullName);
+            Add(entry.FullName);
         }
     }
 

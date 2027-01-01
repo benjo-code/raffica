@@ -17,7 +17,6 @@ internal static class NewWorkbook
     /// <summary>The usual height of a row, 20 pixels.</summary>
     private const string SheetFormat = "<sheetFormatPr defaultRowHeight=\"15\"/>";
 
-    private const string WorksheetType = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
     private const string ThemeType = "application/vnd.openxmlformats-officedocument.theme+xml";
     private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
     private const string PageMargins = "<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>";
@@ -77,7 +76,7 @@ internal static class NewWorkbook
             hasLook: false);
     }
 
-    /// <summary>Gives a sheet of a workbook made without a package what its part has here besides the cells.</summary>
+    /// <summary>Gives a sheet that has no part yet what one has here besides the cells: of a workbook made without a package, or added to one.</summary>
     public static void FillSheet(Worksheet sheet, string partName, XlsxLimits limits)
     {
         PartWriter.FillRoot(sheet.Unknown);
@@ -157,7 +156,7 @@ internal static class NewWorkbook
             };
             list.Append(CultureInfo.InvariantCulture, $"<sheet name=\"{SecurityElement.Escape(EscapedText.Escape(sheets[i].Name))}\" sheetId=\"{id}\"{state} r:id=\"rId{id}\"/>");
             relationships.Append(Relationship(id, Names.WorksheetType, file));
-            types.Append(Override(file, WorksheetType));
+            types.Append(Override(file, Names.WorksheetContentType));
         }
 
         if (hasLook)

@@ -30,6 +30,12 @@ internal static class Names
     public const string StylesType = Relationships + "/styles";
     public const string ThemeType = Relationships + "/theme";
 
+    /// <summary>What a package has for its properties that programs count and list themselves (docProps/app.xml).</summary>
+    public const string AppPropertiesType = Relationships + "/extended-properties";
+
+    public const string AppProperties = "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties";
+    public const string VariantTypes = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes";
+
     /// <summary>The namespace of the theme part.</summary>
     public const string Drawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
@@ -42,6 +48,8 @@ internal static class Names
     public const string TemplateContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml";
     public const string MacroTemplateContentType = "application/vnd.ms-excel.template.macroEnabled.main+xml";
     public const string AddInContentType = "application/vnd.ms-excel.addin.macroEnabled.main+xml";
+    public const string WorksheetContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
     public const string StylesContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml";
+    public const string RelationshipsContentType = "application/vnd.openxmlformats-package.relationships+xml";
     public const string CalcChainContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml";
 }
