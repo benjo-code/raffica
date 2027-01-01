@@ -107,7 +107,7 @@ public sealed class FilteredRowsTests
         var book = Filtered();
 
         Assert.Equal(refusal, book.Editor.Delete(Nth(0), Range(cells), kind).Refusal);
-        Assert.Equal(refusal == EditRefusal.None ? 1 : 0, book.Workbook.Shifts.Count);
+        Assert.Equal(refusal == EditRefusal.None ? 1 : 0, book.Workbook.Changes.Count);
     }
 
     [Fact]

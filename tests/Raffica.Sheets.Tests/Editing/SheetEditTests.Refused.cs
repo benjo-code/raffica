@@ -178,6 +178,38 @@ public sealed partial class SheetEditTests
         }
     }
 
+    // A move changes no formula, so what cannot be read is nothing to it. But it does not end the search either.
+    [Fact]
+    public void AnEndOfAReferenceOverSheetsIsFoundBehindWhatCannotBeRead()
+    {
+        const string Damaged = "<damaged>A!A1 xm";
+        foreach (var (first, second) in (((Action<Worksheet>, Action<Worksheet>)[])
+            [
+                (sheet => sheet.Tables.Add(Table("First", "A1:A3", "one") with { Xml = Damaged }), sheet => sheet.Tables.Add(WithFormula(Table("Second", "C1:C3", "one")))),
+                (sheet => sheet.Tables.Add(Table("First", "A1:A3", "one") with { Xml = Damaged }), AddValidation),
+                (sheet => sheet.Unknown.Elements.Add(new UnknownElement("extLst", Damaged)), sheet => sheet.Unknown.Elements.Add(new UnknownElement("extLst", Extension("SUM(A:C!$A$1)")))),
+                (sheet => sheet.ConditionalFormats.Add(new ConditionalFormat([EditBook.Range("A1")], [new ConditionalRule("colorScale", 1, null, false, null, [], [], "<cfvo val=\"A!A1\"")])), AddValidation),
+            ]))
+        {
+            var book = Book("*A/B/C/D");
+            first(book.Workbook.Sheets[3]);
+            book = new EditBook(book.Workbook);
+            DoUndoRedo(book, () => book.Editor.MoveSheet(Id(book, "A"), 1));
+            Done(book.Editor.Undo());
+
+            second(book.Workbook.Sheets[3]);
+            book = new EditBook(book.Workbook);
+            AssertRefused(book, EditRefusal.SheetSpan, () => book.Editor.MoveSheet(Id(book, "A"), 1));
+        }
+
+        static void AddValidation(Worksheet sheet) => sheet.Validations.Add(new DataValidation([EditBook.Range("A1")], "custom", null, "SUM(A:C!$A$1)>1", null, []));
+
+        static SheetTable WithFormula(SheetTable table) => table with
+        {
+            Xml = $"<table xmlns=\"{XlsxBuilder.Main}\"><tableColumns count=\"1\"><tableColumn id=\"1\" name=\"one\"><calculatedColumnFormula>SUM(A:C!$A$1)</calculatedColumnFormula></tableColumn></tableColumns></table>",
+        };
+    }
+
     // "Q1" is a cell for everyone who has no such sheet.
     [Fact]
     public void AQuotedSheetBehindAColonCountsOnlyWithASheetInFront()
@@ -299,16 +331,19 @@ public sealed partial class SheetEditTests
     public void WhatTheFileSaysStandsInTheWay()
     {
         var book = Book("*A/B");
-        var asked = new List<SheetId>();
-        book.Workbook.ObstacleToSheetChange = sheet =>
+        var asked = new List<RecordedChange>();
+        book.Workbook.ObstacleToSheetChange = change =>
         {
-            asked.Add(sheet);
+            asked.Add(change);
             return MoveObstacle.Picture;
         };
 
         AssertRefused(book, EditRefusal.CannotChangeSheet, () => Rename(book, "B", "New"), MoveObstacle.Picture);
         AssertRefused(book, EditRefusal.CannotChangeSheet, () => Delete(book, "B"), MoveObstacle.Picture);
-        Assert.Equal([Id(book, "B"), Id(book, "B")], asked);
+        Assert.Equal(2, asked.Count);
+        Assert.Equal((Id(book, "B"), "B", "New"), asked[0] is RecordedRename rename ? (rename.Sheet, rename.From, rename.To) : default);
+        Assert.Equal((Id(book, "B"), "B"), asked[1] is RecordedRemoval removal ? (removal.Sheet, removal.Name) : default);
+        Assert.Empty(book.Workbook.Changes);
 
         // These two name no sheet.
         Done(book.Editor.AddSheet(2, "New"));

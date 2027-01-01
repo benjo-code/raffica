@@ -1,4 +1,3 @@
-using System.Text;
 using Raffica.Sheets.Engine.Formulas;
 using Raffica.Sheets.Model;
 
@@ -14,9 +13,7 @@ internal sealed class SheetFollower : IFormulaFollower
     private readonly string? _to;
     private readonly HashSet<string> _tables = [];
 
-    // What is in every formula that can have to do with the change, as it is and as Excel compares it.
-    private readonly (string Word, string Folded)[] _words;
-    private readonly bool _isPlain;
+    private readonly SheetWords _words;
     private readonly HashSet<(string Word, SheetId? Reader)> _read = [];
 
     private SheetFollower(Workbook workbook, Worksheet? sheet, string? to, bool onlyAsks)
@@ -27,9 +24,7 @@ internal sealed class SheetFollower : IFormulaFollower
             _tables.UnionWith(sheet!.Tables.Select(table => table.Name));
         }
 
-        List<string> names = [.. new[] { sheet?.Name, to }.OfType<string>()];
-        _words = [.. names.Concat(names.Select(name => name.Replace("'", "''", StringComparison.Ordinal))).Concat(_tables).Distinct().Select(word => (word, ExcelCase.ForSearch(word)))];
-        _isPlain = Array.TrueForAll(_words, word => Ascii.IsValid(word.Word));
+        _words = new SheetWords([.. new[] { sheet?.Name, to }.OfType<string>()], _tables);
     }
 
     /// <summary>
@@ -58,7 +53,10 @@ internal sealed class SheetFollower : IFormulaFollower
 
     public static SheetFollower OfAdd(Workbook workbook, string name) => new(workbook, null, name, onlyAsks: true);
 
-    public bool MayRefer(SheetId sheet, string text) => MayRefer(text);
+    /// <summary>Whether a name of a sheet is the one that changes or the new one.</summary>
+    public bool IsName(string name) => (_sheet is not null && ReferenceRewrite.IsSameWord(name, _sheet.Name)) || (_to is not null && ReferenceRewrite.IsSameWord(name, _to));
+
+    public bool MayRefer(SheetId sheet, string text) => _words.AreIn(text);
 
     public bool TryFollow(SheetId sheet, string text, out string result, bool isArray = false) => TryFollow(text, sheet, out result);
 
@@ -75,7 +73,7 @@ internal sealed class SheetFollower : IFormulaFollower
     public bool TryFollow(string text, SheetId? reader, out string result)
     {
         result = text;
-        if (!MayRefer(text))
+        if (!_words.AreIn(text))
         {
             return true;
         }
@@ -121,21 +119,5 @@ internal sealed class SheetFollower : IFormulaFollower
         // The same object says that nothing has changed.
         result = result == text ? text : result;
         return true;
-    }
-
-    private bool MayRefer(string text)
-    {
-        if (Array.Exists(_words, word => text.Contains(word.Word, StringComparison.OrdinalIgnoreCase)))
-        {
-            return true;
-        }
-
-        if (_isPlain && Ascii.IsValid(text))
-        {
-            return false;
-        }
-
-        var folded = ExcelCase.ForSearch(text);
-        return Array.Exists(_words, word => folded.Contains(word.Folded, StringComparison.Ordinal));
     }
 }

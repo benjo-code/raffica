@@ -9,7 +9,7 @@ public sealed partial class Workbook
     /// </summary>
     internal Workbook Freeze()
     {
-        // The frozen one follows no shift: it knows no file.
+        // The frozen one follows nothing: it knows no file.
         var frozen = new Workbook(Strings, Styles.Freeze())
         {
             Date1904 = Date1904,
@@ -33,7 +33,7 @@ public sealed partial class Workbook
             frozen._byId[copy.Id.Value] = copy;
         }
 
-        frozen._shifts.AddRange(_shifts);
+        frozen._changes.AddRange(_changes);
 
         // A stack is read from its top.
         foreach (var places in _formerPlaces.Reverse())

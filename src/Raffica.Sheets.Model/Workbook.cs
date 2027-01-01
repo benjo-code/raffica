@@ -16,7 +16,7 @@ public sealed partial class Workbook : IChangeOwner
     private SheetId _activeSheet;
     private CalcSettings _calc = new(false, false, []);
     private long _cleanRevision;
-    private readonly List<RecordedShift> _shifts = [];
+    private readonly List<RecordedChange> _changes = [];
     private readonly Stack<long> _formerPlaces = [];
     private long _lastPlaces;
     private Guid? _id;
@@ -107,9 +107,10 @@ public sealed partial class Workbook : IChangeOwner
     public bool ChangedInputs { get; internal set; }
 
     /// <summary>
-    /// The shifts of cells since the workbook was read or saved, in their order. What the model does not hold (pictures, charts, notes) has to follow them in a save.
+    /// The shifts of cells, new names of sheets and removed sheets since the workbook was read or saved, in their order. What the model does not hold (pictures, charts,
+    /// notes) has to follow them in a save. A new sheet and another order of the sheets are nothing to it.
     /// </summary>
-    internal IReadOnlyList<RecordedShift> Shifts => _shifts;
+    internal IReadOnlyList<RecordedChange> Changes => _changes;
 
     /// <summary>
     /// Says what in the file that the model does not hold cannot follow one more shift, so that the workbook could not be saved after it; <see cref="MoveObstacle.None"/> when
@@ -119,10 +120,10 @@ public sealed partial class Workbook : IChangeOwner
     internal Func<RecordedShift, MoveObstacle>? ObstacleTo { get; set; }
 
     /// <summary>
-    /// Says what in the file that the model does not hold cannot follow when a sheet gets another name or is deleted, as <see cref="ObstacleTo"/> does for a shift. Null
-    /// without a file that is open, or when everything can.
+    /// Says what in the file that the model does not hold cannot follow when a sheet gets another name or is deleted (a <see cref="RecordedRename"/> or a
+    /// <see cref="RecordedRemoval"/>), as <see cref="ObstacleTo"/> does for a shift.
     /// </summary>
-    internal Func<SheetId, MoveObstacle>? ObstacleToSheetChange { get; set; }
+    internal Func<RecordedChange, MoveObstacle>? ObstacleToSheetChange { get; set; }
 
     /// <summary>Whether the file has the history of a workbook that several people change at once. Belongs to the file.</summary>
     internal bool IsShared { get; set; }
@@ -332,22 +333,24 @@ public sealed partial class Workbook : IChangeOwner
         }
     }
 
-    internal void AddShift(RecordedShift shift)
+    internal void AddChange(RecordedChange change)
     {
-        _shifts.Add(shift);
+        _changes.Add(change);
         _formerPlaces.Push(Places);
-        Places = ++_lastPlaces;
+
+        // The cells of a sheet with another name are where they were, and so are those of the others when one goes.
+        Places = change is RecordedShift ? ++_lastPlaces : Places;
     }
 
-    /// <summary>Takes the last shift back out. False when it is another one, or was saved.</summary>
-    internal bool RemoveShift(RecordedShift shift)
+    /// <summary>Takes the last change back out. False when it is another one, or was saved.</summary>
+    internal bool RemoveChange(RecordedChange change)
     {
-        if (_shifts.Count == 0 || !ReferenceEquals(_shifts[^1], shift))
+        if (_changes.Count == 0 || !ReferenceEquals(_changes[^1], change))
         {
             return false;
         }
 
-        _shifts.RemoveAt(_shifts.Count - 1);
+        _changes.RemoveAt(_changes.Count - 1);
         Places = _formerPlaces.Pop();
         return true;
     }
@@ -364,7 +367,7 @@ public sealed partial class Workbook : IChangeOwner
     /// <summary>Makes the present state the clean one, of the workbook, its styles and every sheet.</summary>
     internal void MarkClean()
     {
-        _shifts.Clear();
+        _changes.Clear();
         _formerPlaces.Clear();
         _cleanRevision = Revision;
         ChangedCells = false;

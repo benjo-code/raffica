@@ -119,6 +119,7 @@ public sealed partial class XlsxFile : IDisposable
         Workbook.HasFile = true;
         Workbook.IsShared = package.Relationships(package.Workbook).Values.Any(relationship => FixedParts.KindOf(relationship) == "revisionHeaders");
         Workbook.ObstacleTo = ObstacleTo;
+        Workbook.ObstacleToSheetChange = ObstacleToSheetChange;
         Workbook.MarkClean();
     }
 
@@ -143,6 +144,7 @@ public sealed partial class XlsxFile : IDisposable
         _strings = new SharedStrings(package, workbook.Strings, limits);
         workbook.HasFile = true;
         workbook.ObstacleTo = ObstacleTo;
+        workbook.ObstacleToSheetChange = ObstacleToSheetChange;
     }
 
     public Workbook Workbook { get; } = new();
@@ -248,7 +250,7 @@ public sealed partial class XlsxFile : IDisposable
         }
 
         _isDisposed = true;
-        Workbook.ObstacleTo = null;
+        (Workbook.ObstacleTo, Workbook.ObstacleToSheetChange) = (null, null);
         foreach (var sheet in _sheets.Values)
         {
             sheet?.Dispose();
@@ -271,6 +273,18 @@ public sealed partial class XlsxFile : IDisposable
     }
 
     private MoveObstacle ObstacleTo(RecordedShift shift) => _moving.ObstacleTo(_source, Workbook, _shifted, shift);
+
+    private MoveObstacle ObstacleToSheetChange(RecordedChange change)
+    {
+        var (sheet, from, to) = change switch
+        {
+            RecordedRename rename => (rename.Sheet, rename.From, rename.To),
+            RecordedRemoval removal => (removal.Sheet, removal.Name, null),
+            _ => throw new ArgumentException("No change of a sheet.", nameof(change)),
+        };
+        return _source.Package.FixedParts.OnSheetChange(_source.Find(sheet), from, to) is var obstacle and not MoveObstacle.None
+            ? obstacle : _moving.ObstacleTo(_source, Workbook, _shifted, change);
+    }
 
     private static XlsxFile Open(string? path, FileStamp? stamp, FileImage file, XlsxLimits limits)
     {

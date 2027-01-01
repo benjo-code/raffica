@@ -27,8 +27,8 @@ public sealed class FreezeTests
 
         AssertSame(workbook, frozen);
         Assert.Equal(Marks(workbook), Marks(frozen));
-        Assert.Equal(workbook.Shifts, frozen.Shifts);
-        Assert.True(workbook.IsDirty && workbook.ChangedCells && workbook.ChangedInputs && workbook.Shifts.Count == 1);
+        Assert.Equal(workbook.Changes, frozen.Changes);
+        Assert.True(workbook.IsDirty && workbook.ChangedCells && workbook.ChangedInputs && workbook.Changes.Count == 1);
         Assert.Null(frozen.ObstacleTo);
 
         static string Marks(Workbook each) => string.Join(
@@ -51,7 +51,7 @@ public sealed class FreezeTests
             ChangeEverything(changed, round);
             AssertSame(twin.Workbook, kept);
             Assert.Equal(twin.Workbook.Styles.Mark(), kept.Styles.Mark());
-            Assert.Equal(twin.Workbook.Shifts.Count, kept.Shifts.Count);
+            Assert.Equal(twin.Workbook.Changes.Count, kept.Changes.Count);
             Assert.Equal(twin.Workbook.Names, kept.Names);
         }
 
@@ -271,7 +271,7 @@ public sealed class FreezeTests
         workbook.Unknown.RootAttributes.Add(new RawAttr(string.Empty, "n" + round, string.Empty, string.Empty));
         workbook.Calc = workbook.Calc with { FullCalcOnLoad = !workbook.Calc.FullCalcOnLoad };
         workbook.ActiveSheet = workbook.Sheets[1 - workbook.Sheet(workbook.ActiveSheet).Index].Id;
-        workbook.AddShift(new RecordedShift(new Shift(Nth(0), ShiftKind.InsertRows, Range("A1:A1")), (text, _) => text, new object()));
+        workbook.AddChange(new RecordedShift(new Shift(Nth(0), ShiftKind.InsertRows, Range("A1:A1")), (text, _) => text, new object()));
         for (var row = 0; row < 12; row++)
         {
             sheet.SetValue(new CellRef(row, 0), CellValue.Num(100 + round + row));

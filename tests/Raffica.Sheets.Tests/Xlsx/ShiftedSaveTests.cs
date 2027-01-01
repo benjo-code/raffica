@@ -17,7 +17,7 @@ namespace Raffica.Sheets.Tests.Xlsx;
 
 /// <summary>Notes, pictures and charts go with the cells they belong to, or the workbook is not saved: they are never left at the cells of before.</summary>
 [Collection(WallClockGroup.Name)]
-public sealed class ShiftedSaveTests : IDisposable
+public sealed partial class ShiftedSaveTests : IDisposable
 {
     private const string WorkbookPart = "xl/workbook.xml";
 
@@ -781,7 +781,7 @@ public sealed class ShiftedSaveTests : IDisposable
             Done(book.Set("A1", 7 + i));
             Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
             (await SaveOver(file)).AssertHolds(file.Workbook);
-            Assert.Empty(file.Workbook.Shifts);
+            Assert.Empty(file.Workbook.Changes);
         }
 
         Done(book.Editor.Undo());
@@ -935,10 +935,10 @@ public sealed class ShiftedSaveTests : IDisposable
     /// <summary>The edit is refused and changes nothing. Made all the same, as if nobody had asked the file, it cannot be saved.</summary>
     private async Task AssertRefused(XlsxFile file, EditBook book, MoveObstacle obstacle, Func<EditOutcome> edit)
     {
-        var (marks, shifts, ask) = (book.Marks(), file.Workbook.Shifts.Count, file.Workbook.ObstacleTo);
+        var (marks, shifts, ask) = (book.Marks(), file.Workbook.Changes.Count, file.Workbook.ObstacleTo);
         var outcome = edit();
         Assert.Equal((EditRefusal.CannotMove, obstacle, 0), (outcome.Refusal, outcome.Obstacle, outcome.Changed.Count));
-        Assert.Equal((marks, shifts), (book.Marks(), file.Workbook.Shifts.Count));
+        Assert.Equal((marks, shifts), (book.Marks(), file.Workbook.Changes.Count));
 
         file.Workbook.ObstacleTo = null;
         Done(edit());

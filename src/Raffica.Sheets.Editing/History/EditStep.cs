@@ -14,7 +14,12 @@ internal sealed record MovedCells(RecordedShift Done, RecordedShift Back, IReadO
 /// <summary>A change of the sheets themselves.</summary>
 /// <param name="Sheet">The sheet it is about: added, renamed, deleted or moved.</param>
 /// <param name="Told">The cells whose formulas are others now or read another name, as the calculator has to know, one way and the other.</param>
-internal sealed record SheetEdit(SheetId Sheet, IReadOnlyList<(SheetId Sheet, CellRange Range)> Told);
+/// <param name="Done">What the parts of the file have to follow, null when the edit is nothing to them.</param>
+/// <param name="Back">What takes it back.</param>
+internal sealed record SheetEdit(SheetId Sheet, IReadOnlyList<(SheetId Sheet, CellRange Range)> Told, RecordedChange? Done = null, RecordedChange? Back = null)
+{
+    public SheetEdit Inverse => this with { Done = Back, Back = Done };
+}
 
 /// <summary>What one edit has replaced, in every sheet it changed and in the names, and the ranges the user edited.</summary>
 internal sealed class EditStep
@@ -34,7 +39,7 @@ internal sealed class EditStep
         (Moved, Sheets) = (moved, sheets);
         Formulas = _states.Sum(state => state.Cells.Sum(patch => (long)(patch.Formulas?.Count ?? 0)));
         Bytes = 128 + (changed.Count * 24L) + _states.Sum(state => state.Bytes) + (Names?.Bytes ?? 0) + (moved is null ? 0 : 512 + (moved.Told.Count * 24L))
-            + (sheets is null ? 0 : 64 + (sheets.Told.Count * 24L));
+            + (sheets is null ? 0 : 512 + (sheets.Told.Count * 24L));
     }
 
     public IReadOnlyList<(SheetId Sheet, CellRange Range)> Changed { get; }

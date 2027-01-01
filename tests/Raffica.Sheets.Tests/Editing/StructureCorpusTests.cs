@@ -52,7 +52,7 @@ public sealed class StructureCorpusTests
                     }
 
                     done.AddOrUpdate(entry.Id, 1, (_, count) => count + 1);
-                    Assert.Single(book.Workbook.Shifts);
+                    Assert.Single(book.Workbook.Changes);
                     book.Run();
                     marks = book.Marks();
                     if (book.Editor.Delete(Nth(sheet), area, delete) is { IsDone: false } kept)
@@ -69,14 +69,14 @@ public sealed class StructureCorpusTests
 
                     book.Run();
                     AssertOriginal(label + " and deletion", isUndone: false, sheet, area, insert, delete);
-                    Assert.Equal(2, book.Workbook.Shifts.Count);
+                    Assert.Equal(2, book.Workbook.Changes.Count);
 
                     // Each way back leads to the original too, whatever was calculated meanwhile.
                     Assert.Equal(EditRefusal.None, book.Editor.Undo().Refusal);
                     Assert.Equal(EditRefusal.None, book.Editor.Undo().Refusal);
                     book.Run();
                     AssertOriginal(label + " and two undos", isUndone: true, sheet, area, insert, delete);
-                    Assert.Empty(book.Workbook.Shifts);
+                    Assert.Empty(book.Workbook.Changes);
                     Assert.Equal(0, book.Editor.Failures);
                 }
                 catch (Exception ex)

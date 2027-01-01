@@ -73,12 +73,36 @@ internal sealed class WorkbookState(Workbook workbook, SheetList before, long re
     }
 }
 
+/// <summary>
+/// An edit after which what the model does not hold (pictures, charts, notes) has to follow in a save. It needs no workbook and keeps to the names that the sheets had when it
+/// was made, so it gives the same whenever it is asked, also when a sheet was removed or renamed since, and for a copy that is written on another thread.
+/// </summary>
+/// <param name="Edit">The edit it belongs to: the same for a change and the one that takes it back. The two cancel when nothing stands between them.</param>
+internal abstract record RecordedChange(object Edit);
+
 /// <summary>A shift of cells that was made.</summary>
 /// <param name="Shift">The shift.</param>
 /// <param name="Rewrite">
 /// What a formula of a chart or a shape is after the shift: the same string when it does not change, null when it cannot be followed. The id is that of the sheet that a
-/// reference without one means; without it such a formula cannot be followed. It needs no workbook and keeps to the names that the sheets had when the shift was made, so it
-/// gives the same whenever it is asked, also when a sheet was removed or renamed since, and for a copy that is written on another thread.
+/// reference without one means; without it such a formula cannot be followed.
 /// </param>
-/// <param name="Edit">The edit it belongs to: the same for a shift and the one that takes it back.</param>
-internal sealed record RecordedShift(Shift Shift, Func<string, SheetId?, string?> Rewrite, object Edit);
+/// <param name="Edit">The edit it belongs to.</param>
+internal sealed record RecordedShift(Shift Shift, Func<string, SheetId?, string?> Rewrite, object Edit) : RecordedChange(Edit);
+
+/// <summary>A new name of a sheet.</summary>
+/// <param name="Sheet">The sheet.</param>
+/// <param name="From">Its name before.</param>
+/// <param name="To">Its name afterwards.</param>
+/// <param name="Rewrite">What a formula of a chart or a shape is afterwards: the same string when it does not change, null when it cannot be followed.</param>
+/// <param name="Edit">The edit it belongs to.</param>
+internal sealed record RecordedRename(SheetId Sheet, string From, string To, Func<string, string?> Rewrite, object Edit) : RecordedChange(Edit);
+
+/// <summary>A sheet that was removed. What takes it back is the same change once more.</summary>
+/// <param name="Sheet">The sheet.</param>
+/// <param name="Name">The name it had.</param>
+/// <param name="Rewrite">
+/// What a formula of a chart or a shape is afterwards, with "#REF!" for what it read there, and whether it reads something that is lost, by a name too; null when it cannot be
+/// followed. The id is that of the sheet that a reference without one means.
+/// </param>
+/// <param name="Edit">The edit it belongs to.</param>
+internal sealed record RecordedRemoval(SheetId Sheet, string Name, Func<string, SheetId?, (string Text, bool IsLost)?> Rewrite, object Edit) : RecordedChange(Edit);

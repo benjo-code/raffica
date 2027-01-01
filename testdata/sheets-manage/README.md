@@ -31,6 +31,16 @@ Sheets also refuses some formulas that no line above has:
 - `Data:'Last'!A1`, when one of the two is renamed or deleted: Sheets reads a name and a cell, Excel could read two sheets. Excel was not asked, and it writes the quotes around both. In `Q1:'Q4'!A1` this holds for a sheet `Q1` only, because the same text is a range from the cell Q1;
 - a sheet or table whose name is the same only by the letter case of Excel or only by that of .NET (`µ`, the micro sign, and `μ`, the Greek letter): a workbook can have a sheet of each.
 
+## Charts, shapes and other parts of the file
+
+What the model does not hold follows a rename or a delete as the `file` lines say: a chart and a shape get the new name; a series of a deleted sheet keeps `#REF!` and one point in its cache, one that reads it through a name keeps the name and gets an empty cache, and a shape keeps its text. Different on purpose:
+
+- the error in a cache is `#REF!` and not the word of Excel's language (`#BEZUG!` in `excel.tsv`);
+- the cache is also emptied for a name with `INDIRECT`, because nobody can say which cells it reads;
+- only the name and the values of a series can lose their cells. A delete is refused when the categories, the x values, an error bar, a label or the full range behind a filtered series read the sheet, when a chart or a shape has a name by the sheet (`Data!rate`), and when a picture of cells (the camera) shows it. Excel takes some of these out of the chart and was not asked about the others;
+- a rename or a delete of any sheet is refused when the file has a form control, an ActiveX control or an add-in, a sparkline or another extension with a formula that is no rule and no validation, a pivot table whose source is a name, cells of other programs (`volatileDependencies`), a connection that reads cells, or a part on any sheet that Sheets does not know;
+- a rename or a delete of one sheet is refused when a pivot table stands on it or reads it, or when cells were consolidated from it. That also holds for a new name that such a part says already.
+
 ## Not asked
 
 Pivot tables, slicers, form controls and connections that read a renamed or deleted sheet; the caches of links to other workbooks; the preview picture; revisions of a shared workbook; a macro that runs after its sheet is gone; older versions of Excel; Excel for Mac.

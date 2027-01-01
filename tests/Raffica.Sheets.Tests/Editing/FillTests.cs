@@ -245,7 +245,7 @@ public sealed class FillTests
         Assert.NotEmpty(WorkbookComparer.Differences(original.Workbook, edited.Workbook));
 
         Done(Edit(book));
-        Assert.Equal((1, 0), (book.Editor.HistorySteps, book.Workbook.Shifts.Count));
+        Assert.Equal((1, 0), (book.Editor.HistorySteps, book.Workbook.Changes.Count));
         for (var i = 0; i < 2; i++)
         {
             Done(book.Editor.Undo());

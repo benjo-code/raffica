@@ -23,6 +23,9 @@ internal sealed record SaveSource(FileImage Image, PackageIndex Package, XlsxLim
 
     /// <summary>The part of a sheet, wherever the sheet stands in the workbook now.</summary>
     public Uri PartOf(SheetId sheet) => Package.Sheets[_places[sheet]].Part;
+
+    /// <summary>What the file says of a sheet, null for one that was added since.</summary>
+    public SheetPart? Find(SheetId sheet) => _places.TryGetValue(sheet, out var place) ? Package.Sheets[place] : null;
 }
 
 /// <summary>The part of a sheet that is copied with nothing changed but whether the sheet is selected.</summary>

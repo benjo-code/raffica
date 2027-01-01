@@ -157,7 +157,7 @@ public sealed class CopyTests : IDisposable
             await XlsxFile.WriteCopyAsync(file.Freeze(), CopyPath, Token);
         }
 
-        Assert.Equal((BookPath, stamp, marks, 1, reads), (file.Path, file.Stamp, book.Marks(), file.Workbook.Shifts.Count, file.MovingPartsRead));
+        Assert.Equal((BookPath, stamp, marks, 1, reads), (file.Path, file.Stamp, book.Marks(), file.Workbook.Changes.Count, file.MovingPartsRead));
 
         // The save has everything to do still, the notes and pictures that go with the cells included.
         var expected = await SavedPackage.SaveAsync(file);
@@ -167,7 +167,7 @@ public sealed class CopyTests : IDisposable
         Assert.Equal(expected[ObjectBook.Drawing], copy[ObjectBook.Drawing]);
         Assert.Equal(expected[ObjectBook.Chart], copy[ObjectBook.Chart]);
         await file.SaveAsync(BookPath, token: Token);
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
     }
 
     // A copy follows every shift since the file was opened, also those that a save has brought into the file since.

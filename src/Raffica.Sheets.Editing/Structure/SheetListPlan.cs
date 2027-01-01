@@ -61,7 +61,7 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFo
         }
     }
 
-    // Where no formula changes, what cannot be read is no matter.
+    // Where no formula changes, what cannot be read is no matter, but what stands behind it is looked at all the same.
     private Reason Refused(MoveObstacle obstacle) => follower.Why.IsRefused ? follower.Why : follower.OnlyAsks ? EditRefusal.None : Reason.OfSheet(obstacle);
 
     private Reason Make(Worksheet other, IReadOnlyCollection<string> changedNames)
@@ -77,7 +77,7 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFo
             return table;
         }
 
-        if (!RuleLists.TryFollow(other, new Rules(follower, other.Id), out var formats, out var validations) && Refused(MoveObstacle.Rule) is { IsRefused: true } rule)
+        if (!RuleLists.TryFollow(other, new Rules(follower, other.Id), out var formats, out var validations, follower.OnlyAsks) && Refused(MoveObstacle.Rule) is { IsRefused: true } rule)
         {
             return rule;
         }
@@ -85,6 +85,11 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFo
         if (!TryNewerRules(other, out var elements) && Refused(MoveObstacle.NewerRules) is { IsRefused: true } newer)
         {
             return newer;
+        }
+
+        if (!follower.OnlyAsks && other.Unknown.Elements.Any(ConsolidatesSheet))
+        {
+            return Reason.OfSheet(MoveObstacle.Other);
         }
 
         if (!follower.OnlyAsks)
@@ -110,8 +115,18 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFo
                 continue;
             }
 
+            if (!KeptXml.TryParse(table.Xml, out var root))
+            {
+                if (follower.OnlyAsks)
+                {
+                    continue;
+                }
+
+                return false;
+            }
+
             var isOther = false;
-            if (!KeptXml.TryParse(table.Xml, out var root) || !TableFollower.TryFormulas(root, (string text, bool isArray, out string changed) =>
+            if (!TableFollower.TryFormulas(root, (string text, bool isArray, out string changed) =>
                 {
                     var isFollowed = follower.TryFollow(other.Id, text, out changed, isArray);
                     isOther |= isFollowed && !ReferenceEquals(text, changed);
@@ -127,13 +142,16 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFo
         return true;
     }
 
-    /// <summary>The rules and validations that Excel keeps in the extension list of a sheet because they name another sheet or are of a newer kind.</summary>
+    /// <summary>
+    /// The rules and validations that Excel keeps in the extension list of a sheet because they name another sheet or are of a newer kind. False also when something else there
+    /// has a formula, such as a sparkline: nobody knows what becomes of it.
+    /// </summary>
     private bool TryNewerRules(Worksheet other, out List<UnknownElement> now)
     {
         now = [];
         foreach (var element in other.Unknown.Elements)
         {
-            if (element.LocalName != "extLst" || !element.Xml.Contains(s_xm.NamespaceName, StringComparison.Ordinal))
+            if (element.LocalName != "extLst")
             {
                 now.Add(element);
                 continue;
@@ -141,12 +159,24 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFo
 
             if (!KeptXml.TryParse(element.Xml, out var root))
             {
+                if (follower.OnlyAsks)
+                {
+                    continue;
+                }
+
                 return false;
             }
 
             var isOther = false;
-            foreach (var formula in root.Descendants(s_xm + "f").Where(each => each.Ancestors().Any(around => around.Name == s_x14 + "conditionalFormatting" || around.Name == s_x14 + "dataValidation")))
+            foreach (var formula in root.Descendants().Where(IsFormula))
             {
+                // One that stays as it is can stand in the way only by what is in it.
+                var isOfRule = formula.Name == s_xm + "f" && formula.Ancestors().Any(around => around.Name == s_x14 + "conditionalFormatting" || around.Name == s_x14 + "dataValidation");
+                if (!isOfRule && !follower.OnlyAsks)
+                {
+                    return false;
+                }
+
                 var text = EscapedText.Unescape(formula.Value);
                 if (!follower.TryFollow(other.Id, text, out var changed))
                 {
@@ -163,6 +193,21 @@ internal sealed class SheetListPlan(Workbook workbook, Worksheet? sheet, SheetFo
         }
 
         return true;
+    }
+
+    // "formula1" and "formula2" are elements around the formula in a validation.
+    private static bool IsFormula(XElement element) =>
+        !element.HasElements && element.Value.Length > 0 && (element.Name.LocalName == "f" || element.Name.LocalName.StartsWith("formula", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether the cells of a sheet say that they were consolidated from the one that changes, or from one with its new name. What cannot be read may say so.</summary>
+    private bool ConsolidatesSheet(UnknownElement element)
+    {
+        if (element.LocalName != "dataConsolidate")
+        {
+            return false;
+        }
+
+        return !KeptXml.TryParse(element.Xml, out var root) || root.Descendants().Select(each => each.Attribute("sheet")).OfType<XAttribute>().Any(each => follower.IsName(EscapedText.Unescape(each.Value)));
     }
 
     /// <summary>

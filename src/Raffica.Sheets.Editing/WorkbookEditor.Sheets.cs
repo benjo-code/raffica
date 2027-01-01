@@ -70,7 +70,8 @@ public sealed partial class WorkbookEditor
         }
 
         var plan = new SheetListPlan(workbook, renamed, SheetFollower.OfRename(workbook, renamed, name));
-        return Refused(plan, sheet) ?? EditSheets(sheet, plan, () => workbook.RenameSheet(sheet, name));
+        var (done, back) = SheetRecords.OfRename(workbook, renamed, name);
+        return Refused(plan, done) ?? EditSheets(sheet, plan, () => workbook.RenameSheet(sheet, name), done, back);
     }
 
     /// <summary>
@@ -91,7 +92,8 @@ public sealed partial class WorkbookEditor
         }
 
         var plan = new SheetListPlan(workbook, deleted, SheetFollower.OfDelete(workbook, deleted));
-        return Refused(plan, sheet) ?? EditSheets(sheet, plan, () => workbook.RemoveSheet(sheet));
+        var removal = SheetRecords.OfRemoval(workbook, deleted);
+        return Refused(plan, removal) ?? EditSheets(sheet, plan, () => workbook.RemoveSheet(sheet), removal, removal);
     }
 
     /// <summary>
@@ -138,7 +140,7 @@ public sealed partial class WorkbookEditor
         static bool IsVisible(Worksheet other) => other.Visibility == SheetVisibility.Visible;
     }
 
-    private EditOutcome EditSheets(SheetId sheet, SheetListPlan? plan, Action change)
+    private EditOutcome EditSheets(SheetId sheet, SheetListPlan? plan, Action change, RecordedChange? done = null, RecordedChange? back = null)
     {
         var outcome = Edit(
             [],
@@ -148,7 +150,7 @@ public sealed partial class WorkbookEditor
                 plan?.Apply();
                 change();
             },
-            edited: new SheetEdit(sheet, plan?.Told ?? []));
+            edited: new SheetEdit(sheet, plan?.Told ?? [], done, back));
         return outcome.Refusal == EditRefusal.None ? outcome with { Sheet = workbook.FirstSheetToShow() } : outcome;
     }
 
@@ -195,14 +197,14 @@ public sealed partial class WorkbookEditor
     }
 
     /// <summary>Makes the plan of a rename or delete, and asks what the model does not hold. Null when it can be done.</summary>
-    private EditOutcome? Refused(SheetListPlan plan, SheetId sheet)
+    private EditOutcome? Refused(SheetListPlan plan, RecordedChange change)
     {
         var reason = plan.Make();
         if (!reason.IsRefused)
         {
             try
             {
-                reason = Reason.OfSheet(workbook.ObstacleToSheetChange?.Invoke(sheet) ?? MoveObstacle.None);
+                reason = Reason.OfSheet(workbook.ObstacleToSheetChange?.Invoke(change) ?? MoveObstacle.None);
             }
             catch (IOException)
             {

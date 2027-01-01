@@ -78,12 +78,15 @@ public static partial class ReferenceRewrite
     /// As <see cref="IsEndOfSpan(string, string)"/>, and in "Q1:'Q4'!A1" the sheet behind counts too when the workbook has a sheet "Q1": then nobody knows whether these are
     /// two sheets or a range that begins at a cell.
     /// </summary>
-    internal static bool IsEndOfSpan(string formula, string name, Workbook workbook) =>
+    internal static bool IsEndOfSpan(string formula, string name, Workbook workbook) => IsEndOfSpan(formula, name, workbook.Sheets.Select(sheet => sheet.Name));
+
+    /// <summary>The same with the names of the sheets that the workbook has or had.</summary>
+    internal static bool IsEndOfSpan(string formula, string name, IEnumerable<string> sheets) =>
         IsEndOfSpan(formula, name)
         || (IsReadable(formula, out var tokens) && Enumerable.Range(0, tokens.Count).Any(i =>
             EndsOf(formula, tokens, i) is [var front]
             && OwnSheets(SheetsOf(formula, tokens[i + 2])).Any(behind => IsSameWord(behind, name))
-            && workbook.Sheets.Any(sheet => IsSameWord(front, sheet.Name))));
+            && sheets.Any(sheet => IsSameWord(front, sheet))));
 
     /// <summary>Whether a formula names a sheet, there or not. One that cannot be read does when it has the name in it.</summary>
     internal static bool NamesSheet(string formula, string name) => IsReadable(formula, out var tokens)
@@ -126,6 +129,12 @@ public static partial class ReferenceRewrite
             yield return (sheets is null ? null : OwnSheets(sheets)[0], (end < 0 ? target : target[..end]).Trim());
         }
     }
+
+    /// <summary>The names of this workbook that a formula calls by the workbook, as charts do: <c>[0]!rate</c>. Nothing of a formula that cannot be read.</summary>
+    internal static IEnumerable<string> NamesOfWorkbookIn(string formula) => IsReadable(formula, out var tokens)
+        ? tokens.Where(token => token is { Kind: TokenKind.Unsupported, Unsupported: NotSupported.ExternalReference } && SheetsOf(formula, token) == "[0]")
+            .Select(token => formula[token.TargetStart..token.End].Trim())
+        : [];
 
     /// <summary>Whether a formula has a reference to cells without a sheet, which means those of the sheet that reads it. Null when it cannot be read.</summary>
     internal static bool? HasReferenceWithoutSheet(string formula) =>

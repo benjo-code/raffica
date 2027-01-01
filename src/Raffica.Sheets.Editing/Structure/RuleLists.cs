@@ -22,12 +22,17 @@ internal static class RuleLists
         new(StringComparer.Ordinal) { "colorScale", "dataBar", "iconSet", "top10", "aboveAverage", "duplicateValues", "uniqueValues" };
 
     /// <summary>The rules and validations of a sheet afterwards, the same objects for those that stay as they are. False when one cannot be followed.</summary>
-    public static bool TryFollow(Worksheet sheet, IRuleFollower rules, out List<ConditionalFormat> formats, out List<DataValidation> validations)
+    /// <param name="sheet">The sheet.</param>
+    /// <param name="rules">What becomes of a rule.</param>
+    /// <param name="formats">The rules.</param>
+    /// <param name="validations">The validations.</param>
+    /// <param name="passesUnreadable">Whether XML that cannot be read is passed over, for a caller that changes nothing.</param>
+    public static bool TryFollow(Worksheet sheet, IRuleFollower rules, out List<ConditionalFormat> formats, out List<DataValidation> validations, bool passesUnreadable = false)
     {
         (formats, validations) = ([], []);
         foreach (var format in sheet.ConditionalFormats)
         {
-            if (!TryFollow(rules, format, formats))
+            if (!TryFollow(rules, format, formats, passesUnreadable))
             {
                 return false;
             }
@@ -44,14 +49,14 @@ internal static class RuleLists
         return true;
     }
 
-    private static bool TryFollow(IRuleFollower rules, ConditionalFormat format, List<ConditionalFormat> now)
+    private static bool TryFollow(IRuleFollower rules, ConditionalFormat format, List<ConditionalFormat> now, bool passesUnreadable)
     {
         // The limits of scales, bars and icons can be formulas too.
         var limits = new List<Limits>();
         var texts = format.Rules.SelectMany(rule => rule.Formulas).ToList();
         foreach (var rule in format.Rules)
         {
-            if (!Limits.TryRead(rule.ChildXml, out var read))
+            if (!Limits.TryRead(rule.ChildXml, out var read) && !passesUnreadable)
             {
                 return false;
             }

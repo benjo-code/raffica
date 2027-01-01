@@ -184,7 +184,7 @@ public sealed class FormulaReleaseTests
         var outcome = book.Editor.Insert(Nth(0), Rows("A1"), ShiftKind.InsertRows);
 
         Assert.Equal((EditRefusal.TooLarge, MoveObstacle.None, marks), (outcome.Refusal, outcome.Obstacle, book.Marks()));
-        Assert.Equal((FormulaTable.MaxCount - left, 0), (table.Count, book.Workbook.Shifts.Count));
+        Assert.Equal((FormulaTable.MaxCount - left, 0), (table.Count, book.Workbook.Changes.Count));
         AssertSame(twin.Workbook, book.Workbook);
 
         // Whatever needs fewer goes on as before, also a shift.

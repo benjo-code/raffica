@@ -156,7 +156,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             step.States.Select(state => state.Sheet),
             step.Moved?.Inverse,
             step.Moved is not null || step.Names is not null,
-            step.Sheets,
+            step.Sheets?.Inverse,
             () =>
             {
                 // A sheet that comes back has to be there first.
@@ -236,10 +236,10 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
 
         states.ForEach(state => state.Keep());
 
-        // One that takes back a shift that no save has seen leaves nothing to follow.
-        if (moved is not null && !workbook.RemoveShift(moved.Back))
+        // One that takes back a change that no save has seen leaves nothing to follow.
+        if ((moved?.Done ?? edited?.Done) is { } done && !workbook.RemoveChange((moved?.Back ?? edited?.Back)!))
         {
-            workbook.AddShift(moved.Done);
+            workbook.AddChange(done);
         }
 
         var hasOtherNames = moved is null && names is { IsEmpty: false };

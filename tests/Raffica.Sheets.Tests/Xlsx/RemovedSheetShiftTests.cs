@@ -36,7 +36,7 @@ public sealed class RemovedSheetShiftTests : IDisposable
     [InlineData(true)]
     public async Task ShiftsOfARemovedSheetAreFollowedAgain(bool movesCellsToTheOther)
     {
-        // The chart of the second sheet reads the first one, which has a picture in its header too.
+        // The chart of the second sheet reads the first one, with series that stay when it goes. The first one has a picture in its header too.
         var content = Builder(
                 (Sheet1, "<autoFilter ref=\"A1:C5\"/>", string.Empty),
                 (Sheet1, "<legacyDrawing r:id=\"rId2\"/>", "<legacyDrawing r:id=\"rId2\"/><legacyDrawingHF r:id=\"rId5\"/>"))
@@ -44,7 +44,9 @@ public sealed class RemovedSheetShiftTests : IDisposable
             .Part(OtherDrawing, "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\"/>", DrawingType, "xl/worksheets/sheet2.xml", XlsxBuilder.Rel + "/drawing")
             .Part(
                 OtherChart,
-                "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:f>Sheet1!$A$2:$A$5</c:f><c:f>Sheet1!$C$1</c:f><c:f>Sheet2!$A$1</c:f></c:chartSpace>",
+                "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">"
+                    + string.Concat(((string[])["Sheet1!$A$2:$A$5", "Sheet1!$C$1", "Sheet2!$A$1"]).Select(formula => $"<c:ser><c:val><c:numRef><c:f>{formula}</c:f></c:numRef></c:val></c:ser>"))
+                    + "</c:chartSpace>",
                 ChartType,
                 OtherDrawing,
                 XlsxBuilder.Rel + "/chart")

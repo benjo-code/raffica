@@ -243,7 +243,7 @@ public sealed class StructureTests
         Done(book.Editor.Undo());
         book.Run();
         Assert.Equal(CellValue.Num(31), book["E2"]);
-        Assert.Empty(book.Workbook.Shifts);
+        Assert.Empty(book.Workbook.Changes);
     }
 
     [Fact]
@@ -316,22 +316,22 @@ public sealed class StructureTests
         Done(book.Editor.Insert(Nth(0), Range("A3:A4"), ShiftKind.InsertRows));
         Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertColumns));
         book.Run();
-        Assert.Equal([ShiftKind.InsertRows, ShiftKind.InsertColumns], file.Workbook.Shifts.Select(each => each.Shift.Kind));
+        Assert.Equal([ShiftKind.InsertRows, ShiftKind.InsertColumns], file.Workbook.Changes.OfType<RecordedShift>().Select(each => each.Shift.Kind));
         Assert.Equal((Range("B1:C6"), "SUM(Table1[two])", CellValue.Num(60)), (file.Workbook.Sheets[0].Tables[0].Range, book.FormulaOf("E1"), book["E1"]));
         await SaveAndCompare(file);
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
 
         // Now it is the way back that a next save has to follow.
         Done(book.Editor.Undo());
         Done(book.Editor.Undo());
         book.Run();
         AssertRestored(original.Workbook, file.Workbook);
-        Assert.Equal([ShiftKind.DeleteColumns, ShiftKind.DeleteRows], file.Workbook.Shifts.Select(each => each.Shift.Kind));
+        Assert.Equal([ShiftKind.DeleteColumns, ShiftKind.DeleteRows], file.Workbook.Changes.OfType<RecordedShift>().Select(each => each.Shift.Kind));
         await SaveAndCompare(file);
 
         Done(book.Editor.Redo());
         Done(book.Editor.Undo());
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
 
         // A formula that names the table would lose it.
         Assert.Equal(EditRefusal.CannotMove, book.Editor.Delete(Nth(0), Range("A1:B1"), ShiftKind.DeleteColumns).Refusal);
@@ -362,7 +362,7 @@ public sealed class StructureTests
         var marks = book.Marks();
         var outcome = book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows);
         Assert.Equal((EditRefusal.CannotMove, obstacle), (outcome.Refusal, outcome.Obstacle));
-        Assert.Equal((marks, 0), (book.Marks(), file.Workbook.Shifts.Count));
+        Assert.Equal((marks, 0), (book.Marks(), file.Workbook.Changes.Count));
 
         // With any other edit it can be saved.
         Done(book.Set("A1", 2));
@@ -547,7 +547,7 @@ public sealed class StructureTests
 
         Assert.Equal((refusal.Refusal, refusal.Obstacle, 0), (outcome.Refusal, outcome.Obstacle, outcome.Changed.Count));
         Assert.Equal(marks, book.Marks());
-        Assert.Empty(book.Workbook.Shifts);
+        Assert.Empty(book.Workbook.Changes);
         AssertUntouched(expected.Workbook, book.Workbook);
         Assert.Equal(0, book.Editor.Failures);
         while (book.Editor.CanUndo)

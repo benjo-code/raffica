@@ -154,18 +154,18 @@ public sealed class MoveTests
         Assert.NotEmpty(WorkbookComparer.Differences(original.Workbook, moved.Workbook));
 
         Done(Move(book, cells, to, toSheet));
-        Assert.Equal((ShiftKind.Move, 1), (Assert.Single(book.Workbook.Shifts).Shift.Kind, book.Editor.HistorySteps));
+        Assert.Equal((ShiftKind.Move, 1), (Assert.IsType<RecordedShift>(Assert.Single(book.Workbook.Changes)).Shift.Kind, book.Editor.HistorySteps));
         for (var i = 0; i < 2; i++)
         {
             Done(book.Editor.Undo());
-            Assert.Empty(book.Workbook.Shifts);
+            Assert.Empty(book.Workbook.Changes);
             book.Run();
             AssertSame(original.Workbook, book.Workbook);
             HistoryTests.AssertCalculated(book);
 
             Done(book.Editor.Redo());
             book.Run();
-            Assert.Single(book.Workbook.Shifts);
+            Assert.Single(book.Workbook.Changes);
             AssertSame(moved.Workbook, book.Workbook);
             HistoryTests.AssertCalculated(book);
         }
@@ -382,9 +382,9 @@ public sealed class MoveTests
         Done(Move(book, "D1", "D9"));
         book.Run();
         Assert.Equal((Range("F2:G5"), "SUM(Table1[two])", CellValue.Num(60)), (file.Workbook.Sheets[0].Tables[0].Range, book.FormulaOf("D9"), book["D9"]));
-        Assert.Equal([ShiftKind.Move, ShiftKind.Move], file.Workbook.Shifts.Select(each => each.Shift.Kind));
+        Assert.Equal([ShiftKind.Move, ShiftKind.Move], file.Workbook.Changes.OfType<RecordedShift>().Select(each => each.Shift.Kind));
         await SaveAndCompare(file);
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
         Done(Move(book, "D9", "D9", 1));
         book.Run();
         await SaveAndCompare(file);
@@ -396,11 +396,11 @@ public sealed class MoveTests
         AssertRestored(original.Workbook, file.Workbook);
 
         // Now it is the way back that a next save has to follow.
-        Assert.Equal([(Nth(1), Nth(0)), (Nth(0), Nth(0)), (Nth(0), Nth(0))], file.Workbook.Shifts.Select(each => (each.Shift.Sheet, each.Shift.ToSheet)));
+        Assert.Equal([(Nth(1), Nth(0)), (Nth(0), Nth(0)), (Nth(0), Nth(0))], file.Workbook.Changes.OfType<RecordedShift>().Select(each => (each.Shift.Sheet, each.Shift.ToSheet)));
         await SaveAndCompare(file);
         Done(book.Editor.Redo());
         Done(book.Editor.Undo());
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
     }
 
     // Notes of the sheet that cells leave, and of the one they come to. Those of a third one do not matter.
@@ -430,7 +430,7 @@ public sealed class MoveTests
 
         var marks = book.Marks();
         Assert.Equal(isRefused ? EditRefusal.CannotMove : EditRefusal.None, book.Editor.Move(Nth(sheet), Range("A1"), Nth(toSheet), At("C3")).Refusal);
-        Assert.Equal((isRefused, isRefused ? 0 : 1), (marks == book.Marks(), file.Workbook.Shifts.Count));
+        Assert.Equal((isRefused, isRefused ? 0 : 1), (marks == book.Marks(), file.Workbook.Changes.Count));
         Done(book.Set("A1", 2));
 
         await file.SaveAsync(path, new XlsxSaveOptions(), TestContext.Current.CancellationToken);
