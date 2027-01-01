@@ -326,6 +326,87 @@ public sealed class RemovedTextTests : IDisposable
         AssertGone(await SaveAsync(file));
     }
 
+    [Theory]
+    [InlineData("row", false)]
+    [InlineData("row", true)]
+    [InlineData("rows of a row", true)]
+    [InlineData("cell", false)]
+    [InlineData("cell", true)]
+    [InlineData("cell with a value", false)]
+    [InlineData("cell with a value", true)]
+    [InlineData("sheet", false)]
+    [InlineData("sheet", true)]
+    [InlineData("format", true)]
+    [InlineData("rule", true)]
+    [InlineData("validation", true)]
+    [InlineData("view", true)]
+    public async Task ATextThatOnlyKeptXmlSaysStays(string place, bool isWritten)
+    {
+        // What the model holds as XML, and a save writes back as it is.
+        static string Alternative(string content) =>
+            $"<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Fallback>{content}</mc:Fallback></mc:AlternateContent>";
+        const string Kept = "<c r=\"C1\" t=\"s\"><v>1</v></c>";
+        var (row, before, after) = place switch
+        {
+            "row" => (Alternative(Kept), string.Empty, string.Empty),
+            "rows of a row" => (Alternative(string.Empty) + Alternative(Kept), string.Empty, string.Empty),
+            "cell" => ($"<c r=\"C1\" t=\"s\">{Alternative("<v>1</v>")}</c>", string.Empty, string.Empty),
+            "cell with a value" => ($"<c r=\"C1\" t=\"s\"><v>2</v>{Alternative("<v>1</v>")}</c>", string.Empty, string.Empty),
+            "sheet" => (string.Empty, string.Empty, Alternative($"<sheetData><row r=\"1\">{Kept}</row></sheetData>")),
+            "format" => (string.Empty, string.Empty, $"<conditionalFormatting sqref=\"A1\"><cfRule type=\"expression\" priority=\"1\"><formula>TRUE</formula></cfRule>{Alternative(Kept)}</conditionalFormatting>"),
+            "rule" => (string.Empty, string.Empty, $"<conditionalFormatting sqref=\"A1\"><cfRule type=\"expression\" priority=\"1\"><formula>TRUE</formula>{Alternative(Kept)}</cfRule></conditionalFormatting>"),
+            "validation" => (string.Empty, string.Empty, $"<dataValidations count=\"1\"><dataValidation type=\"whole\" sqref=\"A1\">{Alternative(Kept)}<formula1>1</formula1></dataValidation></dataValidations>"),
+            _ => (string.Empty, $"<sheetViews><sheetView workbookViewId=\"0\">{Alternative(Kept)}</sheetView></sheetViews>", string.Empty),
+        };
+        var table = Table(Plain(Marker) + Plain("kept") + Plain("both"));
+        var content = new XlsxBuilder().Sheet(Cells(0, 1, 2), name: "Data").Sheet($"<row r=\"1\">{Cell(0, 2)}{row}</row>", before, after, "Home").SharedStrings().Part(Strings, table).Build();
+        using var file = Open(content);
+        var book = new EditBook(file.Workbook);
+        Done(book.Editor.DeleteSheet(s_first));
+        if (isWritten)
+        {
+            Done(book.Editor.SetValues(s_second, At("B9"), Row(1)));
+        }
+
+        var saved = await SaveAsync(file);
+
+        Assert.Equal(isWritten, saved.ChangedSince(content).Contains("xl/worksheets/sheet2.xml"));
+        Assert.Contains("<v>1</v>", saved.Text("xl/worksheets/sheet2.xml"), StringComparison.Ordinal);
+        Assert.Equal(["", "kept", "both"], Entries(saved).Select(entry => entry.InnerText));
+    }
+
+    [Theory]
+    [InlineData("<c r=\"A1\" t=\"s\"><v>3</v></c>", 2)]
+    [InlineData("<c r=\"A1\" t=\"s\"><v>99999999999999999999</v></c>", 100)]
+    [InlineData("<c r=\"A1\" t=\"s\"><v>1.0</v></c>", 100)]
+    [InlineData("<c r=\"A1\" t=\"s\"><v>-1</v></c>", 100)]
+    [InlineData("<c r=\"A1\" t=\"s\"><v>one</v></c>", 100)]
+    public async Task AnEntryThatIsNotUnderstoodStopsTheSave(string cell, int max)
+    {
+        var content = Book(Table(Plain(Marker) + Plain("a") + Plain("b") + Plain("c")), Cells(0), $"<row r=\"1\">{cell}</row>");
+        await File.WriteAllBytesAsync(BookPath, content, Token);
+        using var file = XlsxFile.Open(BookPath, XlsxLimits.Default with { MaxSharedStrings = max });
+        file.ReadSheet(file.Workbook.Sheets[0], Token);
+        file.Workbook.RemoveSheet(s_first);
+
+        var failure = await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(BookPath, null, Token));
+
+        Assert.Equal(SaveFailureReason.WriteFailed, failure.Reason);
+        Assert.Equal(content, await File.ReadAllBytesAsync(BookPath, Token));
+    }
+
+    [Fact]
+    public async Task AnEntryThatIsNotUnderstoodInKeptXmlStopsTheSaveToo()
+    {
+        const string Kept = "<x:a xmlns:x=\"urn:x\"><c r=\"C1\" t=\"s\"><v>1.0</v></c></x:a>";
+        using var file = Open(Book(Table(Plain(Marker) + Plain("a")), Cells(0), $"<row r=\"1\">{Kept}</row>"));
+        var book = new EditBook(file.Workbook);
+        Done(book.Editor.DeleteSheet(s_first));
+        Done(book.Editor.SetValues(s_second, At("B9"), Row(1)));
+
+        Assert.Equal(SaveFailureReason.WriteFailed, (await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(BookPath, null, Token))).Reason);
+    }
+
     [Fact]
     public async Task WhereNobodyKnowsWhichTextsAreUsedNothingIsSaved()
     {

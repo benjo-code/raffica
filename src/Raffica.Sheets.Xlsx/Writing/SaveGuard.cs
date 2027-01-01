@@ -268,7 +268,10 @@ internal sealed class SaveGuard : IDisposable
         }
     }
 
-    /// <summary>The shared strings after a sheet was removed: no entry has another place, one that a cell says is what it was, and nothing is left of the others.</summary>
+    /// <summary>
+    /// The shared strings after a sheet was removed: no entry has another place, one that the plan counts as used is what it was, and every other one is empty. Which are
+    /// used is not found out again: here the plan is believed. In a save <see cref="CheckModel"/> then compares the texts of the cells that were written from the model.
+    /// </summary>
     private void CheckTexts(ZipArchiveEntry entry)
     {
         using var expected = _plan.Texts.OpenExpected();

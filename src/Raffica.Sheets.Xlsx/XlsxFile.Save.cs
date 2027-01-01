@@ -92,7 +92,8 @@ public sealed partial class XlsxFile
     /// <exception cref="SaveFailureException">
     /// The file could not be written, the opened one could not be read, or (<see cref="SaveFailureReason.OriginalChanged"/>) the opened file was changed or removed by another program, or the
     /// target is a file that was the opened one before a save under another name, and <see cref="XlsxSaveOptions.OverwriteChangedOriginal"/> is not set, or
-    /// (<see cref="SaveFailureReason.TargetExists"/>) there is a file with <see cref="XlsxSaveOptions.TargetMustNotExist"/>. The target is as it was.
+    /// (<see cref="SaveFailureReason.TargetExists"/>) there is a file with <see cref="XlsxSaveOptions.TargetMustNotExist"/>, or (<see cref="SaveFailureReason.WriteFailed"/>)
+    /// a sheet was removed and the shared strings or the cells of another sheet are not understood, so that nobody can tell which texts went with it. The target is as it was.
     /// </exception>
     /// <exception cref="NotSupportedException">A table was added.</exception>
     /// <exception cref="XlsxSaveException">

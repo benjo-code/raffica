@@ -212,7 +212,7 @@ internal sealed class SharedStrings : IDisposable
                 return true;
             }
 
-            // An extension, say. The model does not hold it; a save copies the whole part as it is.
+            // An extension, say. The model does not hold it; a save keeps it, see SharedStringsWriter.
             reader.Skip();
         }
 

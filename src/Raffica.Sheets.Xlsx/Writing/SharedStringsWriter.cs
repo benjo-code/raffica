@@ -39,7 +39,7 @@ internal sealed class SharedStringsWriter
     /// <param name="list">The sheets of the new file.</param>
     /// <param name="written">Those that are written from the model. The parts of the others are read for the entries their cells say.</param>
     /// <param name="token">Asked between two pieces of the work.</param>
-    /// <exception cref="SaveFailureException">The table or the part of a sheet cannot be read, so nobody knows what may be emptied.</exception>
+    /// <exception cref="SaveFailureException">The table or the part of a sheet cannot be read, or a cell says an entry that is not understood: nobody knows what may be emptied.</exception>
     public SharedStringsWriter(SaveSource source, Workbook workbook, SheetListing list, IReadOnlyList<Worksheet> written, CancellationToken token)
     {
         (_source, _part, _token) = (source, source.Package.SharedStrings, token);
@@ -58,6 +58,7 @@ internal sealed class SharedStringsWriter
                 if (fromModel.Contains(sheet))
                 {
                     AddUsed(sheet.Cells, workbook.Strings);
+                    AddKept(sheet, list.Of(sheet.Id).Part.OriginalString, workbook.Strings);
                 }
                 else
                 {
@@ -113,7 +114,7 @@ internal sealed class SharedStringsWriter
     /// <summary>The bytes the table must have, null when it is written anew and <see cref="Matches"/> looks at it.</summary>
     public Stream? OpenExpected() => _isAnyEmptied ? null : OpenOriginal();
 
-    /// <summary>Whether a written table has every entry of the opened file at its place: as it was there when a cell says it, and else empty. What else is in it is the same too.</summary>
+    /// <summary>Whether a written table has every entry of the opened file at its place: as it was there when it counts as used, and else empty. What else is in it is the same too.</summary>
     public bool Matches(Stream written)
     {
         var pool = new StringPool();
@@ -190,20 +191,15 @@ internal sealed class SharedStringsWriter
 
     private bool IsUsed(int index) => index < _used.Length && _used[index];
 
-    private void AddUsed(long index)
+    // Below MaxSharedStrings: what a file says is no reason to take more memory.
+    private void AddUsed(int index)
     {
-        // What a file says is no reason to take memory: no table has more entries than this.
-        if (index < 0 || index >= _source.Limits.MaxSharedStrings)
-        {
-            return;
-        }
-
         if (index >= _used.Length)
         {
-            _used.Length = (int)Math.Min(_source.Limits.MaxSharedStrings, Math.Max(index + 1, 2L * _used.Length));
+            _used.Length = (int)Math.Min(_source.Limits.MaxSharedStrings, Math.Max(index + 1L, 2L * _used.Length));
         }
 
-        _used[(int)index] = true;
+        _used[index] = true;
     }
 
     private void AddUsed(CellStore cells, StringPool strings)
@@ -220,21 +216,73 @@ internal sealed class SharedStringsWriter
 
                 for (var i = 0; i < codes.Length; i++)
                 {
-                    if (block.Kinds[i] == (byte)CellKind.Text)
+                    if (block.Kinds[i] == (byte)CellKind.Text && strings.SharedIndexOf(codes[i]) is >= 0 and var index)
                     {
-                        AddUsed(strings.SharedIndexOf(codes[i]));
+                        AddUsed(index);
                     }
                 }
             }
         }
     }
 
-    /// <summary>Adds the entries that the cells in the part of a sheet say. One that is not understood says none, and no reader finds a text in it.</summary>
+    /// <summary>Adds the entries said in the XML that a sheet keeps and a save writes back as it is. A cell can stand in it, in an alternative for other programs say.</summary>
+    private void AddKept(Worksheet sheet, string partName, StringPool strings)
+    {
+        var text = new TextBuffer(partName);
+        foreach (var xml in KeptXml(sheet))
+        {
+            AddKept(xml, text, partName, isInCell: false, isShared: false);
+        }
+
+        foreach (var (at, extra) in sheet.ExtraItems)
+        {
+            // The type of a cell is not in what is kept of it, and where that holds the only value the model does not know the type any more.
+            var id = extra.ChildXml is null ? -1 : sheet.Cells.TextId(at.Row, at.Col);
+            AddKept(extra.ChildXml, text, partName, isInCell: true, id >= 0 && strings.SharedIndexOf(id) >= 0);
+        }
+    }
+
+    private static IEnumerable<string?> KeptXml(Worksheet sheet) =>
+    [
+        sheet.View.Xml,
+        .. sheet.Unknown.Elements.Select(element => element.Xml),
+        .. sheet.RowInfos.Select(row => row.Value.ChildXml),
+        .. sheet.ConditionalFormats.SelectMany(format => format.Rules.Select(rule => rule.ChildXml).Append(format.ChildXml)),
+        .. sheet.Validations.Select(validation => validation.ChildXml),
+    ];
+
+    private void AddKept(string? xml, TextBuffer text, string partName, bool isInCell, bool isShared)
+    {
+        _token.ThrowIfCancellationRequested();
+
+        // Nearly all of it has no value of a cell, whose end tag is always written like this, and a reader costs more than the look.
+        if (xml?.Contains("v>", StringComparison.Ordinal) != true)
+        {
+            return;
+        }
+
+        // It can be more than one element.
+        using var reader = XmlExtensions.OpenFragment($"<kept>{xml}</kept>", partName, _source.Limits);
+        AddUsed(reader, text, partName, isInCell, isShared);
+    }
+
     private void AddUsed(Uri sheet)
     {
         using var reader = _source.CreateReader(sheet, new NameTable());
-        var text = new TextBuffer(sheet.OriginalString);
-        var cell = -1;
+        AddUsed(reader, new TextBuffer(sheet.OriginalString), sheet.OriginalString, isInCell: false, isShared: false);
+    }
+
+    /// <summary>Adds the entries that the cells in the XML say, wherever in a cell its value stands.</summary>
+    /// <param name="reader">Gives the XML.</param>
+    /// <param name="text">A buffer.</param>
+    /// <param name="partName">The part it comes from.</param>
+    /// <param name="isInCell">Whether all of it is in a cell of which it does not say the type. A value there counts when it can be an entry.</param>
+    /// <param name="isShared">Whether that cell is known to refer to the shared strings.</param>
+    /// <exception cref="XlsxFormatException">A cell that refers to the shared strings does not say an entry.</exception>
+    private void AddUsed(XmlReader reader, TextBuffer text, string partName, bool isInCell, bool isShared)
+    {
+        // The depth of the outermost cell with an entry around the node.
+        int? cell = isShared ? -1 : null;
         for (var nodes = 1; !reader.EOF; nodes++)
         {
             if (nodes % NodesBetweenQuestions == 0)
@@ -246,20 +294,24 @@ internal sealed class SharedStringsWriter
             {
                 if (reader.Depth <= cell)
                 {
-                    cell = -1;
+                    cell = null;
                 }
 
-                if (cell < 0 && reader.IsMain("c") && reader.GetAttribute("t") == "s")
+                if (cell is null && reader.IsMain("c") && reader.GetAttribute("t") == "s")
                 {
                     cell = reader.Depth;
                 }
-                else if (reader.Depth == cell + 1 && cell >= 0 && reader.IsMain("v"))
+                else if ((cell is not null || isInCell) && reader.IsMain("v"))
                 {
                     // Goes behind the element.
                     var value = TextBuffer.WithoutOuterSpace(text.ReadElement(reader, CellLimits.RawText, XlsxLimitKind.CellText));
-                    if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
+                    if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index) && index < _source.Limits.MaxSharedStrings)
                     {
-                        AddUsed(index);
+                        AddUsed((int)index);
+                    }
+                    else if (cell is not null && !value.IsEmpty)
+                    {
+                        throw XlsxFormatException.ForPart(partName);
                     }
 
                     continue;

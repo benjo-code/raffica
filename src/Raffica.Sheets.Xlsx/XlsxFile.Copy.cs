@@ -108,7 +108,10 @@ public sealed partial class XlsxFile
     /// <param name="path">The target. A file that is there is replaced, whatever it is.</param>
     /// <param name="token">Gives the copy up. The target is as it was then.</param>
     /// <returns>The length of the file.</returns>
-    /// <exception cref="SaveFailureException">The file could not be written, or the opened one could not be read.</exception>
+    /// <exception cref="SaveFailureException">
+    /// The file could not be written, or the opened one could not be read, or a sheet was removed and the shared strings or the cells of another sheet are not understood, so
+    /// that nobody can tell which texts went with it.
+    /// </exception>
     /// <exception cref="XlsxSaveException">The workbook holds something Excel refuses a file for, or the written file failed its check.</exception>
     /// <exception cref="NotSupportedException">A table was added.</exception>
     /// <exception cref="InvalidOperationException">A copy was written from the frozen workbook before.</exception>
