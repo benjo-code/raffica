@@ -1,11 +1,21 @@
 namespace Raffica.Sheets.Model;
 
+/// <summary>The sheets in their order with their names, and which of them was active.</summary>
+internal sealed record SheetList(IReadOnlyList<(Worksheet Sheet, string Name)> Sheets, SheetId Active);
+
 /// <summary>
-/// The defined names that an edit has replaced, for its undo: for a workbook what <see cref="SheetState"/> is for a sheet.
+/// What an edit has replaced in the workbook itself, for its undo: the defined names, and the list of sheets with their order, their names and the active one. It is for a
+/// workbook what <see cref="SheetState"/> is for a sheet. A sheet that was removed is held by this, as the object it was.
 /// </summary>
-internal sealed class WorkbookState(Workbook workbook, long revision, bool changedCells, bool changedInputs)
+internal sealed class WorkbookState(Workbook workbook, SheetList before, long revision, bool changedCells, bool changedInputs)
 {
+    // Let go of at the end of the edit, so that a step of the history keeps no sheet alive that it does not need.
+    private SheetList? _before = before;
     private ListState? _names;
+
+    // What it was before the edit, null when it is the same now.
+    private IReadOnlyList<(Worksheet Sheet, string Name)>? _sheets;
+    private SheetId? _active;
     private bool _isEnded;
 
     public long Revision { get; } = revision;
@@ -14,16 +24,20 @@ internal sealed class WorkbookState(Workbook workbook, long revision, bool chang
 
     public bool ChangedInputs { get; } = changedInputs;
 
-    public bool IsEmpty => _names is null;
+    /// <summary>Whether the edit changed nothing of all this. Known once it is ended.</summary>
+    public bool IsEmpty => _names is null && _sheets is null && _active is null;
 
-    /// <summary>About the memory this takes.</summary>
-    public long Bytes => _names?.Bytes ?? 0;
+    /// <summary>About the memory this takes. A removed sheet does not count: it was there before the edit.</summary>
+    public long Bytes => (_names?.Bytes ?? 0) + (_sheets?.Sum(each => 24 + SheetState.SizeOf(each.Name)) ?? 0);
 
     /// <summary>Ends the edit.</summary>
     public void Shrink()
     {
         _names = ((ICapturedList)workbook.Names).EndCapture();
-        _isEnded = true;
+        var (former, now) = (_before!, workbook.SheetList());
+        _sheets = former.Sheets.SequenceEqual(now.Sheets) ? null : former.Sheets;
+        _active = former.Active == now.Active ? null : former.Active;
+        (_before, _isEnded) = (null, true);
     }
 
     /// <summary>Takes the edit back at once, revision included. Nothing else may have changed the workbook since.</summary>
@@ -35,11 +49,22 @@ internal sealed class WorkbookState(Workbook workbook, long revision, bool chang
         }
 
         _names?.Revert();
+        workbook.FillSheets(_sheets, _active);
         workbook.Revert(this);
     }
 
-    /// <summary>Undoes the edit, or does it again, as a change like any other.</summary>
-    public void Restore() => _names?.Restore();
+    /// <summary>
+    /// Undoes the edit, or does it again, as a change like any other. An active sheet that the edit did not change stays what it is now, or, when it goes with this, the
+    /// next one is active as after <see cref="Workbook.RemoveSheet"/>.
+    /// </summary>
+    public void Restore()
+    {
+        _names?.Restore();
+        if (_sheets is not null || _active is not null)
+        {
+            workbook.Restore(_sheets, _active);
+        }
+    }
 }
 
 /// <summary>A shift of cells that was made.</summary>

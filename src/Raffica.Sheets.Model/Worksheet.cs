@@ -55,10 +55,14 @@ public sealed partial class Worksheet : IChangeOwner
     /// <summary>What the sheet is known by, see <see cref="SheetId"/>.</summary>
     public SheetId Id { get; }
 
-    /// <summary>The zero-based place of the sheet in the workbook, for its order and for files. Whatever keeps a sheet for later keeps <see cref="Id"/>.</summary>
-    public int Index { get; }
+    /// <summary>
+    /// The zero-based place of the sheet in the workbook, for its order and for files. Whatever keeps a sheet for later keeps <see cref="Id"/>.
+    /// Only the workbook changes it. -1 for a sheet that was removed from it.
+    /// </summary>
+    public int Index { get; internal set; }
 
-    public string Name { get; }
+    /// <summary>The name, which <see cref="Workbook.RenameSheet"/> changes.</summary>
+    public string Name { get; internal set; }
 
     /// <summary>What the sheet holds. Belongs to the file.</summary>
     public SheetKind Kind { get; internal set; }
@@ -280,6 +284,9 @@ public sealed partial class Worksheet : IChangeOwner
 
         return 0;
     }
+
+    /// <summary>Whether this is a sheet of a workbook, or was one.</summary>
+    internal bool IsOf(Workbook workbook) => _workbook == workbook;
 
     internal void FillView(SheetView view) => _view = view;
 

@@ -101,8 +101,8 @@ public sealed partial class Workbook : IChangeOwner
     public bool ChangedCells { get; internal set; }
 
     /// <summary>
-    /// Whether something else that a formula can read changed since the workbook was read or saved: a name, a merged range (a result does not spill over one), a table, or
-    /// whether a row is hidden.
+    /// Whether something else that a formula can read changed since the workbook was read or saved: a name, a merged range (a result does not spill over one), a table,
+    /// whether a row is hidden, or the list of sheets.
     /// </summary>
     public bool ChangedInputs { get; internal set; }
 
@@ -144,20 +144,7 @@ public sealed partial class Workbook : IChangeOwner
         TrySheet(_activeSheet, out var active) && IsToShow(active) ? _activeSheet : _sheets.Find(IsToShow) is { } first ? first.Id : SheetId.None;
 
     /// <summary>Adds an empty, loaded sheet at the end.</summary>
-    public Worksheet AddSheet(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        var sheet = new Worksheet(this, new SheetId(_byId.Count), _sheets.Count, name);
-        _sheets.Add(sheet);
-        _byId.Add(sheet);
-        if (_activeSheet == SheetId.None)
-        {
-            _activeSheet = sheet.Id;
-        }
-
-        Revision++;
-        return sheet;
-    }
+    public Worksheet AddSheet(string name) => InsertSheet(_sheets.Count, name);
 
     void IChangeOwner.CheckCanChange()
     {
@@ -177,6 +164,160 @@ public sealed partial class Workbook : IChangeOwner
     {
         var old = Sheet(id);
         _sheets[old.Index] = _byId[id.Value] = new Worksheet(this, id, old.Index, old.Name) { IsLoaded = false, Kind = old.Kind, Visibility = old.Visibility };
+    }
+
+    /// <summary>
+    /// Puts an empty, loaded sheet at a place. It is active only when it is the first one. Whether it can have the name is for the caller to ask
+    /// (<see cref="SheetNameRules.Check"/>): a file can have others.
+    /// </summary>
+    internal Worksheet InsertSheet(int at, string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        CheckPlace(at, _sheets.Count);
+        var sheet = new Worksheet(this, new SheetId(_byId.Count), at, name);
+        _byId.Add(null);
+        Insert(at, sheet);
+        return sheet;
+    }
+
+    /// <summary>Puts a sheet back that was removed from this workbook, with the id it had.</summary>
+    internal void Insert(int at, Worksheet removed)
+    {
+        CheckPlace(at, _sheets.Count);
+        if (!removed.IsOf(this) || TrySheet(removed.Id, out _))
+        {
+            throw new ArgumentException("The sheet was not removed from this workbook.", nameof(removed));
+        }
+
+        _sheets.Insert(at, removed);
+        _byId[removed.Id.Value] = removed;
+        if (_activeSheet == SheetId.None)
+        {
+            _activeSheet = removed.Id;
+        }
+
+        RaiseSheetsChanged(at);
+    }
+
+    /// <summary>
+    /// Takes a sheet out, with the names that are limited to it. When it was the active one the next visible sheet to the right is, else the next to the left, as in Excel.
+    /// Its id is not given again, so the sheet can come back with <see cref="Insert"/>.
+    /// </summary>
+    internal void RemoveSheet(SheetId id)
+    {
+        var sheet = Sheet(id);
+        if (Names.Any(name => name.Sheet == id))
+        {
+            Names.Replace([.. Names.Where(name => name.Sheet != id)]);
+        }
+
+        IReadOnlyList<Worksheet> before = [.. _sheets];
+        var at = sheet.Index;
+        _sheets.RemoveAt(at);
+        _byId[id.Value] = null;
+        sheet.Index = -1;
+        if (_activeSheet == id)
+        {
+            _activeSheet = NextTo(before, at);
+        }
+
+        RaiseSheetsChanged(at);
+    }
+
+    /// <summary>Moves a sheet so that <paramref name="to"/> is its place afterwards. The active sheet stays the same one.</summary>
+    internal void MoveSheet(SheetId id, int to)
+    {
+        var sheet = Sheet(id);
+        CheckPlace(to, _sheets.Count - 1);
+        if (sheet.Index != to)
+        {
+            var first = Math.Min(sheet.Index, to);
+            _sheets.RemoveAt(sheet.Index);
+            _sheets.Insert(to, sheet);
+            RaiseSheetsChanged(first);
+        }
+    }
+
+    /// <summary>Gives a sheet another name, and nothing that refers to it. Whether it can have the name is for the caller to ask, as in <see cref="InsertSheet"/>.</summary>
+    internal void RenameSheet(SheetId id, string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var sheet = Sheet(id);
+        if (!string.Equals(sheet.Name, name, StringComparison.Ordinal))
+        {
+            sheet.Name = name;
+            RaiseSheetsChanged(sheet.Index);
+        }
+    }
+
+    /// <summary>The list of sheets as it is now.</summary>
+    internal SheetList SheetList() => new([.. _sheets.Select(sheet => (sheet, sheet.Name))], _activeSheet);
+
+    /// <summary>Puts a former list of sheets back as if nothing had been: no revision.</summary>
+    /// <param name="sheets">The sheets with their names, null to leave them.</param>
+    /// <param name="active">The active sheet, null to leave it as long as it is there.</param>
+    internal void FillSheets(IReadOnlyList<(Worksheet Sheet, string Name)>? sheets, SheetId? active)
+    {
+        if (sheets is not null)
+        {
+            IReadOnlyList<Worksheet> before = [.. _sheets];
+            foreach (var sheet in before)
+            {
+                (_byId[sheet.Id.Value], sheet.Index) = (null, -1);
+            }
+
+            _sheets.Clear();
+            foreach (var (sheet, name) in sheets)
+            {
+                _sheets.Add(sheet);
+                (_byId[sheet.Id.Value], sheet.Name) = (sheet, name);
+            }
+
+            Renumber(0);
+            if (active is null && !TrySheet(_activeSheet, out _))
+            {
+                active = NextTo(before, before.TakeWhile(sheet => sheet.Id != _activeSheet).Count());
+            }
+        }
+
+        _activeSheet = active ?? _activeSheet;
+    }
+
+    /// <summary>As <see cref="FillSheets"/>, as a change like any other.</summary>
+    internal void Restore(IReadOnlyList<(Worksheet Sheet, string Name)>? sheets, SheetId? active)
+    {
+        FillSheets(sheets, active);
+        Revision++;
+        ChangedInputs |= sheets is not null;
+    }
+
+    // The visible sheet that stood next to a place in a former list and is still there, to the right before the left; a hidden one when there is no other.
+    private SheetId NextTo(IReadOnlyList<Worksheet> before, int at)
+    {
+        List<Worksheet> next = [.. before.Skip(at + 1).Concat(before.Take(at).Reverse()).Where(sheet => TrySheet(sheet.Id, out _)), .. _sheets];
+        return (next.Find(sheet => sheet.Visibility == SheetVisibility.Visible) ?? next.FirstOrDefault())?.Id ?? SheetId.None;
+    }
+
+    private static void CheckPlace(int at, int last)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(at);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(at, last);
+    }
+
+    // From the first place that has another sheet now.
+    private void RaiseSheetsChanged(int first)
+    {
+        Renumber(first);
+        Revision++;
+        ChangedInputs = true;
+    }
+
+    private void Renumber(int first)
+    {
+        for (var i = first; i < _sheets.Count; i++)
+        {
+            _sheets[i].Index = i;
+        }
     }
 
     internal void AddShift(RecordedShift shift)
@@ -199,11 +340,11 @@ public sealed partial class Workbook : IChangeOwner
         return true;
     }
 
-    /// <summary>Begins an edit that changes names, as <see cref="Worksheet.Capture"/> does for a sheet. It is taken back after the sheets.</summary>
+    /// <summary>Begins an edit that changes names or the list of sheets, as <see cref="Worksheet.Capture"/> does for a sheet. It is taken back after the sheets.</summary>
     internal WorkbookState Capture()
     {
         ((ICapturedList)Names).Capture();
-        return new WorkbookState(this, Revision, ChangedCells, ChangedInputs);
+        return new WorkbookState(this, SheetList(), Revision, ChangedCells, ChangedInputs);
     }
 
     internal void Revert(WorkbookState state) => (Revision, ChangedCells, ChangedInputs) = (state.Revision, state.ChangedCells, state.ChangedInputs);

@@ -184,5 +184,9 @@ public sealed class WorkbookModelTests
         Assert.NotEqual(a.Id, b.Id);
         Assert.Same(b, workbook.Sheet(b.Id));
         Assert.False(workbook.TrySheet(new SheetId(999), out _));
+
+        workbook.RemoveSheet(b.Id);
+        Assert.False(workbook.TrySheet(b.Id, out _));
+        Assert.DoesNotContain(workbook.AddSheet("b").Id, new[] { a.Id, b.Id });
     }
 }
