@@ -50,6 +50,7 @@ A save after one of the operations gives what the `file` lines say: a new sheet 
 - `firstSheet`, the first tab that is shown, stays with its sheet when sheets change before it. Excel was asked in a hidden window only, which says little about it;
 - the headings in `app.xml` and the names of the print areas there are words of the language of the Excel that saved last. Sheets keeps the headings that are there. It knows the other words in English and German: in a file in another language a print area is listed with its English name, and a kind of sheet that had no heading so far is left out;
 - a name that reads another workbook is left out of `app.xml`, and the lists stay untouched when they do not have the form Excel gives them. Excel writes them anew with its next save. Nothing else reads them;
+- a name with a character that XML cannot hold is escaped in `app.xml` as it is in the list of sheets (`a_x0001_b`, and `a_x005F_x0041_b` for the name `a_x0041_b`), as Excel does (asked on 2027-01-01). Sheets writes the digits large and Excel small, both read both, and Sheets escapes half of a surrogate pair too, which Excel writes into `app.xml` as it is;
 - a macro project is copied as it is, also without the sheet that one of its modules belongs to. Excel takes the module of a deleted sheet out of it.
 
 ## Not asked

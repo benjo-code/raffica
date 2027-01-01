@@ -62,7 +62,7 @@ internal sealed class AppProperties
             new XElement(s_variants + "variant", new XElement(s_variants + "lpstr", group.Heading)),
             new XElement(s_variants + "variant", new XElement(s_variants + "i4", group.Titles.Count.ToString(CultureInfo.InvariantCulture))),
         })));
-        titles.ReplaceWith(Vector("lpstr", _groups.SelectMany(group => group.Titles).Select(title => new XElement(s_variants + "lpstr", title))));
+        titles.ReplaceWith(Vector("lpstr", _groups.SelectMany(group => group.Titles).Select(title => new XElement(s_variants + "lpstr", EscapedText.Escape(title)))));
         using var writer = XmlWriter.Create(target, PartWriter.Settings);
         document.Save(writer);
     }
@@ -108,7 +108,7 @@ internal sealed class AppProperties
             return null;
         }
 
-        var (pairs, all) = (headings.Elements().ToList(), titles.Elements().Select(title => title.Value).ToList());
+        var (pairs, all) = (headings.Elements().ToList(), titles.Elements().Select(title => EscapedText.Unescape(title.Value)).ToList());
         var groups = new List<Group>();
         var next = 0;
         for (var i = 0; i + 1 < pairs.Count; i += 2)
@@ -131,13 +131,23 @@ internal sealed class AppProperties
     /// </summary>
     private static List<Group>? Arrange(List<Group> old, IReadOnlyList<SheetPart> before, IReadOnlyList<SheetPart> after, Workbook workbook)
     {
+        // Both lists come from the file, and each can be long: nothing here looks through one for each item of the other.
+        var kinds = new Dictionary<IReadOnlyList<string>, Queue<string>>(SameNames.Instance);
+        foreach (var (type, names) in NamesByType(before))
+        {
+            if (!kinds.TryGetValue(names, out var types))
+            {
+                kinds.Add(names, types = new Queue<string>());
+            }
+
+            types.Enqueue(type);
+        }
+
         var headings = new List<(string Type, string Heading)>();
         string? ofNames = null;
         foreach (var group in old.Where(group => group.Titles.Count > 0))
         {
-            var type = before.Select(sheet => sheet.RelationshipType).Distinct(StringComparer.Ordinal)
-                .FirstOrDefault(type => !headings.Exists(known => known.Type == type) && before.Where(sheet => sheet.RelationshipType == type).Select(sheet => sheet.Name).SequenceEqual(group.Titles));
-            if (type is not null)
+            if (kinds.TryGetValue(group.Titles, out var types) && types.TryDequeue(out var type))
             {
                 headings.Add((type, group.Heading));
             }
@@ -148,7 +158,8 @@ internal sealed class AppProperties
         }
 
         var words = Array.Find([s_english, s_german], each => old.Exists(group => group.Heading == each.Sheets || group.Heading == each.Charts || group.Heading == each.Ranges));
-        foreach (var type in after.Select(sheet => sheet.RelationshipType).Distinct(StringComparer.Ordinal).Where(type => !headings.Exists(known => known.Type == type)).ToList())
+        var listed = NamesByType(after);
+        foreach (var type in listed.Keys.Except(headings.Select(each => each.Type), StringComparer.Ordinal).ToList())
         {
             if ((type == Names.WorksheetType ? words?.Sheets : type == Names.ChartsheetType ? words?.Charts : null) is { } heading)
             {
@@ -156,7 +167,7 @@ internal sealed class AppProperties
             }
         }
 
-        var groups = headings.ConvertAll(each => new Group(each.Heading, [.. after.Where(sheet => sheet.RelationshipType == each.Type).Select(sheet => sheet.Name)]));
+        var groups = headings.ConvertAll(each => new Group(each.Heading, listed.GetValueOrDefault(each.Type, [])));
         if ((ofNames ?? words?.Ranges) is { } last)
         {
             groups.Add(new Group(last, [.. workbook.Names.Select(name => TitleOf(name, workbook, words ?? s_english)).OfType<string>()]));
@@ -167,6 +178,10 @@ internal sealed class AppProperties
         // Lists that name none of the sheets say less than the old ones.
         return groups.Count > 0 && headings.Count > 0 ? groups : null;
     }
+
+    /// <summary>The names of the sheets of each kind, in their order.</summary>
+    private static Dictionary<string, List<string>> NamesByType(IReadOnlyList<SheetPart> sheets) =>
+        sheets.GroupBy(sheet => sheet.RelationshipType, sheet => sheet.Name, StringComparer.Ordinal).ToDictionary(kind => kind.Key, kind => kind.ToList(), StringComparer.Ordinal);
 
     /// <summary>A name as Excel lists it, null for one that it leaves out: one that is hidden, has lost its cells, or is no single range of a sheet, if it is none for printing.</summary>
     private static string? TitleOf(DefinedName name, Workbook workbook, Words words)
@@ -235,7 +250,27 @@ internal sealed class AppProperties
         return rest.Length == 0;
     }
 
+    /// <param name="Heading">As the file has it.</param>
+    /// <param name="Titles">The names themselves; the file has them with the escapes of <see cref="EscapedText"/>, as it has the names of the sheets.</param>
     private sealed record Group(string Heading, IReadOnlyList<string> Titles);
 
     private sealed record Words(string Sheets, string Charts, string Ranges, string PrintArea, string PrintTitles);
+
+    private sealed class SameNames : IEqualityComparer<IReadOnlyList<string>>
+    {
+        public static readonly SameNames Instance = new();
+
+        public bool Equals(IReadOnlyList<string>? x, IReadOnlyList<string>? y) => x is not null && y is not null && x.SequenceEqual(y, StringComparer.Ordinal);
+
+        public int GetHashCode(IReadOnlyList<string> obj)
+        {
+            var hash = new HashCode();
+            foreach (var name in obj)
+            {
+                hash.Add(name, StringComparer.Ordinal);
+            }
+
+            return hash.ToHashCode();
+        }
+    }
 }

@@ -270,6 +270,50 @@ public sealed class SheetSaveTests : IDisposable
         Assert.DoesNotContain(AppProperties, (await SaveAsync(file)).ChangedSince(content));
     }
 
+    [Theory]
+    [InlineData(0x1, "a_x0001_b")]
+    [InlineData(0xFFFF, "a_xFFFF_b")]
+    [InlineData(0xD800, "a_xD800_b")]
+    [InlineData(0, "a_x005F_x0041_b")]
+    public async Task ANameThatNeedsEscapesIsEscapedInAppXmlToo(int character, string escaped)
+    {
+        // The character as a number: a test case cannot hold half of a pair. The last name only looks like an escape.
+        var name = character == 0 ? "a_x0041_b" : $"a{(char)character}b";
+        // No formula names this sheet, and it has a name of its own.
+        var before = Recorded("rename/Data/My data/file app").Before;
+        using var file = Open(RecordedBook(before));
+        Done(new EditBook(file.Workbook).Editor.RenameSheet(s_second, name));
+        var frozen = file.Freeze();
+
+        var saved = await SaveAsync(file, "escaped " + escaped);
+
+        var expected = before.Replace("Home!", character == 0 ? escaped + "!" : $"'{escaped}'!", StringComparison.Ordinal).Replace("Home", escaped, StringComparison.Ordinal);
+        Assert.Equal(expected, AppSummary(saved.Load(AppProperties)));
+        Assert.Equal(escaped, Sheets(saved)[1].GetAttribute("name"));
+        using (var again = saved.Open())
+        {
+            Assert.Equal(name, again.Workbook.Sheets[1].Name);
+        }
+
+        var path = Path.Combine(_folder.Path, "copy.xlsx");
+        await XlsxFile.WriteCopyAsync(frozen, path, Token);
+        Assert.Equal(expected, AppSummary(new SavedPackage(await File.ReadAllBytesAsync(path, Token)).Load(AppProperties)));
+    }
+
+    [Theory]
+    [InlineData("a_x0001_b")]
+    [InlineData("a_x005F_x0041_b")]
+    public async Task AnEscapedNameInTheFileIsKnownInAppXml(string escaped)
+    {
+        // The heading is a word of no language that is known, so it stays only when the names under it are found to be those of the sheets. It is no name and stays as it is.
+        var content = new XlsxBuilder().Sheet(name: escaped).Sheet(name: "Home").Part(AppProperties, App(Lists($"[Folhas_x0041_|2] [{escaped}|Home]")), AppType, string.Empty, AppRelationship).Build();
+        using var file = Open(content);
+
+        Done(new EditBook(file.Workbook).Editor.AddSheet(1, "New"));
+
+        Assert.Equal($"[Folhas_x0041_|3] [{escaped}|New|Home]", AppSummary((await SaveAsync(file, "known " + escaped)).Load(AppProperties)));
+    }
+
     [Fact]
     public async Task SaveUndoSaveGivesTheSheetBackWithItsNotesPicturesAndTables()
     {
@@ -831,6 +875,15 @@ public sealed class SheetSaveTests : IDisposable
     private static string App(string lists) =>
         $"<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\" xmlns:vt=\"{Variants}\"><Application>Microsoft Excel</Application>{lists}<AppVersion>16.0300</AppVersion></Properties>";
 
+    /// <summary>The lists from what <see cref="AppSummary"/> gives.</summary>
+    private static string Lists(string summary)
+    {
+        var lists = summary.Split("] [");
+        var (headings, titles) = (lists[0].TrimStart('[').Split('|'), lists[1].TrimEnd(']').Split('|'));
+        return $"<HeadingPairs><vt:vector size=\"{headings.Length}\" baseType=\"variant\">{string.Concat(headings.Select((each, i) => $"<vt:variant>{(i % 2 == 0 ? $"<vt:lpstr>{each}</vt:lpstr>" : $"<vt:i4>{each}</vt:i4>")}</vt:variant>"))}</vt:vector></HeadingPairs>"
+            + $"<TitlesOfParts><vt:vector size=\"{titles.Length}\" baseType=\"lpstr\">{string.Concat(titles.Select(each => $"<vt:lpstr>{each}</vt:lpstr>"))}</vt:vector></TitlesOfParts>";
+    }
+
     private static (string Before, string After) Recorded(string place)
     {
         var line = File.ReadLines(Path.Combine(TestData.Root, "testdata", "sheets-manage", "excel.tsv")).Single(each => each.StartsWith(place + "\t", StringComparison.Ordinal)).Split('\t');
@@ -847,17 +900,8 @@ public sealed class SheetSaveTests : IDisposable
             var name = each.Split(' ');
             return $"<definedName name=\"{name[1]}\"{(name[0].Length > 0 ? $" localSheetId=\"{name[0]}\"" : string.Empty)}>{name[2]}</definedName>";
         }));
-        var lists = app.Split("] [");
-        var (headings, titles) = (lists[0].TrimStart('[').Split('|'), lists[1].TrimEnd(']').Split('|'));
         var builder = new XlsxBuilder().Sheet(name: "Data").Sheet(name: "Home").Sheet(name: "Hidden").Sheet(name: "Last").Workbook(after: $"<definedNames>{definedNames}</definedNames>")
-            .Part(
-                AppProperties,
-                App(
-                    $"<HeadingPairs><vt:vector size=\"{headings.Length}\" baseType=\"variant\">{string.Concat(headings.Select((each, i) => $"<vt:variant>{(i % 2 == 0 ? $"<vt:lpstr>{each}</vt:lpstr>" : $"<vt:i4>{each}</vt:i4>")}</vt:variant>"))}</vt:vector></HeadingPairs>"
-                    + $"<TitlesOfParts><vt:vector size=\"{titles.Length}\" baseType=\"lpstr\">{string.Concat(titles.Select(each => $"<vt:lpstr>{each}</vt:lpstr>"))}</vt:vector></TitlesOfParts>"),
-                AppType,
-                string.Empty,
-                AppRelationship);
+            .Part(AppProperties, App(Lists(app)), AppType, string.Empty, AppRelationship);
         return WithList(
             builder,
             "<sheet name=\"Data\" sheetId=\"3\" r:id=\"rId1\"/><sheet name=\"Home\" sheetId=\"5\" r:id=\"rId2\"/><sheet name=\"Hidden\" sheetId=\"9\" state=\"hidden\" r:id=\"rId3\"/><sheet name=\"Last\" sheetId=\"12\" r:id=\"rId4\"/>");
