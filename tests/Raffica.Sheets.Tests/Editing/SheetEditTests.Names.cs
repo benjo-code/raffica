@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Raffica.Sheets.Editing;
+using Raffica.Sheets.Editing.Structure;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Engine.Support;
 using Xunit;
@@ -179,5 +181,25 @@ public sealed partial class SheetEditTests
 
         Assert.Equal("New data!rate='New data'!$A$1", NamesOf(book));
         Assert.Equal("'New data'!rate", FormulasOf(book));
+    }
+
+    // A file can have a million formulas that cannot be read, and as many names. To look for each name in each formula takes the product of the two.
+    [Fact]
+    public void AFormulaThatCannotBeReadIsNotComparedWithEveryLostName()
+    {
+        const int Count = 200_000;
+        var book = Book("*A/Data");
+        book.Workbook.Names.Replace([.. Enumerable.Range(0, Count).Select(i => new DefinedName("rate_" + i, null, "Data!$A$1", false, []))]);
+
+        var clock = Stopwatch.StartNew();
+        var removal = SheetRecords.OfRemoval(book.Workbook, Named(book, "Data"));
+        for (var i = 0; i < Count; i++)
+        {
+            Assert.NotNull(removal.Rewrite("other_" + i + "+(", null));
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), $"Only {i} formulas in a minute.");
+        }
+
+        Assert.Null(removal.Rewrite("1+(RATE_7", null));
+        Assert.NotNull(removal.Rewrite("1+(rate_7x", null));
     }
 }

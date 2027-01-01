@@ -37,8 +37,9 @@ What the model does not hold follows a rename or a delete as the `file` lines sa
 
 - the error in a cache is `#REF!` and not the word of Excel's language (`#BEZUG!` in `excel.tsv`);
 - the cache is also emptied for a name with `INDIRECT`, because nobody can say which cells it reads;
-- only the name and the values of a series can lose their cells. A delete is refused when the categories, the x values, an error bar, a label or the full range behind a filtered series read the sheet, when a chart or a shape has a name by the sheet (`Data!rate`), and when a picture of cells (the camera) shows it. Excel takes some of these out of the chart and was not asked about the others;
+- only the name and the values of a series can lose their cells. A delete is refused when the categories, the x or y values of a point (`c:xVal`, `c:yVal`), the sizes of bubbles (`c:bubbleSize`), an error bar, a label or the full range behind a filtered series read the sheet, when a chart or a shape has a name by the sheet (`Data!rate`), and when a picture of cells (the camera) shows it. Excel takes some of these out of the chart and was not asked about the others;
 - a rename or a delete of any sheet is refused when the file has a form control, an ActiveX control or an add-in, a sparkline or another extension with a formula that is no rule and no validation, a pivot table whose source is a name, cells of other programs (`volatileDependencies`), a connection that reads cells, or a part on any sheet that Sheets does not know;
+- a rename or a delete of any sheet is refused as long as the workbook has an Excel 4 macro sheet, or a sheet of a kind that Sheets does not know: its formulas are not read, and could name the sheet. Deleting the only such sheet is possible. A dialog sheet has no formulas but those of its controls. Adding and moving sheets does not look at macro sheets, and neither does inserting and deleting rows and columns (unchanged since 5.3b);
 - a rename or a delete of one sheet is refused when a pivot table stands on it or reads it, or when cells were consolidated from it. That also holds for a new name that such a part says already.
 
 ## Not asked

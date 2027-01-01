@@ -82,6 +82,8 @@ internal static class SheetRecords
 
         // Those of sheets that have the word of a lost name and are not lost themselves: they are what is read there.
         private readonly HashSet<(string Word, SheetId? Sheet)> _others = [];
+
+        private readonly HashSet<string> _lostWords;
         private readonly Dictionary<string, SheetId> _sheets = new(StringComparer.Ordinal);
 
         public LostNames(Workbook workbook, Worksheet sheet, HashSet<string> tables, SheetWords words)
@@ -120,8 +122,8 @@ internal static class SheetRecords
                 readers.GetValueOrDefault(source)?.ForEach(Lose);
             }
 
-            var lostWords = _lost.Select(key => key.Word).ToHashSet(StringComparer.Ordinal);
-            _others.UnionWith(known.Where(key => key.Sheet is not null && lostWords.Contains(key.Word) && !_lost.Contains(key)));
+            _lostWords = _lost.Select(key => key.Word).ToHashSet(StringComparer.Ordinal);
+            _others.UnionWith(known.Where(key => key.Sheet is not null && _lostWords.Contains(key.Word) && !_lost.Contains(key)));
 
             void Lose((string, SheetId?) key)
             {
@@ -138,8 +140,35 @@ internal static class SheetRecords
         public bool AreReadBy(string formula, SheetId? home) =>
             _lost.Count > 0 && WordsOf(formula).Any(word => _lost.Contains(Resolve(word.Sheet, word.Word, home, key => _lost.Contains(key) || _others.Contains(key))));
 
-        /// <summary>For a formula that cannot be read.</summary>
-        public bool MayBeIn(string formula) => _lost.Count > 0 && ExcelCase.ForSearch(formula) is var folded && _lost.Any(key => folded.Contains(key.Word, StringComparison.Ordinal));
+        /// <summary>
+        /// For a formula that cannot be read. Its words are looked up, for a file can have as many names as such formulas. What is no sign of ASCII that ends a name, and no white
+        /// space, belongs to a word here.
+        /// </summary>
+        public bool MayBeIn(string formula)
+        {
+            if (_lost.Count == 0)
+            {
+                return false;
+            }
+
+            var (words, folded, start) = (_lostWords.GetAlternateLookup<ReadOnlySpan<char>>(), ExcelCase.ForSearch(formula), 0);
+            for (var i = 0; i <= folded.Length; i++)
+            {
+                if (i == folded.Length || IsEndOfWord(folded[i]))
+                {
+                    if (words.Contains(folded.AsSpan(start..i)))
+                    {
+                        return true;
+                    }
+
+                    start = i + 1;
+                }
+            }
+
+            return false;
+
+            static bool IsEndOfWord(char c) => char.IsWhiteSpace(c) || (c < '\u0080' && !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '.' or '\\' or '?'));
+        }
 
         // No sheet has an empty name, so a name that is called by the workbook is the one of the workbook.
         private static IEnumerable<(string? Sheet, string Word)> WordsOf(string formula) =>

@@ -147,6 +147,20 @@ public sealed class SheetObstacleTests
         }
     }
 
+    // Of a formula that cannot be read only its words are known.
+    [Theory]
+    [InlineData("[0]!RATE+(", MoveObstacle.Chart)]
+    [InlineData("1+(rate", MoveObstacle.Chart)]
+    [InlineData("[0]!rate2+(", MoveObstacle.None)]
+    [InlineData("[0]!my.rate+(", MoveObstacle.None)]
+    public void ALostNameInAFormulaThatCannotBeReadStandsInTheWay(string formula, MoveObstacle deleted)
+    {
+        using var file = Open(SheetBook.Builder($"<c:tx><c:strRef><c:f>{formula}</c:f></c:strRef></c:tx>", names: "<definedName name=\"rate\">Data!$A$1</definedName>"), out var book);
+
+        AssertAnswer(book, deleted, () => book.Editor.DeleteSheet(Nth(0)));
+        AssertAnswer(book, MoveObstacle.None, () => book.Editor.RenameSheet(Nth(0), "New"));
+    }
+
     [Theory]
     [InlineData("cellRange=\"Data!$A$1:$B$2\"")]
     [InlineData("cellRange=\"g_data\"")]
@@ -169,6 +183,39 @@ public sealed class SheetObstacleTests
         AssertAnswer(book, obstacle, () => book.Editor.DeleteSheet(Nth(2)));
     }
 
+    // A macro sheet has formulas in its cells, and a sheet of a kind nobody knows may have them. A dialog has none but those of its controls, which are found for themselves.
+    [Theory]
+    [InlineData("http://schemas.microsoft.com/office/2006/relationships/xlMacrosheet", true)]
+    [InlineData("http://schemas.microsoft.com/office/2006/relationships/xlIntlMacrosheet", true)]
+    [InlineData("urn:raffica:test", true)]
+    [InlineData(XlsxBuilder.Rel + "/dialogsheet", false)]
+    [InlineData(XlsxBuilder.Rel + "/chartsheet", false)]
+    public void ASheetWhoseFormulasAreNotReadStandsInTheWayAsLongAsItIsThere(string type, bool isRefused)
+    {
+        var obstacle = isRefused ? MoveObstacle.Other : MoveObstacle.None;
+        using var file = Open(WithSheets(type), out var book);
+
+        foreach (var sheet in (int[])[0, 1])
+        {
+            AssertAnswer(book, obstacle, () => book.Editor.RenameSheet(Nth(sheet), "New"));
+            AssertAnswer(book, obstacle, () => book.Editor.DeleteSheet(Nth(sheet)));
+        }
+
+        // Its own formulas can say its name.
+        AssertAnswer(book, obstacle, () => book.Editor.RenameSheet(Nth(2), "New"));
+        AddAndMove(book);
+
+        // One that goes takes its formulas along, but not those of another one.
+        Done(book.Editor.DeleteSheet(Nth(2)));
+        AssertAnswer(book, MoveObstacle.None, () => book.Editor.RenameSheet(Nth(0), "New"));
+        AssertAnswer(book, MoveObstacle.None, () => book.Editor.DeleteSheet(Nth(0)));
+        Done(book.Editor.Undo());
+        AssertAnswer(book, obstacle, () => book.Editor.RenameSheet(Nth(0), "New"));
+
+        using var other = Open(WithSheets(type, type), out var second);
+        AssertAnswer(second, obstacle, () => second.Editor.DeleteSheet(Nth(2)));
+    }
+
     // A file that is closed asks nobody any more.
     [Fact]
     public void AnAddedSheetHasNoPartsAndAClosedFileNoAnswer()
@@ -181,6 +228,22 @@ public sealed class SheetObstacleTests
 
         file.Dispose();
         Assert.Null(file.Workbook.ObstacleToSheetChange);
+    }
+
+    /// <summary>Two sheets of cells and behind them one of each type, which reads the first.</summary>
+    private static XlsxBuilder WithSheets(params string[] types)
+    {
+        var builder = new XlsxBuilder().Sheet().Sheet().Part(
+            SheetBook.WorkbookPart,
+            $"<workbook xmlns=\"{XlsxBuilder.Main}\" xmlns:r=\"{XlsxBuilder.Rel}\"><sheets><sheet name=\"Data\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Home\" sheetId=\"2\" r:id=\"rId2\"/>"
+            + string.Concat(types.Select((_, i) => $"<sheet name=\"Other{i}\" sheetId=\"{i + 3}\" r:id=\"rId{i + 3}\"/>")) + "</sheets></workbook>",
+            "application/vnd.ms-excel.sheet.macroEnabled.main+xml");
+        foreach (var (i, type) in types.Index())
+        {
+            builder.Part($"xl/macrosheets/sheet{i + 1}.xml", "<x><sheetData><row r=\"1\"><c r=\"A1\"><f>Data!A1</f></c></row></sheetData></x>", "application/xml", SheetBook.WorkbookPart, type);
+        }
+
+        return builder;
     }
 
     private static string Cache(string source) => $"<pivotCacheDefinition xmlns=\"{XlsxBuilder.Main}\"><cacheSource type=\"worksheet\"><worksheetSource {source}/></cacheSource></pivotCacheDefinition>";

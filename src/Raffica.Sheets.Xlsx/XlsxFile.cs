@@ -282,9 +282,17 @@ public sealed partial class XlsxFile : IDisposable
             RecordedRemoval removal => (removal.Sheet, removal.Name, null),
             _ => throw new ArgumentException("No change of a sheet.", nameof(change)),
         };
+        if (Workbook.Sheets.Any(each => HasUnreadFormulas(each) && !(to is null && each.Id == sheet)))
+        {
+            return MoveObstacle.Other;
+        }
+
         return _source.Package.FixedParts.OnSheetChange(_source.Find(sheet), from, to) is var obstacle and not MoveObstacle.None
             ? obstacle : _moving.ObstacleTo(_source, Workbook, _shifted, change);
     }
+
+    // The cells of a macro sheet have formulas, and nobody knows what a sheet of another kind has. A dialog has controls, which are parts of their own, and no cells.
+    private bool HasUnreadFormulas(Worksheet sheet) => sheet.Kind == SheetKind.Other && _source.Find(sheet.Id)?.RelationshipType != Names.DialogsheetType;
 
     private static XlsxFile Open(string? path, FileStamp? stamp, FileImage file, XlsxLimits limits)
     {

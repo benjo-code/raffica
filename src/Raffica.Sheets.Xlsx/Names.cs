@@ -25,6 +25,7 @@ internal static class Names
     public const string StrictOfficeDocumentType = "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument";
     public const string WorksheetType = Relationships + "/worksheet";
     public const string ChartsheetType = Relationships + "/chartsheet";
+    public const string DialogsheetType = Relationships + "/dialogsheet";
     public const string SharedStringsType = Relationships + "/sharedStrings";
     public const string StylesType = Relationships + "/styles";
     public const string ThemeType = Relationships + "/theme";
