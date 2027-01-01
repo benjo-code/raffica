@@ -1773,7 +1773,8 @@
         {
           "id": "5.3.4",
           "title": "Sheets: managing sheets",
-          "status": "open",
+          "status": "planned",
+          "plan": "superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md",
           "prerequisites": [
             "5.3.3"
           ],

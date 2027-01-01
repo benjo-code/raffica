@@ -68,7 +68,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
 | 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) | 2026-12-29 |
 | 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-29-milestone-05-3c-sheets-app-editing.md) | – |
-| 5.3.4 | Sheets: managing sheets | 6 – Raffica Sheets | ⬜ open | – | – |
+| 5.3.4 | Sheets: managing sheets | 6 – Raffica Sheets | 🟡 planned | [Plan](superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md) | – |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.6 | Sheets: cell formatting and number formats | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1249,7 +1249,7 @@ Follow-ups for the app and the library it uses. All are dealt with in this miles
 - After a shift, formulas Sheets cannot calculate (unsupported function, external link, structured table reference) stay `Stale` and `CachedValuesAreCurrent` stays false; the app has to show this. In a file with tables one inserted row flags every table formula for the session.
 
 ## Milestone 5.3.4 – Sheets: managing sheets
-**Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.3
+**Status:** 🟡 planned · **Plan:** [2027-01-01-milestone-05-3d-sheets-managing-sheets.md](superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md) · **Prerequisites:** M5.3.3
 
 Goal: Sheets of a workbook can be added, renamed, deleted and reordered, with undo, and saved.
 
