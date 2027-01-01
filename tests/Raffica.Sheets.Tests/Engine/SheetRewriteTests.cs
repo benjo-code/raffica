@@ -109,6 +109,11 @@ public sealed partial class SheetRewriteTests
     [InlineData("SUM(A:C!A1", "A", true)]
     [InlineData("2024:Last!A1", "2024", true)]
     [InlineData("SUM(A:C!A1", "Data", false)]
+    [InlineData("SUM(A:'C'!A1)", "a", true)] // Only the second has quotes: Excel was not asked what that is.
+    [InlineData("SUM(A:'C'!A1)", "C", true)]
+    [InlineData("SUM(A:'C'!A1)", "B", false)]
+    [InlineData("'A':'C'!A1", "A", true)]
+    [InlineData("SUM(Last!x:'C'!A1)", "C", false)]
     public void AnEndIsFoundHoweverItIsWritten(string formula, string name, bool isEnd) => Assert.Equal(isEnd, ReferenceRewrite.IsEndOfSpan(formula, name));
 
     [Theory]
@@ -172,9 +177,11 @@ public sealed partial class SheetRewriteTests
     [Fact]
     public void ASheetBehindAColonIsAlwaysQuoted()
     {
-        // "global_name:Plain!A1" would be two sheets.
-        Assert.Equal("SUM(global_name:'Plain'!A1)", Renamed("SUM(global_name:'Data'!A1)", "Plain"));
-        Assert.Equal("SUM(global_name:#REF!)", Removed("SUM(global_name:'Data'!A1)"));
+        Assert.Equal("SUM(INDEX(Last!A:A,1):'Plain'!A1)", Renamed("SUM(INDEX(Last!A:A,1):'Data'!A1)", "Plain"));
+        Assert.Equal("SUM(INDEX(Last!A:A,1):#REF!)", Removed("SUM(INDEX(Last!A:A,1):'Data'!A1)"));
+
+        // A name of LET is no sheet, whatever it is called.
+        Assert.Equal("_xlfn.LET(_xlpm.x,A1,SUM(_xlpm.x:'Plain'!B2))", Renamed("_xlfn.LET(_xlpm.x,A1,SUM(_xlpm.x:'Data'!B2))", "Plain"));
     }
 
     [Theory]
@@ -191,6 +198,11 @@ public sealed partial class SheetRewriteTests
     [Theory]
     [InlineData("SUM(Data:Last!A1)")]
     [InlineData("SUM('A:data'!A1)+Data!A1")]
+    [InlineData("SUM(Data:'Last'!A1)")] // Two sheets, or a name and a cell.
+    [InlineData("SUM(Last:'Data'!A1)")]
+    [InlineData("SUM(data : 'Last'!A1)")]
+    [InlineData("SUM(x:Data:'Last'!A1)")]
+    [InlineData("SUM('Data':'Last'!A1)")]
     [InlineData("[0]Data!A1")]
     [InlineData("'[0]data'!A1")]
     [InlineData("SUM([0]A:Data!A1)")]
@@ -211,6 +223,7 @@ public sealed partial class SheetRewriteTests
     [InlineData("Plain!A1")]
     [InlineData("Data!A1+'PLAIN'!#REF!")]
     [InlineData("SUM(Plain:Last!A1)")]
+    [InlineData("SUM(Plain:'Last'!A1)")]
     [InlineData("SUM(plain!Table1[h1])")]
     public void AFormulaThatNamesTheNewSheetAlreadyIsRefused(string formula)
     {
@@ -247,13 +260,39 @@ public sealed partial class SheetRewriteTests
         }
 
         Assert.True(ReferenceRewrite.IsEndOfSpan($"SUM('{written}:Last'!A1)", sheet));
+        Assert.True(ReferenceRewrite.IsEndOfSpan($"SUM('{written}:Last'!A1", sheet));
+        Assert.False(ReferenceRewrite.TryRemoveSheet($"SUM(T{written}[h1])", "Data", new HashSet<string> { "T" + sheet }, out _));
+    }
+
+    /// <summary>The micro sign and the Greek letter are one letter to formulas here and two to Excel, so a file can have a sheet of each.</summary>
+    [Fact]
+    public void ANameThatIsTheSameOnlyForSheetsIsRefused()
+    {
+        const string Written = "\u03BC";
+        const string Sheet = "\u00B5";
+        Assert.Equal(Written, Sheet, StringComparer.OrdinalIgnoreCase);
+        Assert.NotEqual(ExcelCase.ForSearch(Written), ExcelCase.ForSearch(Sheet));
+        foreach (var formula in new[] { $"'{Written}'!A1", $"{Sheet}!A1+{Written}!A1", $"SUM('{Written}:Last'!A1)" })
+        {
+            Assert.False(ReferenceRewrite.TryRenameSheet(formula, Sheet, "Plain", out var result));
+            Assert.Same(formula, result);
+            Assert.False(ReferenceRewrite.TryRemoveSheet(formula, Sheet, s_none, out result));
+            Assert.Same(formula, result);
+        }
+
+        Assert.Equal("Plain!A1", Renamed($"{Sheet}!A1", "Plain", from: Sheet));
+        Assert.True(ReferenceRewrite.IsEndOfSpan($"SUM('{Written}:Last'!A1)", Sheet));
+        Assert.False(ReferenceRewrite.TryRemoveSheet($"SUM(T{Written}[h1])", "Data", new HashSet<string> { "T" + Sheet }, out _));
+        Assert.False(ReferenceRewrite.TryRemoveSheet($"ROWS(T{Written})", "Data", new HashSet<string> { "T" + Sheet }, out _));
     }
 
     [Theory]
     [InlineData("SUM(Data!x:Last!A1)")] // "x:Last!A1" would be two sheets.
+    [InlineData("SUM(Data!x:'Last'!A1)")]
     [InlineData("SUM(Data!x:Data!y)")] // "x:y" would be columns.
     [InlineData("Data!true")]
     [InlineData("SUM(Last!Table_D[h1])")]
+    [InlineData("ROWS(Last!Table_D)")]
     [InlineData("SUM([0]!Table_D[h1])")]
     [InlineData("SUM([0]!Table_D)")]
     public void ARemovalThatCouldMeanSomethingElseIsRefused(string formula)

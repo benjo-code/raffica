@@ -25,6 +25,12 @@ What Raffica Sheets makes of a workbook whose sheets change is compared with Exc
 | the new names `XFE1`, `½` and `😀` | Excel writes no quotes, Sheets writes them (as in `testdata/sheets-shifts`) |
 | `move` and `add` | change no formula but the references over several sheets |
 
+Sheets also refuses some formulas that no line above has:
+
+- a rename to a name that a formula holds already (`Plain!A1` in a workbook without a sheet `Plain`): it reads nothing so far and would silently read the renamed sheet from then on. Excel was not asked;
+- `Data:'Last'!A1`, when one of the two is renamed or deleted: Sheets reads a name and a cell, Excel could read two sheets. Excel was not asked, and it writes the quotes around both;
+- a sheet or table whose name is the same only by the letter case of Excel or only by that of .NET (`µ`, the micro sign, and `μ`, the Greek letter): a workbook can have a sheet of each.
+
 ## Not asked
 
 Pivot tables, slicers, form controls and connections that read a renamed or deleted sheet; the caches of links to other workbooks; the preview picture; revisions of a shared workbook; a macro that runs after its sheet is gone; older versions of Excel; Excel for Mac.

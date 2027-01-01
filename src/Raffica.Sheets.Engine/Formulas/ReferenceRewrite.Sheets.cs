@@ -14,7 +14,9 @@ public static partial class ReferenceRewrite
         Other,
         Same,
 
-        /// <summary>It is the sheet for Excel and not for Sheets, or it is the new name, which would begin to read the renamed sheet.</summary>
+        /// <summary>
+        /// It is the sheet for Excel and not for Sheets or the other way round, so it may be another one, or it is the new name, which would begin to read the renamed sheet.
+        /// </summary>
         Unclear,
     }
 
@@ -55,24 +57,48 @@ public static partial class ReferenceRewrite
     }
 
     /// <summary>
-    /// Whether a sheet is the first or last one of a reference over several sheets ("Data:Last!A1"). Of a formula that cannot be read this is true as soon as it could
-    /// be one.
+    /// Whether a sheet is the first or last one of a reference over several sheets ("Data:Last!A1"). In doubt it is one, because the caller refuses then: in a formula
+    /// that cannot be read, for a name that only Excel or only Sheets takes for the same, and in "Data:'Last'!A1" (see <see cref="EndsOf"/>).
     /// </summary>
     public static bool IsEndOfSpan(string formula, string name)
     {
         ArgumentNullException.ThrowIfNull(formula);
         ArgumentNullException.ThrowIfNull(name);
-        return IsReadable(formula, out var tokens)
-            ? tokens.Exists(token => token.Unsupported is NotSupported.SheetSpan or NotSupported.ExternalReference
-                && OwnSheets(SheetsOf(formula, token)) is { Length: > 1 } ends && Array.Exists(ends, end => Compare(end, name) != Match.Other))
-            : formula.Contains(':', StringComparison.Ordinal)
-                && formula.Contains(name.Replace("'", "''", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+        if (IsReadable(formula, out var tokens))
+        {
+            return Enumerable.Range(0, tokens.Count).Any(i => Array.Exists(EndsOf(formula, tokens, i), end => Compare(end, name) != Match.Other));
+        }
+
+        var written = name.Replace("'", "''", StringComparison.Ordinal);
+        return formula.Contains(':', StringComparison.Ordinal) && (formula.Contains(written, StringComparison.OrdinalIgnoreCase)
+            || ExcelCase.ForSearch(formula).Contains(ExcelCase.ForSearch(written), StringComparison.Ordinal));
     }
 
-    private static Match Compare(string written, string name) =>
-        string.Equals(written, name, StringComparison.OrdinalIgnoreCase) ? Match.Same
-        : written.Length == name.Length && ExcelCase.ForSearch(written) == ExcelCase.ForSearch(name) ? Match.Unclear
-        : Match.Other;
+    // Each of the two knows letters that the other does not, so a workbook can have two sheets that are one to either of them.
+    private static Match Compare(string written, string name)
+    {
+        var isSame = string.Equals(written, name, StringComparison.OrdinalIgnoreCase);
+        var isSameForExcel = written.Length == name.Length && ExcelCase.ForSearch(written) == ExcelCase.ForSearch(name);
+        return isSame != isSameForExcel ? Match.Unclear : isSame ? Match.Same : Match.Other;
+    }
+
+    /// <summary>
+    /// The first and last sheet of a reference over several sheets that begins with a token, none when there is none. "Data:'Last'!A1" counts as one: here it is the name
+    /// "Data" and a cell, but Excel, which was not asked and writes the quotes around both sheets, could read two sheets.
+    /// </summary>
+    private static string[] EndsOf(string formula, List<Token> tokens, int i)
+    {
+        var token = tokens[i];
+        if (token.Unsupported is NotSupported.SheetSpan or NotSupported.ExternalReference)
+        {
+            return OwnSheets(SheetsOf(formula, token)) is { Length: > 1 } ends ? ends : [];
+        }
+
+        // A name of LET is marked in a file and is no sheet.
+        return token is { Kind: TokenKind.Name, Sheet: null } && !token.Text.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase)
+            && tokens[i + 1] is { Kind: TokenKind.Operator, Text: ":" } && OwnSheets(SheetsOf(formula, tokens[i + 2])) is { Length: > 0 } behind
+            ? [token.Text, .. behind] : [];
+    }
 
     /// <summary>What stands in front of a token up to the "!", without quotes: "Data", "Data:Last", "[1]Data" or "[1]". Null for nothing.</summary>
     private static string? SheetsOf(string formula, in Token token)
@@ -148,20 +174,26 @@ public static partial class ReferenceRewrite
         private bool TryFollow(List<Token> tokens, int i)
         {
             var token = tokens[i];
-            var sheets = SheetsOf(formula, token);
-            if (token.Kind == TokenKind.Unsupported && (sheets is not null || token.Unsupported != NotSupported.StructuredReference))
-            {
-                // Several sheets, another workbook, or a table with a sheet in front of it, which Excel does not write.
-                return !Array.Exists(OwnSheets(sheets), each => Find(each) != Match.Other) && !(MayNameATable(sheets) && IsTable(WordOf(token)));
-            }
-
-            var match = sheets is null ? Match.Other : Find(sheets);
-            if (match == Match.Unclear)
+            if (Array.Exists(EndsOf(formula, tokens, i), end => Find(end) != Match.Other))
             {
                 return false;
             }
 
-            if (token.Kind is TokenKind.Name or TokenKind.Unsupported && (match == Match.Same || sheets is null) && IsTable(WordOf(token)))
+            var sheets = SheetsOf(formula, token);
+            var table = token.Kind is TokenKind.Name or TokenKind.Unsupported && IsOfThisBook(sheets) ? FindTable(WordOf(token)) : Match.Other;
+            if (token.Kind == TokenKind.Unsupported && (sheets is not null || token.Unsupported != NotSupported.StructuredReference))
+            {
+                // Several sheets, another workbook, or a table with a sheet in front of it, which Excel does not write.
+                return table == Match.Other && Array.TrueForAll(OwnSheets(sheets), each => Find(each) == Match.Other);
+            }
+
+            var match = sheets is null ? Match.Other : Find(sheets);
+            if (match == Match.Unclear || table == Match.Unclear || (table == Match.Same && sheets is not null && match == Match.Other))
+            {
+                return false;
+            }
+
+            if (table == Match.Same)
             {
                 tokens[i] = Gone(token);
                 return true;
@@ -175,7 +207,9 @@ public static partial class ReferenceRewrite
             if (to is null)
             {
                 tokens[i] = token.Kind == TokenKind.Name ? WithPrefix(token, "") with { Sheet = null } : Gone(token);
-                return true;
+
+                // "Data!x:'Last'!A1" would become what could be two sheets.
+                return EndsOf(formula, tokens, i).Length == 0;
             }
 
             if (SheetPrefix.Of(to, isQuoted: i > 0 && tokens[i - 1] is { Kind: TokenKind.Operator, Text: ":" }) is not { } prefix)
@@ -193,9 +227,13 @@ public static partial class ReferenceRewrite
             return match == Match.Other && to is not null && Compare(written, to) != Match.Other ? Match.Unclear : match;
         }
 
-        private static bool MayNameATable(string? sheets) => sheets is not null && (!sheets.Contains('[', StringComparison.Ordinal) || IsOwnBook(sheets, out _));
+        private static bool IsOfThisBook(string? sheets) => sheets is null || !sheets.Contains('[', StringComparison.Ordinal) || IsOwnBook(sheets, out _);
 
-        private bool IsTable(string word) => tables.Any(table => string.Equals(table, word, StringComparison.OrdinalIgnoreCase));
+        private Match FindTable(string word)
+        {
+            var matches = tables.Select(table => Compare(word, table)).ToArray();
+            return Array.Exists(matches, match => match == Match.Unclear) ? Match.Unclear : Array.Exists(matches, match => match == Match.Same) ? Match.Same : Match.Other;
+        }
 
         /// <summary>The word behind the sheet, without the columns of a table.</summary>
         private string WordOf(in Token token)
