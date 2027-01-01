@@ -169,7 +169,8 @@ public static class FormulaText
         return -1;
     }
 
-    private static string Apply(string text, List<TextEdit> edits)
+    /// <summary>A text with changes that do not overlap; the same string without any.</summary>
+    internal static string Apply(string text, List<TextEdit> edits)
     {
         if (edits.Count == 0)
         {

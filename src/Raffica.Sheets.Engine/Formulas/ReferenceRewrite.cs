@@ -14,9 +14,9 @@ namespace Raffica.Sheets.Engine.Formulas;
 /// All methods are false, with the formula itself as the result, when the formula cannot be read, when a move would leave the sheet, when the result would be too long
 /// or could be read in another way, and where Excel's result follows no known rule or could mean something else. The caller then refuses the whole shift.
 /// </para>
-/// <para>References to several sheets ("Data:Last!A1"), to other workbooks and to columns of tables never change; Excel leaves the first two as they are too.</para>
+/// <para>References to several sheets ("Data:Last!A1"), to other workbooks and to columns of tables never change when cells do; Excel leaves the first two as they are too.</para>
 /// </remarks>
-public static class ReferenceRewrite
+public static partial class ReferenceRewrite
 {
     private const string Gone = "#REF!";
 
@@ -61,6 +61,18 @@ public static class ReferenceRewrite
     /// </summary>
     public static bool TryRewriteName(string formula, SheetId? nameSheet, Shift shift, Workbook workbook, out string result) =>
         new Pass(formula, nameSheet ?? SheetId.None, shift, workbook) { IsName = true }.TryRun(out result);
+
+    private static bool IsReadable(string formula, out List<Token> tokens)
+    {
+        tokens = [];
+        if (FormulaText.Check(formula) != FormulaProblem.None)
+        {
+            return false;
+        }
+
+        tokens = Lexer.Read(formula);
+        return true;
+    }
 
     /// <summary>The two ends of a reference by their zero-based rows and columns, in the order they are written.</summary>
     private readonly record struct Ends(CellRef First, CellRef Last)
@@ -141,18 +153,6 @@ public static class ReferenceRewrite
             }
 
             result = written;
-            return true;
-        }
-
-        private static bool IsReadable(string formula, out List<Token> tokens)
-        {
-            tokens = [];
-            if (FormulaText.Check(formula) != FormulaProblem.None)
-            {
-                return false;
-            }
-
-            tokens = Lexer.Read(formula);
             return true;
         }
 
