@@ -39,6 +39,12 @@
   Excel ends itself when a script moves a formula that fills other cells to another sheet: those edits are not asked and have no line.
   ExcelCopyTests compares Raffica Sheets with that file. testdata/sheets-copies/README.md says more.
 
+  -Sheets asks what added, renamed, deleted and moved sheets make of a workbook. The folder has the operations (operations.tsv,
+  "kind<TAB>sheet<TAB>argument<TAB>sets<TAB>workbook") and the formulas (formulas.tsv, "set<TAB>place<TAB>formula"). Each operation is done once for
+  the formulas of its sets and once for each other set: the order of the sheets, a name Excel may refuse, a protected or shared workbook, or what
+  is in the saved file. The output has the lines "kind/sheet/argument/place<TAB>what<TAB>before<TAB>after".
+  testdata/sheets-manage/README.md says more.
+
   -Compare does the edits in Excel that Raffica Sheets has done to the same workbooks, and compares both after each edit. The folder -Files has
   the workbooks and beside each, as a list, the edits with all values, formulas and merged ranges of Sheets after each of them. ExcelEditFilesTests
   writes both when the environment variable RAFFICA_EXCEL_CHECK_DIR names the folder. The lines of a list are
@@ -64,6 +70,8 @@
 .EXAMPLE
   pwsh tools/excel-edit-probe.ps1 -Copies
 .EXAMPLE
+  pwsh tools/excel-edit-probe.ps1 -Sheets
+.EXAMPLE
   $env:RAFFICA_EXCEL_CHECK_DIR = "$PWD/artifacts/excel-edits"; New-Item -ItemType Directory -Force $env:RAFFICA_EXCEL_CHECK_DIR
   dotnet test tests/Raffica.Sheets.Tests -c Release --filter-class "*ExcelEditFilesTests"
   pwsh tools/excel-edit-probe.ps1 -Compare -Files artifacts/excel-edits
@@ -74,11 +82,12 @@ param(
     [switch]$Structure,
     [switch]$Series,
     [switch]$Copies,
+    [switch]$Sheets,
     [switch]$Compare,
     [string]$Files = (Join-Path $PSScriptRoot '../artifacts/excel-edits'),
     [string]$Cases = (Join-Path $PSScriptRoot $(if ($Series) { '../testdata/sheets-series/cases.tsv' } else { '../testdata/sheets-entry/inputs.tsv' })),
-    [string]$Shifts = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure' } elseif ($Copies) { '../testdata/sheets-copies' } else { '../testdata/sheets-shifts' })),
-    [string]$Out = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure/excel.tsv' } elseif ($References) { '../testdata/sheets-shifts/excel.tsv' } elseif ($Series) { '../testdata/sheets-series/excel.tsv' } elseif ($Copies) { '../testdata/sheets-copies/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
+    [string]$Shifts = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure' } elseif ($Copies) { '../testdata/sheets-copies' } elseif ($Sheets) { '../testdata/sheets-manage' } else { '../testdata/sheets-shifts' })),
+    [string]$Out = (Join-Path $PSScriptRoot $(if ($Structure) { '../testdata/sheets-structure/excel.tsv' } elseif ($References) { '../testdata/sheets-shifts/excel.tsv' } elseif ($Series) { '../testdata/sheets-series/excel.tsv' } elseif ($Copies) { '../testdata/sheets-copies/excel.tsv' } elseif ($Sheets) { '../testdata/sheets-manage/excel.tsv' } else { '../testdata/sheets-entry/excel.tsv' }))
 )
 
 $ErrorActionPreference = 'Stop'
@@ -305,6 +314,19 @@ function Read-AllShifts {
     }
 }
 
+function Write-Package {
+    <# A file of the parts, each a text by its name. #>
+    param([string]$Path, [Collections.IDictionary]$Parts)
+    $zip = [IO.Compression.ZipFile]::Open($Path, 'Create')
+    try {
+        foreach ($part in $Parts.Keys) {
+            $writer = [IO.StreamWriter]::new($zip.CreateEntry($part).Open(), [Text.UTF8Encoding]::new($false))
+            try { $writer.Write($Parts[$part]) } finally { $writer.Dispose() }
+        }
+    }
+    finally { $zip.Dispose() }
+}
+
 function Write-StructureBook {
     <# A workbook with a sheet for each object of objects.tsv: "name, XML before the rows, rows, XML after them, names, table". #>
     param([string]$Path, [object[]]$Objects)
@@ -343,14 +365,7 @@ function Write-StructureBook {
         $parts['xl/_rels/workbook.xml.rels'] = $parts['xl/_rels/workbook.xml.rels'].Replace('</Relationships>', "<Relationship Id=""rIdMetadata"" Type=""$rel/sheetMetadata"" Target=""metadata.xml""/></Relationships>")
         $parts['[Content_Types].xml'] = $parts['[Content_Types].xml'].Replace('</Types>', "<Override PartName=""/xl/metadata.xml"" ContentType=""${content}sheetMetadata+xml""/></Types>")
     }
-    $zip = [IO.Compression.ZipFile]::Open($Path, 'Create')
-    try {
-        foreach ($part in $parts.Keys) {
-            $writer = [IO.StreamWriter]::new($zip.CreateEntry($part).Open(), [Text.UTF8Encoding]::new($false))
-            try { $writer.Write($parts[$part]) } finally { $writer.Dispose() }
-        }
-    }
-    finally { $zip.Dispose() }
+    Write-Package $Path $parts
 }
 
 function Read-Part {
@@ -755,12 +770,398 @@ function Compare-Workbook {
     finally { $workbook.Close($false) }
 }
 
+function Test-Done {
+    <# Does something in Excel; $false when Excel does not take it. #>
+    param([scriptblock]$Step)
+    try { [void](& $Step); $true }
+    catch {
+        $cause = $_.Exception
+        while ($null -ne $cause.InnerException) { $cause = $cause.InnerException }
+        if ($cause.HResult -ne $CannotEnter) { throw }
+        $false
+    }
+}
+
+function Invoke-SheetStep {
+    <# Does what the first three fields of a line of operations.tsv say; $false when Excel does not take it. #>
+    param($Workbook, [string]$Kind, [string]$Sheet, [string]$Argument)
+    $missing = [Type]::Missing
+    $sheets = $Workbook.Sheets
+    $where, $beside = $Argument.Split(' ', 2)
+    $place = $(if ($where -cin 'before', 'after') { $sheets.Item($beside) } else { $null })
+    switch -CaseSensitive ($Kind) {
+        'none' { $true }
+        'delete' { Test-Done { $sheets.Item($Sheet).Delete() } }
+        'rename' { Test-Done { Set-ComProperty $sheets.Item($Sheet) 'Name' ([regex]::Replace($Argument, '<U\+([0-9A-F]{4})>', { param($found) [string][char][Convert]::ToInt32($found.Groups[1].Value, 16) })) } }   # <U+0009>: a character that no one sees
+        'move' { Test-Done { if ($where -ceq 'before') { $sheets.Item($Sheet).Move($place) } else { $sheets.Item($Sheet).Move($missing, $place) } } }
+        'add' {
+            Test-Done {
+                switch -CaseSensitive ($where) {
+                    'before' { [void]$sheets.Add($place) }
+                    'after' { [void]$sheets.Add($missing, $place) }
+                    default {
+                        [void]$sheets.Add()
+                        if ($where -ceq 'again') { [void]$Workbook.ActiveSheet.Delete() }
+                        if ($where) { [void]$sheets.Add() }
+                    }
+                }
+            }
+        }
+        default { throw 'an operation has no kind' }
+    }
+}
+
+function Get-SheetOrder {
+    <# The sheets of a workbook as operations.tsv has them: "/" between them, "*" before the active one, "(hidden)", "{chart sheet}". #>
+    param($Workbook)
+    $active = $Workbook.ActiveSheet.Name
+    @(foreach ($sheet in @($Workbook.Sheets)) {
+            $name = [string]$sheet.Name
+            $text = $(if ($sheet.Type -ne -4167) { "{$name}" } else { $name })   # xlWorksheet
+            if ($sheet.Visible -ne -1) { $text = "($text)" }
+            $(if ($name -ceq $active) { '*' }) + $text
+        }) -join '/'
+}
+
+function New-LayoutBook {
+    <# A workbook with the sheets that an order says, saved and opened again, so that Excel does not remember how it was made. #>
+    param($App, [string]$Order, [string]$Path)
+    $missing = [Type]::Missing
+    $workbook = $App.Workbooks.Add(-4167)   # with one sheet
+    $active = $null
+    $items = $Order.Split('/')
+    $first = $workbook.Sheets.Item(1)
+    $first.Name = 'to delete'
+    foreach ($item in $items) {
+        $name = $item.Trim('*', '(', ')', '{', '}')
+        $last = $workbook.Sheets.Item($workbook.Sheets.Count)
+        $sheet = $(if ($item.Contains('{')) { $workbook.Charts.Add() } else { $workbook.Sheets.Add($missing, $last) })
+        if ($item.Contains('{')) { [void]$sheet.Move($missing, $last) }   # "Add" puts a chart sheet before the one it is told to come after
+        if ($sheet.Name -cne $name) { $sheet.Name = $name }
+        if ($item.Contains('*')) { $active = $name }
+    }
+    [void]$first.Delete()
+    [void]$workbook.Sheets.Item($active).Select()
+    foreach ($item in $items) { if ($item.Contains('(')) { $workbook.Sheets.Item($item.Trim('(', ')')).Visible = 0 } }
+    $workbook.SaveAs($Path, 51)
+    $workbook.Close($false)
+    $App.Workbooks.Open($Path)
+}
+
+function Format-Hidden {
+    <# A name with the characters that no one sees as their codes. #>
+    param([string]$Name)
+    [regex]::Replace($Name, '[\p{Cc}\uD800-\uDFFF\u00A0\uFEFF\uFFF0-\uFFFF]', { param($found) '<U+{0:X4}>' -f [int]$found.Value[0] }).Replace('<U+D83D><U+DE00>', [string][char]0xD83D + [char]0xDE00)
+}
+
+function Read-SheetOrder {
+    <# What an operation makes of the order of the sheets: a line of the output file. #>
+    param($App, [string[]]$Line, [string]$Set, [string]$Path)
+    $kind, $sheet, $argument = $Line[0..2]
+    $workbook = New-LayoutBook $App $Line[4] $Path
+    try {
+        if ($Set -ceq 'protected') { [void]$workbook.Protect([Type]::Missing, $true) }
+        if ($Set -ceq 'shared') {
+            $workbook.SaveAs($Path.Replace('.xlsx', '-shared.xlsx'), 51, [Type]::Missing, [Type]::Missing, [Type]::Missing, [Type]::Missing, 2)   # xlShared
+            if (-not $workbook.MultiUserEditing) { throw 'Excel did not share the workbook' }
+        }
+        $before = Get-SheetOrder $workbook
+        $done = Invoke-SheetStep $workbook $kind $sheet $argument
+        if ($Set -ceq 'names') {
+            $case = "$kind/$sheet//names"
+            if (-not $done) { return $case, 'refused', $argument, 'refused' -join "`t" }
+            $at = @($Line[4].Split('/') | ForEach-Object { $_.Trim('*') }).IndexOf($sheet) + 1
+            $name = Format-Hidden $workbook.Sheets.Item($at).Name
+            $workbook.SaveCopyAs($Path.Replace('.xlsx', '-saved.xlsx'))
+            $zip = [IO.Compression.ZipFile]::OpenRead($Path.Replace('.xlsx', '-saved.xlsx'))
+            try { $reader = [IO.StreamReader]::new($zip.GetEntry('xl/workbook.xml').Open()); $text = $reader.ReadToEnd() } finally { $zip.Dispose() }
+            $saved = Format-Hidden ([regex]::Matches($text, '<sheet [^>]*?name="([^"]*)"')[$at - 1].Groups[1].Value)   # no XML reader: not all of these names can be read
+            $case, 'refused', $argument, $name -join "`t"
+            if ($saved -cne $name) { $case, 'xml', $argument, $saved -join "`t" }
+        }
+        else { "$kind/$sheet/$argument/$Set", $(if ($done) { 'order' } else { 'refused' }), $before, $(if ($done) { Get-SheetOrder $workbook } else { 'refused' }) -join "`t" }
+    }
+    finally { $workbook.Close($false) }
+}
+
+function Get-FileFormulas {
+    <# The formulas of a saved workbook as the file has them: the names by "name", the cells by "sheet!cell". #>
+    param([string]$Path)
+    $found = @{}
+    $zip = [IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $book = Read-Part $zip 'xl/workbook.xml'
+        foreach ($name in $book.GetElementsByTagName('definedName', $main)) { $found[$name.GetAttribute('name')] = $name.InnerText }
+        foreach ($sheet in (Get-SheetParts $zip $book)) {
+            foreach ($formula in (Read-Part $zip $sheet.Part).GetElementsByTagName('f', $main)) { $found["$($sheet.Name)!$($formula.ParentNode.GetAttribute('r'))"] = $formula.InnerText }
+        }
+    }
+    finally { $zip.Dispose() }
+    $found
+}
+
+function Get-SheetParts {
+    <# The names, ids and parts of the sheets of a saved workbook, in their order. #>
+    param($Zip, $Book)
+    $targets = @{}
+    foreach ($link in (Read-Part $Zip 'xl/_rels/workbook.xml.rels').DocumentElement.ChildNodes) { $targets[$link.GetAttribute('Id')] = 'xl/' + $link.GetAttribute('Target') }
+    foreach ($sheet in $Book.GetElementsByTagName('sheet', $main)) {
+        $id = $sheet.GetAttribute('id', $rel)
+        [pscustomobject]@{ Name = $sheet.GetAttribute('name'); Id = $sheet.GetAttribute('sheetId'); Link = $id; Part = $targets[$id] }
+    }
+}
+
+function Read-SheetFormulas {
+    <# What an operation makes of the formulas of its sets: lines of the output file. #>
+    param($App, [string[]]$Line, [string[]]$Sets, [object[]]$Formulas, [string]$Folder, $Other)
+    $kind, $sheetName, $argument = $Line[0..2]
+    $workbook = $App.Workbooks.Add(-4167)
+    try {
+        $sheets = $workbook.Sheets
+        $value = 1
+        $objects = @{}
+        foreach ($name in 'Data', 'Home', 'A', 'B', 'C', 'Last', 'My Sheet', "O'Brien", '1999') {
+            $sheet = $(if ($value -eq 1) { $sheets.Item(1) } else { $sheets.Add([Type]::Missing, $sheets.Item($sheets.Count)) })
+            $sheet.Name = $name
+            Set-CellValue $sheet.Range('A1') ([double]$value)   # a power of two for each, so a sum says which sheets are in it
+            $objects[$name] = $sheet
+            $value *= 2
+        }
+        $data, $home_ = $objects['Data'], $objects['Home']
+        Set-ComProperty $data.Range('C5') 'Formula2' '=SEQUENCE(3)'
+        Set-CellValue $data.Range('K1') 'h1'
+        Set-CellValue $data.Range('K2') ([double]1)
+        $data.ListObjects.Add(1, $data.Range('K1:K2'), [Type]::Missing, 1).Name = 'Table_D'
+        [void]$data.Names.Add('local_name', '=Data!$A$1')
+        [void]$workbook.Names.Add('global_name', '=Data!$A$1')
+        $places = [Collections.Generic.List[object]]::new()
+        $refused = [Collections.Generic.List[string]]::new()
+        $row = 201
+        foreach ($formula in $Formulas) {
+            if ($formula[0] -cnotin $Sets) { continue }
+            $place = @{ Set = $formula[0]; Kind = $formula[1]; Row = $row; Sheet = $(if ($formula[1] -ceq 'self') { $data } else { $home_ }); Column = 10 }
+            $text = '=' + $formula[2]
+            if ($place.Kind -cin 'name', 'localname') {
+                [void]$App.Goto($home_.Range('A1'))
+                $place.Name = "probed_$row"
+                $place.Names = $workbook.Names   # not "$(if ...)", which would take the names apart
+                if ($place.Kind -ceq 'localname') { $place.Names = $home_.Names }
+                # A name takes its formula only in the language of the user, and a cell translates it.
+                $cell = $home_.Cells.Item($row, 30)
+                $isTaken = (Test-Done { Set-ComProperty $cell 'Formula2' $text }) -and (Test-Done { $place.Names.Add($place.Name, $cell.Formula2Local) })
+                [void]$cell.Clear()
+            }
+            else {
+                $property = $(switch ($place.Kind) { 'plain' { 'Formula' } 'array' { 'FormulaArray' } default { 'Formula2' } })
+                $isTaken = Test-Done { Set-ComProperty $place.Sheet.Cells.Item($row, 10) $property $text }
+            }
+            if (-not $isTaken) { $refused.Add("$($place.Kind): $($formula[2])") }
+            $places.Add($place)
+            $row += 10   # room for what a formula fills
+        }
+        if ($refused.Count) { throw "Excel does not take $($refused -join '; ')" }
+        $read = {
+            param([string]$Path)
+            [void]$App.Calculate()   # a hidden Excel leaves it pending after some operations
+            if (-not (Wait-Calculated $App 60)) { throw 'Excel did not end its calculation' }
+            $workbook.SaveCopyAs($Path)
+            $file = Get-FileFormulas $Path
+            [void]$App.Goto($home_.Range('A1'))
+            foreach ($place in $places) {
+                $cell = $place.Sheet.Cells.Item($place.Row, 10)
+                $value = ''
+                if ($place.Name) { $shown, $saved = (Get-EnglishProperty $place.Names.Item($place.Name) 'RefersTo'), $file[$place.Name] }
+                else {
+                    $shown, $saved = (Get-EnglishProperty $cell 'Formula2'), $file["$($place.Sheet.Name)!J$($place.Row)"]
+                    $value = (Get-KindAndValue (Get-ComProperty $cell 'Value2')) -join ' '
+                }
+                [pscustomobject]@{ Shown = ([string]$shown).Substring(1); Saved = $saved; Value = $value }
+            }
+        }
+        $before = @(& $read (Join-Path $Folder 'before.xlsx'))
+        if (-not (Invoke-SheetStep $workbook $kind $sheetName $argument)) { return "$kind/$sheetName/$argument/formulas", 'refused', '', 'refused' -join "`t" }
+        $after = @(& $read (Join-Path $Folder 'after.xlsx'))
+        for ($i = 0; $i -lt $places.Count; $i++) {
+            $case = "$kind/$sheetName/$argument/$($places[$i].Set) $($places[$i].Kind)"
+            $case, $(if ($places[$i].Name) { 'name' } else { 'formula' }), $before[$i].Saved, $after[$i].Saved -join "`t"
+            if ($before[$i].Shown -cne $before[$i].Saved -or $after[$i].Shown -cne $after[$i].Saved) { $case, 'shown', $before[$i].Shown, $after[$i].Shown -join "`t" }
+            if (-not $places[$i].Name -and $places[$i].Set -cin 'span', 'text') { $case, 'value', $before[$i].Value, $after[$i].Value -join "`t" }
+        }
+    }
+    finally {
+        $workbook.Close($false)
+        Remove-Item (Join-Path $Folder '*') -Include 'before.xlsx', 'after.xlsx'
+    }
+}
+
+function Write-SheetsBook {
+    <# The workbook of the set "file": made by hand, so that the ids are not in the order of the sheets and Excel has not chosen the form of anything. #>
+    param([string]$Path)
+    $content = 'application/vnd.openxmlformats-officedocument.'
+    $links = 'http://schemas.openxmlformats.org/package/2006/relationships'
+    $sheet = "<worksheet xmlns=""$main"" xmlns:r=""$rel"">"
+    $drawing = 'http://schemas.openxmlformats.org/drawingml/2006'
+    $anchor = { param([int]$row) "<xdr:twoCellAnchor><xdr:from><xdr:col>6</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$row</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>10</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>$($row + 9)</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>" }
+    $tableOf = { param([int]$id, [string]$name, [string]$ref, [string]$column) "<table xmlns=""$main"" id=""$id"" name=""$name"" displayName=""$name"" ref=""$ref"" totalsRowShown=""0""><tableColumns count=""1""><tableColumn id=""1"" name=""h1""$column</tableColumns></table>" }
+    $sheetTypes = (1..4 | ForEach-Object { "<Override PartName=""/xl/worksheets/sheet$_.xml"" ContentType=""${content}spreadsheetml.worksheet+xml""/>" }) -join ''
+    $parts = [ordered]@{
+        '[Content_Types].xml' = "<Types xmlns=""http://schemas.openxmlformats.org/package/2006/content-types""><Default Extension=""rels"" ContentType=""application/vnd.openxmlformats-package.relationships+xml""/><Default Extension=""xml"" ContentType=""application/xml""/><Override PartName=""/xl/workbook.xml"" ContentType=""${content}spreadsheetml.sheet.main+xml""/><Override PartName=""/xl/styles.xml"" ContentType=""${content}spreadsheetml.styles+xml""/>$sheetTypes<Override PartName=""/xl/tables/table1.xml"" ContentType=""${content}spreadsheetml.table+xml""/><Override PartName=""/xl/tables/table2.xml"" ContentType=""${content}spreadsheetml.table+xml""/><Override PartName=""/xl/drawings/drawing1.xml"" ContentType=""${content}drawing+xml""/><Override PartName=""/xl/charts/chart1.xml"" ContentType=""${content}drawingml.chart+xml""/></Types>"
+        '_rels/.rels' = "<Relationships xmlns=""$links""><Relationship Id=""rId1"" Type=""$rel/officeDocument"" Target=""xl/workbook.xml""/></Relationships>"
+        'xl/workbook.xml' = "<workbook xmlns=""$main"" xmlns:r=""$rel""><bookViews><workbookView firstSheet=""1"" activeTab=""1""/></bookViews><sheets><sheet name=""Data"" sheetId=""3"" r:id=""rId7""/><sheet name=""Home"" sheetId=""5"" r:id=""rId2""/><sheet name=""Hidden"" sheetId=""9"" state=""hidden"" r:id=""rId3""/><sheet name=""Last"" sheetId=""12"" r:id=""rId9""/></sheets><definedNames><definedName name=""_xlnm.Print_Area"" localSheetId=""3"">Last!`$A`$1:`$B`$2</definedName><definedName name=""_xlnm.Print_Titles"" localSheetId=""0"">Data!`$A:`$B,Data!`$1:`$1</definedName><definedName name=""g_data"">Data!`$A`$1:`$A`$3</definedName><definedName name=""g_areas"">Data!`$A`$1:`$A`$2,Last!`$B`$1</definedName><definedName name=""g_last"">Last!`$A`$1</definedName><definedName name=""l_data"" localSheetId=""0"">Data!`$A`$1</definedName><definedName name=""l_unused"" localSheetId=""0"">Data!`$A`$2</definedName><definedName name=""both"">Last!`$A`$1</definedName><definedName name=""both"" localSheetId=""0"">Data!`$A`$2</definedName><definedName name=""l_hidden"" localSheetId=""2"">Hidden!`$A`$1</definedName><definedName name=""l_home"" localSheetId=""1"">Data!`$B`$1</definedName></definedNames></workbook>"
+        'xl/_rels/workbook.xml.rels' = "<Relationships xmlns=""$links""><Relationship Id=""rId7"" Type=""$rel/worksheet"" Target=""worksheets/sheet1.xml""/><Relationship Id=""rId2"" Type=""$rel/worksheet"" Target=""worksheets/sheet2.xml""/><Relationship Id=""rId3"" Type=""$rel/worksheet"" Target=""worksheets/sheet3.xml""/><Relationship Id=""rId9"" Type=""$rel/worksheet"" Target=""worksheets/sheet4.xml""/><Relationship Id=""rId1"" Type=""$rel/styles"" Target=""styles.xml""/></Relationships>"
+        'xl/styles.xml' = "<styleSheet xmlns=""$main""><fonts count=""1""><font><sz val=""11""/><name val=""Calibri""/></font></fonts><fills count=""2""><fill><patternFill patternType=""none""/></fill><fill><patternFill patternType=""gray125""/></fill></fills><borders count=""1""><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=""1""><xf numFmtId=""0"" fontId=""0"" fillId=""0"" borderId=""0""/></cellStyleXfs><cellXfs count=""1""><xf numFmtId=""0"" fontId=""0"" fillId=""0"" borderId=""0"" xfId=""0""/></cellXfs><cellStyles count=""1""><cellStyle name=""Normal"" xfId=""0"" builtinId=""0""/></cellStyles><dxfs count=""1""><dxf><font><color rgb=""FF9C0006""/></font></dxf></dxfs></styleSheet>"
+        'xl/worksheets/sheet1.xml' = "$sheet<sheetData><row r=""1""><c r=""A1""><v>1</v></c><c r=""B1"" t=""inlineStr""><is><t>markerone</t></is></c><c r=""D1"" t=""inlineStr""><is><t>h1</t></is></c></row><row r=""2""><c r=""A2""><v>2</v></c><c r=""B2"" t=""inlineStr""><is><t>markertwo</t></is></c><c r=""D2""><v>4</v></c></row><row r=""3""><c r=""A3""><v>3</v></c></row></sheetData><tableParts count=""1""><tablePart r:id=""rId1""/></tableParts></worksheet>"
+        'xl/worksheets/_rels/sheet1.xml.rels' = "<Relationships xmlns=""$links""><Relationship Id=""rId1"" Type=""$rel/table"" Target=""../tables/table1.xml""/></Relationships>"
+        'xl/tables/table1.xml' = (& $tableOf 1 'Table_D' 'D1:D2' '/>')
+        'xl/worksheets/sheet2.xml' = "$sheet<sheetData><row r=""1""><c r=""A1""><f>Data!A1</f><v>1</v></c><c r=""E1"" t=""inlineStr""><is><t>h1</t></is></c></row><row r=""2""><c r=""A2""><f>SUM(Table_D[h1])</f><v>4</v></c><c r=""E2""><f>Data!`$A`$1+1</f><v>2</v></c></row><row r=""3""><c r=""A3""><f>Data!l_data</f><v>1</v></c></row><row r=""4""><c r=""A4""><f>Data!both</f><v>2</v></c></row></sheetData><conditionalFormatting sqref=""B1:B3""><cfRule type=""expression"" dxfId=""0"" priority=""1""><formula>Data!`$A`$1&gt;1</formula></cfRule></conditionalFormatting><conditionalFormatting sqref=""C1:C3""><cfRule type=""cellIs"" dxfId=""0"" priority=""2"" operator=""greaterThan""><formula>SUM(Data!`$A`$1:`$A`$3)</formula></cfRule></conditionalFormatting><dataValidations count=""2""><dataValidation type=""list"" allowBlank=""1"" sqref=""B5""><formula1>Data!`$A`$1:`$A`$3</formula1></dataValidation><dataValidation type=""custom"" allowBlank=""1"" sqref=""B6""><formula1>Data!`$A`$1&gt;1</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref=""C10"" location=""Data!A1"" display=""Data!A1""/><hyperlink ref=""C11"" location=""'Data'!A1:B2"" display=""a""/><hyperlink ref=""C12"" location=""g_data"" display=""b""/><hyperlink ref=""C13"" location=""Last!A1"" display=""c""/></hyperlinks><drawing r:id=""rId2""/><tableParts count=""1""><tablePart r:id=""rId1""/></tableParts></worksheet>"
+        'xl/worksheets/_rels/sheet2.xml.rels' = "<Relationships xmlns=""$links""><Relationship Id=""rId1"" Type=""$rel/table"" Target=""../tables/table2.xml""/><Relationship Id=""rId2"" Type=""$rel/drawing"" Target=""../drawings/drawing1.xml""/></Relationships>"
+        'xl/tables/table2.xml' = (& $tableOf 2 'Table_H' 'E1:E2' '><calculatedColumnFormula>Data!$A$1+1</calculatedColumnFormula></tableColumn>')
+        'xl/drawings/drawing1.xml' = "<xdr:wsDr xmlns:xdr=""$drawing/spreadsheetDrawing"" xmlns:a=""$drawing/main"">$(& $anchor 0)<xdr:graphicFrame macro=""""><xdr:nvGraphicFramePr><xdr:cNvPr id=""2"" name=""Chart 1""/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=""0"" y=""0""/><a:ext cx=""0"" cy=""0""/></xdr:xfrm><a:graphic><a:graphicData uri=""$drawing/chart""><c:chart xmlns:c=""$drawing/chart"" xmlns:r=""$rel"" r:id=""rId1""/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>$(& $anchor 12)<xdr:sp macro="""" textlink=""Data!`$B`$1""><xdr:nvSpPr><xdr:cNvPr id=""3"" name=""Box 1""/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x=""0"" y=""0""/><a:ext cx=""900000"" cy=""900000""/></a:xfrm><a:prstGeom prst=""rect""><a:avLst/></a:prstGeom></xdr:spPr><xdr:txBody><a:bodyPr/><a:lstStyle/><a:p><a:fld id=""{5C3A1F3B-0B5B-4E0B-9C43-2B8C1B1D7A10}"" type=""TxLink""><a:rPr lang=""en-US""/><a:t>markerone</a:t></a:fld></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>"
+        'xl/drawings/_rels/drawing1.xml.rels' = "<Relationships xmlns=""$links""><Relationship Id=""rId1"" Type=""$rel/chart"" Target=""../charts/chart1.xml""/></Relationships>"
+        'xl/charts/chart1.xml' = "<c:chartSpace xmlns:c=""$drawing/chart"" xmlns:a=""$drawing/main""><c:chart><c:plotArea><c:layout/><c:barChart><c:barDir val=""col""/><c:grouping val=""clustered""/><c:ser><c:idx val=""0""/><c:order val=""0""/><c:tx><c:strRef><c:f>Data!`$B`$1</c:f><c:strCache><c:ptCount val=""1""/><c:pt idx=""0""><c:v>markerone</c:v></c:pt></c:strCache></c:strRef></c:tx><c:val><c:numRef><c:f>Data!`$A`$1:`$A`$3</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=""3""/><c:pt idx=""0""><c:v>1</c:v></c:pt><c:pt idx=""1""><c:v>2</c:v></c:pt><c:pt idx=""2""><c:v>3</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser><c:ser><c:idx val=""1""/><c:order val=""1""/><c:val><c:numRef><c:f>(Data!`$A`$1,Last!`$A`$1)</c:f></c:numRef></c:val></c:ser><c:ser><c:idx val=""2""/><c:order val=""2""/><c:val><c:numRef><c:f>g_sheet</c:f></c:numRef></c:val></c:ser><c:axId val=""1""/><c:axId val=""2""/></c:barChart><c:catAx><c:axId val=""1""/><c:scaling><c:orientation val=""minMax""/></c:scaling><c:axPos val=""b""/><c:crossAx val=""2""/></c:catAx><c:valAx><c:axId val=""2""/><c:scaling><c:orientation val=""minMax""/></c:scaling><c:axPos val=""l""/><c:crossAx val=""1""/></c:valAx></c:plotArea></c:chart></c:chartSpace>".Replace('g_sheet', 'Last!g_data')
+        'xl/worksheets/sheet3.xml' = "$sheet<sheetData><row r=""1""><c r=""A1""><v>8</v></c></row></sheetData></worksheet>"
+        'xl/worksheets/sheet4.xml' = "$sheet<sheetData><row r=""1""><c r=""A1""><v>16</v></c></row></sheetData></worksheet>"
+    }
+    Write-Package $Path $parts
+}
+
+function Read-SheetsFile {
+    <# What a saved workbook says of its sheets: "what", "where" and a text, for each thing that is looked at. #>
+    param([string]$Path)
+    $zip = [IO.Compression.ZipFile]::OpenRead($Path)
+    try {
+        $book = Read-Part $zip 'xl/workbook.xml'
+        foreach ($name in 'bookViews', 'sheets', 'definedNames', 'customWorkbookViews') {
+            $element = $book.GetElementsByTagName($name, $main)[0]
+            if ($null -eq $element) { continue }
+            foreach ($view in @($element.ChildNodes)) { foreach ($size in 'xWindow', 'yWindow', 'windowWidth', 'windowHeight', 'tabRatio', 'guid') { [void]$view.Attributes.RemoveNamedItem($size) } }
+            , ('xml', $name, (Get-Summary $element @()))
+        }
+        $sheets = @(Get-SheetParts $zip $book)
+        , ('xml', 'parts', (($sheets | ForEach-Object { "$($_.Name)=$($_.Link):$($_.Part)" }) -join ' '))
+        , ('xml', 'package', ((@($zip.Entries | ForEach-Object { $_.FullName }) | Sort-Object) -join ' '))
+        $app = Read-Part $zip 'docProps/app.xml'
+        , ('xml', 'app', (@(foreach ($name in 'HeadingPairs', 'TitlesOfParts') { '[' + (@($app.GetElementsByTagName('*') | Where-Object { $_.LocalName -cin 'lpstr', 'i4' -and $_.SelectSingleNode("ancestor::*[local-name()='$name']") } | ForEach-Object { $_.InnerText }) -join '|') + ']' }) -join ' '))
+        foreach ($sheet in $sheets) {
+            $xml = Read-Part $zip $sheet.Part
+            $all = @($xml.GetElementsByTagName('*'))
+            $code = $all.Where({ $_.LocalName -ceq 'sheetPr' -and $_.GetAttribute('codeName') })
+            if ($code) { , ('xml', "codeName of sheet $($sheet.Id)", $code[0].GetAttribute('codeName')) }
+            $views = $all.Where({ $_.LocalName -ceq 'customSheetView' })
+            if ($views) { , ('xml', "customSheetViews of sheet $($sheet.Id)", "$($views.Count)") }
+            if ($sheet.Id -cne '5') { continue }
+            foreach ($kind in @(('rule', 'conditionalFormatting'), ('validation', 'dataValidation'), ('link', 'hyperlink'))) {
+                $elements = $all.Where({ $_.LocalName -ceq $kind[1] })
+                if ($elements) { , ($kind[0], $kind[1], (@($elements | ForEach-Object { $(if ($_.NamespaceURI -cne $main) { 'x14:' }) + (Get-Summary $_ @()) }) -join ' ')) }
+            }
+            $formulas = @($all.Where({ $_.LocalName -ceq 'f' }))
+            if ($formulas) { , ('xml', 'cells', (@($formulas | ForEach-Object { "$($_.ParentNode.GetAttribute('r'))=$($_.InnerText){$($_.ParentNode.GetAttribute('t')) $($_.NextSibling.InnerText)}" }) -join ' ')) }
+        }
+        foreach ($entry in @($zip.Entries | Sort-Object FullName)) {
+            if ($entry.FullName -cmatch '^xl/tables/' ) {
+                $table = Read-Part $zip $entry.FullName
+                $columns = @($table.GetElementsByTagName('calculatedColumnFormula'))
+                if ($columns) { , ('xml', 'calculatedColumnFormula', $columns[0].InnerText) }
+            }
+            if ($entry.FullName -cmatch '^xl/drawings/drawing' ) {
+                foreach ($shape in (Read-Part $zip $entry.FullName).GetElementsByTagName('*')) { if ($shape.LocalName -ceq 'sp') { , ('xml', 'textlink', "$($shape.GetAttribute('textlink')){$($shape.InnerText)}") } }
+            }
+            if ($entry.FullName -cmatch '^xl/charts/chart\d' ) {
+                $number = 0
+                foreach ($formula in @((Read-Part $zip $entry.FullName).GetElementsByTagName('*') | Where-Object { $_.LocalName -ceq 'f' })) {
+                    $number++
+                    $cache = @($formula.ParentNode.GetElementsByTagName('*') | Where-Object { $_.LocalName -ceq 'v' } | ForEach-Object { $_.InnerText })
+                    , ('series', "reference $number", "$($formula.InnerText){$($cache -join ' ')}")
+                }
+            }
+        }
+        foreach ($marker in 'markerone', 'markertwo') {
+            $holders = foreach ($entry in @($zip.Entries | Sort-Object FullName)) {
+                $reader = [IO.StreamReader]::new($entry.Open())
+                try { if ($reader.ReadToEnd().Contains($marker)) { $entry.FullName } } finally { $reader.Dispose() }
+            }
+            if ($holders) { , ('xml', "parts with $marker", ($holders -join ' ')) }
+        }
+        $project = $zip.GetEntry('xl/vbaProject.bin')
+        if ($null -ne $project) {
+            $reader = [IO.StreamReader]::new($project.Open(), [Text.Encoding]::Latin1)
+            try { , ('xml', 'modules', (@([regex]::Matches($reader.ReadToEnd(), '(?:Document|Module)=\w+') | ForEach-Object { $_.Value }) -join ' ')) } finally { $reader.Dispose() }
+        }
+    }
+    finally { $zip.Dispose() }
+}
+
+function Read-SheetsSave {
+    <# What Excel saves after an operation, beside what it saves without one: lines of the output file. #>
+    param($App, [string[]]$Line, [string]$Set, [string]$Base, [string]$Saved, [Collections.IDictionary]$Plain)
+    $read = {
+        param([string[]]$Step)
+        $workbook = $(if ($Set -ceq 'views') { New-LayoutBook $App $Line[4] $Base } else { $App.Workbooks.Open($Base) })
+        try {
+            if ($Set -ceq 'views') { [void]$workbook.CustomViews.Add('view_1') }
+            if (-not (Invoke-SheetStep $workbook $Step[0] $Step[1] $Step[2])) { throw "Excel does not take $($Step -join ' ')" }
+            $workbook.SaveAs($Saved, $workbook.FileFormat)
+        }
+        finally { $workbook.Close($false) }
+        $answers = [ordered]@{}
+        foreach ($item in @(Read-SheetsFile $Saved)) { $answers["$($item[0])`t$($item[1])"] = $item[2] }
+        Remove-Item -LiteralPath $Saved
+        $answers
+    }
+    if (-not $Plain.Contains($Set)) { $Plain[$Set] = & $read 'none', '', '' }
+    $before = $Plain[$Set]
+    $after = & $read $Line[0..2]
+    foreach ($key in @(@($before.Keys) + @($after.Keys) | Select-Object -Unique)) {
+        $what, $where = $key.Split("`t")
+        "$($Line[0])/$($Line[1])/$($Line[2])/$Set $where", $what, $(if ($before.Contains($key)) { $before[$key] } else { 'none' }), $(if ($after.Contains($key)) { $after[$key] } else { 'none' }) -join "`t"
+    }
+}
+
+function Read-AllSheets {
+    <# The lines of the output file of -Sheets. #>
+    param($App, [object[]]$Formulas, [object[]]$Lines)
+    $folder = Join-Path ([IO.Path]::GetTempPath()) ('excel-sheets-' + [guid]::NewGuid().ToString('N'))
+    [void](New-Item -ItemType Directory -Path $folder)
+    $other = $null
+    try {
+        $base = Join-Path $folder 'base.xlsx'
+        Write-SheetsBook $base
+        $macros = Join-Path $folder 'macros.xlsm'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../testdata/sheets-corpus/poi-45431/poi-45431.xlsm') -Destination $macros
+        $other = New-LayoutBook $App '*Data' (Join-Path $folder 'other.xlsx')   # stays open, so that Excel shows no path in front of its name
+        $plain = @{}
+        $sets = @($Formulas | ForEach-Object { $_[0] } | Select-Object -Unique)
+        $number = 0
+        foreach ($line in $Lines) {
+            $asked = $line[3].Split(',')
+            $formulaSets = @($asked | Where-Object { $_ -cin $sets })
+            if ($formulaSets) { Read-SheetFormulas $App $line $formulaSets $Formulas $folder }
+            foreach ($set in $asked) {
+                $number++
+                switch -CaseSensitive ($set) {
+                    { $_ -cin $sets } { }
+                    { $_ -cin 'order', 'protected', 'shared', 'names' } { Read-SheetOrder $App $line $set (Join-Path $folder "$number.xlsx") }
+                    'file' { Read-SheetsSave $App $line $set $base (Join-Path $folder 'saved.xlsx') $plain }
+                    'macros' { Read-SheetsSave $App $line $set $macros (Join-Path $folder 'saved.xlsm') $plain }
+                    'views' { Read-SheetsSave $App $line $set (Join-Path $folder "$number.xlsx") (Join-Path $folder 'saved.xlsx') $plain }
+                    default { throw 'an operation has an unknown set' }
+                }
+            }
+            [GC]::Collect()   # lets go of the objects of Excel
+        }
+    }
+    finally {
+        if ($null -ne $other) { $other.Close($false) }
+        Remove-Item -LiteralPath $folder -Recurse -Force
+    }
+}
+
 function Test-ClipboardIsEmpty {
     $held = [Windows.Forms.Clipboard]::GetDataObject()
     $null -eq $held -or $held.GetFormats().Count -eq 0
 }
 
-if (@($Entry, $References, $Structure, $Series, $Copies, $Compare | Where-Object { $_ }).Count -ne 1) { Stop-WithUsage 'say what to ask: -Entry, -References, -Structure, -Series, -Copies or -Compare' }
+if (@($Entry, $References, $Structure, $Series, $Copies, $Sheets, $Compare | Where-Object { $_ }).Count -ne 1) { Stop-WithUsage 'say what to ask: -Entry, -References, -Structure, -Series, -Copies, -Sheets or -Compare' }
 if ($Compare) {
     if (-not (Test-Path -LiteralPath $Files -PathType Container)) { Stop-WithUsage 'the folder of the workbooks does not exist' }
     $lists = @(Get-ChildItem -LiteralPath $Files -Filter 'edit-*.tsv' | Sort-Object Name)
@@ -852,6 +1253,24 @@ if ($Copies) {
     catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
     finally { Stop-ExcelInstance $instance }
     "edits: $($lines.Count)"
+    "answers: $($answers.Count)"
+    try { [IO.File]::WriteAllText($Out, (($answers | ForEach-Object { $_ + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
+    catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }
+    exit 0
+}
+
+if ($Sheets) {
+    $formulas = @(Read-Table 'formulas.tsv' 3)
+    $lines = @(Read-Table 'operations.tsv' 5)
+    $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+    try { $instance = Start-ExcelInstance } catch { Stop-WithUsage $_.Exception.Message }
+    try {
+        'Excel {0}, {1}' -f (Get-ExcelVersionText $instance.App), [Globalization.CultureInfo]::CurrentCulture.Name
+        $answers = @(Read-AllSheets $instance.App $formulas $lines)
+    }
+    catch { Stop-WithUsage "stopped: $($_.Exception.Message)" }
+    finally { Stop-ExcelInstance $instance }
+    "operations: $($lines.Count)"
     "answers: $($answers.Count)"
     try { [IO.File]::WriteAllText($Out, (($answers | ForEach-Object { $_ + "`n" }) -join ''), [Text.UTF8Encoding]::new($false)) }
     catch { Stop-WithUsage "could not write the output file: $($_.Exception.Message)" }

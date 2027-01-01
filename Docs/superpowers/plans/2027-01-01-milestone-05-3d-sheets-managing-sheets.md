@@ -46,7 +46,7 @@ Two pull requests to `dev`: Tasks 1 to 10 on `feature/m05-3-4-sheets-managing-sh
 - Modify: `Docs/sheets-excel-check.md` (section "Managing sheets (5.3.4)")
 
 **Interfaces:**
-- Produces: `excel.tsv`, lines `case<TAB>what<TAB>before<TAB>after` (what = formula, name, rule, validation, link, series, order, refused, xml); later tasks' tests read it.
+- Produces: `excel.tsv`, lines `case<TAB>what<TAB>before<TAB>after` (what = formula, name, rule, validation, link, series, order, refused, xml, and shown and value beside a formula); later tasks' tests read it. Formulas and names are in the form of the file. `testdata/sheets-manage/README.md` describes the fields and names the lines that Sheets answers differently.
 
 - [ ] **Step 1:** Add `-Sheets` in the style of `-References` (own hidden Excel, refuses to run while one is open, writes only on success). Cases:
   - delete: references to a cell, a range, whole columns and rows, `C5#`; in cells, arrays, names (of the workbook and of another sheet), conditional formats, validations, hyperlinks, chart series, table columns;
@@ -95,12 +95,13 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
 - Test: `tests/Raffica.Sheets.Tests/Model/SheetListModelTests.cs`
 
 **Interfaces:**
-- Produces: `public enum SheetNameProblem { None, Empty, TooLong, Character, Apostrophe, Taken, Reserved }`; `public static SheetNameProblem SheetNameRules.Check(string name, Workbook workbook, SheetId? self)`; internal `Worksheet Workbook.InsertSheet(int at, string name)`, `void Insert(int at, Worksheet removed)`, `void RemoveSheet(SheetId)`, `void MoveSheet(SheetId, int to)`, `void RenameSheet(SheetId, string)`. `Worksheet.Index` and `Name` get internal setters. `WorkbookState` captures order, names, `ActiveSheet` and the defined names.
+- Produces: `public enum SheetNameProblem { None, Empty, TooLong, Character, Apostrophe, Taken }`; `public static SheetNameProblem SheetNameRules.Check(string name, Workbook workbook, SheetId? self)`; internal `Worksheet Workbook.InsertSheet(int at, string name)`, `void Insert(int at, Worksheet removed)`, `void RemoveSheet(SheetId)`, `void MoveSheet(SheetId, int to)`, `void RenameSheet(SheetId, string)`. `Worksheet.Index` and `Name` get internal setters. `WorkbookState` captures order, names, `ActiveSheet` and the defined names.
 
 - [ ] **Step 1: Tests**
-  - `NamesExcelRefusesHaveAProblem`: theory over `""`, 32 × `x`, `a:b`, `a\b`, `a/b`, `a?b`, `a*b`, `a[b`, `a]b`, `'a`, `a'`, another sheet's name in other case, and the reserved names of Task 1.
+  - `NamesExcelRefusesHaveAProblem`: theory over `""`, 32 × `x`, `a:b`, `a\b`, `a/b`, `a?b`, `a*b`, `a[b`, `a]b`, `'a`, `a'`, another sheet's name in other case.
+  - `NamesExcelTakesHaveNone`: the lines of the set `names` in `excel.tsv` that Excel took (`History`, `Verlauf`, a space, 31 × `x`, `STRASSE` beside `Straße`, control characters); lengths are UTF-16 units.
   - `ASheetMayChangeTheCaseOfItsName`: `Check("DATA", workbook, dataId) == None`.
-  - `InsertRemoveAndMoveKeepIndexAndOrder`: after each call `Sheets[i].Index == i`, `ActiveSheet` still names the same sheet (a neighbour when it was removed).
+  - `InsertRemoveAndMoveKeepIndexAndOrder`: after each call `Sheets[i].Index == i`, `ActiveSheet` still names the same sheet (when it was removed, the next visible one to the right, else to the left).
   - `AStateTakesEveryListOperationBack`: capture, do all four, restore; order, names, active sheet and defined names equal, the removed sheet is the same object.
 - [ ] **Step 2:** Run `--filter-class "*SheetListModelTests"`: FAIL.
 - [ ] **Step 3:** Implement. A list change raises `Revision` and `ChangedInputs`.
@@ -115,11 +116,11 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
 **Interfaces:**
 - Produces:
   - `public static bool TryRenameSheet(string formula, string from, string to, out string result)`
-  - `public static bool TryRemoveSheet(string formula, string name, out string result)`
+  - `public static bool TryRemoveSheet(string formula, string name, IReadOnlySet<string> tables, out string result)`: the whole reference becomes `#REF!`, and so does a whole structured reference to one of `tables` (those of the sheet). `Data!local_name` loses its prefix (`local_name`, which is what Excel's `[0]!local_name` means where the reading sheet has no such name; Task 6 refuses the other cases)
   - `public static bool IsEndOfSpan(string formula, string name)`
   - Same contract as `TryRewrite`: false with the formula itself when it cannot be read or the result could mean something else; only what changes is written again.
 
-- [ ] **Step 1: Tests:** `RewritesAsExcelDid` (theory over the formula and name lines of `excel.tsv`); `OtherWorkbooksAndTextsAreLeft` (`[1]data!A1`, `INDIRECT("data!A1")` come back unchanged); `ARenamedSheetIsQuotedWhenItHasToBe` with the names of Review Focus 2, each result parsed again and naming the new sheet.
+- [ ] **Step 1: Tests:** `RewritesAsExcelDid` (theory over the `formula` and `name` lines of `rename` and `delete` in `excel.tsv`, except references over several sheets and the differences listed in `testdata/sheets-manage/README.md`, each asserted as such); `AnEndOfAReferenceOverSheetsIsFound` (the set `span`; the ends may be quoted together, `'A:C'!A1`); `OtherWorkbooksAndTextsAreLeft` (`[1]data!A1`, `INDIRECT("data!A1")` come back unchanged); `ARenamedSheetIsQuotedWhenItHasToBe` with the names of Review Focus 2, each result parsed again and naming the new sheet.
 - [ ] **Step 2:** Run: FAIL. **Step 3:** Implement over the lexer's tokens, with the quoting the lexer already knows. **Step 4:** PASS.
 - [ ] **Step 5:** Commit: `feat(sheets): formulas follow a renamed or deleted sheet`
 
@@ -130,7 +131,7 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
 - Test: `tests/Raffica.Sheets.Tests/Engine/SheetChangeCalculationTests.cs`
 
 **Interfaces:**
-- Produces: `public void Calculator.SheetsChanged()`, called after the model's list changed: it drops what belongs to removed ids, keeps waiting, stale and not-supported states of the others, marks formulas that use `INDIRECT` or span sheets, and then does what `Reset()` does. `Reset()`'s remark that sheets stay in their places goes.
+- Produces: `public void Calculator.SheetsChanged()`, called after the model's list changed: it drops what belongs to removed ids, keeps waiting, stale and not-supported states of the others, marks formulas that use `INDIRECT`, `SHEET`, `SHEETS` or `CELL` or span sheets (an added, moved or deleted sheet changes their value and not their text), and then does what `Reset()` does. `Reset()`'s remark that sheets stay in their places goes.
 
 - [ ] **Step 1: Tests:** `AfterEachSheetChangeTheResultsEqualAFullCalculation` (insert, rename, delete, move, and each taken back, on a workbook with cross-sheet references, names and `INDIRECT`, compared with `CalculationOracle.NewCalculator`); `AStaleCellStaysStaleAfterAMove`; `AReferenceOverSheetsIsNotCurrentAfterAMove`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS; `Calculator.Failures == 0` in each. Commit: `feat(sheets): calculate across sheet changes`
@@ -151,13 +152,15 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
   - `Workbook.ObstacleToSheetChange : Func<SheetId, MoveObstacle>?` (set in Task 7; null allows)
 
 - [ ] **Step 1: Tests**, one fact each:
-  - `ADeletedSheetLeavesRefAsInExcel`, `ARenameFollowsInFormulasNamesRulesValidationsAndLinks`;
+  - `ADeletedSheetLeavesRefAsInExcel`, `ARenameFollowsInFormulasNamesRulesAndValidations`, `LinksInsideTheWorkbookStayAsInExcel`;
+  - `AReadNameOfADeletedSheetBecomesOneOfTheWorkbook`, and the refusal when the workbook or the reading sheet has that name already (Excel would read the other one without a word);
+  - `AMovedSheetStandsBeforeTheNextVisibleOne` and `TheSheetShownAfterADelete`: the lines of the set `order`, except the numbers of added sheets;
   - `UndoAfterEachSheetOperationGivesTheWorkbookBack` and redo, by `WorkbookComparer`;
   - `ANewSheetWithADeletedNameThenBothUndone`;
   - one per refusal (`LastSheet` with a chart sheet left; `StructureProtected` from `lockStructure="1"`; `SheetSpan` for rename, delete and a move of an end sheet; `SheetNotLoaded`; `LostFormulas`; a formula that cannot be rewritten), each leaving revisions, history and calculator as they were;
   - `DeletingALargeSheetDoesNotAskForTheHistory` (a sheet above 16 MiB deletes with default options);
   - `RemovedSheetsBeyondTheCellLimitsDropTheOldestSteps`.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement: plan first (rewrite every formula, name, rule, validation, link and table column formula), then apply, as `ShiftPlan` does. The step holds the removed `Worksheet`.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement: plan first (rewrite every formula, name, rule, validation and table column formula, and the `xm:f` formulas of `x14:conditionalFormatting` and `x14:dataValidation`, the form in which Excel saves every rule that names another sheet), then apply, as `ShiftPlan` does. The step holds the removed `Worksheet`.
 - [ ] **Step 4:** Add the four kinds to `EditSteps`; run `--filter-class "*SheetEditTests"` and `"*EditOracleTests"`: PASS, `WorkbookEditor.Failures == 0`.
 - [ ] **Step 5:** Commit: `feat(sheets): add, rename, delete and move sheets with undo`
 
@@ -170,7 +173,7 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
 **Interfaces:**
 - Produces: `abstract record RecordedChange(object Edit)` with `RecordedShift(Shift, Rewrite, IReadOnlyDictionary<SheetId,string> Names, Edit)`, `RecordedRename(SheetId, string From, string To, Edit)`, `RecordedRemoval(SheetId, string Name, Edit)`; `Workbook.Shifts` becomes `Changes`. `XlsxFile` sets `ObstacleToSheetChange`.
 
-- [ ] **Step 1: Tests:** `AShiftAndThenARenameLeaveTheChartOnTheRightCells`; `ADeletedSheetsSeriesInAChartIsAsExcelWritesIt`; `ARenameAndItsUndoLeaveThePartsByteForByte`; one obstacle test per line of the spec's "rename and delete only" refusal (controls anywhere, pivot source on the sheet, pivot source that is a name, volatile dependencies, unknown sheet relationship, extension with formulas); `AddAndMoveIgnoreThem`.
+- [ ] **Step 1: Tests:** `AShiftAndThenARenameLeaveTheChartOnTheRightCells`; `ADeletedSheetsSeriesInAChartIsAsExcelWritesIt` (`#REF!` with one point in the cache, no text of the sheet left; `#REF!` and not the localized error of `excel.tsv`; the link of a shape is `#REF!` and its text stays); `ARenameAndItsUndoLeaveThePartsByteForByte`; one obstacle test per line of the spec's "rename and delete only" refusal (controls anywhere, pivot source on the sheet, pivot source that is a name, volatile dependencies, unknown sheet relationship, extension with formulas other than the rules and validations of Task 6); `AddAndMoveIgnoreThem`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implement. A change and the one that takes it back share `Edit` and cancel, as shifts do now. **Step 4:** PASS, and `*Shift*` tests still pass.
 - [ ] **Step 5:** Commit: `feat(sheets): charts follow renamed and deleted sheets`
 
@@ -186,7 +189,7 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
 
 - [ ] **Step 1: Tests**, each saving, reopening and comparing with `SavedBook.AssertSame`:
   `SavesAnAddedARenamedADeletedAndAMovedSheet` (theory); `KeptSheetsKeepTheirPartSheetIdAndRelationship`; `LocalNamesActiveTabAndFirstSheetFollow`; `ARemovedSheetLeavesNoPartBehind` (also its drawing, chart, comments, table, printer settings); `AppXmlNamesTheSheets`; `SaveUndoSaveGivesTheSheetBackWithItsNotesPicturesAndTables`; `ATextFileCanGetASecondSheet`; `ARecoveryCopyHasTheSameSheets`; `SaveGuardRefusesAMissingOrExtraSheet`.
-- [ ] **Step 2:** FAIL. **Step 3:** Implement. The `<sheets>` element is written from the model in place of the kept raw one; a removed part is kept in memory (`KeptPart`) before `Take` replaces the package. Saved custom views follow as Task 1 showed; `calcChain.xml` is dropped.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement. The `<sheets>` element is written from the model in place of the kept raw one; a removed part is kept in memory (`KeptPart`) before `Take` replaces the package. A new `sheetId` is the highest ever given plus 1. `customWorkbookViews` stays as it is (Task 1); `app.xml` leaves out names with `#REF!` or several areas; `calcChain.xml` is dropped. A sheet's `codeName` stays, and the macro project is copied as it is, also without its sheet.
 - [ ] **Step 4:** PASS; `sheets-corpus check` and `run` pass. Commit: `feat(sheets): save added, removed, renamed and moved sheets`
 
 ### Task 9: Texts of a removed sheet
@@ -233,7 +236,7 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
 - Modify: `Commands/{SheetsCommandIds,SheetsCommandCatalog,SheetsCommandRules,SheetsRibbon}.cs`, `SheetsWindow.Commands.cs`, `Platform/MacOS/SheetsMacMenu.cs`, `Editing/RefusalText.cs`, `Strings.en.resx`, `Strings.de.resx`, shell `Icons.axaml`
 
 **Interfaces:**
-- Produces: `sheet.add` (Shift+F11), `sheet.rename`, `sheet.delete`, `sheet.moveLeft`, `sheet.moveRight`, a group "Sheet" on Home. `sheet.add` inserts before the active sheet (the "+" of Task 13 behind it; Task 1 confirms both). The new sheet's name: string `DefaultSheetName` (`Sheet{0}`, `Tabelle{0}`) with the lowest free number.
+- Produces: `sheet.add` (Shift+F11), `sheet.rename`, `sheet.delete`, `sheet.moveLeft`, `sheet.moveRight`, a group "Sheet" on Home. `sheet.add` inserts before the active sheet (the "+" of Task 13 behind it; Excel does both). The new sheet's name: string `DefaultSheetName` (`Sheet{0}`, `Tabelle{0}`) with the lowest free number.
 
 - [ ] **Step 1: Tests:** extend `SheetsCommandTests` (reasons: one visible sheet, first or last tab, protected, still reading), `CommandIconTests`, `SheetsMacMenuTests`, `RibbonFitTests`, the refusal wording guard; check Shift+F11 against `ReservedShortcuts`.
 - [ ] **Step 2:** FAIL, implement, PASS. Commit: `feat(sheets): commands to add, rename, delete and move sheets`

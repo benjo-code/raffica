@@ -1,0 +1,30 @@
+# What adding, renaming, deleting and moving sheets does
+
+What Raffica Sheets makes of a workbook whose sheets change is compared with Excel. Everything in the files is made up. The rules found with them are in `Docs/sheets-excel-check.md`, "Managing sheets (5.3.4)".
+
+- `operations.tsv`: `kind<TAB>sheet<TAB>argument<TAB>sets<TAB>workbook`, one operation a line, each done in a workbook of its own.
+  - Kinds: `add`, `rename`, `delete`, `move`. The argument is the new name, or `before X` or `after X`. `add` without one calls `Sheets.Add` alone, `again` adds a sheet, deletes it and adds another, `twice` adds two. `<U+0009>` in a name stands for that character.
+  - Sets: those of `formulas.tsv`, and `order` (what becomes of the order), `protected` and `shared` (the same in a workbook with a protected structure, and in a shared one), `names` (is the name taken?), `file` (what Excel saves), `macros` (the same for a copy of `sheets-corpus/poi-45431`) and `views` (the same with a saved custom view).
+  - The workbook is the order the operation starts from, for the sets that need one: `/` between the sheets, `*` before the active one, `(hidden)`, `{chart sheet}`.
+- `formulas.tsv`: `set<TAB>place<TAB>formula`. Places: `cell`, `array` (an array formula), `plain` (given through `Range.Formula`), `name` and `localname` (a name of the workbook, and one of the sheet `Home`) on or for the sheet `Home`, `self` for a cell of `Data` itself. The workbook has the sheets Data, Home, A, B, C, Last, My Sheet, O'Brien and 1999, whose cells A1 hold 1, 2, 4 and so on, so a sum says which sheets are in it; `Data!C5` spills, `Table_D` is a table on Data, `local_name` a name of Data and `global_name` one of the workbook.
+- `excel.tsv`: `case<TAB>what<TAB>before<TAB>after`. Never edited by hand.
+  - The case is `kind/sheet/argument/place`. The place is the set and the place of the formula (`refs cell`), the set alone (`order`), or the set and the part of the file (`file definedNames`).
+  - `formula` and `name` are the texts **as a saved file has them** (`_xlfn.ANCHORARRAY(Data!C5)`, `#REF!`), which is what the model of Sheets holds. `shown` follows when Excel shows one of them another way (`Data!C5#`, `#REF!A1`), `value` for formulas whose text says too little (`n` number, `t` text, `e` error).
+  - `rule`, `validation`, `link`, `series` and `xml` are summaries of what Excel saved, without the operation and with it: `element(attribute=value,...){children}`, a cache of a chart in braces behind its reference, `none` when it is not there.
+  - `order` is the order before and after. `refused` has `refused` in the last field when Excel did not take the operation; in the set `names` the third field is the name that was asked for and the last one is the name the sheet has then, so there a line with two equal names says that Excel took it. An `xml` line behind it has the name as `workbook.xml` holds it.
+
+`pwsh tools/excel-edit-probe.ps1 -Sheets` writes `excel.tsv` anew (Windows, Excel, one to three minutes). The current file has 1,970 answers of Excel 16.0 build 20625 with German regional settings, asked on 2027-01-01. Excel names a new workbook and a new sheet `Tabelle<n>` there.
+
+## Lines a rewrite by the name of the sheet alone does not give
+
+| Lines | Why |
+|---|---|
+| the sets `local` and `selflocal`, when Data is deleted | `Data!local_name` becomes `[0]!local_name`, a name of the workbook. `local_name` without anything in front means the same where the sheet of the formula has no name of its own like it |
+| the set `table`, when Data is deleted | needs the tables of the deleted sheet |
+| the set `span`, and `Data:Last`, `'My Sheet:1999'` in the sets `quote` and `quoted` | references over several sheets. Excel rewrites their ends; Sheets refuses to rename, delete or move an end |
+| the new names `XFE1`, `½` and `😀` | Excel writes no quotes, Sheets writes them (as in `testdata/sheets-shifts`) |
+| `move` and `add` | change no formula but the references over several sheets |
+
+## Not asked
+
+Pivot tables, slicers, form controls and connections that read a renamed or deleted sheet; the caches of links to other workbooks; the preview picture; revisions of a shared workbook; a macro that runs after its sheet is gone; older versions of Excel; Excel for Mac.

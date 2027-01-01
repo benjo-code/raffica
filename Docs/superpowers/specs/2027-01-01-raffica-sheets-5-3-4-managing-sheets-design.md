@@ -30,21 +30,22 @@ Clearing the undo history on a sheet operation (Excel has no undo for delete) is
 
 ### Operations (editing library, all or nothing, one history step each)
 
-- **Add:** an empty, visible sheet of cells. From "+": behind the active sheet; from Shift+F11: before it (probe). Name: the language's word for sheet plus the lowest free number.
-- **Rename:** 1 to 31 characters, none of `: \ / ? * [ ]`, no apostrophe at either end, unique ignoring case (`ExcelCase`); further reserved names as Excel refuses them (probe).
-- **Delete:** no question. References become `#REF!` in Excel's form; names limited to the sheet go with it. The last visible sheet of cells cannot be deleted, also when a chart sheet stays (Excel allows that; Sheets needs cells to show). Sheets that are not sheets of cells (chart sheets) can be renamed, moved and deleted.
-- **Reorder:** "Move left" and "Move right" step over the next visible sheet; drag puts the sheet where it is dropped. Hidden sheets keep their places relative to each other.
-- What refers to a sheet follows a rename or delete: formulas, array formulas, names, conditional formats, validations, hyperlinks inside the workbook, table column formulas, charts and shapes. `INDIRECT` texts are not rewritten, as in Excel.
+- **Add:** an empty, visible sheet of cells, active afterwards. From "+": directly behind the active sheet, also before a hidden one; from Shift+F11: directly before it (both as Excel does it). Name: the language's word for sheet plus the lowest free number; hidden sheets and chart sheets count, and case does not. (Excel also does not give a number again in the same session; Sheets does, so that an undo and a new "add" give the same name.)
+- **Rename:** 1 to 31 characters, none of `: \ / ? * [ ]`, no apostrophe at either end, unique ignoring case (`ExcelCase`). Nothing else is refused: this Excel takes `History` and `Verlauf` (probe; older versions are known to refuse `History`, which was not asked), spaces alone and control characters, which a file holds as `_x0001_`.
+- **Delete:** no question. A reference becomes `#REF!` as a whole, sheet and cells (`SUM(#REF!)`, `_xlfn.ANCHORARRAY(#REF!)`), and so does a reference to a table of the sheet. Names limited to the sheet go with it, except one that something outside the sheet reads: it becomes a name of the workbook, with `#REF!`, as in Excel. Where the workbook or the reading sheet has a name like it already, Excel reads that one from then on without a word; Sheets refuses the delete. Afterwards the next visible sheet to the right is active, else the next to the left. The last visible sheet of cells cannot be deleted, also when a chart sheet stays (Excel allows that; Sheets needs cells to show). Sheets that are not sheets of cells (chart sheets) can be renamed, moved and deleted.
+- **Reorder:** "Move left" and "Move right" step over the next visible sheet; drag puts the sheet where it is dropped. Hidden sheets keep their places relative to each other, and a moved sheet goes directly before the next visible sheet to its right, so hidden ones in between stay on its left; with no visible one to the right it goes directly behind the sheet it was put after (as in Excel, menu and drag). The moved sheet is active.
+- What refers to a sheet follows a rename or delete: formulas, array formulas, names, conditional formats, validations, table column formulas, charts and shapes. Texts such as `INDIRECT("Data!A1")` are not rewritten, and neither are hyperlinks inside the workbook: in Excel their place and text stay after a rename and after a delete.
+- Excel saves every conditional format and validation that names another sheet in the extension list (`x14:conditionalFormatting`, `x14:dataValidation`, formulas in `xm:f`). These two follow as well, or no such file could have a sheet renamed or deleted.
 - Every operation needs all sheets read and no lost formulas, as a shift does.
 
 ### Refusals
 
 What cannot follow rightly is refused with an `EditRefusal` that has words in both languages:
 
-- the workbook structure is protected, or the file is a shared workbook with revisions (all four operations);
-- **rename and delete only**, because they change what a name of a sheet means, anything that can name a sheet and cannot follow: form controls, ActiveX and web extensions anywhere in the file; a pivot table that reads the sheet or stands on it, and any pivot table whose source does not name its sheet (then no sheet can be renamed or deleted); volatile dependencies and connections that read cells; on any sheet an unknown relationship (slicers, timelines) or an extension with formulas;
-- **rename and delete only**, a formula, name, chart series or kept element that cannot be rewritten, except where the probe shows what Excel writes there (for example `#REF!` in a series);
-- references over several sheets (`A:C!A1`): rename or delete of an end sheet, and a reorder that moves an end sheet. Other reorders are allowed; such formulas are not calculated by Sheets and count as not current.
+- the workbook structure is protected, or the file is a shared workbook with revisions (all four operations; Excel refuses only the delete in a shared one, but Sheets does not write the revisions);
+- **rename and delete only**, because they change what a name of a sheet means, anything that can name a sheet and cannot follow: form controls, ActiveX and web extensions anywhere in the file; a pivot table that reads the sheet or stands on it, and any pivot table whose source does not name its sheet (then no sheet can be renamed or deleted); volatile dependencies and connections that read cells; on any sheet an unknown relationship (slicers, timelines) or an extension with formulas other than the two above;
+- **rename and delete only**, a formula, name, chart series or kept element that cannot be rewritten, except where the probe shows what Excel writes there (`#REF!` in a series and in the link of a shape);
+- references over several sheets (`A:C!A1`): rename or delete of an end sheet, and a reorder that moves an end sheet. Other reorders are allowed; such formulas are not calculated by Sheets and count as not current. (Excel does all of it and writes the neighbour inside the reference for an end that is deleted or moved over another sheet of it; the rules are in `Docs/sheets-excel-check.md`. Refusing is stricter on purpose.)
 
 ### Undo
 
@@ -59,12 +60,13 @@ Shifts are recorded and replayed on the parts the model does not hold (charts, d
 
 ### Saving
 
-- The `sheets` list of the workbook part is written from the model (today it is kept as raw XML). `sheetId` and the relationship id of an existing sheet stay; a new sheet gets unused ones.
-- New sheets get a part, a relationship and a content type; removed sheets lose these and every part only they reach. `localSheetId`, the active and first tab, saved custom views and `docProps/app.xml` follow.
+- The `sheets` list of the workbook part is written from the model (today it is kept as raw XML). `sheetId` and the relationship id of an existing sheet stay; a new sheet gets the highest `sheetId` ever given plus 1, as in Excel, and an unused relationship id.
+- New sheets get a part, a relationship and a content type; removed sheets lose these and every part only they reach. `localSheetId`, the active and first tab and `docProps/app.xml` follow. The list of custom views stays as it is, as in Excel; what a sheet holds of them goes with the sheet.
 - `calcChain.xml` is dropped. The file asks for a full calculation unless the caller says the results are current.
-- After a sheet operation the calculator itself marks what the operation can change without changing a formula's text (`INDIRECT`, references over several sheets) to be calculated again.
+- After a sheet operation the calculator itself marks what the operation can change without changing a formula's text (`INDIRECT`, references over several sheets) to be calculated again. What it cannot calculate and what depends on the sheets (`SHEET`, `SHEETS`, `CELL`) is not current afterwards.
 - **Shared strings:** entries that a removed sheet used and no present cell uses are emptied, keeping every index, so its texts do not stay in the file. Each save makes this anew from the table of the opened file, which stays in memory: after an undo the entries are back as they were, rich text too, and no cell ever points at an emptied one. This is the one exception to "the shared strings are never rewritten".
-- **What can still hold contents of a deleted sheet**, and is left as Excel leaves it (probe): cached values in charts of other sheets, caches of external links, the preview thumbnail, the sheet modules of a macro project.
+- **Charts of other sheets:** a reference that becomes `#REF!` keeps none of its cached values; Excel writes one point (the error for a name, 1 for values).
+- **What can still hold contents of a deleted sheet:** the text of a shape that was linked to a cell of it, which Excel leaves too; the sheet module in a macro project, which Excel removes and Sheets cannot (such a file opens without repair); caches of external links and the preview thumbnail, which were not asked.
 - `SaveGuard` and `WorkbookComparer` learn the sheet list, and added and removed entries. Recovery copies (`Freeze`) carry the same.
 - A workbook that came from a text file, and a new workbook, can get sheets too.
 
