@@ -28,7 +28,7 @@ internal sealed class FormulaTree
 
     /// <summary>
     /// The names it asks the workbook for, whether they are there or not, in any case: defined names and tables, sheets with "!" behind them, and functions that Sheets
-    /// does not know, because a name can be called like one.
+    /// does not know, because a name can be called like one. <see cref="WorkbookNames.SheetList"/> when it asks for the list of sheets.
     /// </summary>
     public IReadOnlyCollection<string> Names { get; init; } = [];
 

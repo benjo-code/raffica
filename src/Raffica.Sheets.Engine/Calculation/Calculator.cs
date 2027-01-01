@@ -243,6 +243,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
         _named.Clear();
         var loaded = _uncalculated.Where(id => workbook.TrySheet(id, out var sheet) && !IsLacking(sheet)).ToList();
         _uncalculated.ExceptWith(loaded);
+        _returned.RemoveWhere(id => !workbook.TrySheet(id, out var sheet) || !IsLacking(sheet));
         if (_marksAll)
         {
             _marksAll = false;
@@ -284,7 +285,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
     /// <summary>
     /// Says that names, tables or the list of sheets have changed, or that a sheet was loaded: the formulas are to be read again. What waits goes on to wait. The
     /// formulas with a name that means something else now wait then too, and those of a loaded sheet that an earlier change reaches. To load a sheet is no change
-    /// itself; all its formulas wait only when the file asks for a full calculation. The sheets that were there have to be in their places still.
+    /// itself; all its formulas wait only when the file asks for a full calculation.
     /// </summary>
     public void Reset()
     {
@@ -311,6 +312,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
 
         _ranged.Clear();
         _ranges.Clear();
+        FollowSheets();
         (_tracked, _used) = (0, null);
         (_filled, _wanted, _doubted, _doubts) = (new RangeIndex(), new RangeIndex(), new RangeIndex(), 0);
         _named.Clear();
@@ -706,7 +708,7 @@ public sealed partial class Calculator(Workbook workbook, CalcOptions options)
             _blind.AddRows(cells, null);
         }
 
-        if (!IsPrepared && _changedNames.Count > 0 && tree.Names.Any(_changedNames.Contains))
+        if (!IsPrepared && (_returned.Contains(cells.Sheet) || (_changedNames.Count > 0 && tree.Names.Any(_changedNames.Contains))))
         {
             _named.Add(cells);
         }

@@ -282,6 +282,8 @@ internal sealed class Parser
             return node;
         }
 
+        RefuseSpan();
+
         var operands = new List<Node> { node };
         while (IsNext(":"))
         {
@@ -296,6 +298,19 @@ internal sealed class Parser
         var range = Made(new OperatorNode(operands, [.. Enumerable.Repeat(Operator.Range, operands.Count - 1)]), _tokens[_next - 1]);
         _session.IsVolatile |= !_session.Areas.TryAddRange(range, _session.References);
         return range;
+    }
+
+    // "Data:'Last'!A1" is a name and a cell here, and could be two sheets for Excel (see ReferenceRewrite.EndsOf). With a sheet of that name nobody knows.
+    private void RefuseSpan()
+    {
+        if (_session.Workbook is { } workbook && ReferenceRewrite.EndsOf(_text, _tokens, _next - 1) is [var front, ..])
+        {
+            _session.Asked.Add(WorkbookNames.OfSheet(front));
+            if (workbook.Sheets.Any(sheet => string.Equals(sheet.Name, front, StringComparison.OrdinalIgnoreCase)))
+            {
+                _session.Refuse(NotSupported.SheetSpan);
+            }
+        }
     }
 
     private Node Spilled()
@@ -343,6 +358,9 @@ internal sealed class Parser
                 return Call(token);
             case TokenKind.Unsupported:
                 _session.Refuse(token.Unsupported);
+
+                // "[0]Data!A1" is a cell of this workbook, and not in the references.
+                _session.IsVolatile |= token.Unsupported == NotSupported.ExternalReference && ReferenceRewrite.OwnSheets(ReferenceRewrite.SheetsOf(_text, token)).Length > 0;
                 return (Made(new ConstantNode(CellValue.Err(CellError.Ref)), token), true);
             case TokenKind.Open:
                 Enter(token);
@@ -661,6 +679,11 @@ internal sealed class Parser
 
         // A name with a LAMBDA is called like a function and may read any cell.
         _session.Asked.Add(name);
+        if (name is "SHEET" or "SHEETS")
+        {
+            _session.Asked.Add(WorkbookNames.SheetList);
+        }
+
         _session.IsVolatile |= _session.Defined?.Contains(name) == true || (s_readMore.Contains(name) && (name != "AVERAGEIF" || arguments.Count > 2));
         _session.UnknownFunction ??= name;
         _session.Refuse(NotSupported.UnknownFunction);

@@ -90,7 +90,7 @@ public static partial class ReferenceRewrite
     /// In "Q1:'Q4'!A1" only the word in front counts. It is a range from the cell Q1 for anyone who has no sheet "Q1", and the sheet behind it can be followed. Without
     /// the quotes Excel reads the cell (probed). A number or a logical word in front needs no rule: such a formula cannot be read.
     /// </remarks>
-    private static string[] EndsOf(string formula, List<Token> tokens, int i)
+    internal static string[] EndsOf(string formula, List<Token> tokens, int i)
     {
         var token = tokens[i];
         if (token.Unsupported is NotSupported.SheetSpan or NotSupported.ExternalReference)
@@ -117,7 +117,7 @@ public static partial class ReferenceRewrite
     }
 
     /// <summary>What stands in front of a token up to the "!", without quotes: "Data", "Data:Last", "[1]Data" or "[1]". Null for nothing.</summary>
-    private static string? SheetsOf(string formula, in Token token)
+    internal static string? SheetsOf(string formula, in Token token)
     {
         if (token.TargetStart <= token.Start)
         {
@@ -129,7 +129,7 @@ public static partial class ReferenceRewrite
     }
 
     /// <summary>The one or two sheets of this workbook in such a text, none when it names another workbook. A file may call its own workbook "[0]".</summary>
-    private static string[] OwnSheets(string? sheets)
+    internal static string[] OwnSheets(string? sheets)
     {
         if (sheets is null)
         {

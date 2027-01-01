@@ -129,8 +129,9 @@ internal sealed class TreeCache(Workbook workbook)
         var key = _key.Clear();
         key.Append(CultureInfo.InvariantCulture, $"{sheet.Value}");
 
-        foreach (var token in tokens)
+        for (var i = 0; i < tokens.Count; i++)
         {
+            var token = tokens[i];
             key.Append('\u0001').Append((char)('A' + (int)token.Kind)).Append(token.SpaceBefore ? ' ' : '.');
             switch (token.Kind)
             {
@@ -138,6 +139,13 @@ internal sealed class TreeCache(Workbook workbook)
                     AppendSheet(key, token.Sheet);
                     AppendPart(key, token.First, at);
                     AppendPart(key, token.Last, at);
+
+                    // The word "Q1" of "Q1:'Last'!A1" may be a sheet, and that of the next row another one or none.
+                    foreach (var end in ReferenceRewrite.EndsOf(text, tokens, i))
+                    {
+                        AppendSheet(key, end);
+                    }
+
                     break;
                 case TokenKind.Name or TokenKind.Function:
                     AppendSheet(key, token.Sheet);

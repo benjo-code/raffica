@@ -6,6 +6,9 @@ namespace Raffica.Sheets.Engine.Formulas;
 /// <summary>What the names in formulas mean at one time: the defined names, the sheets and the tables. A sheet has its name with "!" behind it.</summary>
 internal sealed class WorkbookNames
 {
+    /// <summary>What a formula asks for whose value depends on which sheets there are and in which order. No name and no function is written like this.</summary>
+    public const string SheetList = ":";
+
     private readonly Dictionary<string, string> _names = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (SheetId Sheet, CellRange Range)> _tables = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<SheetId> _loaded = [];
@@ -32,6 +35,8 @@ internal sealed class WorkbookNames
                 _loaded.Add(sheet.Id);
             }
         }
+
+        _names[SheetList] = string.Concat(workbook.Sheets.Select(sheet => string.Create(CultureInfo.InvariantCulture, $"{sheet.Id.Value};{sheet.Name.Length};{sheet.Name}")));
     }
 
     public static string OfSheet(string name) => name + "!";
