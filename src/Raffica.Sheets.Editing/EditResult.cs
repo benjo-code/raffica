@@ -24,12 +24,21 @@ public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(Sh
     public LeftOut LeftOut { get; init; }
 
     /// <summary>
-    /// What stands in the way when the refusal is <see cref="EditRefusal.CannotMove"/>, and <see cref="MoveObstacle.None"/> with every other one. When there are several
-    /// things, it is the first that was found.
+    /// What stands in the way when the refusal is <see cref="EditRefusal.CannotMove"/> or <see cref="EditRefusal.CannotChangeSheet"/>, and <see cref="MoveObstacle.None"/>
+    /// with every other one. When there are several things, it is the first that was found.
     /// </summary>
     public MoveObstacle Obstacle { get; init; }
 
-    internal static EditOutcome Refused(Reason reason) => new(reason.Refusal, []) { Obstacle = reason.Obstacle };
+    /// <summary>What is wrong with the name of a sheet when the refusal is <see cref="EditRefusal.SheetName"/>, and <see cref="SheetNameProblem.None"/> with every other one.</summary>
+    public SheetNameProblem NameProblem { get; init; }
+
+    /// <summary>
+    /// The sheet to show after a sheet was added, renamed, deleted or moved: the active one, and after an undo or redo the sheet that it was about, as long as it is there
+    /// and can be shown. Null after an edit of cells.
+    /// </summary>
+    public SheetId? Sheet { get; init; }
+
+    internal static EditOutcome Refused(Reason reason) => new(reason.Refusal, []) { Obstacle = reason.Obstacle, NameProblem = reason.NameProblem };
 }
 
 /// <summary>What <see cref="WorkbookEditor.Copy"/> takes along and a paste of a <see cref="Clipboard.CellFragment"/> cannot.</summary>

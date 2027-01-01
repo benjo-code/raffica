@@ -118,6 +118,15 @@ public sealed partial class Workbook : IChangeOwner
     /// </summary>
     internal Func<RecordedShift, MoveObstacle>? ObstacleTo { get; set; }
 
+    /// <summary>
+    /// Says what in the file that the model does not hold cannot follow when a sheet gets another name or is deleted, as <see cref="ObstacleTo"/> does for a shift. Null
+    /// without a file that is open, or when everything can.
+    /// </summary>
+    internal Func<SheetId, MoveObstacle>? ObstacleToSheetChange { get; set; }
+
+    /// <summary>Whether the file has the history of a workbook that several people change at once. Belongs to the file.</summary>
+    internal bool IsShared { get; set; }
+
     /// <summary>What copied cells know the workbook by, for as long as it is open. The same file opened again is another one.</summary>
     internal Guid Id => _id ??= Guid.NewGuid();
 
@@ -126,6 +135,9 @@ public sealed partial class Workbook : IChangeOwner
 
     /// <summary>The highest id given so far. Ids are given from 1 up, so these are all there can be.</summary>
     internal SheetId LastId => new(_byId.Count - 1);
+
+    /// <summary>The id that the next new sheet gets.</summary>
+    internal SheetId NextId => new(_byId.Count);
 
     /// <summary>The sheet with an id.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The workbook has no such sheet.</exception>
@@ -174,7 +186,7 @@ public sealed partial class Workbook : IChangeOwner
     {
         ArgumentNullException.ThrowIfNull(name);
         CheckPlace(at, _sheets.Count);
-        var sheet = new Worksheet(this, new SheetId(_byId.Count), at, name);
+        var sheet = new Worksheet(this, NextId, at, name);
         _byId.Add(null);
         Insert(at, sheet);
         return sheet;

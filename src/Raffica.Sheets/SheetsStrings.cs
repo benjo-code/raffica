@@ -291,6 +291,13 @@ internal static class SheetsStrings
     public static string RefusedRule => Table.Get("RefusedRule");
     public static string RefusedTable => Table.Get("RefusedTable");
     public static string RefusedCannotMove => Table.Get("RefusedCannotMove");
+    public static string RefusedSheetName => Table.Get("RefusedSheetName");
+    public static string RefusedLastSheet => Table.Get("RefusedLastSheet");
+    public static string RefusedStructureProtected => Table.Get("RefusedStructureProtected");
+    public static string RefusedSharedWorkbook => Table.Get("RefusedSharedWorkbook");
+    public static string RefusedSheetSpan => Table.Get("RefusedSheetSpan");
+    public static string RefusedCannotChangeSheet => Table.Get("RefusedCannotChangeSheet");
+    public static string RefusedNameTaken => Table.Get("RefusedNameTaken");
     public static string CannotUndoTitle => Table.Get("CannotUndoTitle");
     public static string CannotUndoMessage => Table.Get("CannotUndoMessage");
     public static string CannotUndoContinue => Table.Get("CannotUndoContinue");

@@ -112,6 +112,13 @@ internal sealed class EditBook
         }
     }
 
+    /// <summary>What only a change of the list of the sheets is refused for (<see cref="SheetEditTests"/>).</summary>
+    public static EditRefusal[] OfSheets { get; } =
+    [
+        EditRefusal.SheetName, EditRefusal.LastSheet, EditRefusal.StructureProtected, EditRefusal.SharedWorkbook, EditRefusal.SheetSpan, EditRefusal.CannotChangeSheet,
+        EditRefusal.NameTaken,
+    ];
+
     public static void Done(EditOutcome outcome) => Assert.Equal(EditRefusal.None, outcome.Refusal);
 
     /// <summary>What a refused edit must leave as it was, besides the content.</summary>

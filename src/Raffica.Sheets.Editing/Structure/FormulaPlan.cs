@@ -4,8 +4,8 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Editing.Structure;
 
 /// <summary>
-/// The formulas in the cells of one sheet after a shift: those that get another text, and the shared and array formulas that go to another place, because these say where
-/// they are. It is made before anything is changed.
+/// The formulas in the cells of one sheet after a shift or a change of the sheets: those that get another text, and the shared and array formulas that go to another place,
+/// because these say where they are. It is made before anything is changed.
 /// </summary>
 internal sealed class FormulaPlan
 {
@@ -18,7 +18,7 @@ internal sealed class FormulaPlan
     private readonly Workbook _workbook;
     private readonly Worksheet _sheet;
     private readonly Worksheet _target;
-    private readonly FormulaFollower _follower;
+    private readonly IFormulaFollower _follower;
     private readonly ICellPlaces? _places;
     private readonly IReadOnlyCollection<string> _names;
     private readonly List<CellFormula> _formulas = [];
@@ -32,7 +32,7 @@ internal sealed class FormulaPlan
     /// <param name="places">Where the cells of the sheet go, null when they stay.</param>
     /// <param name="names">The defined names that stand for something else now.</param>
     /// <param name="target">The sheet that the cells go to, null when they stay on theirs.</param>
-    public FormulaPlan(Workbook workbook, Worksheet sheet, FormulaFollower follower, ICellPlaces? places, IReadOnlyCollection<string> names, Worksheet? target = null) =>
+    public FormulaPlan(Workbook workbook, Worksheet sheet, IFormulaFollower follower, ICellPlaces? places, IReadOnlyCollection<string> names, Worksheet? target = null) =>
         (_workbook, _sheet, _follower, _places, _names, _target) = (workbook, sheet, follower, places, names, target ?? sheet);
 
     /// <summary>Whether the sheet gets other formulas.</summary>
@@ -102,7 +102,15 @@ internal sealed class FormulaPlan
 
             if (isOther || ReadsChangedName(formula.Text))
             {
-                told.Add(cell);
+                if (_places is null && range is { } filled && filled.First != filled.Last)
+                {
+                    // All that it has filled is made again.
+                    _told.Add(filled);
+                }
+                else
+                {
+                    told.Add(cell);
+                }
             }
         }
 

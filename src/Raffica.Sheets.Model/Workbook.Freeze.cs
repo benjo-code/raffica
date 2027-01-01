@@ -17,6 +17,7 @@ public sealed partial class Workbook
             Theme = Theme,
             HasFile = HasFile,
             IsTruncated = IsTruncated,
+            IsShared = IsShared,
             Places = Places,
             _activeSheet = _activeSheet,
             _calc = _calc,

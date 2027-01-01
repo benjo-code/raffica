@@ -117,6 +117,7 @@ public sealed partial class XlsxFile : IDisposable
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
         Workbook.HasFile = true;
+        Workbook.IsShared = package.Relationships(package.Workbook).Values.Any(relationship => FixedParts.KindOf(relationship) == "revisionHeaders");
         Workbook.ObstacleTo = ObstacleTo;
         Workbook.MarkClean();
     }

@@ -74,7 +74,12 @@ public sealed partial class WorkbookEditor
 
         foreach (var state in _history.All.SelectMany(step => step.States))
         {
-            var chunks = used[state.Sheet];
+            // A sheet that a later step has removed keeps all its formulas: nothing of it is let go of below.
+            if (!used.TryGetValue(state.Sheet, out var chunks))
+            {
+                continue;
+            }
+
             foreach (var patch in state.Cells)
             {
                 for (var i = 0; i < patch.Formulas?.Count; i++)

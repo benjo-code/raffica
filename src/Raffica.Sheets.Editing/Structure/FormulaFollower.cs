@@ -4,8 +4,24 @@ using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Editing.Structure;
 
+/// <summary>What becomes of the formulas of a workbook when something changes that they refer to: cells that move, or the sheets.</summary>
+internal interface IFormulaFollower
+{
+    /// <summary>Whether a formula can have a reference to what changes.</summary>
+    bool MayRefer(SheetId sheet, string text);
+
+    /// <summary>The formula of a sheet afterwards; the same string when it stays. False when it cannot be followed.</summary>
+    bool TryFollow(SheetId sheet, string text, out string result, bool isArray = false);
+
+    /// <summary>The formula of something that a move takes along. False when it cannot be followed.</summary>
+    bool TryFollowMoved(string text, out string result);
+
+    /// <summary>What a defined name stands for afterwards; the same string when it stays. False when it cannot be followed.</summary>
+    bool TryFollow(DefinedName name, out string result);
+}
+
 /// <summary>What the formulas of a workbook are after a shift, wherever they stand: in cells, names, rules, validations and tables.</summary>
-internal sealed class FormulaFollower
+internal sealed class FormulaFollower : IFormulaFollower
 {
     // What a formula writes in another way in the name of a column.
     private static readonly SearchValues<char> s_signs = SearchValues.Create("[]#'@\n\r");

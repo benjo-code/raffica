@@ -27,6 +27,12 @@ internal sealed class WorkbookState(Workbook workbook, SheetList before, long re
     /// <summary>Whether the edit changed nothing of all this. Known once it is ended.</summary>
     public bool IsEmpty => _names is null && _sheets is null && _active is null;
 
+    /// <summary>Whether the list of sheets was changed: their order, their names, or which there are. Known once the edit is ended.</summary>
+    public bool HasSheets => _sheets is not null;
+
+    /// <summary>The sheets of the former list, which this keeps alive: also those that are removed by now.</summary>
+    public IEnumerable<Worksheet> HeldSheets => _sheets?.Select(each => each.Sheet) ?? [];
+
     /// <summary>About the memory this takes. A removed sheet does not count: it was there before the edit.</summary>
     public long Bytes => (_names?.Bytes ?? 0) + (_sheets?.Sum(each => 24 + SheetState.SizeOf(each.Name)) ?? 0);
 

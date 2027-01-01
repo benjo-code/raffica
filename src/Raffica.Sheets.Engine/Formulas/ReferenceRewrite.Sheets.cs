@@ -74,6 +74,66 @@ public static partial class ReferenceRewrite
             || ExcelCase.ForSearch(formula).Contains(ExcelCase.ForSearch(written), StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// As <see cref="IsEndOfSpan(string, string)"/>, and in "Q1:'Q4'!A1" the sheet behind counts too when the workbook has a sheet "Q1": then nobody knows whether these are
+    /// two sheets or a range that begins at a cell.
+    /// </summary>
+    internal static bool IsEndOfSpan(string formula, string name, Workbook workbook) =>
+        IsEndOfSpan(formula, name)
+        || (IsReadable(formula, out var tokens) && Enumerable.Range(0, tokens.Count).Any(i =>
+            EndsOf(formula, tokens, i) is [var front]
+            && OwnSheets(SheetsOf(formula, tokens[i + 2])).Any(behind => IsSameWord(behind, name))
+            && workbook.Sheets.Any(sheet => IsSameWord(front, sheet.Name))));
+
+    /// <summary>Whether a formula names a sheet, there or not. One that cannot be read does when it has the name in it.</summary>
+    internal static bool NamesSheet(string formula, string name) => IsReadable(formula, out var tokens)
+        ? SheetsIn(formula, tokens).Any(sheet => IsSameWord(sheet, name))
+        : formula.Contains(name.Replace("'", "''", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The names of the sheets of this workbook in a formula, there or not, as often as they stand in it. Nothing of a formula that cannot be read.</summary>
+    internal static IEnumerable<string> SheetsIn(string formula) => IsReadable(formula, out var tokens) ? SheetsIn(formula, tokens) : [];
+
+    private static IEnumerable<string> SheetsIn(string formula, List<Token> tokens) =>
+        Enumerable.Range(0, tokens.Count).SelectMany(i => OwnSheets(SheetsOf(formula, tokens[i])).Concat(EndsOf(formula, tokens, i)));
+
+    /// <summary>
+    /// The words of a formula that can be defined names, tables or functions, with the sheet in front of them, null without one. Those of other workbooks are not among
+    /// them, and nothing of a formula that cannot be read.
+    /// </summary>
+    internal static IEnumerable<(string? Sheet, string Word)> WordsOf(string formula)
+    {
+        if (!IsReadable(formula, out var tokens))
+        {
+            yield break;
+        }
+
+        foreach (var token in tokens)
+        {
+            var isTable = token is { Kind: TokenKind.Unsupported, Unsupported: NotSupported.StructuredReference };
+            if (!isTable && token.Kind is not (TokenKind.Name or TokenKind.Function))
+            {
+                continue;
+            }
+
+            var sheets = SheetsOf(formula, token);
+            if (sheets is not null && OwnSheets(sheets).Length != 1)
+            {
+                continue;
+            }
+
+            var target = formula[Math.Max(token.Start, token.TargetStart)..token.End];
+            var end = target.AsSpan().IndexOfAny('[', '(');
+            yield return (sheets is null ? null : OwnSheets(sheets)[0], (end < 0 ? target : target[..end]).Trim());
+        }
+    }
+
+    /// <summary>Whether a formula has a reference to cells without a sheet, which means those of the sheet that reads it. Null when it cannot be read.</summary>
+    internal static bool? HasReferenceWithoutSheet(string formula) =>
+        IsReadable(formula, out var tokens) ? tokens.Exists(token => token.Kind == TokenKind.Reference && SheetsOf(formula, token) is null) : null;
+
+    /// <summary>Whether two names of sheets or of anything else with a name are the same to Sheets or to Excel.</summary>
+    internal static bool IsSameWord(string one, string other) => Compare(one, other) != Match.Other;
+
     // Each of the two knows letters that the other does not, so a workbook can have two sheets that are one to either of them.
     private static Match Compare(string written, string name)
     {

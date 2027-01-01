@@ -16,7 +16,7 @@ namespace Raffica.Sheets.Editing.Clipboard;
 internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, Worksheet to, PasteWhat what)
 {
     /// <summary>The sheet of the workbook that the cells are from, null when they are from another workbook.</summary>
-    private readonly Worksheet? _from = fragment.Source == workbook.Id ? workbook.Sheets.FirstOrDefault(sheet => sheet.Name == fragment.SheetName) : null;
+    private readonly Worksheet? _from = fragment.Source == workbook.Id && workbook.TrySheet(fragment.Sheet, out var sheet) ? sheet : null;
 
     private bool TakesAll => what is PasteWhat.All or PasteWhat.Transposed;
 
@@ -89,11 +89,17 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
             && (token.Kind != TokenKind.Name || token.Text.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase))));
 
     /// <summary>
-    /// Whether formulas of this workbook still mean what they did: what they name is there, and no cell has gone to another place since then, which they would not know.
+    /// Whether formulas of this workbook still mean what they did: what they name is there and is the same, and no cell has gone to another place since then, which they
+    /// would not know.
     /// </summary>
-    private bool AreAsTheyWere(bool withValidations) => FragmentRules.FormulasOf(fragment, withValidations).All(formula =>
-        (fragment.Places == workbook.Places || FragmentRules.TokensOf(formula)?.Exists(token => token.Kind is TokenKind.Reference or TokenKind.Name or TokenKind.Unsupported) == false)
-        && (!formula.AsSpan().ContainsAny('[', '!') || Entry.TypedReferences.CanBeWritten(formula, workbook)));
+    private bool AreAsTheyWere(bool withValidations)
+    {
+        var standForTheSame = fragment.Names.StandForTheSameIn(workbook);
+        return FragmentRules.FormulasOf(fragment, withValidations).All(formula =>
+            (fragment.Places == workbook.Places || FragmentRules.TokensOf(formula)?.Exists(token => token.Kind is TokenKind.Reference or TokenKind.Name or TokenKind.Unsupported) == false)
+            && (!formula.AsSpan().ContainsAny('[', '!') || Entry.TypedReferences.CanBeWritten(formula, workbook))
+            && standForTheSame(formula));
+    }
 
     // What it stands for is in a part of the file that is only kept.
     private bool IsInUse(string metadata) =>

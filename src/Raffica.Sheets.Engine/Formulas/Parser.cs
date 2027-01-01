@@ -282,11 +282,11 @@ internal sealed class Parser
             return node;
         }
 
-        RefuseSpan();
-
         var operands = new List<Node> { node };
         while (IsNext(":"))
         {
+            // Each of them can have two sheets around it: "A1:Data:'Last'!A1".
+            RefuseSpan();
             var colon = Take();
             CheckNotConstant(node, colon);
             var start = Next;

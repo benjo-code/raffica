@@ -88,14 +88,22 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// <param name="work">Changes the sheets, and the names when cells move. What it cannot do has to be refused before.</param>
     /// <param name="moved">Where cells go, null when they stay.</param>
     /// <param name="told">The other ranges that the calculator has to know of when <paramref name="work"/> changes names or formulas and no cell moves.</param>
-    private EditOutcome Edit(IReadOnlyList<(SheetId Sheet, CellRange Range)> changed, IReadOnlyList<SheetId> sheets, Action work, MovedCells? moved = null, IReadOnlyList<(SheetId Sheet, CellRange Range)>? told = null)
+    /// <param name="edited">What is done to the sheets themselves, null for an edit of cells. Its ranges are among those the calculator is told.</param>
+    private EditOutcome Edit(
+        IReadOnlyList<(SheetId Sheet, CellRange Range)> changed,
+        IReadOnlyList<SheetId> sheets,
+        Action work,
+        MovedCells? moved = null,
+        IReadOnlyList<(SheetId Sheet, CellRange Range)>? told = null,
+        SheetEdit? edited = null)
     {
         var areTotalsRefused = false;
         return Change(
             changed,
             sheets,
             moved,
-            moved is not null || told is not null,
+            moved is not null || told is not null || edited is not null,
+            edited,
             () =>
             {
                 var lists = sheets.Select(sheet => (Sheet: workbook.Sheet(sheet), Filled: UnknownXml.FilledLists(workbook.Sheet(sheet)))).ToList();
@@ -107,7 +115,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
 
                 // A file from elsewhere can have some already.
                 areTotalsRefused = Totals(TotalsRow.Follow) > misfits || Totals(TotalsRow.Unreadable) > 0;
-                return moved?.Told ?? told ?? [];
+                return moved?.Told ?? edited?.Told ?? told ?? [];
             },
             step =>
             {
@@ -126,6 +134,10 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
                 {
                     step.State = State;
                     _history.Record(step, Options);
+                    if (edited is not null)
+                    {
+                        _history.DropRemoved(MostRemoved);
+                    }
                 }
                 else
                 {
@@ -137,20 +149,25 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             });
     }
 
-    private EditOutcome Restore(EditStep step, Func<EditStep, EditRefusal> accept) =>
-        Change(
+    private EditOutcome Restore(EditStep step, Func<EditStep, EditRefusal> accept)
+    {
+        var outcome = Change(
             step.Changed,
             step.States.Select(state => state.Sheet),
             step.Moved?.Inverse,
             step.Moved is not null || step.Names is not null,
+            step.Sheets,
             () =>
             {
-                var told = step.Changed.Concat(step.Moved is { } moved ? RangesOf(moved.Back.Shift) : []).ToLookup(each => each.Sheet, each => each.Range);
-                List<(SheetId, CellRange)> freed = [.. step.States.SelectMany(state => workbook.Sheet(state.Sheet).Restore(state, [.. told[state.Sheet]]).Select(range => (state.Sheet, range)))];
+                // A sheet that comes back has to be there first.
                 step.Names?.Restore();
-                return [.. freed, .. step.Moved?.Told ?? []];
+                var told = step.Changed.Concat(step.Moved is { } moved ? RangesOf(moved.Back.Shift) : []).Concat(step.Sheets?.Told ?? []).ToLookup(each => each.Sheet, each => each.Range);
+                List<(SheetId, CellRange)> freed = [.. step.States.SelectMany(state => workbook.Sheet(state.Sheet).Restore(state, [.. told[state.Sheet]]).Select(range => (state.Sheet, range)))];
+                return [.. freed.Union(step.Moved?.Told ?? step.Sheets?.Told ?? [])];
             },
             accept);
+        return step.Sheets is { } edited && outcome.Refusal == EditRefusal.None ? outcome with { Sheet = ShownAfter(edited.Sheet) } : outcome;
+    }
 
     // The steps before would be undone from another workbook than the one they left.
     private EditRefusal GoOnUnrecorded(EditStep unrecorded)
@@ -171,6 +188,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// <param name="sheets">The sheets.</param>
     /// <param name="moved">Where cells go, null when they stay.</param>
     /// <param name="withNames">Whether the change can have to do with names.</param>
+    /// <param name="edited">What is done to the sheets themselves, null for an edit of cells.</param>
     /// <param name="work">Makes the change. Gives the ranges outside of <paramref name="changed"/> that the calculator has to know of.</param>
     /// <param name="accept">Gets what was replaced and puts it into the history.</param>
     private EditOutcome Change(
@@ -178,6 +196,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
         IEnumerable<SheetId> sheets,
         MovedCells? moved,
         bool withNames,
+        SheetEdit? edited,
         Func<IReadOnlyList<(SheetId Sheet, CellRange Range)>> work,
         Func<EditStep, EditRefusal> accept)
     {
@@ -195,7 +214,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             others = work();
             states.ForEach(state => state.Shrink());
             names?.Shrink();
-            refusal = accept(new EditStep(changed, states, names, moved));
+            refusal = accept(new EditStep(changed, states, names, moved, edited));
         }
         catch (NoFormulaIdException)
         {
@@ -226,12 +245,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
         var hasOtherNames = moved is null && names is { IsEmpty: false };
         if (moved is not null || hasOtherNames || states.Any(state => state.IsReadByFormulas))
         {
-            if (hasOtherNames)
-            {
-                calculator.Reset();
-            }
-
-            TellCalculator([.. changed, .. others], moved?.Done.Shift);
+            TellCalculator([.. changed, .. others], moved?.Done.Shift, hasOtherNames, names is { HasSheets: true });
         }
 
         ReleaseFormulas();
@@ -239,10 +253,19 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     }
 
     // The edit is made and recorded by now, so a calculator that knows only a part of it would show wrong values: one that fails begins anew.
-    private void TellCalculator(List<(SheetId Sheet, CellRange Range)> ranges, Shift? moved)
+    private void TellCalculator(List<(SheetId Sheet, CellRange Range)> ranges, Shift? moved, bool hasOtherNames, bool hasOtherSheets)
     {
         try
         {
+            if (hasOtherSheets)
+            {
+                calculator.SheetsChanged();
+            }
+            else if (hasOtherNames)
+            {
+                calculator.Reset();
+            }
+
             if (moved is { } shift)
             {
                 calculator.Moved(shift);

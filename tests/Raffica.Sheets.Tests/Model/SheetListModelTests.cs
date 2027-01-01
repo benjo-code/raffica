@@ -370,6 +370,55 @@ public sealed partial class SheetListModelTests
         Assert.Equal(frozen.LastId, workbook.LastId);
     }
 
+    // An undo is a change like any other, also of a workbook that was saved after the edit.
+    [Fact]
+    public void TakingBackOnlyANameOrOnlyAPlaceIsAChange()
+    {
+        Action<Workbook>[] edits =
+        [
+            workbook => workbook.RenameSheet(IdOf(workbook, "B"), "New"),
+            workbook => workbook.MoveSheet(IdOf(workbook, "B"), 2),
+        ];
+        foreach (var edit in edits)
+        {
+            var workbook = Book("*A", "B", "C");
+            var state = workbook.Capture();
+            edit(workbook);
+            state.Shrink();
+            workbook.MarkClean();
+
+            state.Restore();
+
+            Assert.Equal("*A/B/C", OrderOf(workbook));
+            Assert.True(workbook.IsDirty && workbook.ChangedInputs);
+        }
+    }
+
+    [Fact]
+    public void ARemovedSheetIsTheSameObjectThroughUndoAndRedo()
+    {
+        var workbook = Book("*A", "B", "C");
+        var removed = workbook.Sheets[1];
+        var undo = workbook.Capture();
+        workbook.RemoveSheet(removed.Id);
+        undo.Shrink();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(-1, removed.Index);
+            var redo = workbook.Capture();
+            undo.Restore();
+            redo.Shrink();
+            Assert.Same(removed, workbook.Sheets[1]);
+            Assert.Equal("*A/B/C", OrderOf(workbook));
+
+            undo = workbook.Capture();
+            redo.Restore();
+            undo.Shrink();
+            Assert.Equal("*A/C", OrderOf(workbook));
+            Assert.Contains(removed, undo.HeldSheets);
+        }
+    }
+
     private static WorkbookState DoAllFour(Workbook workbook)
     {
         var state = workbook.Capture();

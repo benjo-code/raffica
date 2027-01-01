@@ -24,6 +24,13 @@ internal static class RefusalText
         EditRefusal.NotCalculated => SheetsStrings.RefusedNotCalculated,
         EditRefusal.HiddenByFilter => SheetsStrings.RefusedHiddenByFilter,
         EditRefusal.Truncated => SheetsStrings.RefusedTruncated,
+        EditRefusal.SheetName => SheetsStrings.RefusedSheetName,
+        EditRefusal.LastSheet => SheetsStrings.RefusedLastSheet,
+        EditRefusal.StructureProtected => SheetsStrings.RefusedStructureProtected,
+        EditRefusal.SharedWorkbook => SheetsStrings.RefusedSharedWorkbook,
+        EditRefusal.SheetSpan => SheetsStrings.RefusedSheetSpan,
+        EditRefusal.CannotChangeSheet => SheetsStrings.RefusedCannotChangeSheet,
+        EditRefusal.NameTaken => SheetsStrings.RefusedNameTaken,
         EditRefusal.Nothing => SheetsStrings.RefusedNothing,
         _ => SheetsStrings.RefusedOther,
     };

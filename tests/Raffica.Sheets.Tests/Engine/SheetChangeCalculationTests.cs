@@ -146,6 +146,8 @@ public sealed class SheetChangeCalculationTests
     [InlineData("SUM(A1,Home:'Last'!A1)")]
     [InlineData("SUM(Q1:'Last'!A1)")]
     [InlineData("SUM(B2:Q1:'Last'!A1)")]
+    [InlineData("SUM(A1:Home:'Last'!A1)")]
+    [InlineData("SUM(A1:A2:Home:'Last'!A1)")]
     [InlineData("SUM([0]Home:Last!A1)")]
     [InlineData("[0]Data!A1")]
     [InlineData("Everywhere")]

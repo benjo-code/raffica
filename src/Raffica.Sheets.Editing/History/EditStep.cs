@@ -11,6 +11,11 @@ internal sealed record MovedCells(RecordedShift Done, RecordedShift Back, IReadO
     public MovedCells Inverse => new(Back, Done, Told);
 }
 
+/// <summary>A change of the sheets themselves.</summary>
+/// <param name="Sheet">The sheet it is about: added, renamed, deleted or moved.</param>
+/// <param name="Told">The cells whose formulas are others now or read another name, as the calculator has to know, one way and the other.</param>
+internal sealed record SheetEdit(SheetId Sheet, IReadOnlyList<(SheetId Sheet, CellRange Range)> Told);
+
 /// <summary>What one edit has replaced, in every sheet it changed and in the names, and the ranges the user edited.</summary>
 internal sealed class EditStep
 {
@@ -20,24 +25,28 @@ internal sealed class EditStep
     /// <param name="states">The states of the sheets, shrunk.</param>
     /// <param name="names">The state of the names, shrunk; null when the edit does not touch them.</param>
     /// <param name="moved">Where cells went, null when they stayed.</param>
-    public EditStep(IReadOnlyList<(SheetId Sheet, CellRange Range)> changed, IEnumerable<SheetState> states, WorkbookState? names, MovedCells? moved)
+    /// <param name="sheets">What was done to the sheets themselves, null for an edit of cells.</param>
+    public EditStep(IReadOnlyList<(SheetId Sheet, CellRange Range)> changed, IEnumerable<SheetState> states, WorkbookState? names, MovedCells? moved, SheetEdit? sheets = null)
     {
         Changed = changed;
         _states = [.. states.Where(state => !state.IsEmpty)];
         Names = names is { IsEmpty: false } ? names : null;
-        Moved = moved;
+        (Moved, Sheets) = (moved, sheets);
         Formulas = _states.Sum(state => state.Cells.Sum(patch => (long)(patch.Formulas?.Count ?? 0)));
-        Bytes = 128 + (changed.Count * 24L) + _states.Sum(state => state.Bytes) + (Names?.Bytes ?? 0) + (moved is null ? 0 : 512 + (moved.Told.Count * 24L));
+        Bytes = 128 + (changed.Count * 24L) + _states.Sum(state => state.Bytes) + (Names?.Bytes ?? 0) + (moved is null ? 0 : 512 + (moved.Told.Count * 24L))
+            + (sheets is null ? 0 : 64 + (sheets.Told.Count * 24L));
     }
 
     public IReadOnlyList<(SheetId Sheet, CellRange Range)> Changed { get; }
 
     public IReadOnlyList<SheetState> States => _states;
 
-    /// <summary>The names that were replaced, null for none.</summary>
+    /// <summary>The names or the list of sheets that were replaced, null for none.</summary>
     public WorkbookState? Names { get; }
 
     public MovedCells? Moved { get; }
+
+    public SheetEdit? Sheets { get; }
 
     /// <summary>The <see cref="WorkbookEditor.State"/> that the workbook has when this was put back.</summary>
     public long State { get; set; }

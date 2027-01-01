@@ -43,6 +43,10 @@ internal enum StepKind
     PasteText,
     RenameHeader,
     EntryInRanges,
+    AddSheet,
+    RenameSheet,
+    DeleteSheet,
+    MoveSheet,
 }
 
 /// <summary>One edit. <paramref name="Make"/> does the same in every workbook with the same content. <paramref name="Where"/> has places and no content.</summary>
@@ -57,6 +61,11 @@ internal sealed class EditSteps(EditBook book, Random random)
     /// <summary>What is used of a large sheet.</summary>
     private const int Rows = 200;
     private const int Columns = 40;
+
+    /// <summary>The kinds that change the list of the sheets. A workbook cannot be saved after all of them yet, so a caller that saves takes the others.</summary>
+    public static StepKind[] OfSheets { get; } = [StepKind.AddSheet, StepKind.RenameSheet, StepKind.DeleteSheet, StepKind.MoveSheet];
+
+    public static StepKind[] OfCells { get; } = [.. Enum.GetValues<StepKind>().Except(OfSheets)];
 
     private static readonly CultureInfo[] s_cultures = [CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("de-DE"), CultureInfo.GetCultureInfo("en-US")];
 
@@ -77,6 +86,11 @@ internal sealed class EditSteps(EditBook book, Random random)
     /// <summary>An edit of a kind; null when the workbook has nothing that it is about.</summary>
     public PlannedStep? Next(StepKind kind)
     {
+        if (OfSheets.Contains(kind))
+        {
+            return OfSheet(kind);
+        }
+
         var sheets = book.Workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).ToList();
         if (kind == StepKind.RenameHeader)
         {
@@ -218,6 +232,21 @@ internal sealed class EditSteps(EditBook book, Random random)
         var at = table.Range.First with { Col = table.Range.First.Col + random.Next(table.Columns.Count) };
         var name = random.Next(6) == 0 ? table.Columns[0] : "Column " + random.Next(1_000).ToString(CultureInfo.InvariantCulture);
         return new PlannedStep(StepKind.RenameHeader, $"sheet {sheet.Index + 1}: {StepKind.RenameHeader} {at}", each => each.Editor.Enter(sheet.Id, at, name, CultureInfo.InvariantCulture));
+    }
+
+    private PlannedStep OfSheet(StepKind kind)
+    {
+        // A name is a new one, mostly, or one that a sheet or a formula may have already.
+        var (sheets, number) = (book.Workbook.Sheets, random.Next(1_000).ToString(CultureInfo.InvariantCulture));
+        var (sheet, name) = (One(sheets), random.Next(8) switch { 0 => One(sheets).Name, 1 => "Sheet" + random.Next(6).ToString(CultureInfo.InvariantCulture), 2 => "It's " + number, _ => "New " + number });
+        var (id, place, last) = (sheet.Id, random.Next(sheets.Count), random.Next(sheets.Count + 1));
+        return kind switch
+        {
+            StepKind.AddSheet => new PlannedStep(kind, $"{kind} at {last + 1}", each => each.Editor.AddSheet(last, name)),
+            StepKind.RenameSheet => new PlannedStep(kind, $"sheet {sheet.Index + 1}: {kind}", each => each.Editor.RenameSheet(id, name)),
+            StepKind.DeleteSheet => new PlannedStep(kind, $"sheet {sheet.Index + 1}: {kind}", each => each.Editor.DeleteSheet(id)),
+            _ => new PlannedStep(kind, $"sheet {sheet.Index + 1}: {kind} to {place + 1}", each => each.Editor.MoveSheet(id, place)),
+        };
     }
 
     private T One<T>(IReadOnlyList<T> of) => of[random.Next(of.Count)];

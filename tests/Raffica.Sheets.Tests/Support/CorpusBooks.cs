@@ -33,14 +33,14 @@ internal static class CorpusBooks
         });
 
     /// <summary>
-    /// Makes edits of as many kinds, each once, in a workbook and its twins, with some steps back and forth and a calculation after most of them. Gives the kinds that
+    /// Makes edits of cells of as many kinds, each once, in a workbook and its twins, with some steps back and forth and a calculation after most of them. Gives the kinds that
     /// were made.
     /// </summary>
     public static List<StepKind> Play(EditBook book, Random random, int count, params EditBook[] twins)
     {
         EditBook[] all = [book, .. twins];
         var steps = new EditSteps(book, random);
-        var kinds = Enum.GetValues<StepKind>();
+        StepKind[] kinds = [.. EditSteps.OfCells];
         random.Shuffle(kinds);
         var made = new List<StepKind>();
         foreach (var kind in kinds.Take(count))

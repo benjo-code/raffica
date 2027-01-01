@@ -76,6 +76,32 @@ public enum EditRefusal
     /// </summary>
     Truncated,
 
-    /// <summary>There is nothing to change: the cells are like that already, or there is no step to undo or redo.</summary>
+    /// <summary>A sheet cannot have the name: <see cref="EditOutcome.NameProblem"/> says why.</summary>
+    SheetName,
+
+    /// <summary>No visible sheet of cells would be left. Excel would be content with a chart sheet, which Sheets does not show.</summary>
+    LastSheet,
+
+    /// <summary>The structure of the workbook is protected, so its sheets stay as they are.</summary>
+    StructureProtected,
+
+    /// <summary>Several people change the workbook at once, and its file has a history that names the sheets by their places.</summary>
+    SharedWorkbook,
+
+    /// <summary>The sheet is the first or last one of a reference over several sheets (<c>SUM(First:Last!A1)</c>), which would mean other ones, or none.</summary>
+    SheetSpan,
+
+    /// <summary>
+    /// Something that names the sheet cannot follow when it gets another name or is deleted. <see cref="EditOutcome.Obstacle"/> says which kind of thing it is.
+    /// </summary>
+    CannotChangeSheet,
+
+    /// <summary>
+    /// A defined name that is limited to the sheet to delete is read elsewhere, and would become one of the workbook as in Excel; but the workbook, or a sheet that reads
+    /// it, has a name like it already, so the formulas would read that one. The name of a sheet is <see cref="SheetName"/>.
+    /// </summary>
+    NameTaken,
+
+    /// <summary>There is nothing to change: the cells are like that already, the sheets are in that order already, or there is no step to undo or redo.</summary>
     Nothing,
 }

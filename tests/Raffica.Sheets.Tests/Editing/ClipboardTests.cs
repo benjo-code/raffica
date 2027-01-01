@@ -563,8 +563,31 @@ public sealed class ClipboardTests
         name.Raw(CellFragment.Mark);
         name.Raw(new byte[sizeof(int) + 16]);
         name.Number(0);
+        name.Number(1);
         name.Number(count);
         AssertNotRead(WithLength(name.Written.ToArray()));
+    }
+
+    // Between the name of the sheet and the flags stand the sheets and the names of the formulas.
+    [Theory]
+    [InlineData(long.MaxValue)]
+    [InlineData(int.MaxValue)]
+    [InlineData(16_384)]
+    public void AListOfNamesThatIsNotThereTakesNoMemory(long count)
+    {
+        for (var place = 0; place < 2; place++)
+        {
+            var writer = new FragmentWriter();
+            writer.Raw(CellFragment.Mark);
+            writer.Raw(new byte[sizeof(int) + 16]);
+            writer.Number(0);
+            writer.Number(1);
+            writer.Text("Sheet1");
+            writer.Number(place == 0 ? count : 0);
+            writer.Number(place == 1 ? count : 0);
+            writer.Raw(new byte[64]);
+            AssertNotRead(WithLength(writer.Written.ToArray()));
+        }
     }
 
     [Fact]
@@ -1013,7 +1036,10 @@ public sealed class ClipboardTests
         writer.Raw(CellFragment.Mark);
         writer.Raw(new byte[sizeof(int) + 16]);
         writer.Number(0);
+        writer.Number(1);
         writer.Text("Sheet1");
+        writer.Number(0);
+        writer.Number(0);
         writer.Number(0);
         writer.Range(range ?? Range("A1:J10"));
         writer.Text(styles);

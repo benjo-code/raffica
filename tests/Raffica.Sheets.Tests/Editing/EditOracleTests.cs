@@ -23,6 +23,10 @@ namespace Raffica.Sheets.Tests.Editing;
 /// </list>
 /// In the end every step is undone and done again, and each leads to the workbook that was there before. Now and then nothing is calculated between a few of them, as when
 /// somebody holds the keys down; the twin is calculated after each all the same.
+/// <para>
+/// Sheets are added, renamed, deleted and moved in rounds of their own, with some other edits between them. A save does not follow these yet, so there the states are
+/// frozen workbooks, and the whole calculation is that of a new calculator for the twin.
+/// </para>
 /// </summary>
 [Collection(WallClockGroup.Name)]
 public sealed class EditOracleTests
@@ -34,8 +38,40 @@ public sealed class EditOracleTests
     [InlineData(2)]
     public void SeededOperationsUndoToTheOriginalAndRedoToTheEdited(int seed)
     {
+        var (files, made) = PlayAll($"edits {seed}", EditSteps.OfCells, withSheets: false);
+
+        // Only three files of the corpus have a table with a header.
+        Assert.All(EditSteps.OfCells, kind => Assert.True(made.GetValueOrDefault(kind) >= (kind == StepKind.RenameHeader ? 1 : 10), $"{kind}: made {made.GetValueOrDefault(kind)} times."));
+        Assert.True(files.Sum(file => file.CellsCompared) > 1_000_000 && files.Sum(file => file.Tally.Formulas.GetValueOrDefault(CellState.Current)) > 500_000, "Too little was compared.");
+        Assert.True(files.Sum(file => file.Uncalculated) > 500, "Something was calculated after nearly every step.");
+        Assert.True(files.Sum(file => file.Released) > 20_000, "Nearly no formula was let go of.");
+        Assert.All(files, file => Assert.True(file.Made.Count > 10 && file.Undone > 0 && file.Redone > 0, file.Id + ": nothing was done."));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ChangesOfTheSheetsAmongOthersUndoToTheOriginalAndRedoToTheEdited(int seed)
+    {
+        // The edits between them are those that bring formulas to other sheets, take cells there, and shift what formulas read.
+        StepKind[] kinds =
+        [
+            .. EditSteps.OfSheets, .. EditSteps.OfSheets, .. EditSteps.OfSheets, StepKind.Values, StepKind.Entry, StepKind.Formula, StepKind.Formula, StepKind.InsertRows,
+            StepKind.DeleteColumns, StepKind.CopyAll, StepKind.MoveToAnotherSheet, StepKind.PasteCells,
+            .. Enumerable.Repeat(StepKind.Formula, 8),
+        ];
+        var (files, made) = PlayAll($"sheets {seed}", kinds, withSheets: true);
+
+        Assert.All(kinds, kind => Assert.True(made.GetValueOrDefault(kind) >= 10, $"{kind}: made {made.GetValueOrDefault(kind)} times."));
+        Assert.True(files.Sum(file => file.CellsCompared) > 500_000, "Too little was compared.");
+        Assert.True(files.Sum(file => file.ValuesKept) > 150, $"Only {files.Sum(file => file.ValuesKept)} formulas with a sheet in them were there when one changed.");
+        Assert.True(files.Sum(file => file.Undone) > 500 && files.Sum(file => file.Redone) > 500 && files.Sum(file => file.Uncalculated) > 100, "Too little was undone and done again.");
+    }
+
+    private static (List<PlayedFile> Files, Dictionary<StepKind, int> Made) PlayAll(string purpose, StepKind[] kinds, bool withSheets)
+    {
         var entries = CorpusManifest.Load(s_root).Files.ToList();
-        var files = entries.ConvertAll(entry => new PlayedFile(entry.Id, new Random(unchecked((int)Fnv1a($"edits {seed} {entry.Id}")))));
+        var files = entries.ConvertAll(entry => new PlayedFile(entry.Id, new Random(unchecked((int)Fnv1a($"{purpose} {entry.Id}"))), kinds, withSheets));
         Parallel.For(0, files.Count, i =>
         {
             try
@@ -54,8 +90,8 @@ public sealed class EditOracleTests
         files.ForEach(file => tally.Add(file.Tally));
         TestContext.Current.TestOutputHelper?.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"{files.Count} files, {files.Sum(file => file.CellsCompared)} cells compared with the saved file, {files.Sum(file => file.Undone)} steps undone, {files.Sum(file => file.Redone)} done again, {files.Sum(file => file.Uncalculated)} of both without a calculation before the next, {files.Sum(file => file.TakenBack)} taken back, {files.Sum(file => file.Released)} formulas let go of; {tally}"));
-        foreach (var kind in Enum.GetValues<StepKind>())
+            $"{files.Count} files, {files.Sum(file => file.CellsCompared)} cells compared with a whole calculation, {files.Sum(file => file.ValuesKept)} formulas with a sheet kept their value, {files.Sum(file => file.Undone)} steps undone, {files.Sum(file => file.Redone)} done again, {files.Sum(file => file.Uncalculated)} of both without a calculation before the next, {files.Sum(file => file.TakenBack)} taken back, {files.Sum(file => file.Released)} formulas let go of; {tally}"));
+        foreach (var kind in kinds.Distinct())
         {
             var (done, not) = (made.GetValueOrDefault(kind), refused[kind].Count());
             TestContext.Current.TestOutputHelper?.WriteLine(string.Create(
@@ -65,13 +101,7 @@ public sealed class EditOracleTests
 
         var problems = files.Where(file => file.Problem is not null).Select(file => file.Problem![..Math.Min(1500, file.Problem!.Length)]).ToList();
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
-
-        // Only three files of the corpus have a table with a header.
-        Assert.All(Enum.GetValues<StepKind>(), kind => Assert.True(made.GetValueOrDefault(kind) >= (kind == StepKind.RenameHeader ? 1 : 10), $"{kind}: made {made.GetValueOrDefault(kind)} times."));
-        Assert.True(files.Sum(file => file.CellsCompared) > 1_000_000 && tally.Formulas[CellState.Current] > 500_000, "Too little was compared.");
-        Assert.True(files.Sum(file => file.Uncalculated) > 500, "Something was calculated after nearly every step.");
-        Assert.True(files.Sum(file => file.Released) > 20_000, "Nearly no formula was let go of.");
-        Assert.All(files, file => Assert.True(file.Made.Count > 10 && file.Undone > 0 && file.Redone > 0, file.Id + ": nothing was done."));
+        return (files, made);
     }
 
     // A text file is edited as the workbook that a save makes of it.
@@ -92,7 +122,7 @@ public sealed class EditOracleTests
 
     private static uint Fnv1a(string text) => text.Aggregate(2166136261u, (hash, c) => unchecked((hash ^ c) * 16777619));
 
-    private sealed class PlayedFile(string id, Random random)
+    private sealed class PlayedFile(string id, Random random, StepKind[] played, bool withSheets)
     {
         /// <summary>The workbook after each step that is done, the opened one first.</summary>
         private readonly List<Workbook> _states = [];
@@ -119,6 +149,9 @@ public sealed class EditOracleTests
 
         public long CellsCompared { get; private set; }
 
+        /// <summary>The formulas with a sheet in them whose value was the same after a sheet got another name or place.</summary>
+        public long ValuesKept { get; private set; }
+
         /// <summary>The edits that were made and taken back at once.</summary>
         public int TakenBack { get; private set; }
 
@@ -142,7 +175,7 @@ public sealed class EditOracleTests
             CalculateWhole(twin);
             Keep(book, file);
             var steps = new EditSteps(book, random);
-            var kinds = Enum.GetValues<StepKind>();
+            StepKind[] kinds = [.. played];
             random.Shuffle(kinds);
             foreach (var kind in kinds)
             {
@@ -178,6 +211,14 @@ public sealed class EditOracleTests
             var tooLarge = step.Make(book);
             book.Editor.Options = new EditOptions();
             AssertNothingChanged(marks, styles, book, file);
+            if (withSheets)
+            {
+                // A sheet that was taken back has used its id, and the steps name the sheets of both workbooks by the same ids.
+                twin.Editor.Options = new EditOptions(MaxSteps: 1_000, MaxBytes: 0);
+                Assert.Equal(tooLarge.Refusal, step.Make(twin).Refusal);
+                twin.Editor.Options = new EditOptions();
+            }
+
             var outcome = step.Make(book);
             Assert.Equal(outcome.IsDone ? EditRefusal.DoesNotFitHistory : outcome.Refusal, tooLarge.Refusal);
             TakenBack += outcome.IsDone ? 1 : 0;
@@ -199,7 +240,26 @@ public sealed class EditOracleTests
             _steps.Add(step.Where);
             _at++;
             Compare(book, twin, file);
+            if (step.Kind is StepKind.RenameSheet or StepKind.MoveSheet)
+            {
+                AssertSameValues(_states[_at - 1], book);
+            }
+
             return EditRefusal.None;
+        }
+
+        // The twin follows a sheet with the same code, so a formula that was forgotten would be wrong in both. But no value depends on what a sheet is called or where it is.
+        private void AssertSameValues(Workbook before, EditBook book)
+        {
+            foreach (var sheet in before.Sheets)
+            {
+                var now = book.Workbook.Sheet(sheet.Id);
+                foreach (var at in now.Cells.CellsInRowOrder().Where(at => book.Calculator.StateOf(sheet.Id, at) == CellState.Current))
+                {
+                    Assert.True(sheet.Cells.Get(at.Row, at.Col) == now.Cells.Get(at.Row, at.Col), $"{Label}: sheet {now.Index + 1} {at} has another value than before.");
+                    ValuesKept += now.Cells.Formula(at.Row, at.Col) >= 0 && now.FormulaText(at)!.Contains('!', StringComparison.Ordinal) ? 1 : 0;
+                }
+            }
         }
 
         private void AssertNothingChanged(string marks, object styles, EditBook book, XlsxFile file)
@@ -241,7 +301,16 @@ public sealed class EditOracleTests
         private void Compare(EditBook book, EditBook twin, XlsxFile file)
         {
             CalculationOracle.AssertSameResults(twin.Workbook, twin.Calculator, book.Workbook, book.Calculator, Label, Tally);
-            CellsCompared += SavedBook.AssertEqualToFull(book, file, _states[_at], Label);
+            if (!withSheets)
+            {
+                CellsCompared += SavedBook.AssertEqualToFull(book, file, _states[_at], Label);
+                return;
+            }
+
+            // A calculator that has met no change of the sheets. The twin has the results already, which are the same, and keeps its own calculator for the next edit.
+            var calc = twin.Workbook.Calc;
+            CellsCompared += SavedBook.AssertEqualToFull(book, null, twin.Workbook, Label);
+            twin.Workbook.Calc = calc;
         }
 
         // The formats that an edit has added to the tables of the workbook stay there when it is undone (Docs/DECISIONS.md): they are behind the ones that were there, and no
@@ -270,13 +339,19 @@ public sealed class EditOracleTests
                     .Select(at => $"sheet {sheet.Index + 1} {at}: value"));
             }
 
+            if (withSheets)
+            {
+                Assert.Equal(_states[_at].Sheets.Select(sheet => sheet.Id), now.Sheets.Select(sheet => sheet.Id));
+                Assert.Equal(_states[_at].ActiveSheet, now.ActiveSheet);
+            }
+
             var differences = WorkbookComparer.Differences(_states[_at], now, limit: 100_000).Except(expected).ToList();
             Assert.True(differences.Count == 0, label + ": " + string.Join("; ", differences.Take(4)));
         }
 
         private void Keep(EditBook book, XlsxFile file)
         {
-            _states.Add(SavedBook.Of(file));
+            _states.Add(withSheets ? book.Workbook.Freeze() : SavedBook.Of(file));
             _stale.Add([.. StaleCells(book)]);
         }
 
