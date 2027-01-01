@@ -58,7 +58,7 @@ internal sealed partial class SheetsWindow
         {
             if (TabOf(chip) is { } tab)
             {
-                Workspace.Close(tab);
+                CloseTab(tab);
             }
         };
         Tabs.MoveRequested += (chip, index) =>
@@ -79,9 +79,9 @@ internal sealed partial class SheetsWindow
 
     private SheetsTab? TabOf(DocumentTab? chip) => Workspace.Tabs.FirstOrDefault(t => ReferenceEquals(t.Chip, chip));
 
-    private SheetsTab CreateTab(string path, WorkbookSession session)
+    private SheetsTab CreateTab(string? path, string title, WorkbookSession session)
     {
-        var tab = new SheetsTab(path, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
+        var tab = new SheetsTab(path, title, session, (p, isCsv, csv, token) => Flow.Opener(p, isCsv, csv, token), _shaper ??= new TextShaper(FontCatalog.CreateShipped()), RunLater);
         tab.View.Cells.FirstCellsDrawn += () =>
         {
             ReleaseBandInTwoFrames();
@@ -91,6 +91,7 @@ internal sealed partial class SheetsWindow
         {
             // The rest of the file was waiting for this picture.
             tab.Session.ReleaseRead();
+            RequestRecoveryOffer();
 
             // An empty sheet has no cells to wait for.
             if (tab.View.Cells.Scene?.Sheet is { IsComplete: true, UsedRows: 0 })
@@ -101,10 +102,13 @@ internal sealed partial class SheetsWindow
         tab.View.FormulaBar = new FormulaBar(tab, place => GoToTyped(tab, place), () => LeaveBar(tab), (run, after) => RunLater(run, after));
         AttachCells(tab);
         AttachEntries(tab);
+        AttachClipboard(tab);
         AttachStatus(tab);
+        AttachCalculation(tab);
         AttachFixBar(tab);
         AttachNotes(tab);
         AttachSheetTabs(tab);
+        tab.DirtyChanged += () => FollowRecovery(tab);
         if (_options.IsMeasuring)
         {
             // The bar with the notes is made later and gets the same; the one of a text file speaks only of what was chosen in it.
@@ -114,13 +118,14 @@ internal sealed partial class SheetsWindow
         tab.ReadFailed += error =>
         {
             FileFailed?.Invoke(error);
-            ShowCard(done => OpenErrorCard.CreateForRest(ShownName(path), error, done));
+            ShowCard(done => OpenErrorCard.CreateForRest(ShownName(tab), error, done));
         };
-        tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(path), error, done));
+        tab.ReopenFailed += error => ShowCard(done => OpenErrorCard.Create(ShownName(tab), error, done));
         tab.Changed += () =>
         {
             if (ReferenceEquals(Workspace.Active, tab))
             {
+                ShowWorking();
                 PlaceNavigator();
                 RefreshCommandStates();
             }
@@ -134,12 +139,18 @@ internal sealed partial class SheetsWindow
         {
             case NotifyCollectionChangedAction.Add:
                 var added = (SheetsTab)e.NewItems![0]!;
-                _recent.Touch(added.Path);
+                if (added.Path is { } path)
+                {
+                    _recent.Touch(path);
+                }
+
                 Tabs.Items.Insert(Math.Min(e.NewStartingIndex, Tabs.Items.Count), added.Chip);
                 HideStart();
                 break;
             case NotifyCollectionChangedAction.Remove:
-                Tabs.Items.Remove(((SheetsTab)e.OldItems![0]!).Chip);
+                var closed = (SheetsTab)e.OldItems![0]!;
+                Tabs.Items.Remove(closed.Chip);
+                Clips?.Forget(closed);
                 break;
             case NotifyCollectionChangedAction.Move:
                 Tabs.Items.Move(e.OldStartingIndex, e.NewStartingIndex);
@@ -167,7 +178,9 @@ internal sealed partial class SheetsWindow
         PlaceNavigator();
         Status.Message = Workspace.Active?.EntriesIfMade?.Reason;
         ShowCounts(null);
+        ShowWorking();
         ShowZoom();
+        ShowCalculation();
         ShowFigures();
         UpdateTitle();
         RefreshCommandStates();
@@ -181,7 +194,7 @@ internal sealed partial class SheetsWindow
     }
 
     private void UpdateTitle() =>
-        Title = !IsStartShown && Workspace.Active is { } tab ? $"{ShownName(tab.Path)} - {SheetsStrings.WindowTitle}" : SheetsStrings.WindowTitle;
+        Title = !IsStartShown && Workspace.Active is { } tab ? $"{ShownName(tab)} - {SheetsStrings.WindowTitle}" : SheetsStrings.WindowTitle;
 
     /// <summary>
     /// The page takes the keyboard once it is on screen, without a ring: nobody moved there with a key. A text box keeps it, and without <paramref name="evenFromAnotherPart"/> every control that is still there.
@@ -217,7 +230,7 @@ internal sealed partial class SheetsWindow
     {
         if ((FocusedElement() is DocumentTabItem chip ? TabOf(chip.Model) : Workspace.Active) is { } tab)
         {
-            Workspace.Close(tab);
+            CloseTab(tab);
         }
     }
 
@@ -269,6 +282,8 @@ internal sealed partial class SheetsWindow
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
         return HandoverQueue.Shorten(string.IsNullOrEmpty(name) ? path : name);
     }
+
+    private static string ShownName(SheetsTab tab) => ShownName(tab.Title);
 
     string IHandoverTarget.ShownName(string path) => ShownName(path);
 

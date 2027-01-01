@@ -24,7 +24,7 @@ internal sealed record Operand(CellKind Kind, double Number, string Text)
             return Unquote(text[1..^1]) is { } quoted ? new Operand(CellKind.Text, 0, quoted) : null;
         }
 
-        if (text.Equals("TRUE", StringComparison.OrdinalIgnoreCase) || text.Equals("FALSE", StringComparison.OrdinalIgnoreCase))
+        if (IsTrue(text) || text.Equals("FALSE", StringComparison.OrdinalIgnoreCase))
         {
             return new Operand(CellKind.Bool, text.Length == 4 ? 1 : 0, string.Empty);
         }
@@ -35,6 +35,17 @@ internal sealed record Operand(CellKind Kind, double Number, string Text)
             ? new Operand(CellKind.Number, isPercent ? number / 100 : number, string.Empty)
             : null;
     }
+
+    /// <summary>The operand that a value of a cell or of a formula is, where an empty one counts as 0. Null for an error.</summary>
+    public static Operand? Of(in CellValue value) => value.Kind switch
+    {
+        CellKind.Error => null,
+        CellKind.Text => new Operand(CellKind.Text, 0, value.Text ?? string.Empty),
+        CellKind.Bool => new Operand(CellKind.Bool, value.Number, string.Empty),
+        _ => new Operand(CellKind.Number, value.Number, string.Empty),
+    };
+
+    public static bool IsTrue(ReadOnlySpan<char> text) => text.Equals("TRUE", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The text between the quotes of a constant, null when a quote inside is not doubled or the text is too long.</summary>
     public static string? Unquote(ReadOnlySpan<char> inside)

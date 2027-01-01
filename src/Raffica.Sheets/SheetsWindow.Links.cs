@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Avalonia.Threading;
 using Raffica.Core.Text;
 using Raffica.Hosting;
 using Raffica.Sheets.Bars;
@@ -15,9 +17,10 @@ namespace Raffica.Sheets;
 internal sealed partial class SheetsWindow
 {
     private bool _isConfirmingLink;
+    private bool _isStateOfCellPosted;
 
     // What the shown buttons and lists say about the active cell.
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo) _shownOfCell;
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste, string? Save) _shownOfCell;
 
     private void AttachCells(SheetsTab tab)
     {
@@ -31,19 +34,46 @@ internal sealed partial class SheetsWindow
 
             // A refusal is about the cell of that moment, but an entry that was refused and waits is said until it is put right.
             Status.Message = tab.EntriesIfMade?.Reason;
-            if (StateOfCell() != _shownOfCell)
-            {
-                RefreshCommandStates();
-            }
+            RefreshStateOfCell();
         };
     }
 
-    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo) StateOfCell() => (
+    // After the key and its frame: an entry that opens or ends turns every command that changes cells, and a key must not wait for the buttons.
+    private void RefreshStateOfCell()
+    {
+        if (_isStateOfCellPosted)
+        {
+            return;
+        }
+
+        _isStateOfCellPosted = true;
+        Dispatcher.Post(
+            () =>
+            {
+                _isStateOfCellPosted = false;
+                var from = Stopwatch.GetTimestamp();
+                var isAnother = StateOfCell() != _shownOfCell;
+                CommandStatesMeasured?.Invoke(Stopwatch.GetElapsedTime(from).TotalMilliseconds);
+                if (isAnother)
+                {
+                    RefreshCommandStates();
+                }
+            },
+            DispatcherPriority.Background);
+    }
+
+    // One for each group of commands that go on and off together.
+    private (string? Link, string? Type, string? TypeReason, string? Undo, string? Redo, string? Edit, string? Fill, string? Insert, string? Paste, string? Save) StateOfCell() => (
         ReasonOfCells(SheetsCommandIds.OpenLink),
         Workspace.Active?.Choices?.LabelOf(SheetsCommandIds.CsvColumnType),
         ReasonOfCells(SheetsCommandIds.CsvColumnType),
         ReasonOfCells(SheetsCommandIds.Undo),
-        ReasonOfCells(SheetsCommandIds.Redo));
+        ReasonOfCells(SheetsCommandIds.Redo),
+        ReasonOfCells(SheetsCommandIds.EditCell),
+        ReasonOfCells(SheetsCommandIds.FillDown),
+        ReasonOfCells(SheetsCommandIds.InsertCells),
+        ReasonOfCells(SheetsCommandIds.Paste),
+        ReasonOfCells(SheetsCommandIds.Save));
 
     private void SelectAllCells()
     {
@@ -65,12 +95,15 @@ internal sealed partial class SheetsWindow
     /// <summary>Why a command that acts on the cells cannot do anything with those of the active file, or null.</summary>
     private string? ReasonOfCells(string id) => Workspace.Active is not { } tab ? null : id switch
     {
-        SheetsCommandIds.Save => SheetsStrings.ReasonCannotSave,
+        SheetsCommandIds.Save or SheetsCommandIds.SaveAs => ReasonOfSave(tab, id),
         SheetsCommandIds.Undo or SheetsCommandIds.Redo => EntryController.ReasonOf(tab, id),
+        SheetsCommandIds.Paste => EditCommands.ReasonOf(tab, id) ?? (Clips?.WouldMove(tab) == true ? EditCommands.ReasonOfMove(tab) : null),
+        _ when EditCommands.ChangesCells(id) => EditCommands.ReasonOf(tab, id),
         SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
         SheetsCommandIds.PreviousSheet or SheetsCommandIds.NextSheet => ReasonOfStep(tab, id),
         SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),
         SheetsCommandIds.SelectAll or SheetsCommandIds.OpenLink => ReasonOfSelection(tab, id),
+        SheetsCommandIds.CalculateNow or SheetsCommandIds.CalculateManually => ReasonOfCalculation(tab, id),
         SheetsCommandIds.CsvSeparator or SheetsCommandIds.CsvDecimalMark or SheetsCommandIds.CsvColumnType or SheetsCommandIds.CsvBar =>
             tab.Choices is { } choices ? choices.ReasonOf(id) : SheetsStrings.ReasonNoTextFile,
         _ => null,

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using Raffica.Core.Documents;
 using Raffica.Hosting.Recovery;
 using Raffica.Write.Docx;
 using Raffica.Write.Editing;

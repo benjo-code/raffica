@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
@@ -141,6 +142,53 @@ public sealed class TypingTests
         Assert.Equal(SheetKit.Cell("D12"), sheet.Cells.Position.Selection.Input);
         await sheet.SettleAsync();
         Assert.Equal(("1", "2", "3"), (sheet.Value("B10"), sheet.Value("C10"), sheet.Value("D10")));
+    }
+
+    // What Excel answers to the same keys (Docs/sheets-excel-check.md, "Files the app saved (5.3c)"). A minus is the key with Shift, a small letter is typed.
+    [AvaloniaTheory]
+    [InlineData("E11", "Tab -Tab -Tab Enter", "E12")]
+    [InlineData("E11", "Tab -Tab -Tab Tab Tab Enter", "E12")]
+    [InlineData("E11", "-Tab Enter", "D12")]
+    [InlineData("E11", "Tab Tab -Enter", "G10")]
+    [InlineData("E11", "Tab Tab -Enter Enter", "G11")]
+    [InlineData("E11", "Tab Tab Enter Tab Enter", "E13")]
+    [InlineData("C5", "a Tab b Tab c Enter", "C6")]
+    [InlineData("E8", "x -Tab y -Tab z Enter", "C9")]
+    [InlineData("E11", "x Tab y -Tab z -Tab w Enter", "E12")]
+    public async Task TheWayWithTabEndsWhereExcelEndsIt(string from, string keys, string to)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture);
+        sheet.GoTo(from);
+        foreach (var key in keys.Split(' '))
+        {
+            if (char.IsAsciiLetterLower(key[0]))
+            {
+                sheet.Type(key);
+                continue;
+            }
+
+            sheet.Press(key.EndsWith("Tab", StringComparison.Ordinal) ? PhysicalKey.Tab : PhysicalKey.Enter, key[0] == '-' ? RawInputModifiers.Shift : RawInputModifiers.None);
+        }
+
+        Assert.Equal(SheetKit.Cell(to), sheet.Cells.Position.Selection.Input);
+    }
+
+    // The cells draw Calibri and a font that is not installed with Carlito, which comes with the app, on every system.
+    [AvaloniaTheory]
+    [InlineData("Calibri")]
+    [InlineData("calibri light")]
+    [InlineData("Nowhere Sans")]
+    public async Task TheEntryHasTheLettersOfTheCell(string font)
+    {
+        using var fixture = new WindowFixture();
+        var styles = $"<styleSheet xmlns=\"{XlsxBuilder.Main}\"><fonts><font><sz val=\"11\"/><name val=\"{font}\"/></font></fonts><cellXfs><xf fontId=\"0\"/></cellXfs></styleSheet>";
+        var sheet = await EditedSheet.OpenAsync(fixture, new XlsxBuilder().Styles(styles).Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>").Build());
+        sheet.GoTo("A2");
+        sheet.Type("x");
+        var box = sheet.Box;
+        Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(box.FontFamily, box.FontStyle, box.FontWeight), out var face));
+        Assert.Equal("Carlito", face.FamilyName);
     }
 
     [AvaloniaFact]

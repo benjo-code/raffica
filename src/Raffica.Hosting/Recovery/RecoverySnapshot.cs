@@ -23,7 +23,7 @@ internal abstract record SnapshotResult
 }
 
 /// <summary>
-/// Writes the recovery copy of one tab: the subject writes the file at <see cref="RecoveryStore.DocxPathOf"/> (<see cref="IRecoverySubject.WriteAsync"/>, which holds its own model
+/// Writes the recovery copy of one tab: the subject writes the file at <see cref="RecoveryStore.CopyPathOf"/> (<see cref="IRecoverySubject.WriteAsync"/>, which holds its own model
 /// while it reads it), and this class then writes the sidecar.
 /// </summary>
 /// <remarks>
@@ -72,7 +72,10 @@ internal static class RecoverySnapshot
         }
     }
 
-    /// <summary>A task that completes when no snapshot of the file is in flight (at once when none is). Await it, never wait on it.</summary>
+    /// <summary>
+    /// A task that completes when no snapshot of the file is in flight (at once when none is). Await it. Only a window that has closed may wait on it, for a moment and once the write was
+    /// told to end: nothing runs behind an await when the app ends with the window. The write needs nothing of the UI thread.
+    /// </summary>
     public static Task WhenIdleAsync(object file)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -133,7 +136,7 @@ internal static class RecoverySnapshot
             {
                 var self = Self();
                 store.EnsureFolder();
-                return (self.Id, self.Started, store.DocxPathOf(id), store.SidecarExists(id));
+                return (self.Id, self.Started, store.CopyPathOf(id), store.SidecarExists(id));
             }, CancellationToken.None).ConfigureAwait(false);
             hadSidecar = existing;
             var write = await subject.WriteAsync(path, token).ConfigureAwait(false);

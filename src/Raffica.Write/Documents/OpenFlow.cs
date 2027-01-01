@@ -1,3 +1,4 @@
+using Raffica.Core.Documents;
 using Raffica.Hosting.Recovery;
 using Raffica.Hosting.Saving;
 using Raffica.Write.Docx;

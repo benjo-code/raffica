@@ -52,6 +52,9 @@ internal interface IRecoverySubject
     /// <summary>The reason no copy can be made now, or null.</summary>
     SnapshotSkip? CannotSnapshotNow { get; }
 
+    /// <summary>How long the scheduler waits at least between the end of a copy and the next one; asked anew at each beat. Zero, so none, for a tab whose copies cost next to nothing.</summary>
+    TimeSpan MinimumPause => TimeSpan.Zero;
+
     /// <summary>
     /// Writes the model to <paramref name="path"/> (the folder exists) and says which revision it was. Called after the folder work of the snapshot, on whatever thread that
     /// left; the subject takes the hold on its model itself and, while it holds it, checks once more that a copy can be made (<see cref="SnapshotWrite.Skipped"/> then). A write

@@ -15,6 +15,9 @@ internal static class OpenErrorCard
     public static Dialog CreateForRest(string fileName, OpenError error, Action done) =>
         Create(SheetsStrings.ReadFailedTitle, fileName, [SheetsStrings.ReadFailedReason, OpenErrors.ReasonForRest(error)], done);
 
+    /// <summary>For a recovery copy that cannot be read. The file of the same name can be in order, and this says so.</summary>
+    public static Dialog CreateForCopy(string fileName, Action done) => Create(SheetsStrings.RecoveryErrorTitle, fileName, [SheetsStrings.RecoveryErrorReason], done);
+
     private static Dialog Create(string title, string fileName, IReadOnlyList<string> texts, Action done)
     {
         ArgumentNullException.ThrowIfNull(fileName);

@@ -1214,6 +1214,14 @@ jobs:
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case edit-early-50k --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/edit-early-50k.csv
 
+      - name: Recovery copy and save, workbook of 1,000,000 rows, and the keys meanwhile (sheets, recorded)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case work-1m --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/work-1m.csv
+
+      - name: Entry with many dependents and inserted row, workbook of 50,000 rules, and the keys meanwhile (sheets, recorded)
+        if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
+        run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case work-50k --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/work-50k.csv
+
       - name: Memory with the CSV of 1,000,000 rows open (sheets)
         if: ${{ !cancelled() && inputs.cases == 'all' && inputs.target == 'sheets' }}
         run: dotnet run bench/shell-probe/measure.cs -- run --target sheets --exe ${{ env.EXE }} --case memory-csv --machine ${{ inputs.platform }} --testdata out/sheets-data --out ${{ env.OUT }}/memory-csv.csv

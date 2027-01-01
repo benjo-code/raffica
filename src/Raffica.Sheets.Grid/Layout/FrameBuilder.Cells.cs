@@ -80,9 +80,9 @@ public sealed partial class FrameBuilder
 
             ref readonly var value = ref _values[(r * columns.Count) + c];
             var look = LookOf(cell, rowStyle, value, out var decoration);
-            if (value.Kind != CellKind.Empty || look.Fill is not null || look.Borders != default || decoration is not null)
+            if (value.Kind != CellKind.Empty || look.Fill is not null || look.Borders != default || decoration is not null || MarkOf(cell) == BoxMark.Wrong)
             {
-                boxes.Add(Box(new Place(cell, new CellRange(cell, cell), bounds, across, _ordinals[column.Index]), value, look, decoration));
+                boxes.Add(Marked(Box(new Place(cell, new CellRange(cell, cell), bounds, across, _ordinals[column.Index]), value, look, decoration)));
             }
         }
 
@@ -172,8 +172,12 @@ public sealed partial class FrameBuilder
         // No rule can be asked about a formula whose result is not known.
         return _rules is null || (value.Kind == CellKind.Empty && _sheet.Cells.Formula(cell.Row, cell.Col) >= 0)
             ? plain
-            : _rules.Apply(plain, cell, value, out decoration);
+            : _rules.Apply(plain, cell, value, out decoration, _answers);
     }
+
+    private BoxMark MarkOf(CellRef cell) => _marks is null ? BoxMark.None : _marks(cell);
+
+    private CellBox Marked(CellBox box) => MarkOf(box.Cell) is not BoxMark.None and var mark ? box with { Mark = mark } : box;
 
     private CellBox Loading(CellRef cell, CellRange merge, SKRect bounds) =>
         new(cell, merge, bounds, bounds, string.Empty, null, _styles.Default, default, null, true);
@@ -203,7 +207,7 @@ public sealed partial class FrameBuilder
                 : last.Row >= _sheet.LoadedRows ? default
                 : PlainLook(new CellRef(last.Row, first.Col), RowStyle(last.Row)).Borders.Bottom,
         };
-        return Box(new Place(first, merge, bounds, across, -1), value, WithBorders(merge, look, borders), decoration);
+        return Marked(Box(new Place(first, merge, bounds, across, -1), value, WithBorders(merge, look, borders), decoration));
     }
 
     private CellLook WithBorders(CellRange merge, CellLook look, CellBorders borders)
@@ -266,7 +270,7 @@ public sealed partial class FrameBuilder
         var look = LookOf(cell, rowStyle, value, out var decoration);
         var (left, right) = ColumnEdges(ordinal, across.Shift);
         var bounds = Rect(left, row.Start, right, row.End);
-        var box = Box(new Place(cell, new CellRange(cell, cell), bounds, across, ordinal), value, look, decoration);
+        var box = Marked(Box(new Place(cell, new CellRange(cell, cell), bounds, across, ordinal), value, look, decoration));
         if (box.TextClip.Right > across.Start && box.TextClip.Left < across.End)
         {
             boxes.Add(box);

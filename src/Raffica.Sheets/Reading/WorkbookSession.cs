@@ -38,6 +38,8 @@ internal sealed partial class WorkbookSession : IDisposable
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     // Of the worker alone.
+    private bool _isHandlerBroken;
+    private bool _cannotIndexTexts;
     private XlsxFile? _workbookFile;
     private CsvFile? _textFile;
     private CsvOptions _options = new();
@@ -94,6 +96,8 @@ internal sealed partial class WorkbookSession : IDisposable
         LookAtView,
         TellAboutView,
         CalculateView,
+        CalculateEntered,
+        AnswerRules,
         Read,
         IndexTexts,
         CalculateAll,
@@ -198,13 +202,7 @@ internal sealed partial class WorkbookSession : IDisposable
         token.ThrowIfCancellationRequested();
 
         var session = new WorkbookSession(culture, today, beforeStep, openWorkbook, restHold, seams) { _options = (csv ?? new CsvOptions()) with { FirstRows = ReadSteps.First } };
-        session.Stopped = Task.Factory.StartNew(() => session.Run(path, isCsv), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        using (token.Register(() => session.CancelOpening(token)))
-        {
-            await session._opened.Task.ConfigureAwait(false);
-        }
-
-        return session;
+        return await session.StartAsync(path, isCsv, token).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -219,9 +217,7 @@ internal sealed partial class WorkbookSession : IDisposable
         ArgumentNullException.ThrowIfNull(sheetName);
         ArgumentNullException.ThrowIfNull(culture);
         var session = new WorkbookSession(culture, today, null, _ => XlsxFile.New(sheetName, letter), restHold, seams);
-        session.Stopped = Task.Factory.StartNew(() => session.Run(string.Empty, isCsv: false), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        await session._opened.Task.ConfigureAwait(false);
-        return session;
+        return await session.StartAsync(string.Empty, isCsv: false, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>The newest state of a sheet; null as long as nothing of it was read, and always for one that has no cells.</summary>
@@ -302,6 +298,18 @@ internal sealed partial class WorkbookSession : IDisposable
 
     private void CheckSheet(int sheet) => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)_scenes.Length, nameof(sheet));
 
+    // Starts the worker, and ends with the first screen.
+    private async Task<WorkbookSession> StartAsync(string path, bool isCsv, CancellationToken token)
+    {
+        Stopped = Task.Factory.StartNew(() => Run(path, isCsv), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await using (token.Register(() => CancelOpening(token)).ConfigureAwait(false))
+        {
+            await _opened.Task.ConfigureAwait(false);
+        }
+
+        return this;
+    }
+
     private void CancelOpening(CancellationToken token)
     {
         // The session is the caller's when the file was opened before.
@@ -353,8 +361,8 @@ internal sealed partial class WorkbookSession : IDisposable
 
     // Under the gate.
     private bool CanEnd(Job job) =>
-        job.Sheet < 0
-        || _failures[job.Sheet] is not null
+        job.Sheet < 0 ? job.Needs == EditNeeds.Sheet || !HasSheetsToRead
+        : _failures[job.Sheet] is not null
         || (IsWhole(job.Sheet) && (job.Needs == EditNeeds.Sheet || !HasSheetsToRead));
 
     private bool IsWhole(int sheet) => Scene(sheet)?.Sheet.IsComplete == true;
@@ -411,6 +419,7 @@ internal sealed partial class WorkbookSession : IDisposable
         {
             _workbookFile = _openWorkbook(path);
             _workbook = _workbookFile.Workbook;
+            Kind = _workbookFile.Kind;
         }
 
         // For a text file too, which has two workbooks one after the other: the styles of all its workbooks are the same ones.
@@ -440,29 +449,14 @@ internal sealed partial class WorkbookSession : IDisposable
             _countedFrom = Stopwatch.GetTimestamp();
             try
             {
-                switch (step)
+                try
                 {
-                    case Step.Job:
-                        job!.Run();
-                        break;
-                    case Step.Read:
-                        Read(sheet);
-                        break;
-                    case Step.LookAtView:
-                        LookAtView();
-                        break;
-                    case Step.TellAboutView:
-                        TellAboutView();
-                        break;
-                    case Step.IndexTexts:
-                        _workbook.Strings.IndexTexts(() => _token.IsCancellationRequested);
-                        break;
-                    case Step.PrepareRules:
-                        PrepareRules();
-                        break;
-                    default:
-                        Calculate(step == Step.CalculateAll);
-                        break;
+                    Do(step, job, sheet);
+                }
+                catch (Exception) when (!_isHandlerBroken && !_stop.IsCancellationRequested)
+                {
+                    // What was entered is in the workbook, and must not go with the worker because of what comes behind it.
+                    GiveUp(step);
                 }
 
                 // Outside the job: what a handler throws ends the session and is no failure of a change that was made.
@@ -474,6 +468,64 @@ internal sealed partial class WorkbookSession : IDisposable
                 EndStep();
             }
         }
+    }
+
+    private void Do(Step step, Job? job, int sheet)
+    {
+        switch (step)
+        {
+            case Step.Job:
+                job!.Run();
+                break;
+            case Step.Read:
+                Read(sheet);
+                break;
+            case Step.LookAtView:
+                LookAtView();
+                break;
+            case Step.TellAboutView:
+                TellAboutView();
+                break;
+            case Step.IndexTexts:
+                _workbook.Strings.IndexTexts(() => _token.IsCancellationRequested);
+                break;
+            case Step.PrepareRules:
+                PrepareRules();
+                break;
+            case Step.CalculateEntered:
+                CalculateEntered();
+                break;
+            case Step.AnswerRules:
+                AnswerRules();
+                break;
+            default:
+                Calculate(step == Step.CalculateAll);
+                break;
+        }
+    }
+
+    // Behind an exception that nobody expected. Whatever is given up here is not begun again at once, or the worker would do nothing else.
+    private void GiveUp(Step step)
+    {
+        switch (step)
+        {
+            case Step.IndexTexts:
+                _faultsBefore++;
+                _cannotIndexTexts = true;
+                break;
+            case Step.PrepareRules:
+                _faultsBefore++;
+                _rulesDue.Clear();
+                break;
+            case Step.TellAboutView or Step.CalculateView or Step.CalculateEntered or Step.CalculateAll or Step.AnswerRules:
+                GiveUpCalculation();
+                break;
+            default:
+                _faultsBefore++;
+                break;
+        }
+
+        SetStatus();
     }
 
     private void Read(int sheet)
@@ -595,8 +647,10 @@ internal sealed partial class WorkbookSession : IDisposable
         return HasViewToLookAt() ? Step.LookAtView
             : HasViewToTell() ? Step.TellAboutView
             : _isViewDue && MayCalculate ? Step.CalculateView
+            : IsByHand && _calculator?.HasEntered == true ? Step.CalculateEntered
+            : HasRulesToAsk() ? Step.AnswerRules
             : sheet >= 0 ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
-            : (_isEdited || _isEditExpected) && !_workbook.Strings.IsIndexed ? Step.IndexTexts
+            : (_isEdited || _isEditExpected) && !_cannotIndexTexts && !_workbook.Strings.IsIndexed ? Step.IndexTexts
             : HasFormulasToRead || (_isRestDue && MayCalculate) ? Step.CalculateAll
             : _rulesDue.Count > 0 ? Step.PrepareRules
             : Step.None;
@@ -651,6 +705,11 @@ internal sealed partial class WorkbookSession : IDisposable
 
         // The calculator does not know its formulas yet, and may have others that lacked the sheet.
         _isSheetNew |= isDone;
+        if (isDone)
+        {
+            AskAgainForUnknown();
+        }
+
         PublishScene(sheet, loadedRows, preparesRules: true);
         _sheetsToRead -= isDone ? 1 : 0;
         _csv = _import is null ? null : CsvDetails.Of(_import, _options);
@@ -669,7 +728,7 @@ internal sealed partial class WorkbookSession : IDisposable
         if (preparesRules)
         {
             // Only the end of the session interrupts this: it begins from the start again, and would never be done for somebody who holds an arrow key down.
-            rules.Prepare(_stop.Token);
+            Prepare(rules, sheet.Index, _stop.Token);
         }
 
         if (rules.IsPrepared)
@@ -682,19 +741,21 @@ internal sealed partial class WorkbookSession : IDisposable
         }
 
         _published[sheet.Index] = RevisionsOf(sheet);
-        var scene = new SheetScene(captured, _styles, rules, sheet.Hyperlinks.Snapshot(), sheet.Formulas.Snapshot(), FactsOf(sheet.Index, captured), _editor?.State ?? 0);
+        var scene = new SheetScene(captured, _styles, rules, sheet.Hyperlinks.Snapshot(), sheet.Formulas.Snapshot(), FactsOf(sheet.Index, captured, rules), _editor?.State ?? 0);
         Volatile.Write(ref _scenes[sheet.Index], scene);
+        _unshown.Remove(sheet.Index);
+        _untold = Shown.Nothing;
         _isNews = true;
     }
 
     private CsvRetype Retype(int column, ColumnType type)
     {
-        if (_editor is { } editor && (editor.State != 0 || editor.CanUndo || editor.CanRedo))
+        if (_import is null || (_editor is { } editor && (editor.State != 0 || editor.CanUndo || editor.CanRedo)))
         {
-            throw new OperationCanceledException("The file was edited.");
+            throw new OperationCanceledException("The file was edited or saved.");
         }
 
-        var retype = ColumnTypes.Set(_import!, column, type, _stop.Token);
+        var retype = ColumnTypes.Set(_import, column, type, _stop.Token);
 
         // The one before no longer describes the cells, and neither do the editor and the calculator, which were not told.
         _import = retype.Import;
@@ -718,7 +779,10 @@ internal sealed partial class WorkbookSession : IDisposable
         {
             if (!_isDisposed)
             {
+                // What a handler throws ends the session, whatever the worker is doing.
+                _isHandlerBroken = true;
                 Changed?.Invoke();
+                _isHandlerBroken = false;
             }
         }
 

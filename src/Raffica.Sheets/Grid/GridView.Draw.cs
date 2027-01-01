@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Reading;
 
 namespace Raffica.Sheets.Grid;
 
@@ -43,6 +44,7 @@ internal sealed partial class GridView
     private double _frameScaling;
     private int _isDrawn;
     private int _areCellsDrawn;
+    private bool _showsWaiting;
 
     // What the frames cost that were built since the last one was drawn. Only while somebody measures.
     private double _buildMs;
@@ -79,6 +81,24 @@ internal sealed partial class GridView
     /// </summary>
     internal long CellsDrawnAt { get; private set; }
 
+    /// <summary>Whether the cells whose values are still to be calculated are quiet. They are nearly always there a moment later, and all of them would flicker with each edit.</summary>
+    public bool ShowsWaiting
+    {
+        get => _showsWaiting;
+        set
+        {
+            if (_showsWaiting != value)
+            {
+                _showsWaiting = value;
+                if (Scene?.Facts.IsAllCurrent == false)
+                {
+                    _isStale = true;
+                    InvalidateVisual();
+                }
+            }
+        }
+    }
+
     /// <summary>Whether a frame of the sheet could not be painted since the sheet is shown.</summary>
     public bool IsDrawnInPart => _losses.HasFailed;
 
@@ -108,7 +128,9 @@ internal sealed partial class GridView
                 OnPaintFailed(losses);
             },
             FrameMeasured is null ? null : TimeFrame()));
-        DrawChosen(context);
+        DrawDashed(context, Copied);
+        DrawDashed(context, Chosen);
+        DrawHandles(context);
     }
 
     /// <summary>What the render thread calls with the start and the end of the painting of this frame.</summary>
@@ -166,7 +188,7 @@ internal sealed partial class GridView
         if (!isInPlace)
         {
             _builder ??= new FrameBuilder(Scene!.Sheet, Scene.Styles, _geometry!, _shaper, Scene.Rules);
-            _plain = _builder.Build(viewport, _selection);
+            _plain = _builder.Build(viewport, _selection, Scene!.Facts.Answers, Scene.Facts.IsAllCurrent ? null : MarkOf);
         }
 
         LastFrame = WithPending(_plain!);
@@ -179,7 +201,7 @@ internal sealed partial class GridView
         (_isStale, _isSelectionStale, _frameViewport, _frameScaling) = (false, false, viewport, scaling);
         FrameBuilds++;
         InView?.Invoke(CellsIn(viewport));
-        if (Scene!.Rules.SkippedRules is var skipped && skipped != _losses.SkippedRules)
+        if (Scene!.SkippedRules is var skipped && skipped != _losses.SkippedRules)
         {
             // Rules are also left out where too many meet. This is a render pass, so nobody may hear of it yet.
             _losses.SkippedRules = skipped;
@@ -188,6 +210,19 @@ internal sealed partial class GridView
 
         return LastFrame;
     }
+
+    // While the worker is at something long it says nothing of the cells that are scrolled to or of another sheet. As long as anything waits any value there can be one that
+    // does, and is drawn as such: a snapshot does not say which cells an array fills, so that goes for all of them.
+    private BoxMark MarkOf(CellRef cell) =>
+        KnownMarkOf(cell) is not BoxMark.None and var mark ? mark
+        : ShowsWaiting && !Scene!.Facts.Tells(cell, (Scene.Sheet.FrozenFrom, Scene.Sheet.FrozenTo)) && Scene.Sheet.Cells.KindOf(cell.Row, cell.Col) != CellKind.Empty ? BoxMark.Waits
+        : BoxMark.None;
+
+    private BoxMark KnownMarkOf(CellRef cell) =>
+        !Scene!.Facts.Marks.TryGetValue(cell, out var mark) ? BoxMark.None
+        : mark != CellMark.Waiting ? BoxMark.Wrong
+        : ShowsWaiting ? BoxMark.Waits
+        : BoxMark.None;
 
     private CellRange CellsIn(in GridViewport viewport)
     {

@@ -22,6 +22,9 @@ internal sealed partial class WorkbookSession
     private IReadOnlyList<DefinedName>? _outlinedNames;
     private IReadOnlyList<SheetTable>?[] _outlinedTables = [];
 
+    // The sheets that have a scene of before the last changes, because no other one could be made.
+    private readonly HashSet<int> _unshown = [];
+
     private volatile EditStatus _status = EditStatus.Empty;
 
     /// <summary>What an edit has left the workbook as, and how far it is calculated. It is published after the scenes: who sees a state here finds it in the scenes too.</summary>
@@ -91,7 +94,15 @@ internal sealed partial class WorkbookSession
         sheet = changed.Count > 0 ? changed[0].Sheet : sheet;
         _hasChanged = _isEdited = true;
         AskForCalculation();
-        CalculateUntil(_clock() + EditMs, all: !HasSheetsToRead);
+        OutdateAnswers();
+        var end = _clock() + EditMs;
+        CalculateUntil(end, all: !HasSheetsToRead);
+        if (IsByHand)
+        {
+            // Excel calculates what was typed all the same.
+            Enter(() => _token.IsCancellationRequested || _clock() >= end, changed);
+        }
+
         PublishChanged([sheet, .. changed.Select(each => each.Sheet)]);
         var reason = changed is [{ Range: var range }] && range.First == range.Last ? calculator.ReasonOf(sheet, range.First) : NotSupported.None;
         (_restMs, _countedFrom) = (0, Stopwatch.GetTimestamp());
@@ -110,14 +121,25 @@ internal sealed partial class WorkbookSession
                 continue;
             }
 
-            if (_published[sheet.Index] != RevisionsOf(sheet) || edited.Contains(sheet.Index))
+            try
             {
-                PublishScene(sheet, int.MaxValue, preparesRules: false);
+                if (_published[sheet.Index] != RevisionsOf(sheet) || edited.Contains(sheet.Index))
+                {
+                    PublishScene(sheet, int.MaxValue, preparesRules: false);
+                }
+                else if (FactsOf(sheet.Index, scene.Sheet, scene.Rules) is var facts && !facts.IsSame(scene.Facts))
+                {
+                    Volatile.Write(ref _scenes[sheet.Index], scene with { Facts = facts });
+                    _isNews = true;
+                }
             }
-            else if (FactsOf(sheet.Index, scene.Sheet) is var facts && !facts.IsSame(scene.Facts))
+            catch (Exception)
             {
-                Volatile.Write(ref _scenes[sheet.Index], scene with { Facts = facts });
-                _isNews = true;
+                // The change counts all the same and can be saved. It is tried again when the sheet is another one, and until then it is said that something is not shown.
+                _faultsBefore++;
+                _published[sheet.Index] = RevisionsOf(sheet);
+                _unshown.Add(sheet.Index);
+                _rulesDue.Remove(sheet.Index);
             }
         }
 
@@ -147,7 +169,11 @@ internal sealed partial class WorkbookSession
 
     private void SetStatus()
     {
-        var status = new EditStatus(_editor?.State ?? 0, _editor?.CanUndo ?? false, _editor?.CanRedo ?? false, _sheetsToRead == 0, CalculationStatus());
+        var status = new EditStatus(_editor?.State ?? 0, _editor?.CanUndo ?? false, _editor?.CanRedo ?? false, _sheetsToRead == 0, CalculationStatus())
+        {
+            HasUnshown = _unshown.Count > 0,
+            SavedState = _savedState,
+        };
         _faults = _faultsBefore + (_editor?.Failures ?? 0) + (_calculator?.Failures ?? 0);
         if (status != _status)
         {

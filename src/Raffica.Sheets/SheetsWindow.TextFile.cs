@@ -1,7 +1,9 @@
+using Avalonia.Controls;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Documents;
+using Raffica.Sheets.Editing;
 using Raffica.Shell.Frame;
 
 namespace Raffica.Sheets;
@@ -80,10 +82,16 @@ internal sealed partial class SheetsWindow
 
         void Show()
         {
+            if (tab.Session.Csv is null && bar.IsVisible)
+            {
+                // It was saved as a workbook: nothing holds any more of what the bar says.
+                HideFixBar(tab, bar);
+            }
+
             if (tab.Choices is { } choices)
             {
                 column = choices.Column;
-                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange, choices.PendingType, choices.IsEdited);
+                bar.Show(choices.Csv, choices.Column, choices.IsBroken, choices.Pending, tab.LastChange, choices.PendingType, choices.IsEdited, choices.IsSaving);
             }
         }
 
@@ -150,19 +158,27 @@ internal sealed partial class SheetsWindow
     {
         if (Workspace.Active is { View.FixBar: { } bar } tab)
         {
-            var hadKeyboard = bar.IsKeyboardFocusWithin;
-            bar.IsVisible = isShown;
             if (isShown)
             {
+                bar.IsVisible = true;
                 ShowCounts(null);
             }
-
-            if (hadKeyboard && !isShown)
+            else
             {
-                FocusCells(tab);
+                HideFixBar(tab, bar);
             }
 
             RefreshCommandStates();
+        }
+    }
+
+    private void HideFixBar(SheetsTab tab, Control bar)
+    {
+        var hadKeyboard = bar.IsKeyboardFocusWithin;
+        bar.IsVisible = false;
+        if (hadKeyboard)
+        {
+            FocusCells(tab);
         }
     }
 
@@ -180,8 +196,15 @@ internal sealed partial class SheetsWindow
     /// <summary>How often a list of the ribbon was asked what it holds: not before one is opened.</summary>
     internal int ListReads { get; private set; }
 
-    /// <summary>The list of a command of the text files. There is nothing to choose without one.</summary>
-    private PickerDefinition PickerOf(string id) => new(
+    /// <summary>The list of a command: where cells are inserted or deleted, or what holds for a text file, where there is nothing to choose without one.</summary>
+    private PickerDefinition PickerOf(string id) => EditCommands.ItemsOf(id) is not null ? new(
+        () =>
+        {
+            ListReads++;
+            return EditCommands.ItemsOf(id)!;
+        },
+        value => RunCommand(id, value),
+        IsAction: true) : new(
         () =>
         {
             ListReads++;

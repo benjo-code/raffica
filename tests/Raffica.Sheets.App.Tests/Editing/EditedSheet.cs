@@ -15,6 +15,7 @@ using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Tests.Support;
+using Raffica.Sheets.Xlsx;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.SheetsApp.Tests.Grid;
 using Raffica.Shell.Frame;
@@ -28,11 +29,27 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
 {
     /// <summary>Opens a workbook and waits until its cells have the keyboard.</summary>
     /// <param name="isWhole">Whether to wait for the last row of the first sheet too.</param>
-    public static async Task<EditedSheet> OpenAsync(WindowFixture fixture, byte[] content, string culture = "", bool isWhole = true)
+    /// <param name="prepare">Called with the file before it is read.</param>
+    /// <param name="seams">What the test holds of the session.</param>
+    public static async Task<EditedSheet> OpenAsync(
+        WindowFixture fixture, byte[] content, string culture = "", bool isWhole = true, string name = "a.xlsx", Action<XlsxFile>? prepare = null, SessionSeams? seams = null)
     {
-        fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) =>
-            WorkbookSession.OpenAsync(path, isCsv, csv, CultureInfo.GetCultureInfo(culture), new DateOnly(2026, 12, 25), token);
-        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", content));
+        fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
+            path,
+            isCsv,
+            csv,
+            CultureInfo.GetCultureInfo(culture),
+            new DateOnly(2026, 12, 25),
+            null,
+            p =>
+            {
+                var file = XlsxFile.Open(p);
+                prepare?.Invoke(file);
+                return file;
+            },
+            token,
+            seams: seams);
+        var window = await fixture.ShowWithAsync(fixture.NewFile(name, content));
         var tab = window.Workspace.Active!;
         SetKeys(tab, fixture.IsMac);
         await WaitAsync(() => tab.View.Cells.Scene is { } scene && (!isWhole || scene.Sheet.IsComplete));
@@ -70,7 +87,7 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
     public CellEdit? Entry => Tab.EntriesIfMade?.Edit;
 
     // In the app the cells and the formula bar ask the system.
-    private static void SetKeys(SheetsTab tab, bool isMac)
+    internal static void SetKeys(SheetsTab tab, bool isMac)
     {
         tab.View.Cells.MacOsKeys = isMac;
         ((FormulaBar)tab.View.FormulaBar!).ContentBox.MacOsKeys = isMac;
@@ -155,20 +172,19 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
         return body.Single(box => box.Cell == SheetKit.Cell(cell));
     }
 
-    private Point PointIn(string cell)
-    {
-        var place = Headers(cell);
-        return Cells.TranslatePoint(place, Window)!.Value;
-    }
-
-    // An empty cell has no box, so its place is that of its headers.
-    private Point Headers(string cell)
+    /// <summary>Where a cell stands in the view of the cells, also an empty one, which has no box.</summary>
+    public Rect PlaceOfAny(string cell)
     {
         Layout(Window);
         Window.CaptureRenderedFrame()?.Dispose();
         var (at, regions) = (SheetKit.Cell(cell), Cells.LastFrame!.Regions);
-        var column = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.ColumnHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Col == at.Col);
-        var row = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.RowHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Row == at.Row);
-        return new Point(column.Bounds.MidX, row.Bounds.MidY);
+        var column = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.ColumnHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Col == at.Col).Bounds;
+        var row = regions.Where(region => region.Kind == Raffica.Sheets.Grid.RegionKind.RowHeaders).SelectMany(region => region.Cells).Single(box => box.Cell.Row == at.Row).Bounds;
+        return new Rect(column.Left, row.Top, column.Width, row.Height);
+    }
+
+    private Point PointIn(string cell)
+    {
+        return Cells.TranslatePoint(PlaceOfAny(cell).Center, Window)!.Value;
     }
 }

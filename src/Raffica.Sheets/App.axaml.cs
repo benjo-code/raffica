@@ -8,6 +8,7 @@ using Raffica.Core.Hosting;
 using Raffica.Core.Settings;
 using Raffica.Distribution;
 using Raffica.Hosting;
+using Raffica.Hosting.Recovery;
 using Raffica.Sheets.Platform.MacOS;
 using Raffica.Sheets.Settings;
 using Raffica.Shell;
@@ -25,6 +26,9 @@ internal sealed partial class App : Application
 
     // Whether the windows belong to a host and have their menus in the menu bar: on macOS, where the app goes on without a window. A measurement has one window and ends with it.
     private readonly bool _isHosted;
+
+    // The recovery copies are offered once, whichever window comes first.
+    private readonly RecoveryCoordinator _recovery = new();
 
     // On macOS: the owner of the windows, and the menu under the name of the app, which is there first.
     private WindowHost? _host;
@@ -100,7 +104,10 @@ internal sealed partial class App : Application
 
     private SheetsWindow CreateWindow(SheetsOptions options, SheetsSettingsStore settings)
     {
-        var window = new SheetsWindow(options, settings, new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(options.SettingsFile))), deferRibbon: true);
+        var window = new SheetsWindow(options, settings, new RecentService(new RecentFilesStore(AppFiles.Sheets.RecentPathFor(options.SettingsFile))), deferRibbon: true)
+        {
+            RecoveryOffer = _recovery,
+        };
         if (_isHosted)
         {
             SheetsMacMenu.Attach(window);

@@ -56,12 +56,16 @@ public sealed class CorpusCalculationTests
         Assert.InRange(files.Sum(file => file.Unblocked), 5, int.MaxValue);
     }
 
-    private static List<PlayedFile> RunCorpus(string run, bool fromStoredValues)
+    // As when the user calculates by hand: what is typed gets a result at once, also from cells that wait, and all the others get theirs with every second edit.
+    [Fact]
+    public void ByHandEqualsFullAfterSeededEdits() => RunCorpus("by hand", fromStoredValues: false, byHand: true);
+
+    private static List<PlayedFile> RunCorpus(string run, bool fromStoredValues, bool byHand = false)
     {
         var entries = CorpusManifest.Load(s_root).Files.Where(entry => !CorpusEntry.IsCsv(entry.Path)).ToList();
         var watch = Stopwatch.StartNew();
         var files = entries.ConvertAll(entry => new PlayedFile(entry.Id, unchecked((int)Fnv1a(run + " " + entry.Id))));
-        Parallel.For(0, files.Count, i => Play(files[i], File.ReadAllBytes(CorpusCheck.Resolve(s_root, entries[i].Path)!), fromStoredValues));
+        Parallel.For(0, files.Count, i => Play(files[i], File.ReadAllBytes(CorpusCheck.Resolve(s_root, entries[i].Path)!), fromStoredValues, byHand));
 
         var tally = new OracleTally();
         files.ForEach(file => tally.Add(file.Tally));
@@ -79,8 +83,9 @@ public sealed class CorpusCalculationTests
         Assert.InRange(files.Count(file => file.HasFormulas), 15, files.Count);
         Assert.InRange(files.Count(file => file.Id.StartsWith("generated-", StringComparison.Ordinal)), 12, files.Count);
         Assert.All(files, file => Assert.Equal(EditsPerFile, file.Edits.Count));
-        Assert.All(files, file => Assert.Equal(file.IsLarge ? EditsPerFile / 10 : EditsPerFile, file.Tally.Comparisons));
+        Assert.All(files, file => Assert.Equal(EditsPerFile / (file.IsLarge ? 10 : byHand ? 2 : 1), file.Tally.Comparisons));
         Assert.InRange(tally.Spills, 100, long.MaxValue);
+        Assert.InRange(files.Sum(file => file.Entered), byHand ? files.Count : 0, int.MaxValue);
         Assert.InRange(tally.SaidCurrent, tally.Comparisons / 2, tally.Comparisons);
 
         // What was left out stays the exception, and so are the files whose edits had to be calculated one by one.
@@ -89,7 +94,7 @@ public sealed class CorpusCalculationTests
         return files;
     }
 
-    private static void Play(PlayedFile file, byte[] content, bool fromStoredValues)
+    private static void Play(PlayedFile file, byte[] content, bool fromStoredValues, bool byHand)
     {
         try
         {
@@ -122,6 +127,21 @@ public sealed class CorpusCalculationTests
 
                 var blocked = CalculationOracle.BlockedSpills(workbook, calculator);
                 file.Edits.Add(edit);
+                if (byHand)
+                {
+                    Assert.True(calculator.RunEntered(() => false, (edit.Sheet, new CellRange(edit.At, edit.At))));
+                    Assert.Equal(0, calculator.Failures);
+                    if (edit.Formula is not null && workbook.Sheets[edit.Sheet].Cells.Get(edit.At.Row, edit.At.Col).Kind != CellKind.Empty)
+                    {
+                        file.Entered++;
+                    }
+
+                    if (file.Edits.Count % 2 != 0)
+                    {
+                        continue;
+                    }
+                }
+
                 CalculationOracle.Run(calculator);
                 file.Unblocked += blocked.Count(cell => cell != (edit.Sheet, edit.At) && calculator.SpillOf(cell.Sheet, cell.At) is { } range && range.First != range.Last);
                 if (!file.IsLarge || file.Edits.Count % 10 == 0)
@@ -190,6 +210,9 @@ public sealed class CorpusCalculationTests
 
         /// <summary>How often a formula without room for its result got it by an edit of another cell.</summary>
         public int Unblocked { get; set; }
+
+        /// <summary>The formulas that got a result while the user calculates by hand.</summary>
+        public int Entered { get; set; }
 
         public bool HasFormulas { get; set; }
 

@@ -90,7 +90,7 @@ public sealed class DefaultAppTests
         var store = new RecoveryStore(AppFiles.Write.RecoveryFolderFor(fixture.SettingsFile), ".docx");
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
-        File.Copy(WindowFixture.Poi, store.DocxPathOf(id));
+        File.Copy(WindowFixture.Poi, store.CopyPathOf(id));
         await store.WriteSidecarAsync(new RecoveryEntry(id, "a.docx", null, DateTimeOffset.UtcNow.AddMinutes(-5), 10, 4_000_001, DateTimeOffset.UtcNow.AddHours(-1)));
         var before = fixture.BeforeShow!;
         fixture.BeforeShow = window =>

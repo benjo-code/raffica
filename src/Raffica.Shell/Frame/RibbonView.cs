@@ -334,28 +334,34 @@ public partial class RibbonView : TemplatedControl
     /// buttons, the items of the menus and the tooltip reasons in place; focus and open menus stay. The app calls this when what the
     /// conditions look at has changed.
     /// </summary>
-    public void RefreshCommandStates()
+    public void RefreshCommandStates() => RefreshIn(_groups);
+
+    // An app asks behind every edit, so this is one walk that goes into no button and makes next to no garbage.
+    private static void RefreshIn(Visual parent)
     {
-        foreach (var button in _groups.GetVisualDescendants().OfType<RibbonButton>())
+        foreach (var child in parent.GetVisualChildren())
         {
-            button.RefreshState();
-        }
-
-        foreach (var picker in _groups.GetVisualDescendants().OfType<RibbonPicker>())
-        {
-            picker.RefreshState();
-        }
-
-        foreach (var launcher in _groups.GetVisualDescendants().OfType<RibbonLauncher>())
-        {
-            launcher.RefreshState();
-        }
-
-        foreach (var more in _groups.GetVisualDescendants().OfType<Button>())
-        {
-            if (more is not RibbonButton && more.Flyout is MenuFlyout flyout)
+            switch (child)
             {
-                RibbonButton.RefreshItems(flyout.Items);
+                case RibbonButton button:
+                    button.RefreshState();
+                    break;
+                case RibbonPicker picker:
+                    picker.RefreshState();
+                    break;
+                case RibbonLauncher launcher:
+                    launcher.RefreshState();
+                    break;
+                case Button more:
+                    if (more.Flyout is MenuFlyout flyout)
+                    {
+                        RibbonButton.RefreshItems(flyout.Items);
+                    }
+
+                    break;
+                default:
+                    RefreshIn(child);
+                    break;
             }
         }
     }

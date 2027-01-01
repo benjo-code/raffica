@@ -149,6 +149,70 @@ public sealed class SessionCalculationTests : SessionFixture
         Assert.Equal((CellValue.Num(22), CalcStatus.Idle), (ValueOf(session, 0, "B2"), session.Status.Calculation));
     }
 
+    [Theory]
+    [InlineData("INDIRECT(&quot;A1&quot;)", 1, 10, 11)]
+    [InlineData("OFFSET(A2,-1,0)", 1, 10, 11)]
+    [InlineData("DAY(NOW())", 15, 16, 17)]
+    [InlineData("CELL(&quot;row&quot;,A1)", 1, 1, 2)]
+    public async Task ByHandWhatAnyChangeReachesWaitsToo(string formula, double stored, double calculated, double read)
+    {
+        var session = await ReadAsync(Workbook(Rows(2, i => i == 1 ? Formula("C1", formula, stored) + Formula("D1", "C1+1", stored + 1) + Formula("E1", "A2+1", 3) : string.Empty)));
+        session.ShowView(0, Range("A1:F10"));
+        await session.SetManualAsync(true).WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.Equal((CalcPhase.Idle, null), (session.Status.Calculation.Phase, MarkOf(session, 0, "C1")));
+
+        Now = Now.AddDays(1);
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await UntilIdleAsync(session);
+        Assert.Equal(CalcPhase.WaitsForUser, session.Status.Calculation.Phase);
+        Assert.Equal((CellMark.Waiting, CellMark.Waiting, null), (MarkOf(session, 0, "C1"), MarkOf(session, 0, "D1"), MarkOf(session, 0, "E1")));
+        Assert.Equal(CellValue.Num(stored), ValueOf(session, 0, "C1"));
+
+        // What is typed now takes the old value, and waits as well.
+        await DoneAsync(session.EditAsync(0, TypeFormula(0, "F1", "C1+1")));
+        Assert.Equal((CellValue.Num(stored + 1), CellMark.Waiting), (ValueOf(session, 0, "F1"), MarkOf(session, 0, "F1")));
+
+        await session.CalculateNowAsync().WaitAsync(Patience, Token);
+        await UntilIdleAsync(session);
+        Assert.Equal(CalcPhase.Idle, session.Status.Calculation.Phase);
+        Assert.Equal((CellValue.Num(calculated), CellValue.Num(read)), (ValueOf(session, 0, "C1"), ValueOf(session, 0, "D1")));
+
+        // The last cannot be calculated: it is not up to date then, and no longer waits.
+        CellMark? left = calculated == stored ? CellMark.Stale : null;
+        Assert.Equal((left, left), (MarkOf(session, 0, "C1"), MarkOf(session, 0, "D1")));
+    }
+
+    [Fact]
+    public async Task ByHandWhatAnyChangeReachesOnASheetThatIsReadLaterWaitsToo()
+    {
+        Rest.Reset();
+        var session = await OpenAsync(Workbook(Numbers(2), Rows(1, _ => Formula("B1", "INDIRECT(&quot;Sheet1!A1&quot;)", 1))));
+        await session.SetManualAsync(true).WaitAsync(Patience, Token);
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        Rest.Set();
+        await UntilIdleAsync(session);
+
+        Assert.Equal(CalcPhase.WaitsForUser, session.Status.Calculation.Phase);
+        session.ShowView(1, Range("A1:C5"));
+        await UntilIdleAsync(session);
+        Assert.Equal((CellValue.Num(1), CellMark.Waiting), (ValueOf(session, 1, "B1"), MarkOf(session, 1, "B1")));
+    }
+
+    [Fact]
+    public async Task WhatIsDueWhenTheUserTakesOverWaits()
+    {
+        // Nothing is in view and a sheet is missing, so the edit alone has calculated nothing.
+        Rest.Reset();
+        var session = await OpenAsync(Workbook(Rows(2, i => i == 1 ? Formula("B1", "INDIRECT(&quot;A1&quot;)", 1) : string.Empty), Numbers(2)));
+        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        Assert.Equal(CalcPhase.Calculating, session.Status.Calculation.Phase);
+
+        await session.SetManualAsync(true).WaitAsync(Patience, Token);
+
+        Assert.Equal(CalcPhase.WaitsForUser, session.Status.Calculation.Phase);
+    }
+
     [Fact]
     public async Task F9CalculatesTheFormulasThatGoByTheTime()
     {

@@ -31,6 +31,9 @@ internal sealed class SheetsSettingsController(SheetsSettingsStore store, Dialog
     /// <summary>Remembers whether the navigator is open.</summary>
     public void SaveNavigator(bool isShown) => _ = store.TrySave(store.App with { ShowNavigator = isShown });
 
+    /// <summary>Whether recovery copies of unsaved work are kept, as it was last chosen.</summary>
+    public bool KeepsCopies => store.Shell.Autosave;
+
     /// <summary>Shows the dialog; does nothing while another dialog is open.</summary>
     public void Open()
     {
@@ -47,7 +50,7 @@ internal sealed class SheetsSettingsController(SheetsSettingsStore store, Dialog
                 Apply(chosen);
             },
             host.Close,
-            new SettingsDialogOptions(ShowAutosave: false)));
+            new SettingsDialogOptions(AutosaveLabel: SheetsStrings.SettingsAutosaveLabel)));
     }
 
     private void Apply(ShellSettings settings)

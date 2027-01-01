@@ -26,7 +26,8 @@ public sealed record PickerItem(string Id, string Label, string? DisabledReason 
 /// <see cref="RibbonView.RefreshCommandStates"/>; a mixed picker shows "Mixed" and no selection. <paramref name="SelectedLabel"/> is the
 /// text shown while the list is not loaded yet (it defaults to the id; for an editable picker the shown text is the label or the id).
 /// <paramref name="MaxLength"/> (editable only; 0 is no limit) caps the typed text in characters, so a pasted or typed run of digits cannot grow
-/// without bound and be committed as the id string.
+/// without bound and be committed as the id string. The items of an <paramref name="IsAction"/> picker (rows or columns to insert) are things
+/// to do and none of them holds: the box shows the name of the command, and one is done only when it is chosen in the open list.
 /// </summary>
 public sealed record PickerDefinition(
     Func<IReadOnlyList<PickerItem>> Items,
@@ -36,7 +37,8 @@ public sealed record PickerDefinition(
     Func<string?>? SelectedLabel = null,
     bool Editable = false,
     double Width = 140,
-    int MaxLength = 0);
+    int MaxLength = 0,
+    bool IsAction = false);
 
 /// <summary>
 /// A picker in the ribbon band: the shell's <see cref="SelectBox"/> (26 px, the shell theme) made from the <see cref="CommandDefinition.Picker"/>
@@ -65,6 +67,12 @@ public sealed class RibbonPicker : SelectBox
         SelectionChanged += OnSelected;
         Width = Picker.Width;
         IsEditable = Picker.Editable;
+        if (Picker.IsAction)
+        {
+            // A letter would do the first thing that begins with it.
+            IsTextSearchEnabled = false;
+        }
+
         AutomationProperties.SetName(this, command.Name);
         ToolTip.SetTip(this, new TooltipContent { Title = command.Name, Shortcut = command.Shortcut, Description = command.Description });
         ToolTip.SetShowOnDisabled(this, true);
@@ -151,7 +159,7 @@ public sealed class RibbonPicker : SelectBox
         try
         {
             Classes.Set("mixed", mixed);
-            PlaceholderText = mixed ? ShellStrings.PickerMixed : IsEditable ? null : label ?? "";
+            PlaceholderText = mixed ? ShellStrings.PickerMixed : IsEditable ? null : Picker.IsAction ? Command.Name : label ?? "";
             if (IsEditable)
             {
                 // A box the user is typing in keeps its pending text when the app asks again (a caret move elsewhere raises that);
@@ -179,7 +187,7 @@ public sealed class RibbonPicker : SelectBox
         }
     }
 
-    /// <summary>Builds the choices of the overflow menu of the compact band: a radio item per picker item, checked for the selection.</summary>
+    /// <summary>Builds the choices of the overflow menu of the compact band: a radio item per picker item, checked for the selection. A thing to do has no mark.</summary>
     internal static IEnumerable<MenuItem> CreateChoiceItems(CommandDefinition command, Action<CommandDefinition> invoked)
     {
         var picker = command.Picker!;
@@ -188,7 +196,12 @@ public sealed class RibbonPicker : SelectBox
         var selected = mixed ? null : picker.SelectedId?.Invoke();
         foreach (var item in items)
         {
-            var choice = new MenuItem { Header = item.Label, ToggleType = MenuItemToggleType.Radio, IsChecked = item.Id == selected };
+            var choice = new MenuItem { Header = item.Label };
+            if (!picker.IsAction)
+            {
+                (choice.ToggleType, choice.IsChecked) = (MenuItemToggleType.Radio, item.Id == selected);
+            }
+
             AutomationProperties.SetName(choice, item.Label);
             ApplyReason(choice, item.DisabledReason);
             var id = item.Id;
@@ -245,7 +258,8 @@ public sealed class RibbonPicker : SelectBox
             return;
         }
 
-        if (_items[SelectedIndex].DisabledReason is not null)
+        // The wheel and the arrow keys change the selection of a closed box too, and a thing to do is not done on the way through.
+        if (_items[SelectedIndex].DisabledReason is not null || (Picker.IsAction && !IsDropDownOpen))
         {
             // The keyboard reaches it by its first letter.
             RefreshState();

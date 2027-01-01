@@ -58,7 +58,7 @@ public sealed class KilledProcessRecoveryTests
     /// <summary>Opens the copy as the restore does and returns the text of every body paragraph.</summary>
     private static List<string> TextOfCopy(RecoveryStore store, RecoveryEntry entry)
     {
-        using var docx = DocxFile.Open(File.ReadAllBytes(store.DocxPathOf(entry.Id)));
+        using var docx = DocxFile.Open(File.ReadAllBytes(store.CopyPathOf(entry.Id)));
         return [.. docx.Model.Body.Blocks.OfType<Paragraph>().Select(ParagraphText)];
     }
 

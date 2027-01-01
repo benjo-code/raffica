@@ -110,7 +110,7 @@ internal sealed partial class GridView
                 foreach (var column in columns.Where(box => box.Cell.Col < frozen.Col == hasFrozenColumns))
                 {
                     var cell = new CellRef(row.Cell.Row, column.Cell.Col);
-                    if (TextOf(cell) is { } text)
+                    if ((EntryIn(cell) ?? others.GetValueOrDefault(cell)) is { } text)
                     {
                         before ??= region.Cells.ToDictionary(box => box.Cell);
                         Add(cell, text, new SKRect(column.Bounds.Left, row.Bounds.Top, column.Bounds.Right, row.Bounds.Bottom));
@@ -129,7 +129,7 @@ internal sealed partial class GridView
                 }
 
                 before!.TryGetValue(cell, out var old);
-                changed[cell] = BoxOf(scene, cell, text, old?.Bounds ?? bounds, merge ?? new CellRange(cell, cell));
+                changed[cell] = BoxOf(scene, cell, text, old?.Bounds ?? bounds, merge ?? new CellRange(cell, cell)) with { Mark = EntryIn(cell) is null ? BoxMark.Wrong : BoxMark.None };
             }
 
             // A long text ends where a cell with a new one begins, as it will when that is there.
@@ -157,9 +157,10 @@ internal sealed partial class GridView
             }
         }
 
-        string? TextOf(CellRef cell) =>
+        // An entry is no value yet that could be a wrong one.
+        string? EntryIn(CellRef cell) =>
             _isEntryHere && _entry!.Edit.Cell == cell ? string.Empty
-            : pending.Find(entry => entry.Ranges.Any(range => range.Contains(cell)))?.Text ?? others.GetValueOrDefault(cell);
+            : pending.Find(entry => entry.Ranges.Any(range => range.Contains(cell)))?.Text;
     }
 
     private Dictionary<CellRef, string> TextsBesides(SheetScene scene)

@@ -1,4 +1,5 @@
 using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Reading;
@@ -62,14 +63,15 @@ internal sealed partial class WorkbookSession
     public async Task CalculateNowAsync() => await (await Add(new Job<Task>(-1, CalculateNow)).ConfigureAwait(false)).ConfigureAwait(false);
 
     /// <summary>
-    /// Whether the workbook is calculated only when the user asks (<see cref="CalculateNowAsync"/>). It belongs to the file and is saved with it, but it is no edit: it is
-    /// not taken back with one, and <see cref="EditStatus.State"/> stays.
+    /// Whether the workbook is calculated only when the user asks (<see cref="CalculateNowAsync"/>). It belongs to the file and is saved with the
+    /// next save, but it is no edit: it is not taken back with one, and <see cref="EditStatus.State"/> stays, so the switch alone does not turn Save on.
     /// </summary>
     public Task SetManualAsync(bool isManual) => Add(new Job<bool>(
         -1,
         () =>
         {
             SetCalc(isManual);
+            _calculator?.FindWaiting();
             SetStatus();
             return true;
         }));
@@ -91,6 +93,7 @@ internal sealed partial class WorkbookSession
 
         ReadyCalculator().Renew();
         AskForCalculation();
+        OutdateAnswers();
         _isAsked = _hasChanged = true;
         SetStatus();
         var calculated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -137,6 +140,11 @@ internal sealed partial class WorkbookSession
             var waiting = _calculator?.WaitingCells ?? 0;
             _pieceMs = isDone || waiting < _fewestWaiting ? PublishMs : _pieceMs * 2;
             _fewestWaiting = Math.Min(_fewestWaiting, waiting);
+            if (isDone)
+            {
+                FollowResults();
+            }
+
             PublishChanged([]);
             Tell();
         }
@@ -178,6 +186,7 @@ internal sealed partial class WorkbookSession
 
             if (!MayCalculate)
             {
+                calculator.FindWaiting();
                 return true;
             }
 
@@ -212,13 +221,44 @@ internal sealed partial class WorkbookSession
         }
         catch (Exception)
         {
-            // A fault of the engine must not cost the user the workbook. It begins anew, and as long as nobody asks again the values are said to wait.
-            _faultsBefore++;
-            _calculator?.Reset();
-            _calculator?.MarkAll();
-            (_isViewDue, _isRestDue, _isAsked, _hasGivenUp) = (true, true, false, true);
+            GiveUpCalculation();
             return true;
         }
+    }
+
+    /// <summary>Whether what waits goes on to wait for the user.</summary>
+    private bool IsByHand => _workbook.Calc.Manual && !_isAsked && !_hasGivenUp;
+
+    // What was typed in the last edits and took longer than an edit may.
+    private void CalculateEntered()
+    {
+        if (Enter(() => _token.IsCancellationRequested, []))
+        {
+            FollowResults();
+            PublishChanged([]);
+        }
+    }
+
+    private bool Enter(Func<bool> pause, IReadOnlyList<(int Sheet, CellRange Range)> changed)
+    {
+        try
+        {
+            return ReadyCalculator().RunEntered(pause, changed);
+        }
+        catch (Exception)
+        {
+            GiveUpCalculation();
+            return true;
+        }
+    }
+
+    // A fault of the engine must not cost the user the workbook. It begins anew, and as long as nobody asks again the values are said to wait.
+    private void GiveUpCalculation()
+    {
+        _faultsBefore++;
+        _calculator?.Reset();
+        _calculator?.MarkAll();
+        (_isViewDue, _isRestDue, _isAsked, _hasGivenUp) = (true, true, false, true);
     }
 
     // Behind the calculation, whose values they go by. The sheet in view comes first.
@@ -228,7 +268,7 @@ internal sealed partial class WorkbookSession
         {
             try
             {
-                Scene(index)!.Rules.Prepare(_token);
+                Prepare(Scene(index)!.Rules, index, _token);
             }
             catch (OperationCanceledException) when (_token.IsCancellationRequested)
             {
@@ -238,6 +278,26 @@ internal sealed partial class WorkbookSession
             PublishScene(_workbook.Sheets[index], int.MaxValue, preparesRules: false);
             SetStatus();
             Tell();
+        }
+    }
+
+    // Rules that fail are not applied until a value has changed, and it is said that they are not.
+    private void Prepare(ConditionalRules rules, int sheet, CancellationToken token)
+    {
+        if (rules.IsPrepared)
+        {
+            return;
+        }
+
+        try
+        {
+            _seams.BeforeRules?.Invoke(sheet);
+            rules.Prepare(token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            _faultsBefore++;
+            rules.GiveUp();
         }
     }
 

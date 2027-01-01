@@ -90,11 +90,20 @@ public sealed class AutosaveSchedulerTests : IDisposable
 
         public SnapshotSkip? CannotSnapshotNow { get; set; }
 
+        public TimeSpan MinimumPause { get; set; }
+
+        public Exception? Failure { get; set; }
+
         public int Taken { get; private set; }
 
         public async Task<SnapshotWrite> WriteAsync(string path, CancellationToken token)
         {
             var revision = await Task.Run(() => Write(path), token);
+            if (Failure is { } failure)
+            {
+                throw failure;
+            }
+
             return new SnapshotWrite(revision, TimeSpan.Zero);
         }
 
@@ -289,6 +298,75 @@ public sealed class AutosaveSchedulerTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ATabIsNotCopiedAgainBeforeItsMinimumPauseIsOver()
+    {
+        var scheduler = NewScheduler();
+        var slow = NewSubject();
+        var fast = NewSubject();
+        slow.MinimumPause = TimeSpan.FromMinutes(2);
+        _clock.Now = new DateTimeOffset(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+        scheduler.Track(slow);
+        scheduler.Track(fast);
+
+        async Task<(int Slow, int Fast)> BeatAsync(TimeSpan later)
+        {
+            _clock.Now += later;
+            Edit(slow);
+            Edit(fast);
+            _clock.Fire();
+            await IdleAsync(scheduler);
+            return (slow.Taken, fast.Taken);
+        }
+
+        // The first copy waits for nothing, and a tab without a pause for none.
+        Assert.Equal((1, 1), await BeatAsync(TimeSpan.Zero));
+        Assert.Equal((1, 2), await BeatAsync(TimeSpan.FromSeconds(30)));
+        Assert.Equal((1, 3), await BeatAsync(TimeSpan.FromSeconds(89)));
+
+        // A window that is left asks for a copy now, but not for one that costs too much.
+        scheduler.TickNow();
+        await IdleAsync(scheduler);
+        Assert.Equal(1, slow.Taken);
+
+        Assert.Equal((2, 4), await BeatAsync(TimeSpan.FromSeconds(1)));
+        Assert.Equal((2, 5), await BeatAsync(TimeSpan.FromSeconds(119)));
+
+        // A clock that was set back does not hold copies up for as long as it went back.
+        Assert.Equal((3, 6), await BeatAsync(TimeSpan.FromHours(-1)));
+    }
+
+    [AvaloniaFact]
+    public async Task ThePauseCountsForACopyThatFailedAndNotForACancelledOne()
+    {
+        var scheduler = NewScheduler();
+        var subject = NewSubject();
+        subject.MinimumPause = TimeSpan.FromMinutes(2);
+        _clock.Now = new DateTimeOffset(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+        Edit(subject);
+        scheduler.Track(subject);
+
+        // A save took its place.
+        subject.Failure = new OperationCanceledException();
+        _clock.Fire();
+        await IdleAsync(scheduler);
+        subject.Failure = new IOException("full");
+        _clock.Fire();
+        await IdleAsync(scheduler);
+        Assert.Equal(2, subject.Taken);
+        Assert.Equal(1, scheduler.FailureCount);
+
+        subject.Failure = null;
+        _clock.Fire();
+        await IdleAsync(scheduler);
+        Assert.Equal(2, subject.Taken);
+        _clock.Now += TimeSpan.FromMinutes(2);
+        _clock.Fire();
+        await IdleAsync(scheduler);
+        Assert.Equal(3, subject.Taken);
+        Assert.Single(Store.List().Entries);
+    }
+
+    [AvaloniaFact]
     public async Task DisabledSettingWritesNothing()
     {
         var on = false;
@@ -351,7 +429,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
         edits.MarkSaved();
         scheduler.Cleaned(subject);
         Assert.Empty(Store.List().Entries);
-        Assert.False(File.Exists(Store.DocxPathOf(subject.Id)));
+        Assert.False(File.Exists(Store.CopyPathOf(subject.Id)));
 
         // Dirty again, copied again, then undone to the saved revision: the tick deletes it.
         Edit(subject);
@@ -407,7 +485,7 @@ public sealed class AutosaveSchedulerTests : IDisposable
         await IdleAsync(scheduler);
 
         Assert.Empty(Store.List().Entries);
-        Assert.False(File.Exists(Store.DocxPathOf(subject.Id)));
+        Assert.False(File.Exists(Store.CopyPathOf(subject.Id)));
     }
 
     [AvaloniaFact]

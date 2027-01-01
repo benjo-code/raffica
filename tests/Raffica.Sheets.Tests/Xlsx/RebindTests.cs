@@ -157,6 +157,90 @@ public sealed class RebindTests : IDisposable
         await AssertAsks(file, First);
     }
 
+    [Theory]
+    [InlineData(SaveBinding.Target)]
+    [InlineData(SaveBinding.WhenOpened)]
+    public async Task ATargetThatMustNotExistIsNeverReplaced(SaveBinding binding)
+    {
+        var options = new XlsxSaveOptions(Binding: binding, TargetMustNotExist: true);
+        using var file = OpenFirst();
+        file.Workbook.Sheets[0].SetValue(default, CellValue.Num(5));
+        var other = FullWorkbook.Builder().Sheet("<row r=\"1\"><c r=\"A1\"><v>7</v></c></row>").Build();
+
+        // It is there before the save, or comes when the new file is written already.
+        await File.WriteAllBytesAsync(Second, other, Token);
+        await AssertRefuses();
+        File.Delete(Second);
+        file.BeforeReplace = _ => File.WriteAllBytes(Second, other);
+        await AssertRefuses();
+
+        Assert.Equal([First, Second], Directory.GetFiles(_folder.Path).Order(StringComparer.Ordinal));
+        Assert.Equal((First, FileStamp.Of(First)), (file.Path, file.Stamp));
+        Assert.True(file.Workbook.Sheets[0].IsDirty);
+        File.Delete(Second);
+        file.BeforeReplace = null;
+        await file.SaveAsync(Second, options, Token);
+        Assert.Equal(binding == SaveBinding.Target ? Second : First, file.Path);
+        new SavedPackage(await File.ReadAllBytesAsync(Second, Token)).AssertHolds(file.Workbook);
+
+        async Task AssertRefuses()
+        {
+            Assert.Equal(SaveFailureReason.TargetExists, (await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(Second, options, Token))).Reason);
+            Assert.Equal(other, await File.ReadAllBytesAsync(Second, Token));
+        }
+    }
+
+    [Fact]
+    public async Task TheOpenedFileIsWrittenAgainWhenItIsGoneAndMustNotExist()
+    {
+        var options = s_saveAs with { TargetMustNotExist = true };
+        using var file = OpenFirst();
+        file.Workbook.Sheets[0].SetValue(default, CellValue.Num(5));
+        Assert.Equal(SaveFailureReason.TargetExists, (await Assert.ThrowsAsync<SaveFailureException>(() => file.SaveAsync(First, options, Token))).Reason);
+        File.Delete(First);
+
+        await file.SaveAsync(First, options, Token);
+
+        Assert.Equal((First, FileStamp.Of(First)), (file.Path, file.Stamp));
+        new SavedPackage(await File.ReadAllBytesAsync(First, Token)).AssertHolds(file.Workbook);
+        await file.SaveAsync(First, token: Token);
+    }
+
+    [Theory]
+    [InlineData("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml", PackageKind.Workbook)]
+    [InlineData("application/vnd.ms-excel.sheet.macroEnabled.main+xml", PackageKind.MacroWorkbook)]
+    [InlineData("application/vnd.ms-excel.sheet.macroenabled.main+xml", PackageKind.MacroWorkbook)]
+    [InlineData("application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml", PackageKind.Template)]
+    [InlineData("application/vnd.ms-excel.template.macroEnabled.main+xml", PackageKind.MacroTemplate)]
+    [InlineData("application/vnd.ms-excel.addin.macroEnabled.main+xml", PackageKind.AddIn)]
+    [InlineData("application/x-unknown", PackageKind.Other)]
+    public async Task TheKindOfAFileIsWhatItSaysAndNoSaveChangesIt(string type, PackageKind kind)
+    {
+        await File.WriteAllBytesAsync(First, FullWorkbook.Builder().Type(type).Build(), Token);
+        using var file = XlsxFile.Open(First);
+        Assert.Equal(kind, file.Kind);
+        file.ReadAll(Token);
+        file.Workbook.Sheets[0].SetValue(default, CellValue.Num(5));
+        await file.SaveAsync(Second, s_saveAs, Token);
+        Assert.Equal(kind, file.Kind);
+        using var saved = XlsxFile.Open(Second);
+        Assert.Equal(kind, saved.Kind);
+    }
+
+    [Fact]
+    public void ANewWorkbookIsAnOrdinaryOne()
+    {
+        using var file = XlsxFile.From(NewBook());
+        Assert.Equal(PackageKind.Workbook, file.Kind);
+
+        static Workbook NewBook()
+        {
+            var workbook = new Workbook();
+            workbook.AddSheet("Sheet1");
+            return workbook;
+        }
+    }
+
     private static async Task AssertAsks(XlsxFile file, string path, XlsxSaveOptions? options = null)
     {
         var before = await File.ReadAllBytesAsync(path, Token);

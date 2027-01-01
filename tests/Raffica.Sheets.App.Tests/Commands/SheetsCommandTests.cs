@@ -33,11 +33,16 @@ public sealed class SheetsCommandTests
 
     [Theory]
     [InlineData(SheetsCommandIds.Open, "Ctrl+O", "Meta+O")]
+    [InlineData(SheetsCommandIds.New, "Ctrl+N", "Meta+N")]
     [InlineData(SheetsCommandIds.Save, "Ctrl+S", "Meta+S")]
+    [InlineData(SheetsCommandIds.SaveAs, "Ctrl+Shift+S", "Meta+Shift+S")]
     [InlineData(SheetsCommandIds.CloseTab, "Ctrl+W", "Meta+W")]
     [InlineData(SheetsCommandIds.Settings, "Ctrl+,", "Meta+,")]
     [InlineData(SheetsCommandIds.Undo, "Ctrl+Z", "Meta+Z")]
     [InlineData(SheetsCommandIds.Redo, "Ctrl+Y", "Meta+Shift+Z")]
+    [InlineData(SheetsCommandIds.Cut, "Ctrl+X", "Meta+X")]
+    [InlineData(SheetsCommandIds.Copy, "Ctrl+C", "Meta+C")]
+    [InlineData(SheetsCommandIds.Paste, "Ctrl+V", "Meta+V")]
     [InlineData(SheetsCommandIds.GoTo, "F5", "F5")]
     [InlineData(SheetsCommandIds.PreviousSheet, "Ctrl+PageUp", "Ctrl+PageUp")]
     [InlineData(SheetsCommandIds.NextSheet, "Ctrl+PageDown", "Ctrl+PageDown")]
@@ -45,6 +50,10 @@ public sealed class SheetsCommandTests
     [InlineData(SheetsCommandIds.ZoomIn, "Ctrl++", "Meta++")]
     [InlineData(SheetsCommandIds.ZoomOut, "Ctrl+-", "Meta+-")]
     [InlineData(SheetsCommandIds.ZoomReset, "Ctrl+0", "Meta+0")]
+    [InlineData(SheetsCommandIds.EditCell, "F2", "F2")]
+    [InlineData(SheetsCommandIds.ClearContents, "Delete", "Delete")]
+    [InlineData(SheetsCommandIds.FillDown, "Ctrl+D", "Meta+D")]
+    [InlineData(SheetsCommandIds.FillRight, "Ctrl+R", "Meta+R")]
     public void TheKeysAreCmdOnTheMacExceptTheSheetKeys(string id, string elsewhere, string mac)
     {
         var found = SheetsCommandCatalog.Commands.Single(c => c.Id == id);
@@ -58,11 +67,24 @@ public sealed class SheetsCommandTests
         }
     }
 
+    // Control on a Mac is the date and Cmd the time, as in Excel. The key is that of a US keyboard, for one whose characters nobody knows.
+    [Theory]
+    [InlineData(SheetsCommandIds.Today, "Ctrl+;", "Ctrl+;", Ctrl, Ctrl)]
+    [InlineData(SheetsCommandIds.TimeNow, "Ctrl+:", "Meta+;", Ctrl | KeyModifiers.Shift, Meta)]
+    public void TheKeysOfDateAndTimeAreThoseOfExcel(string id, string elsewhere, string mac, KeyModifiers keyElsewhere, KeyModifiers keyMac)
+    {
+        var found = SheetsCommandCatalog.Commands.Single(c => c.Id == id);
+        Assert.Equal((elsewhere, mac), (found.ShortcutFor(macOs: false)!.Text(macOs: false), found.ShortcutFor(macOs: true)!.Text(macOs: true)));
+        Assert.Equal(id, SheetsCommandCatalog.Find(Key.OemSemicolon, keyElsewhere, Ctrl)?.Id);
+        Assert.Equal(id, SheetsCommandCatalog.Find(Key.OemSemicolon, keyMac, Meta)?.Id);
+        Assert.All(new[] { elsewhere, mac }, text => Assert.NotNull(KeyNames.Parse(text)));
+    }
+
     [Fact]
     public void NoShortcutIsReservedOnMacOs()
     {
         var audited = SheetsCommandCatalog.Commands.Where(c => c.Shortcut is not null).ToList();
-        Assert.Equal(13, audited.Count);
+        Assert.Equal(25, audited.Count);
         Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.ShortcutFor(macOs: true)!.Matches(r.Key, r.Modifiers, Meta)));
         foreach (var mac in new[] { false, true })
         {
@@ -97,7 +119,7 @@ public sealed class SheetsCommandTests
     {
         using var fixture = new WindowFixture();
         var window = fixture.Show();
-        string[] always = [SheetsCommandIds.Open, SheetsCommandIds.Settings, SheetsCommandIds.About];
+        string[] always = [SheetsCommandIds.New, SheetsCommandIds.Open, SheetsCommandIds.Settings, SheetsCommandIds.About];
         foreach (var id in AllIds())
         {
             var command = CommandOf(window, id);

@@ -15,7 +15,8 @@ namespace Raffica.Sheets.Commands;
 /// <param name="Pending">What the file is being read again with, or null. It counts as chosen.</param>
 /// <param name="PendingType">The type the column is being given, or null. It counts as chosen.</param>
 /// <param name="IsEdited">Whether anything was entered: each choice makes the cells anew from the file, and that would be lost.</param>
-internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = false, CsvOptions? Pending = null, ColumnType? PendingType = null, bool IsEdited = false)
+/// <param name="IsSaving">Whether the cells are being saved as a workbook.</param>
+internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = false, CsvOptions? Pending = null, ColumnType? PendingType = null, bool IsEdited = false, bool IsSaving = false)
 {
     private static readonly ColumnType[] s_types = [ColumnType.Text, ColumnType.Number, ColumnType.Date, ColumnType.Bool];
 
@@ -64,7 +65,8 @@ internal sealed record CsvChoices(CsvDetails Csv, int Column, bool IsBroken = fa
 
     /// <summary>Why nothing can be chosen here, or null.</summary>
     public string? ReasonOf(string id) =>
-        IsEdited && id is (SheetsCommandIds.CsvSeparator or SheetsCommandIds.CsvDecimalMark or SheetsCommandIds.CsvColumnType) ? SheetsStrings.ReasonFileEdited
+        (IsEdited || IsSaving) && id is (SheetsCommandIds.CsvSeparator or SheetsCommandIds.CsvDecimalMark or SheetsCommandIds.CsvColumnType)
+            ? IsSaving ? SheetsStrings.ReasonSaving : SheetsStrings.ReasonFileEdited
         : id != SheetsCommandIds.CsvColumnType ? null
         : Pending is not null ? SheetsStrings.ReasonTypeLoading
         : IsBroken ? SheetsStrings.ReasonTypeNotRead

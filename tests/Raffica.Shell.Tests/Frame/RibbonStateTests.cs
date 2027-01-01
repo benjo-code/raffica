@@ -67,6 +67,20 @@ public sealed class RibbonStateTests
         Assert.DoesNotContain("checked", Button(ribbon, "page.plain").Classes);
     }
 
+    // It is asked for behind every edit of a cell, so its garbage meets the user as pauses. Each walk through the band made 10 to 20 KB of it.
+    [AvaloniaFact]
+    public void ARefreshThatChangesNothingMakesLittleGarbage()
+    {
+        var ribbon = new RibbonView { Definition = SampleRibbon.Create() };
+        var window = ControlHarness.Show(new AppFrame { TabRow = ribbon.TabRow, Band = ribbon.Band }, ThemeMode.Light);
+        window.Width = 1400;
+        ControlHarness.Settle(window);
+        ribbon.RefreshCommandStates();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        ribbon.RefreshCommandStates();
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 12_000);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

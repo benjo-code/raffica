@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Raffica.Core.Documents;
 using Raffica.Core.Hosting;
 using Raffica.Hosting;
 using Raffica.Hosting.Saving;

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
@@ -10,7 +11,7 @@ namespace Raffica.Sheets;
 
 /// <summary>
 /// The runs of the entries. A number is typed over with the next one, in the box in the cell, and costs the time of the Enter key, of the worker from the start of the edit to the
-/// scenes that show it and from there until it has nothing left to do, and of the build and the painting of the frames up to the first one with the edit. All of it is wall time. Each is
+/// scenes that show it and from there until it has nothing left to do, of the build and the painting of the frames up to the first one with the edit, and of the buttons that go on and off with the entry behind them. All of it is wall time. Each is
 /// taken back outside the timing. <c>grid-edit case=first</c> is the first entry after the file was read and its formulas were prepared, <c>case=few</c> has the medians of 20 more
 /// into the same cell; <c>--measure-edit-early</c> has <c>case=early</c>, one that is typed as soon as the first page is there. <c>gap-ms</c> is the time from the key to the end of
 /// the painting that shows the edit.
@@ -35,6 +36,7 @@ internal sealed partial class Measurement
     private double _keyMs;
     private double _buildMs;
     private double _paintMs;
+    private double _buttonsMs;
     private long _paintedAt;
 
     /// <summary>The line <c>grid-edit ...</c>: medians of the entries, in milliseconds. That of the whole can be another one than the sum of those of its parts.</summary>
@@ -42,7 +44,7 @@ internal sealed partial class Measurement
     {
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"grid-edit case={name} ms={Of(e => e.KeyMs + e.WorkerMs + e.RestMs + e.BuildMs + e.PaintMs):0.00} key-ms={Of(e => e.KeyMs):0.00} worker-ms={Of(e => e.WorkerMs):0.00} rest-ms={Of(e => e.RestMs):0.00} build-ms={Of(e => e.BuildMs):0.00} paint-ms={Of(e => e.PaintMs):0.00} gap-ms={Of(e => e.GapMs):0.00}");
+            $"grid-edit case={name} ms={Of(e => e.KeyMs + e.WorkerMs + e.RestMs + e.BuildMs + e.PaintMs + e.ButtonsMs):0.00} key-ms={Of(e => e.KeyMs):0.00} worker-ms={Of(e => e.WorkerMs):0.00} rest-ms={Of(e => e.RestMs):0.00} build-ms={Of(e => e.BuildMs):0.00} paint-ms={Of(e => e.PaintMs):0.00} buttons-ms={Of(e => e.ButtonsMs):0.00} gap-ms={Of(e => e.GapMs):0.00}");
 
         double Of(Func<EditSample, double> part) => Median(Sorted(edits.Select(part)));
     }
@@ -53,17 +55,17 @@ internal sealed partial class Measurement
     /// </summary>
     private static (int Sheet, CellRef Cell)? NumberToChange(SheetsTab tab, bool isEarly)
     {
-        if (!isEarly && SheetOf("Lookup") is { } lookup)
+        if (!isEarly && SheetOf(tab, "Lookup") is { } lookup)
         {
             return (lookup, new CellRef(3, 4));
         }
 
-        return !isEarly && SheetOf("Rules") is { } rules && tab.Session.Scene(rules) is { Sheet: var counts } && FirstNumber(counts, counts.UsedRows / 2, 12, 13) is { } count ? (rules, count)
+        return !isEarly && SheetOf(tab, "Rules") is { } rules && tab.Session.Scene(rules) is { Sheet: var counts } && FirstNumber(counts, counts.UsedRows / 2, 12, 13) is { } count ? (rules, count)
             : tab.View.Cells.Scene is { Sheet: var sheet } && FirstNumber(sheet, 0, 0, sheet.UsedColumns) is { } first ? (tab.ActiveSheet, first)
             : null;
-
-        int? SheetOf(string name) => tab.Session.Outline.Sheets.Select((each, i) => (each.Name, Index: (int?)i)).FirstOrDefault(each => each.Name == name).Index;
     }
+
+    private static int? SheetOf(SheetsTab tab, string name) => tab.Session.Outline.Sheets.Select((each, i) => (each.Name, Index: (int?)i)).FirstOrDefault(each => each.Name == name).Index;
 
     private static CellRef? FirstNumber(GridSheet sheet, int fromRow, int fromColumn, int stopColumn)
     {
@@ -103,14 +105,16 @@ internal sealed partial class Measurement
             _number = NumberIn(tab);
             _editedCells = tab.View.Cells;
             _editedCells.FrameMeasured = OnEditFrame;
+            _window.CommandStatesMeasured = ms => _buttonsMs += ms;
             AfterTwoFrames(() => TypeNumber(tab));
         }
     }
 
-    private void TypeNumber(SheetsTab tab)
+    private void TypeNumber(SheetsTab tab) => Type(tab, (_number + 1).ToString(CultureInfo.InvariantCulture), () => EndEntry(tab));
+
+    private void Type(SheetsTab tab, string text, Action next)
     {
         var cells = tab.View.Cells;
-        var text = (_number + 1).ToString(CultureInfo.InvariantCulture);
         cells.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Source = cells, Text = text });
         if (tab.EntriesIfMade?.Edit is null || cells.EntryBox is null)
         {
@@ -118,36 +122,39 @@ internal sealed partial class Measurement
             return;
         }
 
-        AfterTwoFrames(() => OnceItIsReady(tab));
+        AfterTwoFrames(() => OnceItIsReady(tab, next));
     }
 
     // The box is drawn before the key, and the worker has got ready for the edit, as while a user types (WorkbookSession.ExpectEdit). An early one waits for nothing.
-    private void OnceItIsReady(SheetsTab tab)
+    private void OnceItIsReady(SheetsTab tab, Action next)
     {
         if (_options.MeasureSwitch == EarlyEditSwitch || tab.Session.IsIdle)
         {
-            EndEntry(tab);
+            next();
         }
         else
         {
-            AfterTwoFrames(() => OnceItIsReady(tab));
+            AfterTwoFrames(() => OnceItIsReady(tab, next));
         }
     }
 
     private void EndEntry(SheetsTab tab)
     {
         var cells = tab.View.Cells;
-        (_stateBefore, _framesBeforeKey, _buildMs, _paintMs, _paintedAt) = (cells.Scene!.State, cells.MeasuredFrames, 0, 0, 0);
+        (_stateBefore, _framesBeforeKey, _buildMs, _paintMs, _buttonsMs, _paintedAt) = (cells.Scene!.State, cells.MeasuredFrames, 0, 0, 0, 0);
         _keyAt = Stopwatch.GetTimestamp();
-        cells.EntryBox!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = cells.EntryBox, Key = Key.Enter, PhysicalKey = PhysicalKey.Enter });
+        PressEnter(cells);
         _keyMs = Stopwatch.GetElapsedTime(_keyAt).TotalMilliseconds;
         OnceItIsShown(tab, _number + 1, () =>
         {
-            _edits.Add(new EditSample(_keyMs, tab.Entries.LastWorkerMs, tab.Session.RestMs, _buildMs, _paintMs, Stopwatch.GetElapsedTime(_keyAt, _paintedAt).TotalMilliseconds));
+            _edits.Add(new EditSample(_keyMs, tab.Entries.LastWorkerMs, tab.Session.RestMs, _buildMs, _paintMs, _buttonsMs, Stopwatch.GetElapsedTime(_keyAt, _paintedAt).TotalMilliseconds));
             tab.Entries.Undo();
             OnceItIsShown(tab, _number, () => NextEdit(tab));
         });
     }
+
+    private static void PressEnter(GridView cells) =>
+        cells.EntryBox!.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Source = cells.EntryBox, Key = Key.Enter, PhysicalKey = PhysicalKey.Enter });
 
     private void NextEdit(SheetsTab tab)
     {
@@ -186,7 +193,8 @@ internal sealed partial class Measurement
         }
         else if (tab.Entries.IsUnderWay || !tab.Session.IsIdle || _paintedAt == 0)
         {
-            _window.RequestAnimationFrame(_ => OnceItIsShown(tab, number, next));
+            // Behind everything the edit has posted, the buttons above all.
+            _window.RequestAnimationFrame(_ => _window.Dispatcher.Post(() => OnceItIsShown(tab, number, next), DispatcherPriority.ContextIdle));
         }
         else if (tab.Session.Faults != 0)
         {
@@ -231,5 +239,6 @@ internal sealed partial class Measurement
 /// <summary>What an entry cost, in milliseconds of wall time.</summary>
 /// <param name="WorkerMs">From the start of the edit to the scenes that show it.</param>
 /// <param name="RestMs">What the worker did behind them until nothing was left: most of all the formulas that were not calculated yet.</param>
+/// <param name="ButtonsMs">What it cost to ask the commands again: an entry turns them off, its end turns them on, and each scene of the worker can change them.</param>
 /// <param name="GapMs">From the key to the end of the painting that shows it.</param>
-internal readonly record struct EditSample(double KeyMs, double WorkerMs, double RestMs, double BuildMs, double PaintMs, double GapMs);
+internal readonly record struct EditSample(double KeyMs, double WorkerMs, double RestMs, double BuildMs, double PaintMs, double ButtonsMs, double GapMs);

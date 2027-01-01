@@ -49,6 +49,7 @@ internal sealed partial class EntryController
         _tab.View.Cells.HideNote();
         SayStanding();
         _place = Now();
+        _isShiftSlow &= IsShifting;
         _ = isUndo ? _undos++ : _redos++;
         Run(StepAsync(isUndo, entry));
         Changed?.Invoke();
@@ -58,10 +59,11 @@ internal sealed partial class EntryController
     {
         var session = _tab.Session;
         EditReply? reply = null;
+        using var watch = new Watch(this);
         try
         {
-            reply = await session.EditAsync(editor =>
-                entry is { IsMade: false } ? new EditOutcome(EditRefusal.Nothing, []) : isUndo ? editor.Undo() : editor.Redo());
+            reply = await InLineAsync(() => session.EditAsync(editor =>
+                entry is { IsMade: false } ? new EditOutcome(EditRefusal.Nothing, []) : isUndo ? editor.Undo() : editor.Redo()));
         }
         catch (OperationCanceledException)
         {
@@ -94,9 +96,11 @@ internal sealed partial class EntryController
         }
         else if (reply?.Outcome.Refusal != EditRefusal.Nothing)
         {
-            Say(reply is null ? SheetsStrings.RefusedOther : RefusalText.Of(reply.Outcome.Refusal));
+            Say(reply is null ? SheetsStrings.RefusedOther : RefusalText.Of(reply.Outcome));
         }
 
+        // Nothing was opened at a cell to which the user came while cells were moved.
+        OpenHere();
         Changed?.Invoke();
     }
 

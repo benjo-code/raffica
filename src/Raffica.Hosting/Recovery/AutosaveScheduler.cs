@@ -2,9 +2,10 @@ namespace Raffica.Hosting.Recovery;
 
 /// <summary>
 /// The autosave of one window: every <see cref="Interval"/> after the first dirty tab, and on <see cref="TickNow"/> (the window was deactivated), it writes a recovery copy
-/// of each tracked tab whose revision is not the one last written, one snapshot at a time. A tab that cannot be copied now (closed, only a prefix, faulted, saving or printing) is skipped
-/// without a trace; a failed copy is counted in <see cref="FailureCount"/> and tried again at the next tick, never shown. A tab that is clean again (saved, or undone to the saved
-/// revision) has its copy deleted, but never while a snapshot of the same file is running. Nothing exists before <see cref="Track"/>: no clock, no folder.
+/// of each tracked tab whose revision is not the one last written, one snapshot at a time. A tab that cannot be copied now (closed, only a prefix, faulted, saving or printing) or whose
+/// last copy ended less than its <see cref="IRecoverySubject.MinimumPause"/> ago is skipped without a trace; a failed copy is counted in <see cref="FailureCount"/> and tried
+/// again at the next tick, never shown. A tab that is clean again (saved, or undone to the saved revision) has its copy deleted, but never while a snapshot of the same file
+/// is running. Nothing exists before <see cref="Track"/>: no clock, no folder.
 /// </summary>
 /// <remarks>
 /// <b>Threading.</b> All state belongs to the UI thread (the clock ticks there, the window calls it there); the only pool work is the snapshot's, awaited by this class, and the
@@ -199,12 +200,19 @@ internal sealed class AutosaveScheduler(RecoveryStore store, IRecoveryClock cloc
             }
 
             entry.Adopted = false;
-            if (subject.CannotSnapshotNow is not null || entry.LastRevision == subject.Revision)
+            if (subject.CannotSnapshotNow is not null || entry.LastRevision == subject.Revision || IsPausing(subject, entry))
             {
                 return;
             }
 
             var result = await RecoverySnapshot.WriteAsync(subject, store, _cancellation.Token);
+
+            // One that failed took its time as well; one that made way for a save did not get to it.
+            if (result is SnapshotResult.Written or SnapshotResult.Failed { Error: not OperationCanceledException })
+            {
+                entry.LastEnd = clock.UtcNow;
+            }
+
             switch (result)
             {
                 case SnapshotResult.Written written:
@@ -234,6 +242,10 @@ internal sealed class AutosaveScheduler(RecoveryStore store, IRecoveryClock cloc
         }
     }
 
+    // A clock that was set back gives a negative time, which holds nothing up.
+    private bool IsPausing(IRecoverySubject subject, Entry entry) =>
+        entry.LastEnd is { } end && clock.UtcNow - end is var passed && passed >= TimeSpan.Zero && passed < subject.MinimumPause;
+
     private void DeleteIfClean(IRecoverySubject subject, Entry entry)
     {
         if (subject.IsDirty || !entry.CopyExists || entry.Adopted || RecoverySnapshot.IsRunning(subject.File))
@@ -251,6 +263,9 @@ internal sealed class AutosaveScheduler(RecoveryStore store, IRecoveryClock cloc
         public string Id { get; } = id;
 
         public long? LastRevision { get; set; }
+
+        /// <summary>When the last copy was done, or had failed.</summary>
+        public DateTimeOffset? LastEnd { get; set; }
 
         public bool CopyExists { get; set; }
 

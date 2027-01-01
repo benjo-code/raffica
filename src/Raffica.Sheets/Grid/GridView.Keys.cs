@@ -91,6 +91,7 @@ internal sealed partial class GridView
 
         Acts++;
         OnFollowKey(e.Key, isHeld: true);
+        OnCopyKey(e.Key, isHeld: true);
         HideNote();
         if (e.Key == Key.Escape && IsDragging)
         {
@@ -100,6 +101,10 @@ internal sealed partial class GridView
         else if (_entry is not null)
         {
             // Its box is about to take the keyboard back.
+        }
+        else if (e is { Key: Key.Escape, KeyModifiers: KeyModifiers.None })
+        {
+            e.Handled = Escaped?.Invoke() == true;
         }
         else if (EntryKeys.Opens(e.Key, e.KeyModifiers, e.KeySymbol, MacOsKeys) is { } opening)
         {
@@ -141,6 +146,7 @@ internal sealed partial class GridView
     {
         base.OnKeyUp(e);
         OnFollowKey(e.Key, isHeld: false);
+        OnCopyKey(e.Key, isHeld: false);
     }
 
     private void Move(GridMove move, bool isSaid = true)
@@ -156,10 +162,10 @@ internal sealed partial class GridView
         var from = move.Shift ? _selection.Active : _selection.Input;
         var before = AreWhole(Extended(_selection));
 
-        // Enter after Tab goes to the next row, to the column in which the way with Tab began.
+        // Enter after Tab goes to the next row, to the column in which the way with Tab began. Shift+Enter stays in its column, as in Excel.
         var isOneCell = _selection.IsOneCell(scene.Sheet) && _selection.Others.Count == 0;
         var tabColumn = isRound && isOneCell ? _tabColumn : null;
-        var start = move.Key == NavigationKey.Enter && tabColumn is { } column ? GridSelection.At(_selection.Input with { Col = column }) : _selection;
+        var start = move is { Key: NavigationKey.Enter, Shift: false } && tabColumn is { } column ? GridSelection.At(_selection.Input with { Col = column }) : _selection;
         var to = GridNavigator.Move(scene.Sheet, start, move.Key, move.Shift, move.Control, isPage ? RowsInView() : 0);
         Select(to, () =>
         {
@@ -183,10 +189,8 @@ internal sealed partial class GridView
             Reveal(isRound ? to.Input : to.Active, isPage ? from.Row : null);
         }, isSaid);
 
-        // Shift+Tab goes back on that way, and in front of its beginning it begins there.
-        _tabColumn = move.Key != NavigationKey.Tab || !isOneCell ? null
-            : move.Shift ? (tabColumn is { } begin ? Math.Min(begin, _selection.Input.Col) : null)
-            : tabColumn ?? from.Col;
+        // Shift+Tab goes back on that way, also in front of its beginning, and begins none.
+        _tabColumn = move.Key != NavigationKey.Tab || !isOneCell ? null : move.Shift ? tabColumn : tabColumn ?? from.Col;
     }
 
     /// <summary>Shows the row or the column that a key added to whole ones.</summary>

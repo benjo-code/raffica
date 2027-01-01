@@ -101,13 +101,16 @@ public sealed class EntryKeysTests
         Assert.Equal(opening, EntryKeys.Opens(key, modifiers, null, macOs: false)?.ToString());
 
     [Fact]
-    public void NoKeyThatOpensAnEntryIsOneOfTheGridOrOfACommand()
+    public void NoKeyThatOpensAnEntryDoesAnythingElse()
     {
         foreach (var (key, modifiers, macOs) in new[] { (Key.F2, KeyModifiers.None, false), (Key.Back, KeyModifiers.None, false), (Key.U, KeyModifiers.Control, true) })
         {
             Assert.NotNull(EntryKeys.Opens(key, modifiers, null, macOs));
             Assert.Null(GridKeys.For(key, modifiers, macOs));
-            Assert.Null(Raffica.Sheets.Commands.SheetsCommandCatalog.Find(key, modifiers, macOs ? KeyModifiers.Meta : KeyModifiers.Control));
+
+            // F2 is the command for it too.
+            var command = Raffica.Sheets.Commands.SheetsCommandCatalog.Find(key, modifiers, macOs ? KeyModifiers.Meta : KeyModifiers.Control);
+            Assert.Equal(key == Key.F2 ? Raffica.Sheets.Commands.SheetsCommandIds.EditCell : null, command?.Id);
         }
     }
 }

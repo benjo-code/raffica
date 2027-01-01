@@ -8,11 +8,11 @@ using SkiaSharp;
 
 namespace Raffica.Sheets.Grid;
 
-// Selecting with the pointer, and the links under it.
+// Selecting with the pointer, and the links under it. What the square and the edge of the selection do is in GridView.Handles.
 internal sealed partial class GridView
 {
-    // Made once by the first link the pointer shows it for.
-    private static Cursor? s_hand;
+    // Made once by the first place the pointer shows one for.
+    private static readonly Dictionary<StandardCursorType, Cursor> s_cursors = [];
 
     private Drag? _drag;
     private DispatcherTimer? _dragTimer;
@@ -119,10 +119,15 @@ internal sealed partial class GridView
         {
             _drag = null;
             drag.Pointer.Capture(null);
+            if (drag.Handle is not null)
+            {
+                InvalidateVisual();
+                UpdateCursor();
+            }
         }
     }
 
-    // The drag is over. The cells on its way were not said, the range is.
+    // The drag is over. The cells on its way were not said, the range is. Selected cells that were not let go stay where they are.
     private void FinishDrag()
     {
         var (hasMoved, choosesReference) = (_drag is { HasMoved: true }, _drag is { ChoosesReference: true });
@@ -153,6 +158,15 @@ internal sealed partial class GridView
 
         _hasFollowedLink = false;
         HideNote();
+        if (HandleOf(point.Position, e.KeyModifiers) is { } handle)
+        {
+            handle.IsSecondClick = e.ClickCount == 2;
+            _drag = new Drag(e.Pointer, GridHitKind.Cell, point.Position) { Handle = handle };
+            e.Pointer.Capture(this);
+            UpdateCursor();
+            return;
+        }
+
         var choosesReference = _entry?.Edit.WantsReference == true;
         if (!choosesReference && !MayLeave())
         {
@@ -201,6 +215,12 @@ internal sealed partial class GridView
             }
 
             _drag.At = _pointer;
+            if (_drag.Handle is { } handle)
+            {
+                handle.IsCopy = IsCopyKey(e.KeyModifiers);
+                UpdateCursor();
+            }
+
             ExtendDrag(_drag);
             UpdateDragScroll(_drag);
         }
@@ -216,6 +236,12 @@ internal sealed partial class GridView
 
         e.Handled = true;
         drag.At = e.GetPosition(this);
+        if (drag.Handle is { } handle)
+        {
+            FinishHandle(drag, handle, e.KeyModifiers);
+            return;
+        }
+
         ExtendDrag(drag);
         FinishDrag();
         if (drag is { HasMoved: true, Kind: GridHitKind.Cell, Over: { } over })
@@ -264,6 +290,12 @@ internal sealed partial class GridView
 
     private void ExtendDrag(Drag drag)
     {
+        if (drag.Handle is { } handle)
+        {
+            ExtendHandle(drag, handle);
+            return;
+        }
+
         if (HitFrame() is not { } frame || Over(frame, drag) is not { } over || over == drag.Over)
         {
             return;
@@ -372,12 +404,20 @@ internal sealed partial class GridView
     {
         var isOverLink = _isFollowKeyHeld && IsPointerOver && !IsDragging && new Rect(_view).Contains(_pointer)
             && HitFrame() is { } frame && GridHit.Under(frame, ToPoint(_pointer)) is { Kind: GridHitKind.Cell } hit && FindLink(hit.Cell) is not null;
-        StandardCursorType? type = isOverLink ? StandardCursorType.Hand : null;
-        if (type != CursorTypeNow)
+        var type = isOverLink ? StandardCursorType.Hand : CursorOfHandle();
+        if (type == CursorTypeNow)
         {
-            CursorTypeNow = type;
-            Cursor = isOverLink ? s_hand ??= new Cursor(StandardCursorType.Hand) : null;
+            return;
         }
+
+        CursorTypeNow = type;
+        Cursor? cursor = null;
+        if (type is { } shown && !s_cursors.TryGetValue(shown, out cursor))
+        {
+            s_cursors[shown] = cursor = new Cursor(shown);
+        }
+
+        Cursor = cursor;
     }
 
     /// <summary>A press that is held.</summary>
@@ -398,6 +438,9 @@ internal sealed partial class GridView
         public CellRef? Over { get; set; }
 
         public bool HasMoved { get; set; }
+
+        /// <summary>What of the selected cells is dragged, null while cells are being selected.</summary>
+        public Handle? Handle { get; init; }
 
         /// <summary>The cells go into the formula that is typed and are not selected.</summary>
         public bool ChoosesReference { get; init; }

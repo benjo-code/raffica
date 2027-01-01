@@ -12,6 +12,7 @@ internal sealed class TreeCache(Workbook workbook)
 {
     private readonly Dictionary<string, FormulaTree> _trees = new(StringComparer.Ordinal);
     private readonly Dictionary<(Worksheet Sheet, int Formula), FormulaTree> _shared = [];
+    private readonly Dictionary<(int Sheet, CellRef Anchor, string Text), FormulaTree> _moving = [];
     private readonly StringBuilder _key = new();
     private ILookup<string, DefinedName>? _names;
 
@@ -50,6 +51,36 @@ internal sealed class TreeCache(Workbook workbook)
             }
 
             _trees.Add(key, tree);
+        }
+
+        return tree;
+    }
+
+    /// <summary>
+    /// The tree of a formula that is written for the cell <paramref name="anchor"/> and moves with every cell it is asked for, as that of a colour rule: a reference that
+    /// leaves the sheet on the way comes in at its other side.
+    /// </summary>
+    public FormulaTree OfMoving(int sheet, CellRef anchor, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (!_moving.TryGetValue((sheet, anchor, text), out var tree))
+        {
+            tree = FormulaTree.Unreadable;
+            var written = text.AsSpan().TrimStart(' ');
+            var formula = (written.StartsWith("=") ? written[1..] : written).ToString();
+            if (formula.Length <= FormulaLimits.Length)
+            {
+                try
+                {
+                    tree = Parser.Tree(workbook, Names, formula, Lexer.Read(formula), sheet, anchor, wraps: true);
+                }
+                catch (FormulaException)
+                {
+                    // Kept too, or it would be read again for every cell.
+                }
+            }
+
+            _moving.Add((sheet, anchor, text), tree);
         }
 
         return tree;

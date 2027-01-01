@@ -1,4 +1,5 @@
 using Raffica.Core.Saving;
+using Raffica.Hosting.Saving;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Reading;
 
@@ -12,8 +13,9 @@ internal delegate Task<WorkbookSession> SessionOpener(string path, bool isCsv, C
 /// The files are read on pool threads and the tabs made on the thread that called, the UI thread. One file is opened after the other, so the same one dropped twice
 /// is one tab.
 /// </summary>
+/// <param name="createTab">Makes the tab of a path, null for a new workbook, and a title.</param>
 /// <param name="report">Tells the user what did not open; called once for a call of <see cref="OpenManyAsync"/>.</param>
-internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, Func<string, WorkbookSession, SheetsTab> createTab, Action<IReadOnlyList<OpenFailure>> report)
+internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, Func<string?, string, WorkbookSession, SheetsTab> createTab, Action<IReadOnlyList<OpenFailure>> report)
 {
     private Task _tail = Task.CompletedTask;
 
@@ -45,14 +47,53 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
         }
     }
 
+    /// <summary>Makes an empty workbook and shows it, behind the files that are being opened. It has no file until it is saved.</summary>
+    /// <param name="make">Begins the session.</param>
+    /// <exception cref="OperationCanceledException">The window closed.</exception>
+    public Task NewAsync(Func<Task<WorkbookSession>> make)
+    {
+        ArgumentNullException.ThrowIfNull(make);
+        return InTurnAsync<object?>(async () =>
+        {
+            workspace.Closed.ThrowIfCancellationRequested();
+            var session = await Task.Run(make);
+            Add(null, NextUntitled(), session);
+            return null;
+        });
+    }
+
+    /// <summary>
+    /// Opens a recovery copy and shows it, behind the files that are being opened. It has the name that its workbook had, or that of a new one, and no file until it is saved. Null when
+    /// it does not open; tells the user nothing.
+    /// </summary>
+    /// <param name="open">Begins the session.</param>
+    /// <param name="originalPath">The file that the workbook had, null without one. It comes from a file and can be anything.</param>
+    /// <exception cref="OperationCanceledException">The window closed.</exception>
+    public Task<SheetsTab?> OpenRecoveredAsync(Func<CancellationToken, Task<WorkbookSession>> open, string? originalPath)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        return InTurnAsync(async () =>
+        {
+            var token = workspace.Closed;
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var session = await Task.Run(() => open(token), token);
+                var tab = Add(null, Path.GetFileName(originalPath) is { Length: > 0 } name ? name : NextUntitled(), session);
+                tab.RestoredFrom = originalPath;
+                return tab;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException && !token.IsCancellationRequested)
+            {
+                return null;
+            }
+        });
+    }
+
     /// <summary>Opens a file and shows it. Returns why it did not open, or null; tells the user nothing.</summary>
     /// <exception cref="OperationCanceledException">The window closed.</exception>
-    public async Task<OpenError?> OpenAsync(string path)
+    public Task<OpenError?> OpenAsync(string path) => InTurnAsync(async () =>
     {
-        var turn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var before = _tail;
-        _tail = turn.Task;
-        await before;
         try
         {
             return await OpenInTurnAsync(path);
@@ -61,6 +102,18 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
         {
             // Whatever a file does, it is one that did not open.
             return OpenErrors.Of(ex);
+        }
+    });
+
+    private async Task<T> InTurnAsync<T>(Func<Task<T>> work)
+    {
+        var turn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var before = _tail;
+        _tail = turn.Task;
+        await before;
+        try
+        {
+            return await work();
         }
         finally
         {
@@ -83,7 +136,7 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
                 return null;
             }
 
-            IReadOnlyList<string> open = [.. workspace.Tabs.Select(t => t.Path)];
+            IReadOnlyList<string> open = [.. workspace.Tabs.Select(static t => t.Path).OfType<string>()];
             var found = await Task.Run(() => ReadAsync(full, open, token), token);
             if (found.OpenAs is { } other)
             {
@@ -99,21 +152,23 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
 
             if (found.Session is { } session)
             {
-                Add(full, session);
+                Add(full, Path.GetFileName(full), session);
             }
 
             return found.Error;
         }
     }
 
-    private void Add(string path, WorkbookSession session)
+    private string NextUntitled() => UntitledNames.Next(workspace.Tabs.Where(static t => t.Path is null).Select(static t => t.Title));
+
+    private SheetsTab Add(string? path, string title, WorkbookSession session)
     {
         SheetsTab tab;
         try
         {
             // The first screen can be there in the very moment in which the window closes.
             workspace.Closed.ThrowIfCancellationRequested();
-            tab = createTab(path, session);
+            tab = createTab(path, title, session);
         }
         catch
         {
@@ -125,6 +180,8 @@ internal sealed class OpenFlow(SheetsWorkspace workspace, SessionOpener opener, 
         {
             tab.Dispose();
         }
+
+        return tab;
     }
 
     private async Task<Found> ReadAsync(string path, IReadOnlyList<string> open, CancellationToken token)

@@ -76,6 +76,96 @@ public sealed class CriteriaTests
         Assert.Equal(101, evaluator.TextsJudged);
     }
 
+    // The ranges are walked block by block. Whatever blocks they begin in and wherever cells are missing, the result is that of looking at one cell after the other.
+    [Fact]
+    public void RangesThatBeginAnywhereInTheirBlocksGiveWhatTheirCellsSay()
+    {
+        const int Rows = 3_300;
+        string[] asked = [">=5", "a", "<>a", "a*", "", "<>", "=", "5", "TRUE", "#N/A", "<b"];
+        var random = new Random(533);
+        var book = new CalcBook();
+        var sheet = book.Workbook.Sheets[0];
+        for (var column = 0; column < 7; column++)
+        {
+            for (var row = 0; row < Rows; row++)
+            {
+                // The middle block of every other column was never written, one column has nothing but numbers, and one more texts than are remembered without a hash.
+                if (column % 2 == 0 || row is < 1_024 or >= 2_048)
+                {
+                    var value = column switch
+                    {
+                        5 => CellValue.Num(random.Next(12)),
+                        4 => CellValue.Str("abc"[random.Next(3)] + random.Next(700).ToString(s_culture)),
+                        _ => s_values[random.Next(s_values.Length)],
+                    };
+                    if (value.Kind != CellKind.Empty)
+                    {
+                        sheet.SetValue(new CellRef(row, column), value);
+                    }
+                }
+            }
+        }
+
+        var errors = 0;
+        for (var i = 0; i < 400; i++)
+        {
+            var (height, width) = (random.Next(1, 2_600), random.Next(1, 3));
+            var ranges = Enumerable.Range(0, 3).Select(_ => new CellRef(random.Next(0, 1_100), random.Next(0, 6))).ToArray();
+            var texts = new[] { asked[random.Next(asked.Length)], asked[random.Next(asked.Length)] };
+            var criteria = texts.Select(text => Criteria.Parse(CellValue.Str(text), s_culture)).ToArray();
+            var (count, sum) = LookAtEach(sheet, ranges, criteria, height, width);
+            var pairs = $"{Name(1)},\"{texts[0]}\",{Name(2)},\"{texts[1]}\"";
+            Assert.Equal(count, book.One($"COUNTIFS({pairs})", "J1").Number);
+            Assert.Equal(sum, book.One($"SUMIFS({Name(0)},{pairs})", "J1"));
+            errors += sum.Kind == CellKind.Error ? 1 : 0;
+
+            string Name(int range) => $"{ranges[range]}:{new CellRef(ranges[range].Row + height - 1, ranges[range].Col + width - 1)}";
+        }
+
+        Assert.InRange(errors, 20, 380);
+    }
+
+    // So wide that the rows of a block are taken in several parts, and with columns between them that have no cells. The range to add up of a SUMIF has any size: only its first cell counts.
+    [Fact]
+    public void WideRangesAndASumRangeOfAnotherSizeGiveWhatTheirCellsSay()
+    {
+        string[] asked = [">=5", "<>a", "", "<>", "5", "<b"];
+        var random = new Random(5333);
+        var book = new CalcBook();
+        var sheet = book.Workbook.Sheets[0];
+        for (var column = 0; column < 260; column++)
+        {
+            for (var row = 0; row < 1_300; row++)
+            {
+                // Numbers mostly: with an error in nearly every range no sum would be compared.
+                if (column % 7 != 3 && random.Next(20) == 0)
+                {
+                    sheet.SetValue(new CellRef(row, column), random.Next(4) == 0 ? CellValue.Str("abc"[random.Next(3)].ToString()) : CellValue.Num(random.Next(12)));
+                }
+            }
+        }
+
+        for (var i = 0; i < 24; i++)
+        {
+            var (height, width) = (random.Next(1, 1_200), random.Next(65, 130));
+            var ranges = Enumerable.Range(0, 3).Select(_ => new CellRef(random.Next(0, 300), random.Next(0, 120))).ToArray();
+            var texts = new[] { asked[random.Next(asked.Length)], asked[random.Next(asked.Length)] };
+            var criteria = texts.Select(text => Criteria.Parse(CellValue.Str(text), s_culture)).ToArray();
+            var (count, sum) = LookAtEach(sheet, ranges, criteria, height, width);
+            var pairs = $"{Name(1, height, width)},\"{texts[0]}\",{Name(2, height, width)},\"{texts[1]}\"";
+            Assert.Equal(count, book.One($"COUNTIFS({pairs})", "ZZ1").Number);
+            Assert.Equal(sum, book.One($"SUMIFS({Name(0, height, width)},{pairs})", "ZZ1"));
+
+            var (_, one) = LookAtEach(sheet, ranges[..2], criteria[..1], height, width);
+            foreach (var (rows, columns) in new[] { (1, 1), (height + 1, width - 3), (Math.Max(1, height - 7), width + 90) })
+            {
+                Assert.Equal(one, book.One($"SUMIF({Name(1, height, width)},\"{texts[0]}\",{Name(0, rows, columns)})", "ZZ1"));
+            }
+
+            string Name(int range, int rows, int columns) => $"{ranges[range]}:{new CellRef(ranges[range].Row + rows - 1, ranges[range].Col + columns - 1)}";
+        }
+    }
+
     [Fact]
     public void WholeColumnsAreCountedWithoutWalkingThem()
     {
@@ -137,6 +227,34 @@ public sealed class CriteriaTests
 
         // More rows than a sheet has is #VALUE! in Excel.
         Assert.Equal(CellError.Value, book.One("SEQUENCE(1E9)").Error);
+    }
+
+    /// <summary>What COUNTIFS and SUMIFS are, one cell after the other: how many places meet all criteria, and the sum there, or its first error.</summary>
+    /// <param name="ranges">The first cells of the range to add up and of those the criteria look at.</param>
+    private static (int Count, CellValue Sum) LookAtEach(Worksheet sheet, CellRef[] ranges, Criteria[] criteria, int height, int width)
+    {
+        var (count, sum) = (0, CellValue.Num(0));
+        for (var row = 0; row < height; row++)
+        {
+            for (var column = 0; column < width; column++)
+            {
+                if (criteria.Select((criterion, i) => criterion.Matches(At(i + 1))).All(matches => matches))
+                {
+                    count++;
+                    sum = (sum.Kind, At(0)) switch
+                    {
+                        (CellKind.Error, _) => sum,
+                        (_, { Kind: CellKind.Error } error) => error,
+                        (_, { Kind: CellKind.Number } number) => CellValue.Num(sum.Number + number.Number),
+                        _ => sum,
+                    };
+                }
+
+                CellValue At(int range) => sheet.Cells.Get(ranges[range].Row + row, ranges[range].Col + column);
+            }
+        }
+
+        return (count, sum);
     }
 
     private static int CountOfExcel(string formula)

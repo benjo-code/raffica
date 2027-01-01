@@ -30,6 +30,7 @@
     <Project Path="tests/Raffica.Pdf.Tests/Raffica.Pdf.Tests.csproj" />
     <Project Path="tests/Raffica.Render.Tests/Raffica.Render.Tests.csproj" />
     <Project Path="tests/Raffica.Sheets.App.Tests/Raffica.Sheets.App.Tests.csproj" />
+    <Project Path="tests/Raffica.Sheets.RecoveryHarness/Raffica.Sheets.RecoveryHarness.csproj" />
     <Project Path="tests/Raffica.Sheets.Tests/Raffica.Sheets.Tests.csproj" />
     <Project Path="tests/Raffica.Shell.Tests/Raffica.Shell.Tests.csproj" />
     <Project Path="tests/Raffica.Write.App.Tests/Raffica.Write.App.Tests.csproj" />

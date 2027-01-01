@@ -34,5 +34,14 @@ internal sealed record CalcStatus(CalcPhase Phase, int NotCurrent, bool IsManual
 /// <param name="Calculation">Where the calculation is.</param>
 internal sealed record EditStatus(long State, bool CanUndo, bool CanRedo, bool HasReadAll, CalcStatus Calculation)
 {
+    /// <summary>Whether a sheet is shown as it was before the last changes, because its scene could not be made. They are in the workbook, and are shown when a later scene can be.</summary>
+    public bool HasUnshown { get; init; }
+
+    /// <summary>The number of the workbook that is in the file: the one it was opened with, or the last one that was saved.</summary>
+    public long SavedState { get; init; }
+
+    /// <summary>Whether the workbook is another one than that of the file.</summary>
+    public bool IsDirty => State != SavedState;
+
     public static EditStatus Empty { get; } = new(0, false, false, false, CalcStatus.Idle);
 }

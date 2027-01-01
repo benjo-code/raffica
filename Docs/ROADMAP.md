@@ -1221,20 +1221,25 @@ Goal: Every edit of 5.3 is an operation on the model that can be undone and save
 Goal: A workbook can be edited, calculated and saved in the app, with undo and recovery.
 
 **Tasks**
-- [ ] Cell entry in the grid and the formula bar, the edit commands and keys, the clipboard of each system
-- [ ] Recalculation in the background with the cells in view first, the calculation state, manual calculation (F9)
-- [ ] Colour rules with a formula are applied
-- [ ] Dirty state, Save, Save as XLSX, the close question, new workbook
-- [ ] Autosave and recovery (the recovery store moved into a shared project)
+- [x] Cell entry in the grid and the formula bar, the edit commands and keys, the clipboard of each system
+- [x] Recalculation in the background with the cells in view first, the calculation state, manual calculation (F9)
+- [x] Colour rules with a formula are applied
+- [x] Dirty state, Save, Save as XLSX, the close question, new workbook
+- [x] Autosave and recovery (the recovery store moved into a shared project)
 
 **Acceptance criteria**
 - [ ] An edit with few dependents is at most 16 ms of processor time in the app on the large corpus workbook, also as the first edit after opening (Linux laptop), and a key never waits for a recalculation or a save
-- [ ] Recovery after a killed process restores the workbook (test)
-- [ ] A file the app saved after editing opens in Excel without repair (recorded)
-- [ ] The Write tests stay green after the recovery store has moved
+- [x] Recovery after a killed process restores the workbook (test) – `KilledProcessTests.RecoveryAfterAKilledProcessRestoresTheWorkbook` (Raffica.Sheets.App.Tests, Windows PC, 2026-12-31; it has not run on Linux and macOS yet, the pull request of this branch runs it there). By hand with the published app killed after an edit on Windows and hosted Ubuntu and macOS: `Docs/sheets-excel-check.md`, "Files the app saved (5.3c)"
+- [x] A file the app saved after editing opens in Excel without repair (recorded) – 0 of 29 workbooks and templates need a repair: those the published app saved on Windows and hosted Ubuntu and macOS, and a few of the originals that lay beside them (the number was not written down); Excel 16.0 build 20625, 2026-12-31: `Docs/sheets-excel-check.md`, "Files the app saved (5.3c)"
+- [x] The Write tests stay green after the recovery store has moved – Full run with `RAFFICA_REQUIRE_OCR=1` on the Windows PC, 2026-12-31: 19,526 tests in nine projects, 0 failed, 225 skipped (`Raffica.Write.Tests` and `Raffica.Write.App.Tests` among them; the skipped ones need another system or an environment variable). With the move `Raffica.Write.App.Tests` went from 2,238 to 2,198 tests and `Raffica.Hosting.Tests` from 244 to 286
 
-**Carried from the final review of 5.3b (2026-12-29)**
-Follow-ups for the app and the library it uses:
+**Open: the machines that bind**
+The first criterion binds on the Linux laptop. After the merge into `dev`: `gh workflow run measure.yml --ref dev -f platform=linux -f target=sheets -f note="<machine>"` (mains power, see `machine.txt` of the run), and the same with `platform=macos`. The run after pull request 207 (52703970660) was cancelled after 24 hours, because the runner of the laptop never took it.
+
+On the Windows PC (commit 3e164a87, 2026-12-31) an edit with few dependents costs 5.36 ms (first) and 5.25 ms (later) on `formulas-1m.xlsx`, 10.09 and 10.36 ms on `formulas-50k.xlsx`, and the longest wait of a key while the app calculated, copied or saved was 70 ms. The second CSV of 1,000,000 rows took 101.0 ms there; its limit of 100 binds on the laptop only. Decision "Raffica Sheets: what editing costs in the app (M5.3c)".
+
+**Carried from the final review of 5.3b (2026-12-29), all dealt with**
+Follow-ups for the app and the library it uses. All are dealt with in this milestone (decision "Raffica Sheets: editing in the app (M5.3c)"):
 
 - The formula table is not compacted: every shift that rewrites formulas leaves the old texts in memory for good (about 83 MiB per row inserted at the top of `formulas-50k.xlsx`).
 - Any `ext` element on a sheet refuses every shift, and files of Excel for Mac carry one.
@@ -1380,6 +1385,13 @@ Goal: The scope of Slides, reusing the text layout of Write, is written down.
 
 Deliberately not planned. Ideas that `/ideen` puts here are listed; if needed, one becomes a milestone.
 
+- **Write and PDF: a save on Linux may replace a file without asking:** Read in the code, not tried. Sheets lost a file this way in a check on a hosted Ubuntu: GTK appends the extension of the file type after its own question about overwriting, so for the name `report` it asks about `report` and then replaces `report.xlsx`. Write and PDF set up their save dialogs in the same way (`WriteWindow.Save.cs`, `WriteWindow.Print.cs`, `PdfWindow.axaml.cs`: `DefaultExtension` with patterns), and that concerns the published versions. First try it on Linux with a name without an extension. The cure of Sheets: `SheetsWindow.Save.cs` (3498b74f).
+- **Write: the names of its clipboard formats on macOS:** Not tried. `IEditClipboard` offers `application/x-raffica-write-fragment` and `-source`. For Sheets, macOS passed on formats with such names without content, because it takes only type identifiers; a paste into a second window of Write could then lose the formatting there. Try copying between two documents and two instances on a Mac; the cure of Sheets is in `SheetsClipboard`.
+- **Sheets: the opening time of a second CSV of 1,000,000 rows:** 101.0 ms on the Windows PC (96 to 113; 86.8 before editing) against 100, a limit that binds on the Linux laptop only, where it was 77.4. The cause (a garbage collection that moved behind the first cells) and three candidates are in the decision "Raffica Sheets: what editing costs in the app (M5.3c)". Decide after the run on the laptop.
+- **Sheets: small problems of editing in the app (5.3c):** **Behaviour:** pasting has no Enter key and "Convert" no key; dragging the fill square inwards does nothing; cells below 12 px have no handles; clearing several ranges keeps their links; cut, paste, paste in quick succession can give the note "copied and not moved" wrongly; an entry that waits behind an insert keeps its address; scrolling and zooming do not count as going on, so a late refusal can pull the view back; a later accepted entry does not clear an older refusal that waits for the same cell; pasting the values of an iterative circle takes the number shown; a key of a disabled command says nothing. **Saving:** a quit during a long save waits and cannot be cancelled; a file that a tab is still opening is not seen as the target of a save; a plain Save of a workbook with macros that is named `.xlsx` keeps the name; the open dialog does not offer `.xltx`, `.xltm` and `.xlam`; macOS proposes `add.xlam.xlam`; a Don't save answered while a copy is written can be offered at the next start. **Looks:** a serif font that the system does not have is shown as a sans serif one while typing; a long German refusal ends in an ellipsis in a window of 800 px. **Excel does it differently:** `=SUM(1` and Enter adds the parenthesis there.
+- **Sheets: what Narrator does not hear while editing (5.3c):** Found with Narrator on 2026-12-31: it is silent when "Calculate" appears, at F9 and at a copy, and says a missing function twice. VoiceOver and Orca were not tried.
+- **Sheets: memory and speed left by editing (5.3c):** No measurement and no limit covers the memory of an edited workbook; the index of the texts alone adds 64 MiB to `firewall-1m.csv`. An entry typed while `formulas-1m.xlsx` is read is shown after 9.7 s, when all sheets are there. Hiding a row or changing its height after a recovery copy copies the table of rows (108 to 202 ms at 1,000,000 rows, on the worker): keep the rows in blocks as the cells. Ids of formula texts are not used again (about 4,200 inserts at the top of `formulas-50k.xlsx`). A few first edits on `formulas-50k.xlsx` took much longer than the median, cause unknown. The heap test of the freed texts takes 68 s and would prove the same with fewer inserts.
+- **Sheets: checks that are still missing for files (5.3c):** `tools/excel-open-check.ps1` fails with every `.xlam`, also with the original, because an add-in has no window. An add-in saved on macOS was not opened in Excel. The extension `mx:PLV` of Excel for Mac is known from its description only: no file of a real Excel for Mac was here.
 - **macOS: the application menu of PDF and Write has no About and Settings:** Found in the hosted look of 5.2b (macOS 15): Avalonia reads the application menu once, right after `Initialize`, and both apps make it later, so it shows "About Avalonia" of the framework only. Raffica Sheets has the fix (`App.axaml.cs`, test `SheetsMacMenuTests.TheMenuOfTheApplicationIsThereAfterInitialize`). The items of Avalonia (Services, Hide, Show All, Quit) stay English in a German app.
 - **All apps: small faults found in the look of 5.2b:** The labels of the ribbon lose the lowest pixel of g and p at 100 percent on Linux and macOS (line height 14 in `RibbonButton`); the result list of the command search has the font of the system; Control+Tab does nothing on macOS, because the system keeps the key; the names of the scroll bar buttons are English in the German app and the slider buttons have none. A closed list of the ribbon (`RibbonPicker`) that has the keyboard should take the wheel as a choice (read in the code, not tried).
 - **Sheets: frozen panes, with the freeze command:** Before a command can freeze or release panes. `ViewPatch` works out the places after a freeze by hand and mirrors `ViewReader`; one definition for both would be safer. Freezing one direction in memory loses the sideways scroll until the file is saved (`GridSheet.StartOf`). A cost test of a hostile `topLeftCell` with many merges and row entries is missing (measured once: fine).

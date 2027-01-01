@@ -60,7 +60,7 @@ public sealed class UpdateCloseGuardTests
         var store = new RecoveryStore(recoveryFolder, ".docx");
         var id = RecoveryStore.NewId();
         store.EnsureFolder();
-        File.Copy(WindowFixture.Poi, store.DocxPathOf(id));
+        File.Copy(WindowFixture.Poi, store.CopyPathOf(id));
         var entry = new RecoveryEntry(id, "lost.docx", Path.Combine(folder, "lost.docx"), DateTimeOffset.UtcNow.AddMinutes(-5), 10, 4_000_001, DateTimeOffset.UtcNow.AddHours(-1));
         await store.WriteSidecarAsync(entry);
         return entry;

@@ -1,0 +1,11 @@
+Note: Windows PC HP ProDesk 600 G5 Mini, Core i5-9500T; run by hand (no Windows measurement runner is registered): the steps of measure.yml for platform windows and target sheets, in order, by a script
+Platform: windows
+Date (UTC): 2026-12-31 17:15
+Commit: 3e164a874dc9b3b1663181d3c3731ecdd34d1e77 (refs/heads/feature/m05-3c-sheets-editing-app-2)
+OS: Microsoft Windows 11 Pro, version 10.0.26300, build 26300
+Processor: Intel(R) Core(TM) i5-9500T CPU @ 2.20GHz, 6 logical processors
+RAM: 31.8 GiB
+GPU: USB Mobile Monitor Virtual Display, driver 2.0.0.1,  x  at  Hz
+GPU: Intel(R) UHD Graphics 630, driver 31.0.101.2140, 1920 x 1080 at 59 Hz
+Power plan: GUID des Energieschemas: 381b4222-f694-41f0-9685-ff5bb260df2e  (Ausbalanciert)
+Rendering override: app

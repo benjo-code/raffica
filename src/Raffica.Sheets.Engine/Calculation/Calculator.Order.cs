@@ -93,7 +93,41 @@ public sealed partial class Calculator
 
     private void Begin()
     {
-        // The readers of a cell that gets its first value.
+        ReachUnfilled();
+        if (_hasChanged && !_isRunning)
+        {
+            MarkDue();
+            AskCrowded();
+            if (_asksDoubts)
+            {
+                AskAllDoubtful();
+            }
+
+            Spread();
+        }
+
+        _isRunning = true;
+        FollowSettings();
+    }
+
+    // The formulas that the change reaches whatever it was.
+    private void MarkDue()
+    {
+        foreach (var cells in _volatile.Pieces().Concat(_blind.Pieces()))
+        {
+            Mark(cells);
+        }
+
+        _blind.Clear();
+        _isDue = false;
+    }
+
+    private void FollowSettings() =>
+        _isIterative = workbook.Calc.OtherAttributes.Any(a => a.Prefix.Length == 0 && a.LocalName == "iterate" && a.Value is "1" or "true");
+
+    // The readers of a cell that gets its first value.
+    private void ReachUnfilled()
+    {
         if (_unfilled.Count > 0)
         {
             foreach (var cells in _unfilled.Pieces())
@@ -105,27 +139,6 @@ public sealed partial class Calculator
             _unfilled.Clear();
             Spread();
         }
-
-        if (_hasChanged && !_isRunning)
-        {
-            foreach (var cells in _volatile.Pieces().Concat(_blind.Pieces()))
-            {
-                Mark(cells);
-            }
-
-            _blind.Clear();
-            _isDue = false;
-            AskCrowded();
-            if (_asksDoubts)
-            {
-                AskAllDoubtful();
-            }
-
-            Spread();
-        }
-
-        _isRunning = true;
-        _isIterative = workbook.Calc.OtherAttributes.Any(a => a.Prefix.Length == 0 && a.LocalName == "iterate" && a.Value is "1" or "true");
     }
 
     // The volatile formulas again after ranges have changed; true when there are some.

@@ -34,9 +34,9 @@ internal sealed partial class SheetsWindow
         // The key tips take the hint away when they end; what stood there before them still holds.
         bar.PropertyChanged += (_, e) =>
         {
-            if (e.Property == StatusBar.HintProperty && bar.Hint is null && _counts is not null)
+            if (e.Property == StatusBar.HintProperty && bar.Hint is null && (_working ?? _counts) is { } hint)
             {
-                bar.Hint = _counts;
+                bar.Hint = hint;
             }
         };
 

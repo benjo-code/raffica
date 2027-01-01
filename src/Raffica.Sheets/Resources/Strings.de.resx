@@ -18,9 +18,6 @@
   <data name="SpineName" xml:space="preserve">
     <value>Raffica Sheets: Startseite</value>
   </data>
-  <data name="OpenFileButton" xml:space="preserve">
-    <value>Datei öffnen</value>
-  </data>
   <data name="OpenDialogTitle" xml:space="preserve">
     <value>Dateien öffnen</value>
   </data>
@@ -153,9 +150,6 @@
   <data name="DescNavigator" xml:space="preserve">
     <value>Listet die Blätter, Namen, Tabellen und Zeichnungen der Arbeitsmappe auf.</value>
   </data>
-  <data name="ReasonCannotSave" xml:space="preserve">
-    <value>Raffica Sheets kann Arbeitsmappen noch nicht speichern.</value>
-  </data>
   <data name="ReasonEntryOpen" xml:space="preserve">
     <value>Schließen Sie zuerst die Eingabe in der Zelle ab.</value>
   </data>
@@ -215,6 +209,21 @@
   </data>
   <data name="FailuresMoreFormat" xml:space="preserve">
     <value>und {0} weitere</value>
+  </data>
+  <data name="RecoveryErrorTitle" xml:space="preserve">
+    <value>Eine Wiederherstellungskopie konnte nicht geöffnet werden</value>
+  </data>
+  <data name="RecoveryErrorReason" xml:space="preserve">
+    <value>Die Wiederherstellungskopie dieser Arbeitsmappe lässt sich nicht lesen. Eine früher gespeicherte Datei ist davon nicht betroffen.</value>
+  </data>
+  <data name="RecoveryFailuresTitle" xml:space="preserve">
+    <value>Einige Wiederherstellungskopien konnten nicht geöffnet werden</value>
+  </data>
+  <data name="RecoveryFailuresMessage" xml:space="preserve">
+    <value>Die Wiederherstellungskopien dieser Arbeitsmappen lassen sich nicht lesen. Früher gespeicherte Dateien sind davon nicht betroffen:</value>
+  </data>
+  <data name="SettingsAutosaveLabel" xml:space="preserve">
+    <value>Wiederherstellungskopie ungespeicherter Arbeit anlegen</value>
   </data>
   <data name="ReadFailedTitle" xml:space="preserve">
     <value>Die Datei konnte nicht bis zum Ende gelesen werden</value>
@@ -662,5 +671,395 @@
   </data>
   <data name="MenuBringAllToFront" xml:space="preserve">
     <value>Alle nach vorne bringen</value>
+  </data>
+  <data name="GroupCells" xml:space="preserve">
+    <value>Zellen</value>
+  </data>
+  <data name="CmdEditCell" xml:space="preserve">
+    <value>Zelle bearbeiten</value>
+  </data>
+  <data name="DescEditCell" xml:space="preserve">
+    <value>Öffnet den Inhalt der Zelle zum Bearbeiten</value>
+  </data>
+  <data name="CmdClearContents" xml:space="preserve">
+    <value>Inhalte löschen</value>
+  </data>
+  <data name="DescClearContents" xml:space="preserve">
+    <value>Leert die ausgewählten Zellen, ihre Formate bleiben</value>
+  </data>
+  <data name="CmdFillDown" xml:space="preserve">
+    <value>Nach unten ausfüllen</value>
+  </data>
+  <data name="DescFillDown" xml:space="preserve">
+    <value>Kopiert die oberste Zeile der Auswahl in die Zeilen darunter</value>
+  </data>
+  <data name="CmdFillRight" xml:space="preserve">
+    <value>Nach rechts ausfüllen</value>
+  </data>
+  <data name="DescFillRight" xml:space="preserve">
+    <value>Kopiert die erste Spalte der Auswahl in die Spalten rechts davon</value>
+  </data>
+  <data name="CmdToday" xml:space="preserve">
+    <value>Heutiges Datum</value>
+  </data>
+  <data name="DescToday" xml:space="preserve">
+    <value>Beginnt eine Eingabe mit dem Datum von heute</value>
+  </data>
+  <data name="CmdTimeNow" xml:space="preserve">
+    <value>Aktuelle Uhrzeit</value>
+  </data>
+  <data name="DescTimeNow" xml:space="preserve">
+    <value>Beginnt eine Eingabe mit der Uhrzeit von jetzt</value>
+  </data>
+  <data name="CmdInsertCells" xml:space="preserve">
+    <value>Zellen einfügen</value>
+  </data>
+  <data name="DescInsertCells" xml:space="preserve">
+    <value>Fügt so viele Zeilen, Spalten oder Zellen ein, wie ausgewählt sind</value>
+  </data>
+  <data name="CmdDeleteCells" xml:space="preserve">
+    <value>Zellen löschen</value>
+  </data>
+  <data name="DescDeleteCells" xml:space="preserve">
+    <value>Nimmt die ausgewählten Zeilen, Spalten oder Zellen aus dem Blatt</value>
+  </data>
+  <data name="ChoiceRows" xml:space="preserve">
+    <value>Ganze Zeilen</value>
+  </data>
+  <data name="ChoiceColumns" xml:space="preserve">
+    <value>Ganze Spalten</value>
+  </data>
+  <data name="ChoiceCellsDown" xml:space="preserve">
+    <value>Zellen nach unten verschieben</value>
+  </data>
+  <data name="ChoiceCellsRight" xml:space="preserve">
+    <value>Zellen nach rechts verschieben</value>
+  </data>
+  <data name="ChoiceCellsUp" xml:space="preserve">
+    <value>Zellen nach oben verschieben</value>
+  </data>
+  <data name="ChoiceCellsLeft" xml:space="preserve">
+    <value>Zellen nach links verschieben</value>
+  </data>
+  <data name="CmdHideRows" xml:space="preserve">
+    <value>Zeilen ausblenden</value>
+  </data>
+  <data name="CmdShowRows" xml:space="preserve">
+    <value>Zeilen einblenden</value>
+  </data>
+  <data name="DescShowRows" xml:space="preserve">
+    <value>Zeigt die ausgeblendeten Zeilen in der Auswahl</value>
+  </data>
+  <data name="CmdHideColumns" xml:space="preserve">
+    <value>Spalten ausblenden</value>
+  </data>
+  <data name="CmdShowColumns" xml:space="preserve">
+    <value>Spalten einblenden</value>
+  </data>
+  <data name="DescShowColumns" xml:space="preserve">
+    <value>Zeigt die ausgeblendeten Spalten in der Auswahl</value>
+  </data>
+  <data name="ReasonSeveralRanges" xml:space="preserve">
+    <value>Das geht nur mit einem einzelnen Bereich.</value>
+  </data>
+  <data name="ReasonAllSheets" xml:space="preserve">
+    <value>Das verschiebt Zellen und geht erst, wenn alle Blätter gelesen sind.</value>
+  </data>
+  <data name="ReasonStillWorking" xml:space="preserve">
+    <value>Die letzte Änderung ist noch nicht fertig.</value>
+  </data>
+  <data name="StatusWorking" xml:space="preserve">
+    <value>Wird bearbeitet</value>
+  </data>
+  <data name="RefusedPushesOff" xml:space="preserve">
+    <value>Zellen mit Inhalt würden über den Rand des Blatts geschoben.</value>
+  </data>
+  <data name="RefusedSplitsMerge" xml:space="preserve">
+    <value>Das würde verbundene Zellen zerteilen.</value>
+  </data>
+  <data name="RefusedSplitsTable" xml:space="preserve">
+    <value>Das würde eine Tabelle zerteilen.</value>
+  </data>
+  <data name="RefusedNotCalculated" xml:space="preserve">
+    <value>Einige dieser Formeln haben kein aktuelles Ergebnis, deshalb lassen sich ihre Werte nicht kopieren.</value>
+  </data>
+  <data name="RefusedHiddenByFilter" xml:space="preserve">
+    <value>Ein Filter blendet einige dieser Zeilen aus, deshalb wurde die Änderung nicht ausgeführt.</value>
+  </data>
+  <data name="RefusedNothing" xml:space="preserve">
+    <value>Hier gibt es nichts, was sich ändern lässt.</value>
+  </data>
+  <data name="RefusedPivotTable" xml:space="preserve">
+    <value>Eine Pivot-Tabelle ist im Weg, und sie kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="RefusedNewerRules" xml:space="preserve">
+    <value>Dieses Blatt hat neuere Regeln, Datenbalken oder Sparklines von Excel, die den Zellen nicht folgen können.</value>
+  </data>
+  <data name="RefusedControls" xml:space="preserve">
+    <value>Diese Datei hat Steuerelemente oder eingebettete Objekte, die den Zellen nicht folgen können.</value>
+  </data>
+  <data name="RefusedPicture" xml:space="preserve">
+    <value>Ein Bild, eine Form oder ein Diagramm würde seinen Platz verlieren.</value>
+  </data>
+  <data name="RefusedChart" xml:space="preserve">
+    <value>Ein Diagramm würde die Zellen verlieren, die es zeigt.</value>
+  </data>
+  <data name="RefusedNotes" xml:space="preserve">
+    <value>Es gibt Notizen oder Kommentare, die den Zellen nicht folgen können.</value>
+  </data>
+  <data name="RefusedFormula" xml:space="preserve">
+    <value>Eine Formel würde danach etwas anderes bedeuten.</value>
+  </data>
+  <data name="RefusedName" xml:space="preserve">
+    <value>Ein definierter Name würde danach etwas anderes bedeuten.</value>
+  </data>
+  <data name="RefusedRule" xml:space="preserve">
+    <value>Eine Farbregel oder eine Regel für Eingaben kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="RefusedTable" xml:space="preserve">
+    <value>Eine Tabelle, ein Filter oder eine Sortierung kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="RefusedCannotMove" xml:space="preserve">
+    <value>Etwas auf diesem Blatt kann den Zellen nicht folgen.</value>
+  </data>
+  <data name="CannotUndoTitle" xml:space="preserve">
+    <value>Das lässt sich nicht rückgängig machen</value>
+  </data>
+  <data name="CannotUndoMessage" xml:space="preserve">
+    <value>Diese Änderung ist zu groß, um sie rückgängig zu machen. Wenn Sie fortfahren, gilt das auch für die Änderungen davor.</value>
+  </data>
+  <data name="CannotUndoContinue" xml:space="preserve">
+    <value>Fortfahren</value>
+  </data>
+  <data name="GroupClipboard" xml:space="preserve">
+    <value>Zwischenablage</value>
+  </data>
+  <data name="CmdCut" xml:space="preserve">
+    <value>Ausschneiden</value>
+  </data>
+  <data name="DescCut" xml:space="preserve">
+    <value>Verschiebt die ausgewählten Zellen dorthin, wo sie als Nächstes eingefügt werden</value>
+  </data>
+  <data name="CmdCopy" xml:space="preserve">
+    <value>Kopieren</value>
+  </data>
+  <data name="DescCopy" xml:space="preserve">
+    <value>Kopiert die ausgewählten Zellen in die Zwischenablage</value>
+  </data>
+  <data name="CmdPaste" xml:space="preserve">
+    <value>Einfügen</value>
+  </data>
+  <data name="DescPaste" xml:space="preserve">
+    <value>Fügt den Inhalt der Zwischenablage ab der ausgewählten Zelle ein</value>
+  </data>
+  <data name="CmdPasteSpecial" xml:space="preserve">
+    <value>Inhalte einfügen</value>
+  </data>
+  <data name="DescPasteSpecial" xml:space="preserve">
+    <value>Fügt nur die Werte, Formeln oder Formate kopierter Zellen ein oder macht aus ihren Zeilen Spalten</value>
+  </data>
+  <data name="ChoicePasteValues" xml:space="preserve">
+    <value>Werte</value>
+  </data>
+  <data name="ChoicePasteFormulas" xml:space="preserve">
+    <value>Formeln</value>
+  </data>
+  <data name="ChoicePasteFormats" xml:space="preserve">
+    <value>Formate</value>
+  </data>
+  <data name="ChoicePasteTransposed" xml:space="preserve">
+    <value>Transponiert</value>
+  </data>
+  <data name="NoteNotCopied" xml:space="preserve">
+    <value>Die Zellen ließen sich nicht in die Zwischenablage kopieren.</value>
+  </data>
+  <data name="NoteCopyMissing" xml:space="preserve">
+    <value>Die Zellen wurden nicht kopiert, deshalb wurde nichts eingefügt.</value>
+  </data>
+  <data name="NoteCopiedTextOnly" xml:space="preserve">
+    <value>Das sind zu viele Zellen, um sie mit Formeln und Formaten zu kopieren: Andere Arbeitsmappen und Programme erhalten nur ihren Text.</value>
+  </data>
+  <data name="NoteCopiedNoText" xml:space="preserve">
+    <value>Einige dieser Formeln haben kein aktuelles Ergebnis, deshalb erhalten andere Programme keinen Text dieser Zellen.</value>
+  </data>
+  <data name="NoteCopiedLongText" xml:space="preserve">
+    <value>Der Text dieser Zellen wäre zu lang, deshalb erhalten andere Programme keinen.</value>
+  </data>
+  <data name="NoteCopiedHereOnly" xml:space="preserve">
+    <value>Diese Zellen lassen sich nur in diese Arbeitsmappe einfügen, und nur solange nichts darin geändert wird.</value>
+  </data>
+  <data name="NoteClipboardNotRead" xml:space="preserve">
+    <value>Die Zwischenablage ließ sich nicht lesen.</value>
+  </data>
+  <data name="NoteNothingToPaste" xml:space="preserve">
+    <value>In der Zwischenablage ist nichts, was sich hier einfügen lässt.</value>
+  </data>
+  <data name="NotePasteOnlyText" xml:space="preserve">
+    <value>In der Zwischenablage ist nur Text, ohne Formeln und Formate.</value>
+  </data>
+  <data name="NotePastedAsText" xml:space="preserve">
+    <value>Es wurde nur der Text der Zellen eingefügt.</value>
+  </data>
+  <data name="NotePastedKeptAsText" xml:space="preserve">
+    <value>Ein Teil des Eingefügten wurde als Text übernommen.</value>
+  </data>
+  <data name="NoteCopiedNotMoved" xml:space="preserve">
+    <value>Die Zellen wurden kopiert und nicht verschoben.</value>
+  </data>
+  <data name="NoteLeftOut" xml:space="preserve">
+    <value>Nicht mit eingefügt: {0}.</value>
+  </data>
+  <data name="LeftOutColorRules" xml:space="preserve">
+    <value>Farbregeln</value>
+  </data>
+  <data name="LeftOutLinks" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="LeftOutProtectedRanges" xml:space="preserve">
+    <value>Bereiche, die einige Personen ändern dürfen</value>
+  </data>
+  <data name="LeftOutTextFormats" xml:space="preserve">
+    <value>Formate innerhalb von Texten</value>
+  </data>
+  <data name="GroupCalculation" xml:space="preserve">
+    <value>Berechnung</value>
+  </data>
+  <data name="CmdCalculateNow" xml:space="preserve">
+    <value>Jetzt berechnen</value>
+  </data>
+  <data name="DescCalculateNow" xml:space="preserve">
+    <value>Berechnet, was wartet, und jede Formel, die von der Zeit oder vom Zufall abhängt</value>
+  </data>
+  <data name="CmdCalculateManually" xml:space="preserve">
+    <value>Manuell berechnen</value>
+  </data>
+  <data name="DescCalculateManually" xml:space="preserve">
+    <value>Formeln warten, bis Sie sie berechnen lassen. Die Einstellung gehört zur Arbeitsmappe</value>
+  </data>
+  <data name="ReasonPartNotCalculated" xml:space="preserve">
+    <value>Von dieser Datei konnte nur ein Teil geladen werden, sie wird deshalb nicht berechnet.</value>
+  </data>
+  <data name="StatusCalculating" xml:space="preserve">
+    <value>Wird berechnet</value>
+  </data>
+  <data name="StatusCalculate" xml:space="preserve">
+    <value>Berechnen</value>
+  </data>
+  <data name="StatusOneNotCurrent" xml:space="preserve">
+    <value>1 Zelle nicht aktuell</value>
+  </data>
+  <data name="StatusNotCurrent" xml:space="preserve">
+    <value>{0} Zellen nicht aktuell</value>
+  </data>
+  <data name="StatusUnknownCurrent" xml:space="preserve">
+    <value>Werte sind vielleicht nicht aktuell</value>
+  </data>
+  <data name="TipNotCurrent" xml:space="preserve">
+    <value>Springt zur nächsten dieser Zellen. Raffica Sheets kann ihre Formeln nicht berechnen, oder sie hängen von sich selbst ab.</value>
+  </data>
+  <data name="NoteUnknownCurrent" xml:space="preserve">
+    <value>Einige Formeln dieser Datei konnten nicht gelesen werden. Werte, die davon abhängen, können ohne Markierung veraltet sein.</value>
+  </data>
+  <data name="NoteNotCurrentNotShown" xml:space="preserve">
+    <value>Diese Zellen stehen auf Blättern, die ausgeblendet sind oder nicht gelesen werden konnten.</value>
+  </data>
+  <data name="AnnounceNotCurrent" xml:space="preserve">
+    <value>nicht aktuell</value>
+  </data>
+  <data name="StatusUnshown" xml:space="preserve">
+    <value>Es wird nicht alles angezeigt</value>
+  </data>
+  <data name="NoteUnshown" xml:space="preserve">
+    <value>Ein Teil der Arbeitsmappe konnte nach einer Änderung nicht angezeigt werden. Ihre Eingaben sind erhalten: Speichern Sie die Arbeitsmappe und öffnen Sie sie erneut.</value>
+  </data>
+  <data name="CmdNew" xml:space="preserve">
+    <value>Neue Arbeitsmappe</value>
+  </data>
+  <data name="DescNew" xml:space="preserve">
+    <value>Legt eine leere Arbeitsmappe in einem neuen Tab an.</value>
+  </data>
+  <data name="CmdSaveAs" xml:space="preserve">
+    <value>Speichern unter</value>
+  </data>
+  <data name="StartBlankWorkbook" xml:space="preserve">
+    <value>Leere Arbeitsmappe</value>
+  </data>
+  <data name="NewSheetName" xml:space="preserve">
+    <value>Tabelle1</value>
+  </data>
+  <data name="SaveDialogTitle" xml:space="preserve">
+    <value>Arbeitsmappe speichern unter</value>
+  </data>
+  <data name="SaveFilterMacro" xml:space="preserve">
+    <value>Arbeitsmappen mit Makros</value>
+  </data>
+  <data name="StatusSaving" xml:space="preserve">
+    <value>Wird gespeichert</value>
+  </data>
+  <data name="ReasonNothingToSave" xml:space="preserve">
+    <value>Es gibt keine Änderungen zu speichern.</value>
+  </data>
+  <data name="ReasonSaving" xml:space="preserve">
+    <value>Die Arbeitsmappe wird gerade gespeichert.</value>
+  </data>
+  <data name="ReasonPartNotSaved" xml:space="preserve">
+    <value>Von dieser Datei konnte nur ein Teil geladen werden, sie lässt sich deshalb nicht speichern.</value>
+  </data>
+  <data name="NoteNotSavedForEntry" xml:space="preserve">
+    <value>Die Arbeitsmappe wurde nicht gespeichert. {0}</value>
+  </data>
+  <data name="NoteSavedOneNotCurrent" xml:space="preserve">
+    <value>1 Zelle verwendet Funktionen, die Sheets nicht berechnen kann, und behält ihren letzten Wert.</value>
+  </data>
+  <data name="NoteSavedNotCurrent" xml:space="preserve">
+    <value>{0} Zellen verwenden Funktionen, die Sheets nicht berechnen kann, und behalten ihren letzten Wert.</value>
+  </data>
+  <data name="SaveNotWritable" xml:space="preserve">
+    <value>Die Datei ist schreibgeschützt, oder Sie dürfen sie oder ihren Ordner nicht ändern. Wählen Sie „Speichern unter“, um Ihre Arbeit an einem anderen Ort zu behalten.</value>
+  </data>
+  <data name="SaveDiskFull" xml:space="preserve">
+    <value>Der Datenträger ist voll. Schaffen Sie Platz, oder wählen Sie „Speichern unter“, um auf einem anderen Datenträger zu speichern.</value>
+  </data>
+  <data name="SaveWriteFailed" xml:space="preserve">
+    <value>Die Datei konnte nicht geschrieben werden. Sie ist möglicherweise in einem anderen Programm geöffnet, oder das Laufwerk ist nicht erreichbar. Versuchen Sie es erneut, oder wählen Sie „Speichern unter“.</value>
+  </data>
+  <data name="SaveOriginalChanged" xml:space="preserve">
+    <value>Die Datei wurde nach dem Öffnen von einem anderen Programm geändert.</value>
+  </data>
+  <data name="SaveTargetExists" xml:space="preserve">
+    <value>Es gibt bereits eine Datei mit diesem Namen. Sie wurde nicht ersetzt. Wählen Sie einen anderen Namen, oder bestätigen Sie im Dialog, dass sie ersetzt werden darf.</value>
+  </data>
+  <data name="SaveTargetIsNoWorkbook" xml:space="preserve">
+    <value>Die Datei mit diesem Namen ist keine Arbeitsmappe und wurde deshalb nicht ersetzt. Wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="SaveOpenElsewhere" xml:space="preserve">
+    <value>Diese Datei ist in einem anderen Tab geöffnet. Schließen Sie zuerst diesen Tab, oder wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="SaveTableHeader" xml:space="preserve">
+    <value>Die Zelle {0} ist die Überschrift einer Tabellenspalte, ihr Text ist aber nicht der Name dieser Spalte. Geben Sie die Überschrift erneut in die Zelle ein, und speichern Sie dann.</value>
+  </data>
+  <data name="SaveTooLarge" xml:space="preserve">
+    <value>Die Arbeitsmappe enthält einen Text oder eine Formel, die für eine Zelle zu lang ist, oder mehr Inhalt, als Raffica Sheets wieder öffnen könnte.</value>
+  </data>
+  <data name="SaveNotRead" xml:space="preserve">
+    <value>Ein Teil der Datei konnte nicht gelesen werden. Beim Speichern ginge deshalb etwas verloren.</value>
+  </data>
+  <data name="SaveCheckFailed" xml:space="preserve">
+    <value>Die gespeicherte Datei hat die Prüfung von Raffica Sheets nicht bestanden, deshalb wurde nichts ersetzt. Wählen Sie „Speichern unter“, um in einer anderen Datei zu speichern.</value>
+  </data>
+  <data name="SaveOther" xml:space="preserve">
+    <value>Die Arbeitsmappe konnte wegen eines unerwarteten Fehlers nicht gespeichert werden.</value>
+  </data>
+  <data name="SaveFilterTemplate" xml:space="preserve">
+    <value>Vorlagen</value>
+  </data>
+  <data name="SaveFilterMacroTemplate" xml:space="preserve">
+    <value>Vorlagen mit Makros</value>
+  </data>
+  <data name="SaveFilterAddIn" xml:space="preserve">
+    <value>Add-ins</value>
+  </data>
+  <data name="SaveFilterSameType" xml:space="preserve">
+    <value>Dateien desselben Typs</value>
   </data>
 </root>

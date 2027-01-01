@@ -6,7 +6,9 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Raffica.Core.Hosting;
 using Raffica.Hosting;
+using Raffica.Hosting.Saving;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Documents;
 using Raffica.Sheets.Settings;
 using Raffica.Shell.Controls;
 using Raffica.Shell.Frame;
@@ -18,7 +20,7 @@ namespace Raffica.Sheets;
 /// The window of the Sheets app on the shared frame: title bar, Start, ribbon, the side index and the navigator at the left, the document slot and the status bar. Files reach it from the picker, a drop, the
 /// recent list, the command line and later launches, and all of them go through <see cref="OpenFilesAsync"/>.
 /// </summary>
-internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTarget
+internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTarget, ISaveDesk
 {
     /// <summary>The longest the window waits for the recent list to be written when it closes or the process exits.</summary>
     private static readonly TimeSpan FlushTimeout = TimeSpan.FromSeconds(1);
@@ -62,12 +64,15 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         Content = Host;
         Dialogs = new DialogQueue(Host);
         Flow = CreateFlow();
+        Saves = new SheetsSaveFlow(this, Workspace);
+        _closeGuard = new CloseGuard<SheetsTab>(AskCloseAsync, Saves.SaveAsync, static tab => tab.Saving, static tab => tab.IsClosed);
         _handover = new HandoverQueue(this, Host);
         _settings = new SheetsSettingsController(settings, Host, SetCompact, options.HighContrast);
         _isNavigatorWanted = _settings.ShowsNavigator && !options.IsMeasuring;
         AttachTitleBar(settings.Shell);
         AttachChips();
         AttachCardFocus();
+        AttachRecovery();
 
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -172,11 +177,16 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
         IReadOnlyList<string> paths;
         _pickerShowing = true;
-
-        // The picker may take the key up of the O of Ctrl+O: without this the O would stay "down" and the next Ctrl+O would count as a repeat.
-        _keysDown.Clear();
         try
         {
+            // Behind the dialog a refused entry could not be put right.
+            if (Workspace.Active is { } tab && (!await EndEntriesAsync(tab) || IsClosing))
+            {
+                return;
+            }
+
+            // The picker may take the key up of the O of Ctrl+O: without this the O would stay "down" and the next Ctrl+O would count as a repeat.
+            _keysDown.Clear();
             paths = await (FilePicker ?? PickWithSystemDialogAsync)(startFolder);
         }
         finally
@@ -282,6 +292,12 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
         await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.Background);
         await GuardAsync(_recent.LoadAsync);
+
+        // With a workbook to show the offer waits for its first picture.
+        if (Workspace.Active?.View.Cells.Scene is null)
+        {
+            RequestRecoveryOffer();
+        }
     }
 
     // The files of a later launch, on the thread of the pipe.
@@ -296,7 +312,7 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
 
     public IReadOnlyList<string> TakeUndelivered() => _handover.TakeUndelivered();
 
-    bool IHandoverTarget.IsBusy => Host.IsOpen;
+    bool IHandoverTarget.IsBusy => Host.IsOpen || _isAskingToClose;
 
     Task IHandoverTarget.OpenAsync(IReadOnlyList<string> paths) => GuardAsync(() => OpenFilesAsync(paths));
 
@@ -311,18 +327,12 @@ internal sealed partial class SheetsWindow : Window, IHostedWindow, IHandoverTar
         Activate();
     }
 
-    // ---- closing ----
-
-    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
-    {
-        QuitRequested = e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
-        IsClosing = true;
-    }
-
     private void OnWindowClosed(object? sender, EventArgs e)
     {
         AppDomain.CurrentDomain.ProcessExit -= _processExit;
         Workspace.Dispose();
+
+        EndRecovery();
         _keyTips?.Dispose();
         if (Placement.ToStore() is { } placement)
         {

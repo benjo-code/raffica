@@ -22,6 +22,9 @@ public sealed class ConditionalRules
     /// <summary>Up to so many simple tests cost less than looking up what came out the last time.</summary>
     private const int FewTests = 8;
 
+    /// <summary>So many answers of the engine, of two bits each, fit into what a result is kept by.</summary>
+    private const int MaxAskedInKey = 32;
+
     /// <summary>For a number that has reached no icon of a set that hides the values.</summary>
     private static readonly CellDecoration s_hidden = new(null, null, 0, null) { HidesValue = true };
 
@@ -43,6 +46,7 @@ public sealed class ConditionalRules
     private readonly int _statisticCount;
     private readonly RuleIndex? _index;
     private readonly int _skipped;
+    private readonly int _asked;
 
     private readonly FrameCache<OutcomeKey, Outcome> _outcomes = new(EqualityComparer<OutcomeKey>.Default);
     private readonly bool[] _crowdedOut;
@@ -56,6 +60,7 @@ public sealed class ConditionalRules
     private Results? _results;
     private Results? _seenResults;
     private int _crowdedOutCount;
+    private int _crowdedOutAsked;
 
     /// <param name="sheet">The capture the rules are of.</param>
     /// <param name="styles">The looks of its workbook.</param>
@@ -68,8 +73,9 @@ public sealed class ConditionalRules
         _styles = styles;
         _today = today;
 
+        Formulas = FormulaRules.Of(sheet);
         var formats = sheet.ConditionalFormats
-            .Select(f => (Ranges: InSheet(f.Ranges), Rules: f.Rules))
+            .Select((f, i) => (Ranges: FormulaRules.InSheet(f.Ranges), f.Rules, Index: i))
             .Where(f => f.Ranges.Count > 0 && f.Rules.Count > 0)
             .ToList();
         var numbers = formats.ConvertAll(_ => new List<int>());
@@ -78,12 +84,13 @@ public sealed class ConditionalRules
         var same = new Dictionary<(RuleTest, int, bool), int>();
 
         // The order of the file decides between equal priorities.
-        foreach (var (rule, format) in formats.SelectMany((f, i) => f.Rules.Select(r => (Rule: r, Format: i))).OrderBy(r => r.Rule.Priority))
+        foreach (var (rule, place, format) in formats.SelectMany((f, i) => f.Rules.Select((r, n) => (Rule: r, Number: n, Format: i))).OrderBy(r => r.Rule.Priority))
         {
             var ranges = formats[format].Ranges;
             var statistic = StatisticOf(rule);
-            var bounds = around[format] ??= Around(ranges);
-            var test = statistic is null ? TestOf(rule, bounds, today) : null;
+            var bounds = around[format] ??= FormulaRules.Around(ranges);
+            var asked = Formulas.NumberOf(formats[format].Index, place);
+            var test = asked >= 0 ? new AskedTest(asked) : statistic is null ? TestOf(rule, bounds, today) : null;
             if (statistic is ScaleRule { IsConstant: true } scale)
             {
                 (statistic, test) = (null, scale.ConstantTest());
@@ -122,6 +129,7 @@ public sealed class ConditionalRules
                 content = same[(test!, dxfId, rule.StopIfTrue)];
             }
 
+            _asked += asked >= 0 ? 1 : 0;
             _rules.Add(new Rule(test, result, dxfId, rule.StopIfTrue, content));
             numbers[format].Add(number);
         }
@@ -138,6 +146,7 @@ public sealed class ConditionalRules
             if (placed.Count + formats[format].Ranges.Count > MaxRanges)
             {
                 _skipped += numbers[format].Count(n => !_rules[n].IsUnknown);
+                _asked -= numbers[format].Count(n => _rules[n].Test is AskedTest);
                 if (numbers[format].FindIndex(n => _rules[n].StopIfTrue) is var stop and >= 0)
                 {
                     var number = numbers[format][stop];
@@ -190,13 +199,20 @@ public sealed class ConditionalRules
     /// <summary>Whether there is nothing for <see cref="Prepare"/> to do: what it found out belongs to the cells of the newest capture.</summary>
     public bool IsPrepared => _statistics.Count == 0 || !_sheet.IsComplete || _statistics.TrueForAll(IsUpToDate);
 
+    /// <summary>The rules that need answers of the engine: <see cref="Apply"/> takes them.</summary>
+    public FormulaRules Formulas { get; }
+
     /// <summary>
-    /// The rules that are not applied, at least not everywhere: those of an unknown type or icon set or with a
-    /// formula, and those that cannot be calculated or are too many. It can grow with
+    /// The rules that are not applied by who has no answers of the engine, at least not everywhere: all that need some (<see cref="Formulas"/>), those of an unknown type
+    /// or icon set, and those that cannot be calculated or are too many. It can grow with
     /// <see cref="Prepare"/>, and in a sheet with hundreds of rules for one cell or
     /// thousands of ranges in one row, or with very long texts, also when that cell is shown.
     /// </summary>
-    public int SkippedRules => _skipped + (Volatile.Read(ref _results)?.Skipped ?? 0) + Volatile.Read(ref _crowdedOutCount);
+    public int SkippedRules => SkippedWith(null) + _asked - Volatile.Read(ref _crowdedOutAsked);
+
+    /// <summary>The same for who has answers, or waits for them. The rules that wait are not among these.</summary>
+    public int SkippedWith(RuleAnswers? answers) =>
+        _skipped + (Volatile.Read(ref _results)?.Skipped ?? 0) + Volatile.Read(ref _crowdedOutCount) + (IsOfThese(answers) ? answers!.Skipped : 0);
 
     /// <summary>The cells that <see cref="Prepare"/> has looked at, all its calls together.</summary>
     internal long PreparedCells => Volatile.Read(ref _results)?.Cells ?? 0;
@@ -230,6 +246,25 @@ public sealed class ConditionalRules
                 PublishResults(PreparedCells + statistics.Cells);
             }
         }
+    }
+
+    /// <summary>
+    /// For who could not prepare them: the rules that are not prepared colour nothing, instead of what they knew of former values, and are among
+    /// <see cref="SkippedRules"/>. They can be prepared again as soon as a value has changed.
+    /// </summary>
+    public void GiveUp()
+    {
+        if (IsPrepared)
+        {
+            return;
+        }
+
+        foreach (var group in _statistics.Where(group => !IsUpToDate(group)))
+        {
+            (group.Tests, group.Of) = (new RuleTest?[group.Rules.Count], _sheet.Cells);
+        }
+
+        PublishResults(PreparedCells);
     }
 
     private bool IsUpToDate(StatisticGroup group)
@@ -283,9 +318,10 @@ public sealed class ConditionalRules
     /// <summary>
     /// The look of a cell with what the rules change, where a rule with a lower priority number goes first for each property. A rule that is
     /// not known to hold or not, and would stop those behind it, stops them. The same look and the same rules that hold give the same instance.
-    /// <paramref name="decoration"/> is what a rule draws besides, null for nothing.
+    /// <paramref name="decoration"/> is what a rule draws besides, null for nothing. Without <paramref name="answers"/> to <see cref="Formulas"/>, or with those to other
+    /// ones, nothing is known of the rules that need them.
     /// </summary>
-    public CellLook Apply(CellLook look, CellRef cell, in CellValue value, out CellDecoration? decoration)
+    public CellLook Apply(CellLook look, CellRef cell, in CellValue value, out CellDecoration? decoration, RuleAnswers? answers = null)
     {
         ArgumentNullException.ThrowIfNull(look);
         decoration = null;
@@ -301,16 +337,23 @@ public sealed class ConditionalRules
             _outcomes.Clear();
         }
 
-        if (list.Rules.Length <= FewTests && (!list.ReadsText || value.Kind == CellKind.Empty))
+        answers = IsOfThese(answers) ? answers : null;
+        if (list.Asked.Length > MaxAskedInKey || (list.Rules.Length <= FewTests && (!list.ReadsText || value.Kind == CellKind.Empty)))
         {
-            (look, decoration) = OutcomeOf(look, list, value, results);
+            (look, decoration) = OutcomeOf(look, list, value, results, cell, answers);
             return look;
         }
 
-        var key = new OutcomeKey(list, look, value);
+        var states = 0UL;
+        for (var i = 0; answers is not null && i < list.Asked.Length; i++)
+        {
+            states |= (ulong)answers.StateOf(list.Asked[i], cell) << (2 * i);
+        }
+
+        var key = new OutcomeKey(list, look, value, states);
         if (!_outcomes.TryGet(key, out var outcome))
         {
-            outcome = OutcomeOf(look, list, value, results);
+            outcome = OutcomeOf(look, list, value, results, cell, answers);
             _outcomes.Add(key, outcome);
         }
 
@@ -321,7 +364,9 @@ public sealed class ConditionalRules
     /// <summary>Makes room for what a view with so many cells needs, so that the next frame finds it.</summary>
     internal void Reserve(int cells) => _outcomes.Limit = FrameCache<OutcomeKey, Outcome>.LimitFor(cells);
 
-    private Outcome OutcomeOf(CellLook look, RuleList list, in CellValue value, Results? results)
+    private bool IsOfThese(RuleAnswers? answers) => answers is not null && ReferenceEquals(answers.Of, Formulas);
+
+    private Outcome OutcomeOf(CellLook look, RuleList list, in CellValue value, Results? results, CellRef cell, RuleAnswers? answers)
     {
         _changes.Clear();
         _known.Clear();
@@ -340,7 +385,8 @@ public sealed class ConditionalRules
                 test = null;
             }
 
-            if (test is null)
+            var asked = test is AskedTest { Number: var place } ? answers?.StateOf(place, cell) ?? RuleState.Unknown : (RuleState?)null;
+            if (test is null || asked == RuleState.Unknown)
             {
                 // Whether it holds is not known, at least not yet.
                 if (rule.StopIfTrue)
@@ -351,7 +397,7 @@ public sealed class ConditionalRules
                 continue;
             }
 
-            if (!test.Matches(value, _styles.Culture))
+            if (asked == RuleState.No || (asked is null && !test.Matches(value, _styles.Culture)))
             {
                 continue;
             }
@@ -419,7 +465,10 @@ public sealed class ConditionalRules
 
         _sorted.Take(_gathered);
         var rules = MostImportant(_gathered, end);
-        return new RuleList(rules, Array.Exists(rules, r => _rules[r].Test?.ReadsText ?? !_rules[r].IsUnknown));
+        return new RuleList(
+            rules,
+            Array.Exists(rules, r => _rules[r].Test?.ReadsText ?? !_rules[r].IsUnknown),
+            [.. rules.Select(r => _rules[r].Test).OfType<AskedTest>().Select(test => test.Number)]);
     }
 
     /// <summary>The rules that can matter to a cell, of a list in order: no copies, none behind one that stops all others, and not too many.</summary>
@@ -481,19 +530,12 @@ public sealed class ConditionalRules
         {
             _crowdedOut[rule] = true;
             Volatile.Write(ref _crowdedOutCount, _crowdedOutCount + 1);
+            if (_rules[rule].Test is AskedTest)
+            {
+                Volatile.Write(ref _crowdedOutAsked, _crowdedOutAsked + 1);
+            }
         }
     }
-
-    private static List<CellRange> InSheet(IReadOnlyList<CellRange> ranges) =>
-    [
-        .. ranges
-            .Where(r => r.First.Row <= r.Last.Row && r.First.Col <= r.Last.Col && r.Last.Row >= 0 && r.Last.Col >= 0
-                && r.First.Row < CellRef.MaxRows && r.First.Col < CellRef.MaxColumns)
-            .Select(r => new CellRange(
-                new CellRef(Math.Max(r.First.Row, 0), Math.Max(r.First.Col, 0)),
-                new CellRef(Math.Min(r.Last.Row, CellRef.MaxRows - 1), Math.Min(r.Last.Col, CellRef.MaxColumns - 1))))
-            .Distinct(),
-    ];
 
     private RuleTest? TestOf(ConditionalRule rule, CellRange bounds, DateOnly today)
     {
@@ -518,28 +560,17 @@ public sealed class ConditionalRules
             return null;
         }
 
-        if (rule.Operator is "between" or "notBetween")
+        if (FormulaRules.IsRange(rule.Operator))
         {
             if (rule.Formulas.Count < 2 || Operand.Parse(rule.Formulas[1]) is not { } second)
             {
                 return null;
             }
 
-            var isInOrder = first.Compare(second.ToValue(), _styles.Culture) >= 0;
-            return new BetweenTest(isInOrder ? first : second, isInOrder ? second : first, rule.Operator == "notBetween");
+            return BetweenTest.Of(first, second, rule.Operator == "notBetween", _styles.Culture);
         }
 
-        Comparison? comparison = rule.Operator switch
-        {
-            "equal" => Comparison.Equal,
-            "notEqual" => Comparison.NotEqual,
-            "greaterThan" => Comparison.Greater,
-            "greaterThanOrEqual" => Comparison.GreaterOrEqual,
-            "lessThan" => Comparison.Less,
-            "lessThanOrEqual" => Comparison.LessOrEqual,
-            _ => null,
-        };
-        return comparison is { } known ? new CompareTest(known, first) : null;
+        return FormulaRules.ComparisonOf(rule.Operator) is { } known ? new CompareTest(known, first) : null;
     }
 
     private StatisticRule? StatisticOf(ConditionalRule rule)
@@ -562,10 +593,6 @@ public sealed class ConditionalRules
                 return null;
         }
     }
-
-    private static CellRange Around(List<CellRange> ranges) => new(
-        new CellRef(ranges.Min(r => r.First.Row), ranges.Min(r => r.First.Col)),
-        new CellRef(ranges.Max(r => r.Last.Row), ranges.Max(r => r.Last.Col)));
 
     private static string? Attribute(ConditionalRule rule, string name)
     {
@@ -633,15 +660,16 @@ public sealed class ConditionalRules
     /// What decides which rules hold. A text is compared as an instance, because comparing long ones takes long: the pool of the workbook gives the same one
     /// while it was asked for lately, and another one only means that the rules are asked again.
     /// </summary>
-    private readonly record struct OutcomeKey(RuleList List, CellLook Look, CellValue Value)
+    private readonly record struct OutcomeKey(RuleList List, CellLook Look, CellValue Value, ulong States)
     {
         public bool Equals(OutcomeKey other) =>
-            ReferenceEquals(List, other.List) && ReferenceEquals(Look, other.Look) && Value.Kind == other.Value.Kind && Value.Error == other.Value.Error
+            ReferenceEquals(List, other.List) && ReferenceEquals(Look, other.Look) && States == other.States && Value.Kind == other.Value.Kind && Value.Error == other.Value.Error
             && Value.Number.Equals(other.Value.Number) && ReferenceEquals(Value.Text, other.Value.Text);
 
         public override int GetHashCode() => HashCode.Combine(
             RuntimeHelpers.GetHashCode(List),
             RuntimeHelpers.GetHashCode(Look),
+            States,
             Value.Kind,
             Value.Error,
             Value.Number,

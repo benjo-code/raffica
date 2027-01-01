@@ -231,11 +231,17 @@ internal sealed class SelectionFigures
         Fit();
     }
 
-    /// <summary>Shows as many figures as there is room for beside the zoom and the words of the bar. A cut number would be a wrong one.</summary>
-    private void Fit()
+    /// <summary>Shows as many figures as there is room for beside the zoom, the words of the bar and the items in front of them. A cut number would be a wrong one.</summary>
+    public void Fit()
     {
         var words = _bar.Message ?? _bar.Hint ?? _bar.FocusPane ?? string.Empty;
         var room = _bar.Bounds.Width - ZoomWidth - (words.Length == 0 ? 0 : (words.Length * CharacterWidth) + NoteMargin);
+        foreach (var item in _bar.Leading.Where(item => item.IsVisible))
+        {
+            item.Measure(Size.Infinity);
+            room -= item.DesiredSize.Width + Separator;
+        }
+
         var width = 0.0;
         foreach (var (item, value) in Items.Zip(_values))
         {

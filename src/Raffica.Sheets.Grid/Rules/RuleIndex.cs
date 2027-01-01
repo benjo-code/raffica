@@ -4,11 +4,14 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Grid;
 
 /// <summary>The rules that hold for a cell, most important first. One instance for all cells of a rectangle that no range begins or ends in.</summary>
-internal sealed class RuleList(int[] rules, bool readsText)
+/// <param name="asked">The numbers that the rules of the engine among them have there (<see cref="FormulaRules"/>), in the same order.</param>
+internal sealed class RuleList(int[] rules, bool readsText, int[] asked)
 {
     public int[] Rules { get; } = rules;
 
     public bool ReadsText { get; } = readsText;
+
+    public int[] Asked { get; } = asked;
 }
 
 /// <summary>

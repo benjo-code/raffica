@@ -15,6 +15,128 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2026-12-31 – Raffica Sheets: editing in the app (M5.3c)
+
+**Context:** Milestone 5.3.3 makes Raffica Sheets an editor: entry in the cells and the formula bar, commands, clipboard, recalculation behind the user, colour rules with a formula, Save, Save as, New, the close questions, and recovery after a crash. The libraries are those of 5.3a and 5.3b. Plan: `Docs/superpowers/plans/2026-12-29-milestone-05-3c-sheets-app-editing.md`; tasks 1 to 6 reached `dev` with pull request 207 (4a4c3227). Excel's answers: the sections marked (5.3c) of `Docs/sheets-excel-check.md`. The app on real displays: `Docs/sheets-app-look.md`, "Editing (5.3c)". Costs: the entry "what editing costs in the app (M5.3c)" below.
+
+**Decision: one worker owns the workbook, and no key waits for it.** The worker of `WorkbookSession` also owns the `WorkbookEditor` and the `Calculator`. The UI thread sends jobs and gets immutable scenes and answers. Between two jobs the worker calculates, in this order: formulas in view without a value, what the view needs to know about its cells, waiting formulas in view, the rest of the read, the text index, the rest of the calculation, colour rules. An edit is published after at most 8 ms of calculation (`EditMs`) and the rest follows in further scenes. Editor and calculator are made behind the first frame, when the file is read, so that the first edit is quick; no control of editing exists before the first key.
+
+**Decision: recovery and the save cards are shared.** `Recovery/*`, the four cards, `CloseGuard`, `UntitledNames` and `SavePick` moved from Raffica Write to `Raffica.Hosting` and are used by both apps. Write keeps its folder `recovery`, and copies of version 0.3.0 are still offered (`RecoveryStoreTests.ACopyOfAnEarlierVersionIsOffered`); Sheets writes `.xlsx` copies into `sheets-recovery`. The PDF app keeps its own close guard and cards.
+
+**The calls of the plan, as built:**
+1. A save by the user runs on the worker, and edits made meanwhile wait behind it. They are taken and shown as waiting; nothing is lost.
+2. A recovery copy is written from a frozen workbook (`XlsxFile.Freeze`), so editing goes on. It is compressed with `Fastest` and checked less than a save. After a copy the next one waits ten times as long as the copy took.
+3. A save finishes the calculation for at most 5 s, then says in the file whether the values are current (`CachedValues.Current` or `NotCurrent`), so Excel calculates what Sheets could not. In manual mode too, unless the file says `calcOnSave="0"`.
+4. Save as goes on with the new file. The extension follows the kind of the package (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.xlam`), because Excel does not open a file whose name and content disagree.
+5. The save of an edited text file is Save as XLSX: the text file is never written. Separator, decimal mark and column types are off from the first entry on, because reading the text again would drop the edits.
+6. A workbook that was not read whole because of a limit cannot be edited (`EditRefusal.Truncated`).
+7. After 200 ms a value that is not calculated yet turns to the quiet colour, and so does a cell the worker has not said anything about yet, as after a scroll during a calculation (`ViewFacts.Tells`). One that stays old, or stands in a circle, has a mark in the corner of its cell; its reason is in the status bar.
+8. A formula is written by pointing at cells, with the mouse or the keys, also on another sheet; F4 changes the kind of a reference.
+9. Inserting and deleting cells has no key: Ctrl with plus and minus zooms, as in the other apps.
+10. Cut cells move when they are pasted. Pasted into another workbook or program they are a copy, and Sheets says so.
+11. The milestone goes to `dev` in two pull requests, the first (207) after typing, undo and the measurement; the second has the rest and is not merged as this is written.
+
+**Decided while building:**
+- **A refusal never takes the keyboard from somebody who has gone on.** It waits, and its text comes back in the box at that cell or at the next commit. The move of the ending key itself belongs to the entry: a refusal that arrives before the next key opens the box again.
+- **While rows or columns are being inserted or deleted and it takes longer than 500 ms, commands that change cells, drags and new entries are off with a reason.** The addresses on the screen are the old ones until the new sheet is shown.
+- An undo that would clear older steps, and an edit that cannot be undone, ask first. The card has the keyboard on Cancel, and its other button is off for 400 ms (`ArmingLock`), so a key typed ahead confirms nothing.
+- **"Convert"** stands beside the note "kept as text" and makes the number (`WorkbookEditor.EnterNumber`), but only where that loses nothing: not for more than 15 digits, a date or a cell with the text format.
+- **In manual mode a typed formula shows its own result at once,** as in Excel; what depends on it waits for F9.
+- **Somebody who only looks pays nothing.** The index of the texts, 64 MiB on `firewall-1m.csv`, is built only from the first opened entry or cut on, behind it, in pieces. Until it is complete a text that is not found is stored again.
+- **Closing a document waits for no recovery copy.** Only the end of the window waits, at most one second for all of them together, and deletes the copies of what was saved or given up.
+- **A save that an entry stops says so:** "The workbook was not saved." and the reason of the entry.
+- **No file is replaced without a question.** A target that did not exist when it was chosen must still not exist at the replace (`TargetMustNotExist`), a target of a running save counts as open elsewhere, and the "changed by another program" card is not asked a second time when the system's dialog has just asked about the same file.
+- **On Linux the save dialog gets neither an extension nor patterns.** GTK appends the extension after its own question about overwriting, so a file was replaced unasked. It happened in the check on a hosted Ubuntu (run 53023088176). Sheets now adds the extension itself and asks (3498b74f, seen in run 53024152300).
+- **An old value never leaves the app unmarked.** Copied cells carry no text for other programs when one result in the range is not current, when the sheet has formulas that could not be read and something changed, or when they stand in a circle of an iterative workbook. The copy inside Sheets works all the same.
+- **The own formats of the clipboard** have names that macOS takes (`io.github.benjo-code.raffica.sheets.cells` and `.source`; elsewhere `application/x-raffica-sheets-cells` and `-source`). The mark "these cells are mine" counts only together with the hash of what this window wrote, so another program cannot make Sheets move its own cells.
+- A colour rule with a formula is calculated by the engine for the cells in view. One that reads a value that waits colours nothing until it is there.
+
+**What Excel does** (16.0 build 20625, German; all in `Docs/sheets-excel-check.md`):
+- 256 rules with a formula, compared by `FormulaRuleTests.EveryProbedFormulaRuleEqualsExcel`; 14 of them use functions that Sheets does not have and are counted as left out.
+- Where the way with Tab ends, F4 in a typed and in a pointed range, Ctrl+Enter over filtered rows: Sheets does the same. Its way with Tab was wrong in two cases before the check and is fixed.
+- **29 of 29 workbooks and templates open without repair:** those the app saved on Windows, hosted Ubuntu and hosted macOS, and a few of the originals that lay beside them. Excel calculated 22 of them anew: the same values in all but two cells, which use `MEDIAN` and which Sheets marks as not up to date.
+- **Different on purpose:** filling and pasting calculate in manual mode; a rule never reads an old value; Esc and an edit keep what was copied; `=SUM(1` is refused where Excel adds the parenthesis; no text is offered for a range with an old result.
+
+**Figures.** Those of the Windows PC (Core i5-9500T, Native AOT, commit 3e164a87) are in the entry below. In short: an edit with few dependents 5.4 ms on `formulas-1m.xlsx` and 10.4 ms on `formulas-50k.xlsx` (limit 16, which binds on the Linux laptop); the longest wait of a key while the app calculated, copied or saved was 70 ms, the median about 33; a save of `formulas-1m.xlsx` takes 28.4 s and a recovery copy 16.4 s. An early first edit, made while `formulas-1m.xlsx` is still read, is recorded and not judged.
+
+**Known limits a user meets first:**
+- An entry typed while a file is still read is shown when all its sheets are read (9.7 s in `formulas-1m.xlsx`). An Enter within about 0.4 s of opening the first entry there waits for the index of the texts.
+- One old result means no text for the whole copied range. After an edit, a sheet with a formula that could not be read gives other programs no text at all.
+- After an undo, or after rows were inserted, formulas that Sheets cannot calculate stay "not up to date" for the session.
+- A quit during a long save waits for it and cannot be taken back. A document whose Don't save was answered can be offered at the next start when a running copy does not end within a second.
+- A file that another tab is still opening is not seen as the target of a save. A plain Save of a workbook with macros that is named `.xlsx` keeps the wrong name.
+- A copy is not lost at the end of the app on Windows and macOS; on X11 without a clipboard manager it is.
+- Pasting has no Enter key, "Convert" has no key, dragging the fill square inwards does nothing, and there are no handles on cells below 12 px.
+- An entry that waits behind an insert keeps its address and so lands beside the row it was typed in. A drag that is still going on when a slow insert ends lands at the addresses it began with.
+- Switching to calculation by hand, or back, is no edit: Save stays off after it alone, closing asks nothing, and the switch is lost unless something else is saved too.
+- The corner marks of cells one has just scrolled to appear when the worker is free; until then they are in the quiet colour, and a screen reader hears neither. The count in the status bar has them. In manual mode a far jump can show current cells in the quiet colour for a frame, and the text of a merged range or of an overflowing cell that starts far outside the view can stay quiet until F9 or a scroll. A workbook that asks for a full calculation at opening shows every filled cell quiet, constants too, until its sheet is read.
+- An open entry of a cell with a font with serifs that is not installed (Cambria too) has no serifs until it ends.
+- Narrator is silent on the word "Calculate", on F9 and on a copy, and says a missing function twice.
+
+**Known limits, small ones:** clearing several ranges keeps their links; cut, paste, paste in quick succession can give the wrong note; pasting values of an iterative circle takes the number shown; hiding a row or changing its height after a recovery copy copies the table of rows first (108 to 202 ms at 1,000,000 rows, on the worker); the ids of formula texts are not used again, so on `formulas-50k.xlsx` about 4,200 inserts at the top are possible before the edit is refused; `mx:PLV` was never seen in a file of a real Excel for Mac here; the open dialog does not offer templates and add-ins, and macOS proposes `add.xlam.xlam`; no measurement covers the memory of an edited workbook.
+
+**Open:** `measure.yml` on the Linux laptop and the Intel Mac after the merge, which decides the 16 ms, and the items of "Left for the owner" in `Docs/sheets-app-look.md`. `gh workflow run measure.yml --ref dev -f platform=linux -f target=sheets -f note="<machine>"` (mains power), and `platform=macos`.
+
+**Rejected alternatives:**
+- The user's way of saving for the recovery copy too: 26 to 28 s on `formulas-1m.xlsx`, during which edits only queue. Nobody could work with one every 30 s.
+- The index of the texts at the end of every read (built first, then taken out): the memory with `firewall-1m.csv` rose from 261.6 to 327.1 MiB for everybody, against a limit of 331.25.
+- Excel's Ctrl with plus and minus for inserting and deleting cells: it is zoom in Sheets since 5.2b, as in the other apps.
+
+## 2026-12-31 – Raffica Sheets: what editing costs in the app (M5.3c)
+
+**Context:** Notes of milestone 5.3.3 for its decision "M5.3c". The spec allows an edit with few dependents 16 ms of processor time in the app, on the Linux laptop. Before this task the edit in `formulas-50k.xlsx` stood at 15 to 16 ms on the Windows PC.
+
+**Decision: criteria walk the blocks of cells.** The edited cell of that case is read by ten `COUNTIFS` over 50,000 rows and two columns, and they were most of the time. `CriteriaFunctions` (`Criteria.cs`) now judges a block at a time, remembers the verdict of each text in a small table and fetches the blocks of a sum range once. The results are the same (`CriteriaTests`, compared with a walk cell by cell).
+
+| Edit with few dependents, `formulas-50k.xlsx`, Windows PC (ms, medians, builds in turn) | First edit | Later ones |
+|---|---|---|
+| Task 6 (4a4c3227), the buttons not counted | 13.98 | 14.43 |
+| Task 7 (76c347b4), the buttons counted from here on | 14.87 | 15.14 |
+| Task 8 (dfdc8e7c) | 14.98 | 15.10 |
+| Task 9 (ce881fce) | 15.02 | 15.23 |
+| Task 11 (aad540f8) | 14.98 | 15.36 |
+| Before and after the change, another set of rounds | 15.21, 10.41 | 15.30, 10.66 |
+
+- Nothing had become slower between task 6 and task 11: the worker needed about 12.3 ms in both. What was added is the part `buttons` (0.5 to 0.9 ms), which task 6 paid too and did not count.
+- The worker shows an edit after 8 ms and brings the rest in a second scene. The ten formulas now fit in the first one, so there is one frame and not two.
+- Marking the tab as changed for the recovery copy costs 0.03 ms at the first edit and about 0.002 ms at each later one. It is in no figure, because a measurement run writes no copies.
+
+**The Windows PC after it** (commit 3e164a87, 2026-12-31, by hand with the steps of `measure.yml`, CSVs in `Docs/measurements/sheets-app-2026-12-31/windows/`). Every budget and the bench hold; no limit was changed.
+
+| Metric | 2026-12-26 | 2026-12-31 | Limit |
+|---|---|---|---|
+| Cold, warm start (ms) | 234.0, 237.6 | 229.6, 233.5 | 300, 300 |
+| Start with the CSV, the XLSX of 1,000,000 rows (ms) | 302.4, 275.2 | 279.8, 249.7 | 387.5, 350 |
+| Second file, small (ms) | 35.9 | 22.3 | 50 |
+| Second file, CSV of 1,000,000 rows (ms) | 86.8 | **101.0** (96 to 113) | 100, Linux only |
+| Second file, XLSX of 1,000,000 rows (ms) | 75.0 | 82.8 | 100, Linux only |
+| The same two, until the first cells (ms) | 39.8, 55.0 | 28.7, 64.6 | none |
+| Scrolled frame, 95th and 99th percentile, worse file (ms) | 5.11, 6.90 | 3.97, 6.03 | 16 and 25, Linux only |
+| Jump, worst (ms) | 2.45 | 2.43 | 50, Linux only |
+| Edit with few dependents, `formulas-1m.xlsx`: first, later (ms) | – | 5.36, 5.25 | 16, Linux only |
+| Edit with few dependents, `formulas-50k.xlsx`: first, later (ms) | – | 10.09, 10.36 | 16, Linux only |
+| Memory, CSV, XLSX (MiB) | 261.1, 459.9 | 263.8, 468.0 | 331.25, 575 |
+| Published size, as a zip (MiB) | 53.87, 22.60 | 58.65, 24.55 | 67.5, 28.75 |
+
+The slowest single jump of a run is recorded only: with the CSV it went from 6.35 to 17.35 ms (medians of 5 runs; 4.8 to 18.2 before, 11.2 to 18.3 now), with the XLSX from 6.88 to 5.23.
+
+**Recorded, never judged** (medians; the work cases have 3 runs). A key is an arrow key pressed about every 10 ms while the app works, timed from another thread to the end of the painting behind it.
+
+| Work | Until it is shown | Until it is done | Longest wait of a key (worst run) | Median key |
+|---|---|---|---|---|
+| An edit that 50,000 formulas read (`formulas-50k.xlsx`) | 51 ms | 0.58 s | 49 ms (66) | 28 ms |
+| A row inserted at the top (`formulas-50k.xlsx`) | 5.8 s | 13.2 s | 59 ms (70) | 33 ms |
+| A recovery copy (`formulas-1m.xlsx`) | – | 16.4 s | 51 ms (61) | 34 ms |
+| A save (`formulas-1m.xlsx`) | – | 28.4 s | 67 ms (67) | 33 ms |
+
+So no key waits for a calculation, a copy or a save. An entry that is typed while the file is still read is shown only when all its sheets are read: 9.7 s after the key in `formulas-1m.xlsx`, 0.42 s in `formulas-50k.xlsx`.
+
+**Open, for the owner: the second CSV of 1,000,000 rows.** Its limit of 100 ms binds on the Linux laptop, which had 77.4 ms; the Windows PC went from 87 to 101. In turn on the same day: 87 ms before the app could edit, 112 now (16 launches each).
+- Found with a trace in test builds: the reader allocates the same as before, and its first cells come 11 ms earlier. The app allocates 3 MiB more before the file arrives (16.3 against 13.4), so the garbage collection of 13 to 20 ms that used to fall in front of the first cells now falls behind them, together with those of the read. The figure ends two animation frames later, so it moves by whole frames.
+- Candidates, none of them made: **(a)** let the read of the rest wait two frames longer than the first one (`WorkbookSession.ReleaseRead`): tried, 93 against 112 ms for the CSV and no change for the XLSX, but the whole file is there about two frames later and it changes a decision of M5.2c; **(b)** a larger first generation of the collector, whose memory was never measured (setting it by an environment variable changed nothing in the published app); **(c)** allocate less at the start.
+
+**Open: the machines that bind.** `measure.yml` for `platform=linux` and `platform=macos` with `target=sheets`, after the merge into `dev`. Until then the 16 ms of an edit and the 100 ms of a second file are not shown on the Linux laptop.
+
 ## 2026-12-29 – Raffica Sheets: the editing library (M5.3b)
 
 **Context:** Milestone 5.3.2 makes every edit of 5.3 an operation on the model that can be undone and saved. No app uses it yet: entry in the grid, the clipboard of the system, background calculation, Save and recovery are 5.3c. Plan: `Docs/superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md`. Excel's answers: the sections marked (5.3b) of `Docs/sheets-excel-check.md`; differences on purpose: the README files of `testdata/sheets-entry`, `sheets-shifts`, `sheets-structure`, `sheets-series` and `sheets-copies`.
@@ -84,6 +206,12 @@ Log of architecture and technology decisions. Newest entries on top.
 **Known limit, formulas Sheets cannot calculate:** after a shift, a formula with an unsupported function, an external link or a structured table reference turns `Stale` and stays so, and `Calculator.CachedValuesAreCurrent` is false from then on (no value is wrong). In a file with tables one inserted row flags every table formula for the session.
 
 **Known limits, small ones:** a blank cell with the style of its row can stay after an undo around a spill; two spills in each other's way can stay `Stale` where the reopened file is current (seed 52 of the oracle, no wrong value is called current); a column that is named inside another one's name (`Name`, `First Name`) counts as read by its formulas and is not deleted; one drawing or chart that cannot be read refuses every shift, and so does one defined name that cannot be read.
+
+**Amendment (2026-12-31, M5.3c): what milestone 5.3.3 changed here.** Raffica Sheets uses the library since then; the points "Carried to 5.3c" below are done.
+- `Workbook.CanFollow` is `Workbook.ObstacleTo` now and names what stands in the way (`MoveObstacle`, in `EditOutcome.Obstacle`), so the app can say more than `CannotMove`. A part of the file that cannot be read for an I/O reason is `EditRefusal.FileNotReadable`, a workbook cut off at a limit `EditRefusal.Truncated`.
+- **The texts of formulas are freed.** `WorkbookEditor` lets go of texts that no cell, no history step and no frozen workbook uses, once 100,000 have come together. After ten rows inserted at the top of `formulas-50k.xlsx` the heap is 16 to 17 MiB above the one after the first (before: 80 MiB more with each row, 726 after ten). Ids are not used again.
+- **One `ext` no longer refuses a shift:** `mx:PLV`, what Excel for Mac writes about its page view, which names no cell. All others still do.
+- A text that stayed a text can be made a number with one click (`WorkbookEditor.EnterNumber`, "Convert" in the app).
 
 **Carried to 5.3c:** one editor for each workbook, and every change through it; calculate before copying (`TabText.Write` takes the values as they are); while the source workbook is open and unchanged, `Copy` and not `Paste`; insert, delete, move, large pastes and saves off the UI thread; the question before `AllowUnrecorded`; words for every `EditRefusal` and for `TargetIsNoWorkbook`, with another name offered; the notes `KeptAsText` and `LeftOut`.
 
@@ -384,7 +512,7 @@ The second file of Write read 55.8 ms before and 76.2 ms after (n = 30 each), bu
 
 The 99th percentile is a jump that meets a collection of generation 1 (about 10 ms); without one the slowest jump took 7.5 ms. The binding run is `measure.yml` target `sheets` on the Linux laptop: run 51666006302 (2026-12-24, mains, commit 28657cf6), scroll p95 7.82 ms (CSV) and 6.11 ms (XLSX), p99 14.21 and 13.85 ms, within both limits. The files have no colour rules, few borders and one zoom, so the figures say nothing about those.
 
-**Known limits, how a sheet looks:** no turned or stacked text; no diagonal or slanted borders; no `x14` extensions of rules (neither applied nor counted: bar gradient, axis, own colours and ends) and no axis line; no formula rules; no built-in table styles and no filter buttons; rich text in the font of the cell; gradient and pattern fills as one colour; a single line for a double underline; no super- and subscript; no outline symbols, page-break, formula or right-to-left view; text is shaped from left to right as in Write, so Hebrew and Arabic read backwards; the icon sets `3Signs`, `4RedToBlack`, `4Rating`, `5Rating` and `5Quarters` are skipped and counted, `3Symbols` and `3TrafficLights2` have no circle or box, icons are smaller than in Excel; a skipped rule without `stopIfTrue` lets the fill of a lower one show; **a row without a height in the file gets the default height, not one from its content** (files of other programs have such rows; Excel measures them on opening); `zeroHeight` of `sheetFormatPr` is ignored; wrapped lines stand as in Excel for nine font families (`ExcelLinePitch`, a table of what Windows measures) and may be a pixel off for others, Aptos included, so that a cut text can have a line too many or too few; `distributed` from top to bottom centres lines that have no room, where Excel begins with the first; borders show through a text that runs over them; a border on the frozen edge is hidden by the divider; the highlight of the headers ends when the selection is scrolled out of view, and a selection over a frozen split shows an edge there that is none; **`topLeftCell` of the sheet view is not read**, so panes that were frozen while the sheet was scrolled (`topLeftCell="A10"`, `ySplit="3"`) hold rows 1 to 3 where Excel holds rows 10 to 12; `showZeros="0"` is ignored, so a 0 shows where Excel shows an empty cell; one theme colour that cannot be read drops the whole theme, its fonts included (`ThemeReader`); the widest digit, the unit of column widths, is to be taken from the font of the first cell format (`CellStyles.Default`), where Excel takes the Normal style; wrapped lines can keep breaks that were measured before all fallback fonts were asked for (`TextWrapper` keeps its result, `TextShaper.Advances` does not say that a font was not asked for yet).
+**Known limits, how a sheet looks:** no turned or stacked text; no diagonal or slanted borders; no `x14` extensions of rules (neither applied nor counted: bar gradient, axis, own colours and ends) and no axis line; no formula rules (since 5.3.3 they are calculated, see "editing in the app (M5.3c)"); no built-in table styles and no filter buttons; rich text in the font of the cell; gradient and pattern fills as one colour; a single line for a double underline; no super- and subscript; no outline symbols, page-break, formula or right-to-left view; text is shaped from left to right as in Write, so Hebrew and Arabic read backwards; the icon sets `3Signs`, `4RedToBlack`, `4Rating`, `5Rating` and `5Quarters` are skipped and counted, `3Symbols` and `3TrafficLights2` have no circle or box, icons are smaller than in Excel; a skipped rule without `stopIfTrue` lets the fill of a lower one show; **a row without a height in the file gets the default height, not one from its content** (files of other programs have such rows; Excel measures them on opening); `zeroHeight` of `sheetFormatPr` is ignored; wrapped lines stand as in Excel for nine font families (`ExcelLinePitch`, a table of what Windows measures) and may be a pixel off for others, Aptos included, so that a cut text can have a line too many or too few; `distributed` from top to bottom centres lines that have no room, where Excel begins with the first; borders show through a text that runs over them; a border on the frozen edge is hidden by the divider; the highlight of the headers ends when the selection is scrolled out of view, and a selection over a frozen split shows an edge there that is none; **`topLeftCell` of the sheet view is not read**, so panes that were frozen while the sheet was scrolled (`topLeftCell="A10"`, `ySplit="3"`) hold rows 1 to 3 where Excel holds rows 10 to 12; `showZeros="0"` is ignored, so a 0 shows where Excel shows an empty cell; one theme colour that cannot be read drops the whole theme, its fonts included (`ThemeReader`); the widest digit, the unit of column widths, is to be taken from the font of the first cell format (`CellStyles.Default`), where Excel takes the Normal style; wrapped lines can keep breaks that were measured before all fallback fonts were asked for (`TextWrapper` keeps its result, `TextShaper.Advances` does not say that a font was not asked for yet).
 
 **Known limits, formats:** two rules are read from Excel's answers and not from a document, so a code outside the cases can differ: which third section Excel overlooks (`SectionSize`) and how close to the middle between two fractions a number shows the General form (`NumberRenderer.IsUncertain`); month names of languages outside `DateNames` come from .NET; the `formatCode` of a `dxf` is not unescaped; the names of fonts have no cap.
 
@@ -399,7 +527,7 @@ The 99th percentile is a jump that meets a collection of generation 1 (about 10 
 
 **Amendment (2026-12-25, M5.2b):** all three are done: `GridPointer`, `GridFrame.SelectedRows` and `SelectedColumns`, and `GridSheet.FrozenFrom`, `FrozenTo` and `ScrollStart`. The known limit about `topLeftCell` above no longer holds. A pointer on a header does not grow over merges, because Excel does not (`Docs/sheets-excel-check.md`, "Headers beside merged cells"); the keys do.
 
-**Contracts for 5.2b:** `CellStyles` reads the live `StyleTable` when a look is asked for the first time and keeps its answers, so make it again after a style was added; merges and colour rules stand behind the cells in the file, so they appear only in a capture made after the sheet was read to its end; the shared `SKPath`s of `IconShapes` work out their bounds when these are first asked for, so ask for them once before several threads paint.
+**Contracts for 5.2b:** `CellStyles` reads the live `StyleTable` when a look is asked for the first time and keeps its answers, so make it again after a style was added (since 5.3.3 `CellStyles.Take` takes over what was added, and it is never made again); merges and colour rules stand behind the cells in the file, so they appear only in a capture made after the sheet was read to its end; the shared `SKPath`s of `IconShapes` work out their bounds when these are first asked for, so ask for them once before several threads paint.
 
 **For 5.2b:** capture seldom while a file loads; show only the count when `SelectionStats.Errors` is above 0; say that right-to-left text is not laid out and that rules were not applied; do not store the 0 that `GridScroll.Clamp` gives for a view smaller than the frozen panes. **For 5.2b or 5.2c:** the smallest zooms need one fill for equal cells or rows kept between frames, which changes `GridFrame`. **To be placed by the owner:** row heights from content, the gradient of data bars, the size of icons.
 
@@ -478,12 +606,12 @@ The **binding machine is the Linux laptop** (spec, section 5), and it was not me
 - *Formulas (5.3):* the trim-range operators with a dot are shifted wrongly; typing into the spill of a dynamic array is refused where Excel shows `#SPILL!`; a shared reference pushed off the sheet becomes `#REF!`; `SetValue` and `SetFormula` check no length or nesting (the save does); a character outside ASCII that is no letter splits a word; `A1:LOG10!B2` is read as a 3D reference.
 - *Tables:* a column name over 255 characters, two equal column names and a wrong column count are not checked, and letters outside the common alphabets can compare differently from Excel.
 - *Styles (later milestones):* a command that formats a whole row or column must mark the blank cells in it.
-- *After a save* `Workbook.Calc` keeps `fullCalcOnLoad`; a leftover `.pw-*.old` is not reported; a written file over a limit is reported as `PartsChanged` without a part name; the strict comparison may name the view of a sheet after a change of the active one.
+- *After a save* `Workbook.Calc` keeps `fullCalcOnLoad` (since 5.3.3 the app clears it before a save whose values are current); a leftover `.pw-*.old` is not reported; a written file over a limit is reported as `PartsChanged` without a part name; the strict comparison may name the view of a sheet after a change of the active one.
 - *CSV (rulings):* a file with more than 250,000 blocks of cells is refused whole (`TooManyCells`), never cut off; bytes that are no UTF-8 in a file that is UTF-8 by its first bytes are shown as U+FFFD and flagged (`HasInvalidBytes`), and nothing is refused for them; the sheet of a first screen that does not hold the whole file is not loaded (`IsLoaded`), so it can be shown and not changed.
 - *Kept by hand:* `WorkbookComparer` lists the properties of `RowInfo` and `FormulaEntry` itself, so no test notices a new one that is missing there.
 - *Speed of edits (5.3):* an edit of an array or of the first cell of a shared formula walks the stored cells of the sheet or range, and every `SetValue` and `SetStyle` walks the list of columns.
 - *Excel tools:* the comparison of `excel-open-check.ps1 -Baseline` covers used ranges, formulas and values only; the author names of the specimens are empty, because a signed-in Excel would write the name of the account.
-- *CSV (5.2):* a first line `sep=;` becomes the header; a NUL behind the first 64 KiB stays in the text; a field that starts with an apostrophe can join columns when a later one on the line ends with it; the first new text after a huge import builds the index of the pool on the thread that types.
+- *CSV (5.2):* a first line `sep=;` becomes the header; a NUL behind the first 64 KiB stays in the text; a field that starts with an apostrophe can join columns when a later one on the line ends with it; the first new text after a huge import builds the index of the pool on the thread that types (since 5.3.3 the worker builds it in pieces from the first opened entry on, `WorkbookSession.ExpectEdit`, and a text that is not found until then is simply added).
 - *Corpus:* `oxml-sdk-ofcat-00d63cdd` has no feature tag. Reading and saving were not fuzzed.
 
 **Rejected alternatives:** the Open XML SDK for reading (4 times slower in the spike); rewriting the shared strings (a second large part per save and new ids for unread sheets); `Fastest` compression (above); a memory-mapped file (it would hold the file against a save over it); judging the ratio by processor time only (the limit is about the time a user waits, but the figure is recorded so nobody mistakes the one for the other).

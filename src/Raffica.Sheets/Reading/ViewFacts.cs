@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Raffica.Sheets.Engine.Calculation;
+using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Reading;
@@ -33,6 +34,23 @@ internal sealed record ViewFacts(CellRange Area, IReadOnlyDictionary<CellRef, Ce
     /// <summary>Every cell of the sheet is what it should be.</summary>
     public static ViewFacts AllCurrent { get; } = new(new CellRange(default, s_last), ReadOnlyDictionary<CellRef, CellMark>.Empty);
 
+    /// <summary>What the engine has said of the colour rules that need it, null as long as it has said nothing. It has an area of its own.</summary>
+    public RuleAnswers? Answers { get; init; }
+
+    /// <summary>Whether there is nothing to say of any cell of the sheet.</summary>
+    public bool IsAllCurrent => Marks.Count == 0 && Area == AllCurrent.Area;
+
+    /// <summary>Whether a cell without a mark is what it should be: it is in the area, or frozen beside it (<see cref="Parts"/>).</summary>
+    /// <param name="frozen">The frozen rows and columns of the sheet from the first cell to the one behind the last.</param>
+    public bool Tells(CellRef cell, (CellRef From, CellRef To) frozen)
+    {
+        return Area.First.Row >= 0
+            && Covers(cell.Row, Area.First.Row, Area.Last.Row, frozen.From.Row, frozen.To.Row)
+            && Covers(cell.Col, Area.First.Col, Area.Last.Col, frozen.From.Col, frozen.To.Col);
+
+        static bool Covers(int at, int first, int last, int frozenFrom, int frozenTo) => (at >= first && at <= last) || (at >= frozenFrom && at < frozenTo);
+    }
+
     /// <summary>The part of a range that is on a sheet, the first cell when there is none.</summary>
     public static CellRange OnSheet(CellRange range)
     {
@@ -40,16 +58,28 @@ internal sealed record ViewFacts(CellRange Area, IReadOnlyDictionary<CellRef, Ce
         return new CellRange(first, new CellRef(Math.Clamp(range.Last.Row, first.Row, s_last.Row), Math.Clamp(range.Last.Col, first.Col, s_last.Col)));
     }
 
+    /// <summary>A view and one page around it.</summary>
+    public static CellRange Around(CellRange view)
+    {
+        var (rows, columns) = (view.Last.Row - view.First.Row + 1, view.Last.Col - view.First.Col + 1);
+        return 9L * rows * columns > MostWithPages ? view : Grown(view, rows, columns);
+    }
+
+    /// <summary>Whether an area is large enough for a view, so that somebody who scrolls does not come to its edge at once.</summary>
+    public static bool IsEnough(CellRange area, CellRange view) =>
+        area.Contains(view)
+        && (Around(view) == view || area.Contains(Grown(view, (view.Last.Row - view.First.Row + 1) / 2, (view.Last.Col - view.First.Col + 1) / 2)));
+
+    private static CellRange Grown(CellRange view, int rows, int columns) =>
+        OnSheet(new CellRange(new CellRef(view.First.Row - rows, view.First.Col - columns), new CellRef(view.Last.Row + rows, view.Last.Col + columns)));
+
     /// <summary>Asks the calculator about a view and one page around it.</summary>
     /// <param name="view">A range of the sheet (<see cref="OnSheet"/>).</param>
     /// <param name="frozen">The frozen rows and columns of the sheet from the first cell to the one behind the last.</param>
     /// <param name="allWait">Whether every formula waits, whatever the calculator can say of it.</param>
     public static ViewFacts Of(Calculator calculator, int sheet, CellRange view, (CellRef From, CellRef To) frozen, bool allWait)
     {
-        var (rows, columns) = (view.Last.Row - view.First.Row + 1, view.Last.Col - view.First.Col + 1);
-        var area = 9L * rows * columns > MostWithPages
-            ? view
-            : OnSheet(new CellRange(new CellRef(view.First.Row - rows, view.First.Col - columns), new CellRef(view.Last.Row + rows, view.Last.Col + columns)));
+        var area = Around(view);
         var marks = new Dictionary<CellRef, CellMark>();
         foreach (var part in Parts(area, frozen))
         {
@@ -94,5 +124,5 @@ internal sealed record ViewFacts(CellRange Area, IReadOnlyDictionary<CellRef, Ce
     /// <summary>Whether both say the same of the same cells.</summary>
     public bool IsSame(ViewFacts other) =>
         ReferenceEquals(this, other)
-        || (Area == other.Area && Marks.Count == other.Marks.Count && Marks.All(mark => other.Marks.TryGetValue(mark.Key, out var known) && known == mark.Value));
+        || (Area == other.Area && ReferenceEquals(Answers, other.Answers) && Marks.Count == other.Marks.Count && Marks.All(mark => other.Marks.TryGetValue(mark.Key, out var known) && known == mark.Value));
 }

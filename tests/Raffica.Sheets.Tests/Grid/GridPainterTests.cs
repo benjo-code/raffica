@@ -66,14 +66,14 @@ public sealed class GridPainterTests
     private void Rule(string range, string type, string xml) =>
         _sheet.ConditionalFormats.Add(new ConditionalFormat([Range(range)], [new ConditionalRule(type, 1, null, false, null, [], [], xml)]));
 
-    private GridFrame Build(GridSelection? selection = null, GridViewport? view = null, double zoom = 1, int loaded = int.MaxValue)
+    private GridFrame Build(GridSelection? selection = null, GridViewport? view = null, double zoom = 1, int loaded = int.MaxValue, Func<CellRef, BoxMark>? marks = null)
     {
         var sheet = GridSheet.Capture(_workbook, _sheet, loaded);
         var styles = new CellStyles(_workbook.Styles, null, CultureInfo.GetCultureInfo("en-US"));
         var rules = new ConditionalRules(sheet, styles, new DateOnly(2026, 12, 24));
         rules.Prepare(CancellationToken.None);
         return new FrameBuilder(sheet, styles, GridGeometry.Of(sheet, zoom, 7), new TextShaper(FontCatalog.CreateShipped(new NoFonts())), rules)
-            .Build(view ?? s_view, selection ?? s_away);
+            .Build(view ?? s_view, selection ?? s_away, null, marks);
     }
 
     private static SKBitmap Paint(GridFrame frame, float scale = 1)
@@ -105,6 +105,48 @@ public sealed class GridPainterTests
     /// <summary>The pixels of a cell at a scale of 1 without the lines around it.</summary>
     private static SKRectI Inside(int column, int row, int columns = 1) =>
         new(Left + (column * Column), Top + (row * Row), Left + ((column + columns) * Column) - 1, Top + ((row + 1) * Row) - 1);
+
+    [Fact]
+    public void AValueThatWaitsIsQuiet()
+    {
+        Set("A1", 8888);
+        Set("B1", 8888);
+        Set("C1", 8888);
+        Style("C1", fill: "FF0000FF", font: "<color rgb=\"FFFFFFFF\"/>");
+
+        using var plain = Paint(Build());
+        using var bitmap = Paint(Build(marks: cell => cell.Col == 0 ? BoxMark.None : BoxMark.Waits));
+
+        // The strokes of small letters are lighter than their colour, never darker.
+        Assert.InRange(Count(bitmap, Inside(0, 0), IsDark), 5, int.MaxValue);
+        Assert.Equal(0, Count(bitmap, Inside(1, 0), c => c.Red < s_palette.Waiting.Red - 1));
+        Assert.InRange(Count(bitmap, Inside(1, 0), c => c != s_palette.Background), 20, int.MaxValue);
+
+        // On a colour of the cell the text keeps its own colour and lets some of the other through.
+        Assert.InRange(Count(plain, Inside(2, 0), c => c.Red > 230), 1, int.MaxValue);
+        Assert.Equal(0, Count(bitmap, Inside(2, 0), c => c.Red > 170));
+        Assert.InRange(Count(bitmap, Inside(2, 0), c => c.Red > 100), 5, int.MaxValue);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    public void AWrongValueHasACornerOnEveryColour(float scale)
+    {
+        Set("A1", 1);
+        Style("C1", fill: "FF8A6A00");
+        Style("D1", fill: "FF0000FF");
+
+        using var bitmap = Paint(Build(marks: cell => cell.Row == 0 && cell.Col is 1 or 2 ? BoxMark.Wrong : BoxMark.None), scale);
+
+        // An empty cell can have a mark too, and one of the colour of the mark has a light line beside it.
+        Assert.Equal(0, Count(bitmap, Scaled(Inside(0, 0)), c => c == s_palette.Mark));
+        Assert.InRange(Count(bitmap, Scaled(Inside(1, 0)), c => c == s_palette.Mark), (int)(12 * scale * scale), (int)(21 * scale * scale));
+        Assert.InRange(Count(bitmap, Scaled(Inside(2, 0)), c => c.Red > 200), 2, 20);
+        Assert.Equal(0, Count(bitmap, Scaled(Inside(3, 0)), c => c != s_blue));
+
+        SKRectI Scaled(SKRectI cell) => new((int)Math.Ceiling(cell.Left * scale), (int)Math.Ceiling(cell.Top * scale), (int)(cell.Right * scale) - 1, (int)(cell.Bottom * scale) - 1);
+    }
 
     [Fact]
     public void AFillColoursTheCellAndHidesItsGridLines()

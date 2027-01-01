@@ -2,10 +2,16 @@ using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Editing;
 
-/// <summary>A text that was entered and that no scene shows yet.</summary>
-/// <param name="Ranges">Where it goes to.</param>
+/// <summary>A text that was entered, or what a command does, and that no scene shows yet.</summary>
+/// <param name="Ranges">Where the text goes to; for a command the cells that it empties, which show nothing already.</param>
 internal sealed record PendingEntry(int Sheet, IReadOnlyList<CellRange> Ranges, string Text)
 {
+    /// <summary>Whether nobody typed it: when it is refused there is nothing to be put right.</summary>
+    public bool IsCommand { get; init; }
+
+    /// <summary>Whether it was not even tried, because something before it was refused. It belongs to the worker.</summary>
+    public bool IsSkipped { get; set; }
+
     /// <summary>Whether it is in the workbook. It belongs to the worker.</summary>
     public bool IsMade { get; set; }
 
@@ -25,9 +31,9 @@ internal sealed class PendingEntries
 
     public IReadOnlyList<PendingEntry> Entries => _entries;
 
-    public PendingEntry Add(int sheet, IReadOnlyList<CellRange> ranges, string text)
+    public PendingEntry Add(int sheet, IReadOnlyList<CellRange> ranges, string text, bool isCommand = false)
     {
-        var entry = new PendingEntry(sheet, ranges, text);
+        var entry = new PendingEntry(sheet, ranges, text) { IsCommand = isCommand };
         _entries.Add(entry);
         Changed?.Invoke();
         return entry;

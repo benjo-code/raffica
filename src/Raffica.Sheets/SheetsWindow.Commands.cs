@@ -1,9 +1,12 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Raffica.Hosting.Input;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Editing;
 using Raffica.Shell.Frame;
 
 namespace Raffica.Sheets;
@@ -28,6 +31,9 @@ internal sealed partial class SheetsWindow
     /// <summary>Whether each switch is on, by id.</summary>
     internal Dictionary<string, Func<bool>> Switches { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Which of the characters that are shortcuts a key press types, null when nobody knows (tests replace it: the answer depends on the keyboard of the system).</summary>
+    internal Func<KeyEventArgs, string?> SymbolOfKey { get; set; } = static e => KeyboardLayout.SymbolOf(e, SheetsCommandCatalog.Symbols);
+
     /// <summary>Whether a workbook is open.</summary>
     internal Func<bool> HasWorkbook { get; set; } = static () => false;
 
@@ -39,8 +45,19 @@ internal sealed partial class SheetsWindow
     /// </summary>
     internal void RunCommand(string id, object? payload = null)
     {
-        if (IsClosing || !DefinitionOf(id).IsEnabled)
+        if (IsClosing)
         {
+            return;
+        }
+
+        if (!DefinitionOf(id).IsEnabled)
+        {
+            // Off for a moment only, which a key or a list that was open already does not show.
+            if ((EditCommands.ChangesCells(id) || id == SheetsCommandIds.CalculateNow) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            {
+                tab.Note(reason);
+            }
+
             return;
         }
 
@@ -48,9 +65,13 @@ internal sealed partial class SheetsWindow
         Actions[id](payload);
     }
 
+    /// <summary>Called with what it cost, in milliseconds, to ask the commands again. For a measurement.</summary>
+    internal Action<double>? CommandStatesMeasured { get; set; }
+
     /// <summary>Asks the state of every command again wherever one is shown.</summary>
     internal void RefreshCommandStates()
     {
+        var from = Stopwatch.GetTimestamp();
         _shownOfCell = StateOfCell();
         Ribbon.RefreshCommandStates();
         Bar.RefreshCommandStates();
@@ -59,6 +80,7 @@ internal sealed partial class SheetsWindow
         Status.RefreshStates();
         Start.RefreshStates();
         _menuStatesChanged?.Invoke();
+        CommandStatesMeasured?.Invoke(Stopwatch.GetElapsedTime(from).TotalMilliseconds);
     }
 
     private CommandDefinition DefinitionOf(string id) => _definitions[id];
@@ -76,10 +98,23 @@ internal sealed partial class SheetsWindow
     {
         Actions[SheetsCommandIds.Open] = _ => _ = GuardAsync(() => OpenFromDialogAsync());
         Actions[SheetsCommandIds.CloseTab] = _ => CloseTab();
-        // It is off for every file (ReasonOfCells).
-        Actions[SheetsCommandIds.Save] = static _ => { };
+        Actions[SheetsCommandIds.New] = _ => _ = GuardAsync(NewWorkbookAsync);
+        Actions[SheetsCommandIds.Save] = _ => Save(isSaveAs: false);
+        Actions[SheetsCommandIds.SaveAs] = _ => Save(isSaveAs: true);
         Actions[SheetsCommandIds.Undo] = _ => StepBack(static entries => entries.Undo());
         Actions[SheetsCommandIds.Redo] = _ => StepBack(static entries => entries.Redo());
+        Actions[SheetsCommandIds.EditCell] = _ => EditCell(static _ => null);
+        Actions[SheetsCommandIds.Today] = _ => EditCell(static culture => EditCommands.TextOf(SheetsCommandIds.Today, culture));
+        Actions[SheetsCommandIds.TimeNow] = _ => EditCell(static culture => EditCommands.TextOf(SheetsCommandIds.TimeNow, culture));
+        Actions[SheetsCommandIds.Cut] = _ => TakeCells(isCut: true);
+        Actions[SheetsCommandIds.Copy] = _ => TakeCells(isCut: false);
+        Actions[SheetsCommandIds.Paste] = _ => PasteCells(PasteWhat.All);
+        Actions[SheetsCommandIds.PasteSpecial] = value => PasteCells(EditCommands.WhatOf(value as string));
+        foreach (var id in SheetsCommandCatalog.Commands.Select(c => c.Id).Where(id => EditCommands.ChangesCells(id) && !Actions.ContainsKey(id)))
+        {
+            Actions[id] = value => ChangeCells(id, value as string);
+        }
+
         Actions[SheetsCommandIds.GoTo] = _ => FocusNameBox();
         Actions[SheetsCommandIds.PreviousSheet] = _ => StepSheet(-1);
         Actions[SheetsCommandIds.NextSheet] = _ => StepSheet(1);
@@ -93,6 +128,9 @@ internal sealed partial class SheetsWindow
         Actions[SheetsCommandIds.CsvColumnType] = value => ChooseForTextFile(SheetsCommandIds.CsvColumnType, value);
         Actions[SheetsCommandIds.CsvBar] = _ => ShowFixBar(isShown: !IsFixBarShown);
         Switches[SheetsCommandIds.CsvBar] = () => IsFixBarShown;
+        Actions[SheetsCommandIds.CalculateNow] = _ => CalculateNow();
+        Actions[SheetsCommandIds.CalculateManually] = _ => SwitchCalculation();
+        Switches[SheetsCommandIds.CalculateManually] = () => Workspace.Active?.Calculation.IsManual == true;
         Actions[SheetsCommandIds.Navigator] = _ => ToggleNavigator();
         Switches[SheetsCommandIds.Navigator] = () => NavigatorHost.IsOpen;
         Actions[SheetsCommandIds.Settings] = _ => _settings.Open();
@@ -213,11 +251,15 @@ internal sealed partial class SheetsWindow
             return;
         }
 
-        if (SheetsCommandCatalog.Find(e.Key, e.KeyModifiers, command) is not { } found
-            || (focused is TextBox && IsOfText(found.Id))
+        // Only with Ctrl or Cmd: every other key types its character itself.
+        var symbol = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0 && !e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? SymbolOfKey(e) : null;
+        if (SheetsCommandCatalog.Find(e.Key, e.KeyModifiers, command, symbol) is not { } found
+            || (focused is TextBox && (IsOfText(found.Id) || EditCommands.ChangesCells(found.Id)))
+            || (EditCommands.ChangesCells(found.Id) && found.Shortcut?.Base == ShortcutBase.None && Workspace.Active?.View.Cells.IsFocused != true)
             || (found.Id == SheetsCommandIds.CloseTab && focused is DocumentTabItem))
         {
-            // Not a key of the window, or one the focused control has itself: a text box selects its own text and takes back what was typed, a chip closes its own document.
+            // Not a key of the window, or one the focused control has itself: a text box selects its own text and takes back what was typed, a chip closes its own document, and Delete and F2
+            // are about the cells only where the keyboard is in them.
             return;
         }
 
@@ -239,7 +281,8 @@ internal sealed partial class SheetsWindow
     }
 
     /// <summary>Whether a text box that has the keyboard does this with its text.</summary>
-    private static bool IsOfText(string id) => id is SheetsCommandIds.SelectAll or SheetsCommandIds.Undo or SheetsCommandIds.Redo;
+    private static bool IsOfText(string id) => id is SheetsCommandIds.SelectAll or SheetsCommandIds.Undo or SheetsCommandIds.Redo
+        or SheetsCommandIds.Cut or SheetsCommandIds.Copy or SheetsCommandIds.Paste;
 
     // A bare Alt shows the letters of the ribbon tabs, then the codes of the commands; S is File (Start), 1 to 3 are the buttons of quick access, Q the command search and 6 the left side.
     private void AttachKeyTips()

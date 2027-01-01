@@ -13,6 +13,9 @@ internal sealed partial class WorkbookSession
     // Of the worker: what LookAtView saw last.
     private (Shown View, SheetScene? Scene) _looked = (Shown.Nothing, null);
 
+    // Of the worker: the view of whose cells nothing could be said.
+    private Shown _untold = Shown.Nothing;
+
     /// <summary>
     /// Says which cells of a sheet are on screen, without the frozen ones. The same ones again cost nothing, so whoever draws can say it with each frame.
     /// </summary>
@@ -28,7 +31,7 @@ internal sealed partial class WorkbookSession
             }
 
             _view = shown;
-            if (_step is Step.CalculateView or Step.CalculateAll or Step.IndexTexts || (_step == Step.Read && Scene(sheet)?.Sheet.IsComplete == true))
+            if (_step is Step.CalculateView or Step.AnswerRules or Step.CalculateAll or Step.IndexTexts || (_step == Step.Read && Scene(sheet)?.Sheet.IsComplete == true))
             {
                 // It goes on with the cells that are on screen now. The read of another sheet goes on where it was, and one of a text file is never the one of another sheet.
                 _interrupt?.Cancel();
@@ -65,17 +68,25 @@ internal sealed partial class WorkbookSession
     }
 
     private bool HasViewToTell() =>
-        _shown.Sheet >= 0 && HasMarks && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && !scene.Facts.Area.Contains(_shown.View);
+        _shown.Sheet >= 0 && _shown != _untold && HasMarks && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && !scene.Facts.Area.Contains(_shown.View);
 
     private void TellAboutView()
     {
         ReadyCalculator();
         PublishChanged([]);
-        if (Scene(_shown.Sheet)!.Facts.Marks.Any(mark => mark.Value == CellMark.Waiting && _shown.View.Contains(mark.Key)))
+        if (!Scene(_shown.Sheet)!.Facts.Area.Contains(_shown.View))
+        {
+            // It could not be done, and is not tried again for the same cells.
+            _untold = _shown;
+        }
+        else if (Scene(_shown.Sheet)!.Facts.Marks.Any(mark => mark.Value == CellMark.Waiting && _shown.View.Contains(mark.Key)))
         {
             (_isViewDue, _viewPart) = (true, 0);
         }
     }
+
+    // Whether nobody knows what an edit has reached, as it may have done so through a sheet that is still to be read.
+    private bool AllWait => _hasChanged && HasSheetsToRead;
 
     // Whether a cell can have a mark. While something is due any can, whatever the calculator says of the formulas it has read.
     private bool HasMarks => _isRestDue || _calculator?.HasNotCurrent == true;
@@ -84,11 +95,18 @@ internal sealed partial class WorkbookSession
     /// What is known of a sheet. While something waits nothing is asked of one that is not in view, and nothing is said: the next <see cref="ShowView"/> asks. While sheets
     /// are still to be read nobody knows what an edit reaches through their formulas, so every formula waits, as the calculator has it with formulas it has not read yet.
     /// </summary>
-    private ViewFacts FactsOf(int sheet, GridSheet captured) =>
+    private ViewFacts FactsOf(int sheet, GridSheet captured, ConditionalRules rules)
+    {
+        _seams.BeforeScene?.Invoke(sheet);
+        var facts = MarksOf(sheet, captured);
+        return captured.IsComplete && AnswersToShow(sheet, rules.Formulas) is { } answers ? facts with { Answers = answers } : facts;
+    }
+
+    private ViewFacts MarksOf(int sheet, GridSheet captured) =>
         !captured.IsComplete ? ViewFacts.None
         : !HasMarks ? ViewFacts.AllCurrent
         : _calculator is null || _isSheetNew || sheet != _shown.Sheet ? ViewFacts.None
-        : ViewFacts.Of(_calculator, sheet, _shown.View, (captured.FrozenFrom, captured.FrozenTo), allWait: _hasChanged && HasSheetsToRead);
+        : ViewFacts.Of(_calculator, sheet, _shown.View, (captured.FrozenFrom, captured.FrozenTo), AllWait);
 
     /// <summary>The cells of a sheet that are on screen; -1 stands for no sheet.</summary>
     private readonly record struct Shown(int Sheet, CellRange View)

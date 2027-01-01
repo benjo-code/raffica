@@ -34,7 +34,7 @@ internal static class SheetNotes
             notes.Add(new SheetNote(SheetNoteKind.RowsMissing, SheetsStrings.NoteRowsNotRead));
         }
 
-        if (scene.Rules.SkippedRules is > 0 and var rules)
+        if (scene.SkippedRules is > 0 and var rules)
         {
             notes.Add(new SheetNote(SheetNoteKind.RulesSkipped, rules == 1 ? SheetsStrings.NoteOneRuleSkipped : SheetsStrings.Fill(SheetsStrings.NoteRulesSkipped, SheetsStrings.Count(rules))));
         }

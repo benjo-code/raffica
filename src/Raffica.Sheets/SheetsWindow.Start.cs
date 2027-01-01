@@ -11,7 +11,7 @@ namespace Raffica.Sheets;
 
 /// <summary>
 /// Start and the title bar. Start stands in the document slot when the window opens and whenever File or the spine label is chosen; the ribbon, quick access, the side index with its pane and the status bar leave with
-/// the document, the chips stay as the way back. There is no new workbook yet, so Start has no tile and "+" opens a file.
+/// the document, the chips stay as the way back. Its tile and "+" make a new workbook.
 /// </summary>
 internal sealed partial class SheetsWindow
 {
@@ -96,6 +96,7 @@ internal sealed partial class SheetsWindow
         var start = new StartView
         {
             OpenCommand = DefinitionOf(SheetsCommandIds.Open),
+            Tiles = [new StartTile(SheetsStrings.StartBlankWorkbook, DefinitionOf(SheetsCommandIds.New))],
             SettingsCommand = DefinitionOf(SheetsCommandIds.Settings),
             AboutCommand = DefinitionOf(SheetsCommandIds.About),
         };
@@ -122,9 +123,9 @@ internal sealed partial class SheetsWindow
         Bar.Spine.Word = SuiteWord.Sheets;
         Bar.Spine.AppName = SheetsStrings.SpineName;
         Bar.Spine.Click += (_, _) => ShowStart();
-        Tabs.NewButtonLabel = SheetsStrings.OpenFileButton;
+        Tabs.NewButtonLabel = SheetsStrings.CmdNew;
         Bar.QuickAccess.Commands = [DefinitionOf(SheetsCommandIds.Save), DefinitionOf(SheetsCommandIds.Undo), DefinitionOf(SheetsCommandIds.Redo)];
-        Tabs.NewRequested += () => RunCommand(SheetsCommandIds.Open);
+        Tabs.NewRequested += () => RunCommand(SheetsCommandIds.New);
 
         Ribbon.FileTabName = ShellStrings.RibbonFile;
         Ribbon.FileRequested += ShowStart;

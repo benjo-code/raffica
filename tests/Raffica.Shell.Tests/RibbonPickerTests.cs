@@ -640,4 +640,62 @@ public sealed class RibbonPickerTests
         Assert.Equal("Gamma is taken.", AutomationProperties.GetHelpText(choices[2]));
         Assert.Null(ToolTip.GetTip(choices[0]));
     }
+
+    // Things to do, such as rows or columns to insert: none of them holds, and none is done on the way through the closed box.
+    [AvaloniaFact]
+    public void AnActionIsDoneOnlyFromTheOpenList()
+    {
+        var state = new State();
+        var command = new CommandDefinition("insert", "Insert", "Raffica.Icon.Check", "11", Picker: new PickerDefinition(() => Items, state.Chosen.Add, IsAction: true));
+        var definition = new RibbonDefinition([new RibbonTabDefinition("Home", "H", [new RibbonGroupDefinition("Cells", "1", [command])])]);
+        var ribbon = new RibbonView { Definition = definition };
+        var window = ControlHarness.Show(new AppFrame { TabRow = ribbon.TabRow, Band = ribbon.Band }, ThemeMode.Light);
+        ControlHarness.Settle(window);
+        var picker = PickerOf(ribbon);
+        Assert.Equal(("Insert", -1), (picker.PlaceholderText, picker.SelectedIndex));
+
+        // The same one twice, with the keyboard.
+        for (var i = 0; i < 2; i++)
+        {
+            picker.Open();
+            ControlHarness.Settle(window);
+            Press(window, PhysicalKey.ArrowDown);
+            Press(window, PhysicalKey.Enter);
+            Assert.Equal((false, -1, i + 1), (picker.IsDropDownOpen, picker.SelectedIndex, state.Chosen.Count));
+        }
+
+        Assert.Single(state.Chosen.Distinct());
+        Action[] ways =
+        [
+            () => window.MouseWheel(picker.TranslatePoint(new Point(5, 5), window)!.Value, new Vector(0, -1)),
+            () => window.KeyTextInput("g"),
+            () => Press(window, PhysicalKey.End),
+            () => Press(window, PhysicalKey.ArrowDown),
+
+            // The first letter in the open list, and Esc.
+            () =>
+            {
+                picker.Open();
+                ControlHarness.Settle(window);
+                window.KeyTextInput("g");
+                ControlHarness.Settle(window);
+                Press(window, PhysicalKey.Escape);
+            },
+        ];
+        foreach (var way in ways)
+        {
+            picker.IsDropDownOpen = false;
+            picker.Focus();
+            way();
+            ControlHarness.Settle(window);
+            Assert.Equal((2, -1, "Insert"), (state.Chosen.Count, picker.SelectedIndex, picker.PlaceholderText));
+        }
+
+        // Whatever else selects one in the closed box.
+        picker.IsDropDownOpen = false;
+        picker.SelectedIndex = 1;
+        Assert.Equal((2, -1), (state.Chosen.Count, picker.SelectedIndex));
+
+        Assert.All(RibbonPicker.CreateChoiceItems(command, static _ => { }), choice => Assert.Equal(MenuItemToggleType.None, choice.ToggleType));
+    }
 }

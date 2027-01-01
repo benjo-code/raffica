@@ -18,9 +18,6 @@
   <data name="SpineName" xml:space="preserve">
     <value>Raffica Sheets: start page</value>
   </data>
-  <data name="OpenFileButton" xml:space="preserve">
-    <value>Open file</value>
-  </data>
   <data name="OpenDialogTitle" xml:space="preserve">
     <value>Open files</value>
   </data>
@@ -153,9 +150,6 @@
   <data name="DescNavigator" xml:space="preserve">
     <value>Lists the sheets, names, tables and drawings of the workbook.</value>
   </data>
-  <data name="ReasonCannotSave" xml:space="preserve">
-    <value>Raffica Sheets cannot save workbooks yet.</value>
-  </data>
   <data name="ReasonEntryOpen" xml:space="preserve">
     <value>Finish the entry in the cell first.</value>
   </data>
@@ -215,6 +209,21 @@
   </data>
   <data name="FailuresMoreFormat" xml:space="preserve">
     <value>and {0} more</value>
+  </data>
+  <data name="RecoveryErrorTitle" xml:space="preserve">
+    <value>A recovery copy could not be opened</value>
+  </data>
+  <data name="RecoveryErrorReason" xml:space="preserve">
+    <value>The recovery copy of this workbook cannot be read. A file you saved earlier is not affected.</value>
+  </data>
+  <data name="RecoveryFailuresTitle" xml:space="preserve">
+    <value>Some recovery copies could not be opened</value>
+  </data>
+  <data name="RecoveryFailuresMessage" xml:space="preserve">
+    <value>The recovery copies of these workbooks cannot be read. Files you saved earlier are not affected:</value>
+  </data>
+  <data name="SettingsAutosaveLabel" xml:space="preserve">
+    <value>Keep a recovery copy of unsaved work</value>
   </data>
   <data name="ReadFailedTitle" xml:space="preserve">
     <value>The file could not be read to the end</value>
@@ -662,5 +671,395 @@
   </data>
   <data name="MenuBringAllToFront" xml:space="preserve">
     <value>Bring All to Front</value>
+  </data>
+  <data name="GroupCells" xml:space="preserve">
+    <value>Cells</value>
+  </data>
+  <data name="CmdEditCell" xml:space="preserve">
+    <value>Edit cell</value>
+  </data>
+  <data name="DescEditCell" xml:space="preserve">
+    <value>Opens the content of the cell for editing</value>
+  </data>
+  <data name="CmdClearContents" xml:space="preserve">
+    <value>Clear contents</value>
+  </data>
+  <data name="DescClearContents" xml:space="preserve">
+    <value>Empties the selected cells and keeps their formats</value>
+  </data>
+  <data name="CmdFillDown" xml:space="preserve">
+    <value>Fill down</value>
+  </data>
+  <data name="DescFillDown" xml:space="preserve">
+    <value>Copies the top row of the selection into the rows below it</value>
+  </data>
+  <data name="CmdFillRight" xml:space="preserve">
+    <value>Fill right</value>
+  </data>
+  <data name="DescFillRight" xml:space="preserve">
+    <value>Copies the first column of the selection into the columns on its right</value>
+  </data>
+  <data name="CmdToday" xml:space="preserve">
+    <value>Today's date</value>
+  </data>
+  <data name="DescToday" xml:space="preserve">
+    <value>Starts an entry with the date of today</value>
+  </data>
+  <data name="CmdTimeNow" xml:space="preserve">
+    <value>Current time</value>
+  </data>
+  <data name="DescTimeNow" xml:space="preserve">
+    <value>Starts an entry with the time it is now</value>
+  </data>
+  <data name="CmdInsertCells" xml:space="preserve">
+    <value>Insert cells</value>
+  </data>
+  <data name="DescInsertCells" xml:space="preserve">
+    <value>Inserts as many rows, columns or cells as are selected</value>
+  </data>
+  <data name="CmdDeleteCells" xml:space="preserve">
+    <value>Delete cells</value>
+  </data>
+  <data name="DescDeleteCells" xml:space="preserve">
+    <value>Takes the selected rows, columns or cells out of the sheet</value>
+  </data>
+  <data name="ChoiceRows" xml:space="preserve">
+    <value>Whole rows</value>
+  </data>
+  <data name="ChoiceColumns" xml:space="preserve">
+    <value>Whole columns</value>
+  </data>
+  <data name="ChoiceCellsDown" xml:space="preserve">
+    <value>Shift cells down</value>
+  </data>
+  <data name="ChoiceCellsRight" xml:space="preserve">
+    <value>Shift cells right</value>
+  </data>
+  <data name="ChoiceCellsUp" xml:space="preserve">
+    <value>Shift cells up</value>
+  </data>
+  <data name="ChoiceCellsLeft" xml:space="preserve">
+    <value>Shift cells left</value>
+  </data>
+  <data name="CmdHideRows" xml:space="preserve">
+    <value>Hide rows</value>
+  </data>
+  <data name="CmdShowRows" xml:space="preserve">
+    <value>Show rows</value>
+  </data>
+  <data name="DescShowRows" xml:space="preserve">
+    <value>Shows the hidden rows in the selection</value>
+  </data>
+  <data name="CmdHideColumns" xml:space="preserve">
+    <value>Hide columns</value>
+  </data>
+  <data name="CmdShowColumns" xml:space="preserve">
+    <value>Show columns</value>
+  </data>
+  <data name="DescShowColumns" xml:space="preserve">
+    <value>Shows the hidden columns in the selection</value>
+  </data>
+  <data name="ReasonSeveralRanges" xml:space="preserve">
+    <value>This works with a single range only.</value>
+  </data>
+  <data name="ReasonAllSheets" xml:space="preserve">
+    <value>This moves cells, so all sheets have to be read first.</value>
+  </data>
+  <data name="ReasonStillWorking" xml:space="preserve">
+    <value>The last change is not finished yet.</value>
+  </data>
+  <data name="StatusWorking" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="RefusedPushesOff" xml:space="preserve">
+    <value>Cells with content would be pushed off the sheet.</value>
+  </data>
+  <data name="RefusedSplitsMerge" xml:space="preserve">
+    <value>This would cut merged cells in two.</value>
+  </data>
+  <data name="RefusedSplitsTable" xml:space="preserve">
+    <value>This would cut a table in two.</value>
+  </data>
+  <data name="RefusedNotCalculated" xml:space="preserve">
+    <value>Some of these formulas have no current result, so their values cannot be copied.</value>
+  </data>
+  <data name="RefusedHiddenByFilter" xml:space="preserve">
+    <value>A filter hides some of these rows, so the change was not made.</value>
+  </data>
+  <data name="RefusedNothing" xml:space="preserve">
+    <value>There is nothing to change here.</value>
+  </data>
+  <data name="RefusedPivotTable" xml:space="preserve">
+    <value>A pivot table is in the way, and it cannot follow the cells.</value>
+  </data>
+  <data name="RefusedNewerRules" xml:space="preserve">
+    <value>This sheet has newer rules, data bars or sparklines of Excel that cannot follow the cells.</value>
+  </data>
+  <data name="RefusedControls" xml:space="preserve">
+    <value>This file has controls or embedded objects that cannot follow the cells.</value>
+  </data>
+  <data name="RefusedPicture" xml:space="preserve">
+    <value>A picture, a shape or a chart would lose its place.</value>
+  </data>
+  <data name="RefusedChart" xml:space="preserve">
+    <value>A chart would lose the cells it shows.</value>
+  </data>
+  <data name="RefusedNotes" xml:space="preserve">
+    <value>There are notes or comments that cannot follow the cells.</value>
+  </data>
+  <data name="RefusedFormula" xml:space="preserve">
+    <value>A formula would mean something else afterwards.</value>
+  </data>
+  <data name="RefusedName" xml:space="preserve">
+    <value>A defined name would mean something else afterwards.</value>
+  </data>
+  <data name="RefusedRule" xml:space="preserve">
+    <value>A color rule or a rule for entries cannot follow the cells.</value>
+  </data>
+  <data name="RefusedTable" xml:space="preserve">
+    <value>A table, a filter or a sort order cannot follow the cells.</value>
+  </data>
+  <data name="RefusedCannotMove" xml:space="preserve">
+    <value>Something on this sheet cannot follow the cells.</value>
+  </data>
+  <data name="CannotUndoTitle" xml:space="preserve">
+    <value>This cannot be undone</value>
+  </data>
+  <data name="CannotUndoMessage" xml:space="preserve">
+    <value>This change is too large to be kept for undo. If you continue, the changes before it cannot be undone either.</value>
+  </data>
+  <data name="CannotUndoContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="GroupClipboard" xml:space="preserve">
+    <value>Clipboard</value>
+  </data>
+  <data name="CmdCut" xml:space="preserve">
+    <value>Cut</value>
+  </data>
+  <data name="DescCut" xml:space="preserve">
+    <value>Takes the selected cells to where they are pasted next</value>
+  </data>
+  <data name="CmdCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="DescCopy" xml:space="preserve">
+    <value>Copies the selected cells to the clipboard</value>
+  </data>
+  <data name="CmdPaste" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="DescPaste" xml:space="preserve">
+    <value>Pastes what is on the clipboard, from the selected cell on</value>
+  </data>
+  <data name="CmdPasteSpecial" xml:space="preserve">
+    <value>Paste special</value>
+  </data>
+  <data name="DescPasteSpecial" xml:space="preserve">
+    <value>Pastes only the values, formulas or formats of copied cells, or turns their rows into columns</value>
+  </data>
+  <data name="ChoicePasteValues" xml:space="preserve">
+    <value>Values</value>
+  </data>
+  <data name="ChoicePasteFormulas" xml:space="preserve">
+    <value>Formulas</value>
+  </data>
+  <data name="ChoicePasteFormats" xml:space="preserve">
+    <value>Formats</value>
+  </data>
+  <data name="ChoicePasteTransposed" xml:space="preserve">
+    <value>Transposed</value>
+  </data>
+  <data name="NoteNotCopied" xml:space="preserve">
+    <value>The cells could not be copied to the clipboard.</value>
+  </data>
+  <data name="NoteCopyMissing" xml:space="preserve">
+    <value>The cells were not copied, so nothing was pasted.</value>
+  </data>
+  <data name="NoteCopiedTextOnly" xml:space="preserve">
+    <value>These are too many cells to copy with their formulas and formats: other workbooks and programs get only their text.</value>
+  </data>
+  <data name="NoteCopiedNoText" xml:space="preserve">
+    <value>Some of these formulas have no current result, so other programs get no text of these cells.</value>
+  </data>
+  <data name="NoteCopiedLongText" xml:space="preserve">
+    <value>These cells would make too long a text, so other programs get none of them.</value>
+  </data>
+  <data name="NoteCopiedHereOnly" xml:space="preserve">
+    <value>These cells can be pasted only into this workbook, and only as long as nothing in it is changed.</value>
+  </data>
+  <data name="NoteClipboardNotRead" xml:space="preserve">
+    <value>The clipboard could not be read.</value>
+  </data>
+  <data name="NoteNothingToPaste" xml:space="preserve">
+    <value>There is nothing on the clipboard that can be pasted here.</value>
+  </data>
+  <data name="NotePasteOnlyText" xml:space="preserve">
+    <value>The clipboard has only text, without formulas and formats.</value>
+  </data>
+  <data name="NotePastedAsText" xml:space="preserve">
+    <value>Only the text of the cells was pasted.</value>
+  </data>
+  <data name="NotePastedKeptAsText" xml:space="preserve">
+    <value>Some of what was pasted was kept as text.</value>
+  </data>
+  <data name="NoteCopiedNotMoved" xml:space="preserve">
+    <value>The cells were copied and not moved.</value>
+  </data>
+  <data name="NoteLeftOut" xml:space="preserve">
+    <value>Not pasted with the cells: {0}.</value>
+  </data>
+  <data name="LeftOutColorRules" xml:space="preserve">
+    <value>color rules</value>
+  </data>
+  <data name="LeftOutLinks" xml:space="preserve">
+    <value>links</value>
+  </data>
+  <data name="LeftOutProtectedRanges" xml:space="preserve">
+    <value>ranges that some people may change</value>
+  </data>
+  <data name="LeftOutTextFormats" xml:space="preserve">
+    <value>formats inside of texts</value>
+  </data>
+  <data name="GroupCalculation" xml:space="preserve">
+    <value>Calculation</value>
+  </data>
+  <data name="CmdCalculateNow" xml:space="preserve">
+    <value>Calculate now</value>
+  </data>
+  <data name="DescCalculateNow" xml:space="preserve">
+    <value>Calculates what waits and every formula that goes by the time or by chance</value>
+  </data>
+  <data name="CmdCalculateManually" xml:space="preserve">
+    <value>Calculate manually</value>
+  </data>
+  <data name="DescCalculateManually" xml:space="preserve">
+    <value>Formulas wait until you calculate them. The setting belongs to the workbook</value>
+  </data>
+  <data name="ReasonPartNotCalculated" xml:space="preserve">
+    <value>Only a part of this file could be loaded, so it is not calculated.</value>
+  </data>
+  <data name="StatusCalculating" xml:space="preserve">
+    <value>Calculating</value>
+  </data>
+  <data name="StatusCalculate" xml:space="preserve">
+    <value>Calculate</value>
+  </data>
+  <data name="StatusOneNotCurrent" xml:space="preserve">
+    <value>1 cell not up to date</value>
+  </data>
+  <data name="StatusNotCurrent" xml:space="preserve">
+    <value>{0} cells not up to date</value>
+  </data>
+  <data name="StatusUnknownCurrent" xml:space="preserve">
+    <value>Values may be out of date</value>
+  </data>
+  <data name="TipNotCurrent" xml:space="preserve">
+    <value>Goes to the next of these cells. Raffica Sheets cannot calculate their formulas, or they depend on themselves.</value>
+  </data>
+  <data name="NoteUnknownCurrent" xml:space="preserve">
+    <value>Some formulas of this file could not be read. Values that depend on them may be old without a mark.</value>
+  </data>
+  <data name="NoteNotCurrentNotShown" xml:space="preserve">
+    <value>These cells are on sheets that are hidden or could not be read.</value>
+  </data>
+  <data name="AnnounceNotCurrent" xml:space="preserve">
+    <value>not up to date</value>
+  </data>
+  <data name="StatusUnshown" xml:space="preserve">
+    <value>Not everything is shown</value>
+  </data>
+  <data name="NoteUnshown" xml:space="preserve">
+    <value>Part of the workbook could not be shown after a change. What you entered is kept: save the workbook and open it again.</value>
+  </data>
+  <data name="CmdNew" xml:space="preserve">
+    <value>New workbook</value>
+  </data>
+  <data name="DescNew" xml:space="preserve">
+    <value>Makes an empty workbook in a new tab.</value>
+  </data>
+  <data name="CmdSaveAs" xml:space="preserve">
+    <value>Save as</value>
+  </data>
+  <data name="StartBlankWorkbook" xml:space="preserve">
+    <value>Blank workbook</value>
+  </data>
+  <data name="NewSheetName" xml:space="preserve">
+    <value>Sheet1</value>
+  </data>
+  <data name="SaveDialogTitle" xml:space="preserve">
+    <value>Save workbook as</value>
+  </data>
+  <data name="SaveFilterMacro" xml:space="preserve">
+    <value>Workbooks with macros</value>
+  </data>
+  <data name="StatusSaving" xml:space="preserve">
+    <value>Saving</value>
+  </data>
+  <data name="ReasonNothingToSave" xml:space="preserve">
+    <value>There are no changes to save.</value>
+  </data>
+  <data name="ReasonSaving" xml:space="preserve">
+    <value>The workbook is being saved.</value>
+  </data>
+  <data name="ReasonPartNotSaved" xml:space="preserve">
+    <value>Only a part of this file could be loaded, so it cannot be saved.</value>
+  </data>
+  <data name="NoteNotSavedForEntry" xml:space="preserve">
+    <value>The workbook was not saved. {0}</value>
+  </data>
+  <data name="NoteSavedOneNotCurrent" xml:space="preserve">
+    <value>1 cell uses functions Sheets cannot calculate and keeps its last value.</value>
+  </data>
+  <data name="NoteSavedNotCurrent" xml:space="preserve">
+    <value>{0} cells use functions Sheets cannot calculate and keep their last value.</value>
+  </data>
+  <data name="SaveNotWritable" xml:space="preserve">
+    <value>The file is read-only, or you are not allowed to change it or its folder. Choose Save as to keep your work in another place.</value>
+  </data>
+  <data name="SaveDiskFull" xml:space="preserve">
+    <value>The disk is full. Free some space, or choose Save as to save on another disk.</value>
+  </data>
+  <data name="SaveWriteFailed" xml:space="preserve">
+    <value>The file could not be written. It may be open in another program, or the drive may not be available. Try again, or choose Save as.</value>
+  </data>
+  <data name="SaveOriginalChanged" xml:space="preserve">
+    <value>The file was changed by another program after it was opened.</value>
+  </data>
+  <data name="SaveTargetExists" xml:space="preserve">
+    <value>There is already a file with this name. It was not replaced. Choose another name, or confirm in the dialog that it may be replaced.</value>
+  </data>
+  <data name="SaveTargetIsNoWorkbook" xml:space="preserve">
+    <value>The file with this name is not a workbook, so it was not replaced. Choose another name.</value>
+  </data>
+  <data name="SaveOpenElsewhere" xml:space="preserve">
+    <value>This file is open in another tab. Close that tab first, or choose another name.</value>
+  </data>
+  <data name="SaveTableHeader" xml:space="preserve">
+    <value>Cell {0} is the heading of a table column, but its text is not the name of that column. Type the heading into the cell again, then save.</value>
+  </data>
+  <data name="SaveTooLarge" xml:space="preserve">
+    <value>The workbook has a text or formula that is too long for a cell, or more content than Raffica Sheets could open again.</value>
+  </data>
+  <data name="SaveNotRead" xml:space="preserve">
+    <value>A part of the file could not be read, so it cannot be saved without losing something.</value>
+  </data>
+  <data name="SaveCheckFailed" xml:space="preserve">
+    <value>The saved file did not pass the check of Raffica Sheets, so nothing was replaced. Choose Save as to save in another file.</value>
+  </data>
+  <data name="SaveOther" xml:space="preserve">
+    <value>The workbook could not be saved because of an unexpected error.</value>
+  </data>
+  <data name="SaveFilterTemplate" xml:space="preserve">
+    <value>Templates</value>
+  </data>
+  <data name="SaveFilterMacroTemplate" xml:space="preserve">
+    <value>Templates with macros</value>
+  </data>
+  <data name="SaveFilterAddIn" xml:space="preserve">
+    <value>Add-ins</value>
+  </data>
+  <data name="SaveFilterSameType" xml:space="preserve">
+    <value>Files of the same type</value>
   </data>
 </root>

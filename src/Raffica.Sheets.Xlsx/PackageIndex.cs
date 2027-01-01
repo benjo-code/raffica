@@ -31,6 +31,7 @@ internal sealed class PackageIndex : IDisposable
         _limits = limits;
         var root = FindWorkbook(out var workbook);
         Workbook = root;
+        Kind = KindOf(workbook.ContentType);
         var bySheetId = ReadWorkbook(workbook);
         Uri? chain = null;
         foreach (var relationship in workbook.GetRelationships())
@@ -67,6 +68,9 @@ internal sealed class PackageIndex : IDisposable
     public FixedParts FixedParts { get; }
 
     public Uri Workbook { get; }
+
+    /// <summary>By the content type of the workbook part.</summary>
+    public PackageKind Kind { get; }
 
     public IReadOnlyList<SheetPart> Sheets => _sheets;
 
@@ -216,6 +220,18 @@ internal sealed class PackageIndex : IDisposable
         {
             _image.Dispose();
         }
+    }
+
+    private static PackageKind KindOf(string contentType)
+    {
+        return Is(Names.WorkbookContentType) ? PackageKind.Workbook
+            : Is(Names.MacroWorkbookContentType) ? PackageKind.MacroWorkbook
+            : Is(Names.TemplateContentType) ? PackageKind.Template
+            : Is(Names.MacroTemplateContentType) ? PackageKind.MacroTemplate
+            : Is(Names.AddInContentType) ? PackageKind.AddIn
+            : PackageKind.Other;
+
+        bool Is(string type) => contentType.Equals(type, StringComparison.OrdinalIgnoreCase);
     }
 
     // What the package layer and the XML parts of its own raise for a file that is not as it should be.

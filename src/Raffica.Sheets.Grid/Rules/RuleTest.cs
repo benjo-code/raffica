@@ -16,6 +16,12 @@ internal abstract record RuleTest
     public virtual long CostOf(int length) => ReadsText ? length : 0;
 }
 
+/// <summary>A rule that the engine answers for each cell (<see cref="RuleAnswers"/>), by its number.</summary>
+internal sealed record AskedTest(int Number) : RuleTest
+{
+    public override bool Matches(in CellValue value, CultureInfo culture) => throw new InvalidOperationException("The value alone does not say it.");
+}
+
 /// <summary>A rule that Excel applies to no cell.</summary>
 internal sealed record NeverTest : RuleTest
 {
@@ -50,6 +56,10 @@ internal sealed record CompareTest(Comparison Comparison, Operand Operand) : Rul
 /// <summary>Whether a value lies between two constants, both inside, or outside of them.</summary>
 internal sealed record BetweenTest(Operand Low, Operand High, bool Outside) : RuleTest
 {
+    /// <summary>The test of two operands in any order.</summary>
+    public static BetweenTest Of(Operand first, Operand second, bool outside, CultureInfo culture) =>
+        first.Compare(second.ToValue(), culture) >= 0 ? new BetweenTest(first, second, outside) : new BetweenTest(second, first, outside);
+
     public override bool ReadsText => Low.Kind == CellKind.Text || High.Kind == CellKind.Text;
 
     public override bool Matches(in CellValue value, CultureInfo culture) =>
