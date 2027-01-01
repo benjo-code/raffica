@@ -1,4 +1,4 @@
-namespace Raffica.Sheets.Engine.Values;
+namespace Raffica.Sheets.Model;
 
 /// <summary>
 /// Upper and lower case as Excel's UPPER, LOWER and SEARCH have them, read from Excel for every character below U+10000. Excel knows the case of fewer letters
