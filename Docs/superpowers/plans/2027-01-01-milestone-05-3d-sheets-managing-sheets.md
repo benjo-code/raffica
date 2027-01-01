@@ -148,13 +148,13 @@ public void ASheetIsFoundByItsIdAndIdsAreNotReused()
 - Produces:
   - `EditOutcome AddSheet(int at, string name)`, `RenameSheet(SheetId sheet, string name)`, `DeleteSheet(SheetId sheet)`, `MoveSheet(SheetId sheet, int to)`
   - `EditOutcome.Sheet : SheetId?` (the sheet to show, also after undo and redo) and `EditOutcome.NameProblem : SheetNameProblem`
-  - new `EditRefusal`: `SheetName`, `LastSheet`, `StructureProtected`, `SharedWorkbook`, `SheetSpan`, `CannotChangeSheet` (with `Obstacle`), `NameTaken` (a name limited to the deleted sheet is read elsewhere, and the workbook or the reading sheet has one like it already; not for the name of a sheet, which is `SheetName` with `NameProblem`)
+  - new `EditRefusal`: `SheetName`, `LastSheet`, `StructureProtected`, `SharedWorkbook`, `SheetSpan`, `CannotChangeSheet` (with `Obstacle`), `NameTaken` (a name limited to the deleted sheet is read elsewhere, and the workbook or the reading sheet has one like it already; not for the name of a sheet, which is `SheetName` with `NameProblem`). The doc comment of `Nothing` speaks of cells only and is widened to sheets
   - `Workbook.ObstacleToSheetChange : Func<SheetId, MoveObstacle>?` (set in Task 7; null allows)
 
 - [ ] **Step 1: Tests**, one fact each:
   - `ADeletedSheetLeavesRefAsInExcel`, `ARenameFollowsInFormulasNamesRulesAndValidations`, `LinksInsideTheWorkbookStayAsInExcel`;
   - `AReadNameOfADeletedSheetBecomesOneOfTheWorkbook`, and `NameTaken` when the workbook or the reading sheet has that name already (Excel would read the other one without a word);
-  - `AMovedSheetStandsBeforeTheNextVisibleOne` and `TheSheetShownAfterADelete`: the lines of the set `order`, except the numbers of added sheets; a move that leaves the order of the visible sheets as it is (`move/C/after B/order`) is `Nothing` and makes no step;
+  - `AMovedSheetStandsBeforeTheNextVisibleOne` and `TheSheetShownAfterADelete`: all lines of the set `order`, the active sheet (`*`) included, except the numbers of added sheets. A move of a **visible** sheet that leaves the order of the visible ones as it is (`move/C/after B/order`) is `Nothing` and makes no step. A **hidden** one goes exactly where it is asked to and is not active afterwards: the next visible sheet to its right is, else the next to its left (`move/H/before A/order`, `move/H/after C/order`);
   - `UndoAfterEachSheetOperationGivesTheWorkbookBack` and redo, by `WorkbookComparer`;
   - `ANewSheetWithADeletedNameThenBothUndone`;
   - one per refusal (`LastSheet` with a chart sheet left; `StructureProtected` from `lockStructure="1"`; `SheetSpan` for rename, delete and a move of an end sheet; `SheetNotLoaded`; `LostFormulas`; a formula that cannot be rewritten), each leaving revisions, history and calculator as they were;
