@@ -61,7 +61,7 @@ public sealed class RoundTripTests
         ["no merges"] = w => w.Sheets[0].Merges.Clear(),
         ["name"] = w =>
         {
-            w.Names.Add(new DefinedName("Neu", 0, " A1 ", false, []));
+            w.Names.Add(new DefinedName("Neu", Nth(0), " A1 ", false, []));
             w.Names.RemoveAt(0);
         },
         ["conditional format"] = w => w.Sheets[0].ConditionalFormats.Add(new ConditionalFormat([Range("A1:A9"), Range("C1")], [new ConditionalRule("expression", 9, 0, false, null, ["A1=\"_x0041_\r\""], [], null)])),
@@ -77,7 +77,7 @@ public sealed class RoundTripTests
             w.Sheets[2].Hyperlinks.Add(new Hyperlink(Range("B9"), null, "Second!A1", null, null));
         },
         ["no hyperlinks"] = w => w.Sheets[0].Hyperlinks.Clear(),
-        ["active sheet"] = w => w.ActiveSheet = 0,
+        ["active sheet"] = w => w.ActiveSheet = Nth(0),
         ["calculation"] = w => w.Calc = w.Calc with { Manual = true },
         ["view"] = w => w.Sheets[0].View = w.Sheets[0].View with { FrozenRows = 0, FrozenColumns = 0, ZoomPercent = 75, ShowGridLines = true, RightToLeft = true },
         ["frozen rows"] = w =>
@@ -213,7 +213,7 @@ public sealed class RoundTripTests
             .Styles($"<x:styleSheet {Ns}><x:fonts><x:font/></x:fonts><x:cellXfs><x:xf/></x:cellXfs></x:styleSheet>");
         using var file = OpenAll(builder);
         file.Workbook.Styles.AddFont("<font><b/></font>");
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
 
         var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(RewriteAll: true));
 

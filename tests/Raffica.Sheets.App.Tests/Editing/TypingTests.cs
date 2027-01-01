@@ -547,8 +547,8 @@ public sealed class TypingTests
         // No way out of it but to put it right or to give it up.
         sheet.Click("A5");
         Assert.Equal((true, SheetKit.Cell("B3")), (sheet.Box.IsFocused, sheet.Cells.Position.Selection.Input));
-        sheet.Tab.ShowSheet(1);
-        Assert.Equal((0, "=SUM(1;2)"), (sheet.Tab.ActiveSheet, sheet.Box.Text));
+        sheet.Tab.ShowSheet(Nth(1));
+        Assert.Equal((Nth(0), "=SUM(1;2)"), (sheet.Tab.ActiveSheet, sheet.Box.Text));
         sheet.Press(PhysicalKey.F5);
         Assert.True(sheet.Box.IsFocused);
         sheet.Press(PhysicalKey.Escape);
@@ -635,7 +635,7 @@ public sealed class TypingTests
     {
         using var fixture = new WindowFixture();
         var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">F1:F3</f><v>0</v></c></row>").Sheet("<row r=\"1\"><c r=\"A1\"><v>7</v></c></row>", name: "My data").Build());
-        await WaitAsync(() => sheet.Tab.Session.Scene(1) is { Sheet.IsComplete: true });
+        await WaitAsync(() => sheet.Tab.Session.Scene(Nth(1)) is { Sheet.IsComplete: true });
         using var gate = new ManualResetEventSlim();
         _ = sheet.HoldWorker(gate);
         sheet.GoTo("A2");
@@ -650,7 +650,7 @@ public sealed class TypingTests
                 sheet.Click("C5");
                 break;
             case "sheet":
-                sheet.Tab.ShowSheet(1);
+                sheet.Tab.ShowSheet(Nth(1));
                 break;
             default:
                 ((FormulaBar)sheet.Tab.View.FormulaBar!).NameBox.Focus();
@@ -667,7 +667,7 @@ public sealed class TypingTests
         Assert.Equal(Waiting(deed == "sheet" ? "Sheet1!A2" : "A2"), sheet.Window.Status.Message);
 
         // The way back is the same from everywhere.
-        sheet.Tab.GoTo(0, SheetKit.Range("A2"));
+        sheet.Tab.GoTo(Nth(0), SheetKit.Range("A2"));
         sheet.Cells.Focus();
         Pump();
         Assert.Equal(("5", true), (sheet.Box.Text, sheet.Box.IsFocused));
@@ -734,7 +734,7 @@ public sealed class TypingTests
 
         // The other sheet can be changed.
         sheet.Press(PhysicalKey.Escape);
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         await WaitAsync(() => sheet.Cells.Scene is { Sheet.IsComplete: true });
         sheet.GoTo("A2");
         sheet.Type("99");
@@ -801,32 +801,32 @@ public sealed class TypingTests
         var sheet = await OpenAsync(fixture);
         sheet.GoTo("E5");
         sheet.Type("=");
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         await WaitAsync(() => sheet.Cells.Scene is not null);
         Layout(sheet.Window);
 
         // Its cell is not here, so the formula goes on in the bar.
-        Assert.Equal((1, true, false), (sheet.Tab.ActiveSheet, sheet.Bar.IsFocused, sheet.Box.IsEffectivelyVisible));
+        Assert.Equal((Nth(1), true, false), (sheet.Tab.ActiveSheet, sheet.Bar.IsFocused, sheet.Box.IsEffectivelyVisible));
         sheet.Click("A1");
         Assert.Equal(("='My data'!A1", true), (sheet.Bar.Text, sheet.Bar.IsFocused));
         sheet.Type("*3");
         sheet.Press(PhysicalKey.Enter);
-        Assert.Equal((0, SheetKit.Cell("E6"), true), (sheet.Tab.ActiveSheet, sheet.Cells.Position.Selection.Input, sheet.Cells.IsFocused));
+        Assert.Equal((Nth(0), SheetKit.Cell("E6"), true), (sheet.Tab.ActiveSheet, sheet.Cells.Position.Selection.Input, sheet.Cells.IsFocused));
         await sheet.SettleAsync();
         Assert.Equal("21", sheet.Value("E5"));
 
         // Given up there it ends here too.
         sheet.Type("=");
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         Pump();
         sheet.Press(PhysicalKey.Escape);
-        Assert.Equal((0, null, SheetKit.Cell("E6"), true), (sheet.Tab.ActiveSheet, sheet.Entry, sheet.Cells.Position.Selection.Input, sheet.Cells.IsFocused));
+        Assert.Equal((Nth(0), null, SheetKit.Cell("E6"), true), (sheet.Tab.ActiveSheet, sheet.Entry, sheet.Cells.Position.Selection.Input, sheet.Cells.IsFocused));
 
         // And back again without a choice the box has the keyboard.
         sheet.Type("=1+");
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         Pump();
-        sheet.Tab.ShowSheet(0);
+        sheet.Tab.ShowSheet(Nth(0));
         Pump();
         Assert.Equal((true, "=1+"), (sheet.Box.IsFocused, sheet.Box.Text));
     }
@@ -969,7 +969,7 @@ public sealed class TypingTests
         gate.Set();
         await sheet.SettleAsync();
         AssertAre(TypedIn);
-        await sheet.Tab.Session.EditAsync(0, editor => editor.Undo());
+        await sheet.Tab.Session.EditAsync(Nth(0), editor => editor.Undo());
         await sheet.SettleAsync();
         AssertAre(TypedIn);
 

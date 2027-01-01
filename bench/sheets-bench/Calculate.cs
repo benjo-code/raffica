@@ -36,7 +36,7 @@ internal static class Calculate
         // Lookup!E4 has ten formulas that read it, a hit count of the 1,000,000 rules has one.
         var (few, at) = lookup is not null ? (lookup, new CellRef(3, 4))
             : rules is not null ? (rules, NumberFrom(rules.Cells, rules.Cells.RowCount / 2, HitsColumn))
-            : (workbook.Sheets[workbook.ActiveSheet], Samples.FirstInput(workbook.Sheets[workbook.ActiveSheet].Cells));
+            : (workbook.Sheet(workbook.ActiveSheet), Samples.FirstInput(workbook.Sheet(workbook.ActiveSheet).Cells));
 
         var watch = Stopwatch.StartNew();
         var calculator = new Calculator(workbook, new CalcOptions(CultureInfo.InvariantCulture, () => DateTime.Now));
@@ -57,7 +57,7 @@ internal static class Calculate
             Samples.Say(output, $"edit-zone={Edit(calculator, rules!, zone, OtherZone(rules!, zone)):0.000}");
         }
 
-        var shown = calc ?? rules ?? workbook.Sheets[workbook.ActiveSheet];
+        var shown = calc ?? rules ?? workbook.Sheet(workbook.ActiveSheet);
         Samples.Say(output, $"calc-viewport={Samples.ReadViewports(shown.Cells):0.0000}");
         if (isFormulaBook)
         {
@@ -78,7 +78,7 @@ internal static class Calculate
     {
         var watch = Stopwatch.StartNew();
         sheet.SetValue(at, value);
-        calculator.CellsChanged(sheet.Index, new CellRange(at, at));
+        calculator.CellsChanged(sheet.Id, new CellRange(at, at));
         calculator.Run(() => false);
         return watch.Elapsed.TotalMilliseconds;
     }

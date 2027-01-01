@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using Raffica.Sheets.Csv;
@@ -56,8 +57,8 @@ internal sealed partial class WorkbookSession : IDisposable
 
     // Written by the worker, read by everybody. The order of the writes is a promise, because nobody waits for the event: first the scene, then what says something
     // about it (_csv, and the failures before any later step), _outline after it and _status last. So who sees a complete outline sees every scene complete.
-    private SheetScene?[] _scenes = [];
-    private Exception?[] _failures = [];
+    private readonly ConcurrentDictionary<SheetId, SheetScene> _scenes = [];
+    private readonly ConcurrentDictionary<SheetId, Exception> _failures = [];
     private volatile WorkbookOutline _outline = WorkbookOutline.Empty;
     private volatile CsvDetails? _csv;
     private volatile Exception? _failure;
@@ -68,8 +69,8 @@ internal sealed partial class WorkbookSession : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private CancellationTokenSource? _interrupt;
     private Step _step;
-    private int _reading = -1;
-    private int _wanted;
+    private SheetId _reading;
+    private SheetId _wanted;
     private bool _isIdle;
     private bool _isDisposed;
 
@@ -112,8 +113,8 @@ internal sealed partial class WorkbookSession : IDisposable
     /// </summary>
     public event Action? Changed;
 
-    /// <summary>The sheet that is shown first, -1 when the workbook has no visible sheet of cells.</summary>
-    public int FirstSheet { get; private set; } = -1;
+    /// <summary>The sheet that is shown first, <see cref="SheetId.None"/> when the workbook has no visible sheet of cells.</summary>
+    public SheetId FirstSheet { get; private set; }
 
     public WorkbookOutline Outline => _outline;
 
@@ -221,25 +222,35 @@ internal sealed partial class WorkbookSession : IDisposable
     }
 
     /// <summary>The newest state of a sheet; null as long as nothing of it was read, and always for one that has no cells.</summary>
-    public SheetScene? Scene(int sheet)
+    public SheetScene? Scene(SheetId sheet)
     {
+        if (_scenes.TryGetValue(sheet, out var scene))
+        {
+            return scene;
+        }
+
         CheckSheet(sheet);
-        return Volatile.Read(ref _scenes[sheet]);
+        return null;
     }
 
     /// <summary>
     /// Why this sheet could not be read to its end, or null. Ask this in front of <see cref="Scene"/>: with a failure and no scene nothing of the sheet will ever be there.
     /// </summary>
-    public Exception? FailureOf(int sheet)
+    public Exception? FailureOf(SheetId sheet)
     {
+        if (_failures.TryGetValue(sheet, out var failure))
+        {
+            return failure;
+        }
+
         CheckSheet(sheet);
-        return Volatile.Read(ref _failures[sheet]);
+        return null;
     }
 
     /// <summary>
     /// Reads this sheet before all others from now on. One that is loaded or has no cells changes nothing but the wait for the first frame, which ends.
     /// </summary>
-    public void Activate(int sheet)
+    public void Activate(SheetId sheet)
     {
         CheckSheet(sheet);
         lock (_gate)
@@ -263,7 +274,7 @@ internal sealed partial class WorkbookSession : IDisposable
     /// <exception cref="InvalidOperationException">The file is no text file.</exception>
     public Task<CsvRetype> SetColumnTypeAsync(int column, ColumnType type) => _csv is null
         ? throw new InvalidOperationException("Only a text file has columns with a type.")
-        : Add(new Job<CsvRetype>(0, () => Retype(column, type)));
+        : Add(new Job<CsvRetype>(_outline.Sheets[0].Id, () => Retype(column, type)));
 
     /// <summary>
     /// The first frame is drawn, so the rest is read from now on. A session without a hold, one that was released and a disposed one ignore it.
@@ -296,7 +307,7 @@ internal sealed partial class WorkbookSession : IDisposable
         }
     }
 
-    private void CheckSheet(int sheet) => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)_scenes.Length, nameof(sheet));
+    private void CheckSheet(SheetId sheet) => _ = _outline.Sheet(sheet);
 
     // Starts the worker, and ends with the first screen.
     private async Task<WorkbookSession> StartAsync(string path, bool isCsv, CancellationToken token)
@@ -361,16 +372,18 @@ internal sealed partial class WorkbookSession : IDisposable
 
     // Under the gate.
     private bool CanEnd(Job job) =>
-        job.Sheet < 0 ? job.Needs == EditNeeds.Sheet || !HasSheetsToRead
-        : _failures[job.Sheet] is not null
+        job.Sheet == SheetId.None ? job.Needs == EditNeeds.Sheet || !HasSheetsToRead
+        : _failures.ContainsKey(job.Sheet)
         || (IsWhole(job.Sheet) && (job.Needs == EditNeeds.Sheet || !HasSheetsToRead));
 
-    private bool IsWhole(int sheet) => Scene(sheet)?.Sheet.IsComplete == true;
+    private bool IsWhole(SheetId sheet) => Scene(sheet)?.Sheet.IsComplete == true;
 
     // Under the gate or by the worker, as the next one.
-    private bool HasSheetsToRead => Enumerable.Range(0, _scenes.Length).Any(HasRowsToRead);
+    private bool HasSheetsToRead => _outline.Sheets.Any(HasRowsToRead);
 
-    private bool HasRowsToRead(int sheet) => _outline.Sheets[sheet].Kind == SheetKind.Cells && _failures[sheet] is null && !IsWhole(sheet);
+    private bool HasRowsToRead(SheetId sheet) => sheet != SheetId.None && HasRowsToRead(_outline.Sheet(sheet));
+
+    private bool HasRowsToRead(SheetEntry sheet) => sheet.Kind == SheetKind.Cells && !_failures.ContainsKey(sheet.Id) && !IsWhole(sheet.Id);
 
     private void Run(string path, bool isCsv)
     {
@@ -424,14 +437,12 @@ internal sealed partial class WorkbookSession : IDisposable
 
         // For a text file too, which has two workbooks one after the other: the styles of all its workbooks are the same ones.
         _styles = new CellStyles(_workbook.Styles, _workbook.Theme, _culture);
-        _scenes = new SheetScene?[_workbook.Sheets.Count];
-        _failures = new Exception?[_workbook.Sheets.Count];
         _sheetsToRead = _workbook.Sheets.Count(s => s.Kind == SheetKind.Cells);
         _outline = WorkbookOutline.Of(_workbook);
         BeginCalculation();
         FirstSheet = _workbook.FirstSheetToShow();
-        _wanted = Math.Max(0, FirstSheet);
-        if (FirstSheet >= 0)
+        _wanted = FirstSheet;
+        if (FirstSheet != SheetId.None)
         {
             ReadOn(FirstSheet, _stop.Token);
         }
@@ -470,7 +481,7 @@ internal sealed partial class WorkbookSession : IDisposable
         }
     }
 
-    private void Do(Step step, Job? job, int sheet)
+    private void Do(Step step, Job? job, SheetId sheet)
     {
         switch (step)
         {
@@ -528,7 +539,7 @@ internal sealed partial class WorkbookSession : IDisposable
         SetStatus();
     }
 
-    private void Read(int sheet)
+    private void Read(SheetId sheet)
     {
         Exception? failure = null;
         try
@@ -551,10 +562,10 @@ internal sealed partial class WorkbookSession : IDisposable
         lock (_gate)
         {
             // What comes from here on has nothing to interrupt.
-            _reading = -1;
+            _reading = SheetId.None;
             if (failure is not null)
             {
-                Volatile.Write(ref _failures[sheet], failure);
+                _failures[sheet] = failure;
                 _failure ??= failure;
             }
         }
@@ -587,18 +598,18 @@ internal sealed partial class WorkbookSession : IDisposable
     }
 
     /// <summary>Waits for something to do: a job that can be done, else what <see cref="Choose"/> says. False when the session is disposed.</summary>
-    private bool Next(out Step step, out Job? job, out int sheet)
+    private bool Next(out Step step, out Job? job, out SheetId sheet)
     {
         lock (_gate)
         {
             while (!_isDisposed)
             {
                 _shown = _view;
-                (step, job, sheet) = (Step.Job, FindJob(), -1);
+                (step, job, sheet) = (Step.Job, FindJob(), SheetId.None);
                 if (job is not null)
                 {
                     _jobs.Remove(job);
-                    if (job.Sheet >= 0 && _failures[job.Sheet] is { } failure && !IsWhole(job.Sheet))
+                    if (_failures.TryGetValue(job.Sheet, out var failure) && !IsWhole(job.Sheet))
                     {
                         job.Fail(failure);
                         continue;
@@ -630,18 +641,18 @@ internal sealed partial class WorkbookSession : IDisposable
             }
         }
 
-        (step, job, sheet) = (Step.None, null, -1);
+        (step, job, sheet) = (Step.None, null, SheetId.None);
         return false;
     }
 
     /// <summary>What comes first when no job can be done. By the worker, under the gate.</summary>
-    private Step Choose(out int sheet)
+    private Step Choose(out SheetId sheet)
     {
-        sheet = HasRowsToRead(_wanted) ? _wanted : Enumerable.Range(0, _scenes.Length).FirstOrDefault(HasRowsToRead, -1);
+        sheet = HasRowsToRead(_wanted) ? _wanted : _outline.Sheets.FirstOrDefault(HasRowsToRead)?.Id ?? SheetId.None;
         if (_workbook.IsTruncated)
         {
             // What is missing has values that formulas would need, so nothing is calculated, and nothing can be edited.
-            return sheet >= 0 ? Step.Read : Step.None;
+            return sheet != SheetId.None ? Step.Read : Step.None;
         }
 
         return HasViewToLookAt() ? Step.LookAtView
@@ -649,7 +660,7 @@ internal sealed partial class WorkbookSession : IDisposable
             : _isViewDue && MayCalculate ? Step.CalculateView
             : IsByHand && _calculator?.HasEntered == true ? Step.CalculateEntered
             : HasRulesToAsk() ? Step.AnswerRules
-            : sheet >= 0 ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
+            : sheet != SheetId.None ? (_rulesDue.Contains(_shown.Sheet) ? Step.PrepareRules : Step.Read)
             : (_isEdited || _isEditExpected) && !_cannotIndexTexts && !_workbook.Strings.IsIndexed ? Step.IndexTexts
             : HasFormulasToRead || (_isRestDue && MayCalculate) ? Step.CalculateAll
             : _rulesDue.Count > 0 ? Step.PrepareRules
@@ -666,16 +677,16 @@ internal sealed partial class WorkbookSession : IDisposable
             }
 
             _interrupt?.Dispose();
-            (_interrupt, _step, _reading) = (null, Step.None, -1);
+            (_interrupt, _step, _reading) = (null, Step.None, SheetId.None);
         }
     }
 
     /// <summary>Reads the next rows of a sheet and publishes them.</summary>
-    private void ReadOn(int index, CancellationToken token)
+    private void ReadOn(SheetId id, CancellationToken token)
     {
         // A text file has two steps: a read of a part of the rest would not know the types of its columns.
-        var stopRow = _textFile is not null && Scene(index) is not null ? int.MaxValue : ReadSteps.Next(Scene(index)?.Sheet.LoadedRows ?? 0);
-        _beforeStep?.Invoke(new ReadStep(index, stopRow, token));
+        var stopRow = _textFile is not null && Scene(id) is not null ? int.MaxValue : ReadSteps.Next(Scene(id)?.Sheet.LoadedRows ?? 0);
+        _beforeStep?.Invoke(new ReadStep(id, stopRow, token));
         if (_textFile is not null && stopRow == int.MaxValue)
         {
             _import = _textFile.ReadRest(token);
@@ -691,7 +702,8 @@ internal sealed partial class WorkbookSession : IDisposable
             }
         }
 
-        var sheet = _workbook.Sheets[index];
+        // Both workbooks of a text file have one sheet with the same id, as it is the first of each.
+        var sheet = _workbook.Sheet(id);
         _workbookFile?.ReadRows(sheet, stopRow, token);
 
         // Blank lines at the end of the first screen of a text file have no cells, so that the rows of its cells are all that is sure to be read.
@@ -701,7 +713,7 @@ internal sealed partial class WorkbookSession : IDisposable
     // What was read of a sheet, or read in another way.
     private void PublishRead(Worksheet sheet, int loadedRows)
     {
-        var isDone = sheet.IsLoaded && Scene(sheet.Index)?.Sheet.IsComplete != true;
+        var isDone = sheet.IsLoaded && Scene(sheet.Id)?.Sheet.IsComplete != true;
 
         // The calculator does not know its formulas yet, and may have others that lacked the sheet.
         _isSheetNew |= isDone;
@@ -722,28 +734,28 @@ internal sealed partial class WorkbookSession : IDisposable
     private void PublishScene(Worksheet sheet, int loadedRows, bool preparesRules)
     {
         _styles.Take();
-        var before = Scene(sheet.Index);
+        var before = Scene(sheet.Id);
         var captured = GridSheet.Capture(_workbook, sheet, loadedRows, before?.Sheet);
         var rules = ConditionalRules.For(captured, _styles, _today, before?.Rules);
         if (preparesRules)
         {
             // Only the end of the session interrupts this: it begins from the start again, and would never be done for somebody who holds an arrow key down.
-            Prepare(rules, sheet.Index, _stop.Token);
+            Prepare(rules, sheet.Id, _stop.Token);
         }
 
         if (rules.IsPrepared)
         {
-            _rulesDue.Remove(sheet.Index);
+            _rulesDue.Remove(sheet.Id);
         }
         else
         {
-            _rulesDue.Add(sheet.Index);
+            _rulesDue.Add(sheet.Id);
         }
 
-        _published[sheet.Index] = RevisionsOf(sheet);
-        var scene = new SheetScene(captured, _styles, rules, sheet.Hyperlinks.Snapshot(), sheet.Formulas.Snapshot(), FactsOf(sheet.Index, captured, rules), _editor?.State ?? 0);
-        Volatile.Write(ref _scenes[sheet.Index], scene);
-        _unshown.Remove(sheet.Index);
+        _published[sheet.Id] = RevisionsOf(sheet);
+        var scene = new SheetScene(captured, _styles, rules, sheet.Hyperlinks.Snapshot(), sheet.Formulas.Snapshot(), FactsOf(sheet.Id, captured, rules), _editor?.State ?? 0);
+        _scenes[sheet.Id] = scene;
+        _unshown.Remove(sheet.Id);
         _untold = Shown.Nothing;
         _isNews = true;
     }
@@ -789,10 +801,10 @@ internal sealed partial class WorkbookSession : IDisposable
         _seams.AfterPublish?.Invoke(_token);
     }
 
-    /// <summary>What the worker is asked to change, which it can as soon as the sheet was read to its end; without a sheet (-1) at any time.</summary>
-    private abstract class Job(int sheet)
+    /// <summary>What the worker is asked to change, which it can as soon as the sheet was read to its end; without a sheet (<see cref="SheetId.None"/>) at any time.</summary>
+    private abstract class Job(SheetId sheet)
     {
-        public int Sheet { get; } = sheet;
+        public SheetId Sheet { get; } = sheet;
 
         /// <summary>What has to be there besides.</summary>
         public EditNeeds Needs { get; init; }
@@ -804,7 +816,7 @@ internal sealed partial class WorkbookSession : IDisposable
         public abstract void Cancel();
     }
 
-    private sealed class Job<T>(int sheet, Func<T> work) : Job(sheet)
+    private sealed class Job<T>(SheetId sheet, Func<T> work) : Job(sheet)
     {
         // The worker must not run what its caller does with the result.
         private readonly TaskCompletionSource<T> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);

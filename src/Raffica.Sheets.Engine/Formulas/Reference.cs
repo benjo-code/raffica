@@ -5,16 +5,16 @@ namespace Raffica.Sheets.Engine.Formulas;
 /// <summary>A corner of a reference. A row or column that is not fixed is an offset from the cell of the formula.</summary>
 internal readonly record struct RefEnd(int Row, int Col, bool FixedRow, bool FixedColumn);
 
-/// <summary>A cell, range, column range or row range of a formula. <paramref name="Sheet"/> -1 is the sheet of the cell.</summary>
-internal sealed record Reference(int Sheet, RefEnd First, RefEnd Last)
+/// <summary>A cell, range, column range or row range of a formula. <paramref name="Sheet"/> is <see cref="SheetId.None"/> for the sheet of the cell.</summary>
+internal sealed record Reference(SheetId Sheet, RefEnd First, RefEnd Last)
 {
     /// <summary>Whether an offset that leaves the sheet comes in at the other side, as in the reference of a defined name.</summary>
     public bool Wraps { get; init; }
 
     /// <summary>The sheet and range as the cell <paramref name="at"/> of <paramref name="sheet"/> reads them; false when they leave the sheet.</summary>
-    public bool TryResolve(int sheet, CellRef at, out int target, out CellRange range)
+    public bool TryResolve(SheetId sheet, CellRef at, out SheetId target, out CellRange range)
     {
-        target = Sheet < 0 ? sheet : Sheet;
+        target = Sheet == SheetId.None ? sheet : Sheet;
         range = default;
         if (!TryResolve(First, at, out var first) || !TryResolve(Last, at, out var last))
         {

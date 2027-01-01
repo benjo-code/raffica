@@ -99,20 +99,20 @@ internal sealed class Extent
 }
 
 /// <summary>
-/// Cells that a part of a formula may give a reference to, those between some corners. <paramref name="Sheet"/> -1 is the sheet of the formula.
+/// Cells that a part of a formula may give a reference to, those between some corners. <paramref name="Sheet"/> is <see cref="SheetId.None"/> for the sheet of the formula.
 /// <paramref name="IsWithin"/>: the reference lies somewhere in them and may be smaller.
 /// </summary>
-internal sealed record ReadArea(int Sheet, Extent Rows, Extent Columns, bool Wraps, bool IsWithin = false)
+internal sealed record ReadArea(SheetId Sheet, Extent Rows, Extent Columns, bool Wraps, bool IsWithin = false)
 {
     /// <summary>In the place of an area: a reference that only the calculation knows.</summary>
-    public static readonly ReadArea Calculated = new(-1, new Extent(1, [default], false), new Extent(1, [default], false), false);
+    public static readonly ReadArea Calculated = new(SheetId.None, new Extent(1, [default], false), new Extent(1, [default], false), false);
 }
 
 /// <summary>
 /// Finds what a formula reads outside the references it is written with: the rectangle of ":" around two operands, and the range that SUMIF makes of a sum range of
 /// another shape. Either is known from the text and becomes references, or the formula has to be volatile. "#" is not looked at but as an operand of these two.
 /// </summary>
-internal sealed class ReadAreas(int sheet)
+internal sealed class ReadAreas(SheetId sheet)
 {
     // More than any formula needs whose corners have an order.
     private const int MostReferences = 36;
@@ -242,5 +242,5 @@ internal sealed class ReadAreas(int sheet)
             areas.Any(area => area.IsWithin));
     }
 
-    private int SheetOf(ReadArea area) => area.Sheet < 0 ? sheet : area.Sheet;
+    private SheetId SheetOf(ReadArea area) => area.Sheet == SheetId.None ? sheet : area.Sheet;
 }

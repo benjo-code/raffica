@@ -63,7 +63,7 @@ internal sealed class MovingParts
     private MoveObstacle _fixed;
 
     // The relationships of a sheet to pictures of its headers and footers.
-    private readonly Dictionary<int, HashSet<string>> _ofPages = [];
+    private readonly Dictionary<SheetId, HashSet<string>> _ofPages = [];
 
     private State _former = s_none;
     private State _last = s_none;
@@ -237,7 +237,7 @@ internal sealed class MovingParts
         foreach (var part in _parts!)
         {
             token.ThrowIfCancellationRequested();
-            if (!TryOwner(part, step, index => OfPages(workbook.Sheets[index], source.Limits), out var sheet))
+            if (!TryOwner(part, step, id => OfPages(workbook.Sheet(id), source.Limits), out var sheet))
             {
                 return ObstacleOf(part.Kind);
             }
@@ -268,7 +268,7 @@ internal sealed class MovingParts
         return MoveObstacle.None;
     }
 
-    private static bool TryFollow(IReadOnlyList<MovingItem> items, CellStep step, int? sheet, int? home, out IReadOnlyList<MovingItem> after, [NotNullWhen(false)] out MovingItem? held)
+    private static bool TryFollow(IReadOnlyList<MovingItem> items, CellStep step, SheetId? sheet, SheetId? home, out IReadOnlyList<MovingItem> after, [NotNullWhen(false)] out MovingItem? held)
     {
         (after, held) = (items, null);
         MovingItem[]? changed = null;
@@ -292,17 +292,17 @@ internal sealed class MovingParts
     }
 
     /// <summary>The sheet with cells that move and that the part stands on, null when there is none. False when the part stands on another one too.</summary>
-    private static bool TryOwner(Part part, CellStep step, Func<int, HashSet<string>> ofPages, out int? sheet)
+    private static bool TryOwner(Part part, CellStep step, Func<SheetId, HashSet<string>> ofPages, out SheetId? sheet)
     {
         sheet = null;
-        foreach (var index in step.Sheets)
+        foreach (var moving in step.Sheets)
         {
             foreach (var (owner, id) in part.Owners)
             {
                 // The pictures of headers and footers stand on no cell.
-                if (owner == index && !(part.Kind == PartKind.Boxes && ofPages(index).Contains(id)))
+                if (owner == moving && !(part.Kind == PartKind.Boxes && ofPages(moving).Contains(id)))
                 {
-                    sheet = index;
+                    sheet = moving;
                     break;
                 }
             }
@@ -314,12 +314,12 @@ internal sealed class MovingParts
     /// <summary>The relationships of a sheet to the pictures of its headers and footers. It is loaded when its cells move.</summary>
     private HashSet<string> OfPages(Worksheet sheet, XlsxLimits limits)
     {
-        if (_ofPages.TryGetValue(sheet.Index, out var ids))
+        if (_ofPages.TryGetValue(sheet.Id, out var ids))
         {
             return ids;
         }
 
-        _ofPages[sheet.Index] = ids = new HashSet<string>(StringComparer.Ordinal);
+        _ofPages[sheet.Id] = ids = new HashSet<string>(StringComparer.Ordinal);
         try
         {
             foreach (var element in sheet.Unknown.Elements.Where(element => element.LocalName == "legacyDrawingHF"))
@@ -398,9 +398,9 @@ internal sealed class MovingParts
             }
         }
 
-        for (var i = 0; i < package.Sheets.Count; i++)
+        foreach (var sheet in source.Sheets)
         {
-            var own = package.Sheets[i].Part;
+            var own = source.PartOf(sheet);
             foreach (var (id, relationship) in package.Relationships(own))
             {
                 PartKind? kind = FixedParts.KindOf(relationship) switch
@@ -427,8 +427,8 @@ internal sealed class MovingParts
                     throw new XlsxFormatException();
                 }
 
-                part.Home = part.Owners.Count == 0 || part.Home == i ? i : null;
-                part.Owners.Add((i, id));
+                part.Home = part.Owners.Count == 0 || part.Home == sheet ? sheet : null;
+                part.Owners.Add((sheet, id));
             }
         }
 
@@ -447,7 +447,7 @@ internal sealed class MovingParts
             return;
         }
 
-        var charts = new Dictionary<string, (Uri Part, int? Sheet)>(StringComparer.Ordinal);
+        var charts = new Dictionary<string, (Uri Part, SheetId? Sheet)>(StringComparer.Ordinal);
         foreach (var drawing in found.Values.Where(part => part.Kind == PartKind.Drawing))
         {
             foreach (var (name, chart) in TargetsOf(drawing.Uri, "chart"))
@@ -456,7 +456,7 @@ internal sealed class MovingParts
             }
         }
 
-        var homes = new Dictionary<string, int?>(StringComparer.Ordinal);
+        var homes = new Dictionary<string, SheetId?>(StringComparer.Ordinal);
         foreach (var (chart, sheet) in charts.Values)
         {
             foreach (var (name, _) in TargetsOf(chart, "chartUserShapes"))
@@ -499,10 +499,10 @@ internal sealed class MovingParts
         public PartKind Kind => kind;
 
         /// <summary>The sheets it belongs to, with the relationship of each.</summary>
-        public List<(int Sheet, string Id)> Owners { get; } = [];
+        public List<(SheetId Sheet, string Id)> Owners { get; } = [];
 
         /// <summary>The only sheet it belongs to, by itself or with its chart: null when there are several or none.</summary>
-        public int? Home { get; set; }
+        public SheetId? Home { get; set; }
 
         /// <summary>What was in it before any cell moved, null when it was not looked at yet.</summary>
         public IReadOnlyList<MovingItem>? Items { get; set; }

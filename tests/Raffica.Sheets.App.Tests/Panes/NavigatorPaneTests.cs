@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Raffica.Sheets;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Panes;
 using Raffica.Sheets.Settings;
 using Raffica.Sheets.Tests.Support;
@@ -108,7 +109,7 @@ public sealed class NavigatorPaneTests
         ClickAt(window, RowOf(pane, "Rate"));
         await WaitAsync(() => tab.View.Cells.Scene is not null);
         Layout(window);
-        Assert.Equal((1, SheetKit.Range("C90:D91")), (tab.ActiveSheet, tab.View.Cells.Position.Selection.Primary));
+        Assert.Equal((Nth(1), SheetKit.Range("C90:D91")), (tab.ActiveSheet, tab.View.Cells.Position.Selection.Primary));
 
         // The keyboard follows, and the place is read out as every place somebody goes to.
         Assert.True(tab.View.Cells.IsFocused);
@@ -125,10 +126,10 @@ public sealed class NavigatorPaneTests
         var tab = window.Workspace.Active!;
         tab.View.Cells.GoTo(SheetKit.Range("D7"));
         ClickAt(window, RowOf(pane, "Data"));
-        Assert.Equal((1, SheetKit.Cell("A1")), (tab.ActiveSheet, tab.View.Cells.Position.Selection.Input));
+        Assert.Equal((Nth(1), SheetKit.Cell("A1")), (tab.ActiveSheet, tab.View.Cells.Position.Selection.Input));
         Assert.Equal("Data", tab.View.Cells.Announcer.Last);
         ClickAt(window, RowOf(pane, "Sheet1"));
-        Assert.Equal((0, SheetKit.Cell("D7")), (tab.ActiveSheet, tab.View.Cells.Position.Selection.Input));
+        Assert.Equal((Nth(0), SheetKit.Cell("D7")), (tab.ActiveSheet, tab.View.Cells.Position.Selection.Input));
     }
 
     // Whatever way leads to another sheet, its row is the marked one.
@@ -140,17 +141,17 @@ public sealed class NavigatorPaneTests
         var tab = window.Workspace.Active!;
         var announcer = tab.View.Cells.Announcer;
         ClickAt(window, RowOf(pane, "Sheet3"));
-        Assert.Equal((2, "Sheet3"), (tab.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(2), "Sheet3"), (tab.ActiveSheet, Selected(pane)));
 
         // The keys, once with the keyboard in the cells and once with it in the list.
         Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
         Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
-        Assert.Equal((4, "Sheet5", true), (tab.ActiveSheet, Selected(pane), tab.View.Cells.IsFocused));
+        Assert.Equal((Nth(4), "Sheet5", true), (tab.ActiveSheet, Selected(pane), tab.View.Cells.IsFocused));
         var said = announcer.Count;
         RowOf(pane, "Sheet5").Focus();
         Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
         Layout(window);
-        Assert.Equal((5, "Sheet6", said + 1, "Sheet6"), (tab.ActiveSheet, Selected(pane), announcer.Count, announcer.Last));
+        Assert.Equal((Nth(5), "Sheet6", said + 1, "Sheet6"), (tab.ActiveSheet, Selected(pane), announcer.Count, announcer.Last));
         Assert.True(RowOf(pane, "Sheet6").IsFocused);
 
         // The name box, to a sheet whose row is far below.
@@ -158,12 +159,12 @@ public sealed class NavigatorPaneTests
         window.KeyTextInput("Sheet55!B2");
         Press(window, PhysicalKey.Enter);
         Layout(window);
-        Assert.Equal((54, "Sheet55"), (tab.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(54), "Sheet55"), (tab.ActiveSheet, Selected(pane)));
         Assert.True(IsInView(pane, "Sheet55"));
 
         // A tab of the strip.
         ClickAt(window, ((Sheets.Bars.SheetTabStrip)tab.View.SheetTabs!).List.ContainerFromIndex(53)!);
-        Assert.Equal((53, "Sheet54"), (tab.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(53), "Sheet54"), (tab.ActiveSheet, Selected(pane)));
 
         // Opened again it is at the sheet on screen, wherever the keys were in the list.
         RowOf(pane, "Sheet2").Focus();
@@ -172,7 +173,7 @@ public sealed class NavigatorPaneTests
         Press(window, PhysicalKey.PageUp, RawInputModifiers.Control);
         Toggle(window);
         Layout(window);
-        Assert.Equal((52, "Sheet53", true), (tab.ActiveSheet, Selected(pane), RowOf(pane, "Sheet53").IsFocused));
+        Assert.Equal((Nth(52), "Sheet53", true), (tab.ActiveSheet, Selected(pane), RowOf(pane, "Sheet53").IsFocused));
         pane.List.SelectedIndex = 2;
         Toggle(window);
         Toggle(window);
@@ -188,11 +189,11 @@ public sealed class NavigatorPaneTests
         ClickAt(window, RowOf(pane, "Rate"));
         await WaitAsync(() => window.Workspace.Active!.View.Cells.Scene is not null);
         Layout(window);
-        Assert.Equal((1, "Rate"), (window.Workspace.Active!.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(1), "Rate"), (window.Workspace.Active!.ActiveSheet, Selected(pane)));
         Press(window, PhysicalKey.PageUp, RawInputModifiers.Control);
-        Assert.Equal((0, "Sheet1"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(0), "Sheet1"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
         Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
-        Assert.Equal((1, "Data"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(1), "Data"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
     }
 
     [AvaloniaFact]
@@ -200,18 +201,18 @@ public sealed class NavigatorPaneTests
     {
         using var fixture = new WindowFixture();
         var (window, pane) = await OpenWithPaneAsync(fixture);
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         await window.OpenFilesAsync([fixture.NewFile("b.xlsx", Content())]);
         Layout(window);
-        Assert.Equal((0, "Sheet1"), (window.Workspace.Active!.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(0), "Sheet1"), (window.Workspace.Active!.ActiveSheet, Selected(pane)));
         window.Workspace.Select(window.Workspace.Tabs[0]);
         Layout(window);
-        Assert.Equal((1, "Data"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+        Assert.Equal((Nth(1), "Data"), (window.Workspace.Active.ActiveSheet, Selected(pane)));
 
         // Of this one no sheet is on screen.
         await window.OpenFilesAsync([fixture.NewFile("c.xlsx", SampleFiles.WithChartSheet("hidden"))]);
         Layout(window);
-        Assert.Equal((-1, null), (window.Workspace.Active.ActiveSheet, Selected(pane)));
+        Assert.Equal((SheetId.None, null), (window.Workspace.Active.ActiveSheet, Selected(pane)));
     }
 
     // Nothing of a file outlives it, whether the pane is open or was closed before.
@@ -271,7 +272,7 @@ public sealed class NavigatorPaneTests
             var row = RowOf(pane, text);
             Assert.Equal(reason, AutomationProperties.GetHelpText(row));
             ClickAt(window, row);
-            Assert.Equal((0, reason), (tab.ActiveSheet, window.Status.Message));
+            Assert.Equal((Nth(0), reason), (tab.ActiveSheet, window.Status.Message));
 
             // The keyboard stays with the row, for another one.
             Assert.True(pane.List.IsKeyboardFocusWithin);
@@ -279,7 +280,7 @@ public sealed class NavigatorPaneTests
 
         // What is chosen next takes the words away.
         ClickAt(window, RowOf(pane, "Data"));
-        Assert.Equal((1, null), (tab.ActiveSheet, window.Status.Message));
+        Assert.Equal((Nth(1), null), (tab.ActiveSheet, window.Status.Message));
     }
 
     [AvaloniaFact]
@@ -299,10 +300,10 @@ public sealed class NavigatorPaneTests
             Assert.True(RowOf(pane, expected).IsFocused, $"{key} did not move the keyboard to {expected}");
         }
 
-        Assert.Equal(0, window.Workspace.Active!.ActiveSheet);
+        Assert.Equal(Nth(0), window.Workspace.Active!.ActiveSheet);
         Press(window, PhysicalKey.Enter);
         Layout(window);
-        Assert.Equal(1, window.Workspace.Active.ActiveSheet);
+        Assert.Equal(Nth(1), window.Workspace.Active.ActiveSheet);
         Assert.True(window.Workspace.Active.View.Cells.IsFocused);
     }
 
@@ -311,7 +312,7 @@ public sealed class NavigatorPaneTests
     {
         using var fixture = new WindowFixture();
         var window = await OpenAsync(fixture);
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         Toggle(window);
         Assert.True(RowOf(window.Navigator!, "Data").IsFocused);
     }
@@ -334,7 +335,7 @@ public sealed class NavigatorPaneTests
         window.Workspace.Active!.Changed += () => changes++;
         rest.Set();
         await WaitAsync(() => window.Workspace.Active!.Session.Outline.IsComplete && !window.Workspace.Active.IsReading && changes > 0);
-        window.Workspace.Active.ShowSheet(1);
+        window.Workspace.Active.ShowSheet(Nth(1));
         Assert.Equal((1, 1), (pane.BuildCount, pane.ReadCount));
 
         // Open again it shows what came meanwhile, and asks for the rows once.
@@ -344,7 +345,7 @@ public sealed class NavigatorPaneTests
         Assert.Contains("[Drawings]", LinesOf(pane));
 
         // The same rows again, in another sheet: they stay.
-        window.Workspace.Active.ShowSheet(0);
+        window.Workspace.Active.ShowSheet(Nth(0));
         Layout(window);
         Assert.Equal((2, 2), (pane.BuildCount, pane.ReadCount));
 

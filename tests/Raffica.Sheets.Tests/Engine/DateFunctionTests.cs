@@ -11,7 +11,7 @@ public sealed class DateFunctionTests
     private static CellValue One(CalcBook book, string formula, DateTime now)
     {
         var evaluator = new FormulaEvaluator(book.Workbook, new CalcOptions(book.Culture, () => now));
-        return evaluator.Evaluate(0, default, formula, isArray: true)[0, 0];
+        return evaluator.Evaluate(Nth(0), default, formula, isArray: true)[0, 0];
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class DateFunctionTests
         var minutes = 0;
         var evaluator = new FormulaEvaluator(book.Workbook, new CalcOptions(book.Culture, () => new DateTime(2026, 12, 27).AddMinutes(minutes++)));
 
-        Assert.Equal(CellValue.Num(0), evaluator.Evaluate(0, default, "NOW()-NOW()", isArray: true)[0, 0]);
+        Assert.Equal(CellValue.Num(0), evaluator.Evaluate(Nth(0), default, "NOW()-NOW()", isArray: true)[0, 0]);
     }
 
     // The answers of Excel for a workbook with Date1904 (probed 2026-12-27).

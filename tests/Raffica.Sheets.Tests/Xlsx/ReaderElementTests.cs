@@ -281,11 +281,11 @@ public sealed class ReaderElementTests
         var workbook = file.Workbook;
 
         Assert.Equal(["Sheet1", "Sheet2", "Sheet3"], workbook.Sheets.Select(s => s.Name));
-        Assert.Equal(2, workbook.ActiveSheet);
+        Assert.Equal(Nth(2), workbook.ActiveSheet);
         Assert.True(workbook.Date1904);
         Assert.Equal(new DefinedName("Rate", null, "Sheet1!$A$1", false, workbook.Names[0].OtherAttributes), workbook.Names[0]);
         Assert.Equal([Attr("comment", "c")], workbook.Names[0].OtherAttributes);
-        Assert.Equal(new DefinedName("_xlnm.Print_Area", 1, "Sheet2!$A$1:$B$2", true, workbook.Names[1].OtherAttributes), workbook.Names[1]);
+        Assert.Equal(new DefinedName("_xlnm.Print_Area", Nth(1), "Sheet2!$A$1:$B$2", true, workbook.Names[1].OtherAttributes), workbook.Names[1]);
         Assert.Equal((true, true), (workbook.Calc.Manual, workbook.Calc.FullCalcOnLoad));
         Assert.Equal([Attr("calcId", "191029")], workbook.Calc.OtherAttributes);
 
@@ -301,7 +301,7 @@ public sealed class ReaderElementTests
     {
         using var file = XlsxFile.Open(new XlsxBuilder().Workbook(after: "<calcPr calcMode=\"autoNoTable\"/>").Build());
 
-        Assert.Equal((false, false, 0), (file.Workbook.Date1904, file.Workbook.Calc.Manual, file.Workbook.ActiveSheet));
+        Assert.Equal((false, false, Nth(0)), (file.Workbook.Date1904, file.Workbook.Calc.Manual, file.Workbook.ActiveSheet));
         Assert.Equal([Attr("calcMode", "autoNoTable")], file.Workbook.Calc.OtherAttributes);
         Assert.Empty(file.Workbook.Styles.CellFormats);
     }

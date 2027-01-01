@@ -75,7 +75,7 @@ public sealed class SheetListTests
             var before = Facts(file);
             for (var i = 0; i < file.Workbook.Sheets.Count; i++)
             {
-                file.Forget(i);
+                file.Forget(Nth(i));
             }
 
             Assert.Equal(before, Facts(file));
@@ -102,7 +102,7 @@ public sealed class SheetListTests
     {
         using var file = ReadAll(ThreeSheets(one, two, three, activeTab));
 
-        Assert.Equal(expected, file.Workbook.FirstSheetToShow());
+        Assert.Equal(Nth(expected), file.Workbook.FirstSheetToShow());
     }
 
     [Fact]
@@ -110,8 +110,8 @@ public sealed class SheetListTests
     {
         using var file = ReadAll(OtherSheets(activeTab: "1"));
 
-        Assert.Equal(1, file.Workbook.ActiveSheet);
-        Assert.Equal(0, file.Workbook.FirstSheetToShow());
+        Assert.Equal(Nth(1), file.Workbook.ActiveSheet);
+        Assert.Equal(Nth(0), file.Workbook.FirstSheetToShow());
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class SheetListTests
     {
         using var file = ReadAll(ThreeSheets(one: "hidden", activeTab: "7"));
 
-        Assert.Equal(1, file.Workbook.FirstSheetToShow());
+        Assert.Equal(Nth(1), file.Workbook.FirstSheetToShow());
     }
 
     [Fact]
@@ -127,8 +127,8 @@ public sealed class SheetListTests
     {
         using var file = ReadAll(ThreeSheets("hidden", "hidden", "veryHidden"));
 
-        Assert.Equal(-1, file.Workbook.FirstSheetToShow());
-        Assert.Equal(-1, new Workbook().FirstSheetToShow());
+        Assert.Equal(SheetId.None, file.Workbook.FirstSheetToShow());
+        Assert.Equal(SheetId.None, new Workbook().FirstSheetToShow());
     }
 
     [Fact]

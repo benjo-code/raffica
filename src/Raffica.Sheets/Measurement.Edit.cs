@@ -53,7 +53,7 @@ internal sealed partial class Measurement
     /// The number to type over. The large workbooks of <c>sheets-corpus generate --large</c> are known by their sheets, as in <c>sheets-bench calculate</c>: Lookup!E4 has ten formulas that read
     /// it, a hit count of the 1,000,000 rules has one. In any other file it is the first number of the sheet that is shown.
     /// </summary>
-    private static (int Sheet, CellRef Cell)? NumberToChange(SheetsTab tab, bool isEarly)
+    private static (SheetId Sheet, CellRef Cell)? NumberToChange(SheetsTab tab, bool isEarly)
     {
         if (!isEarly && SheetOf(tab, "Lookup") is { } lookup)
         {
@@ -65,7 +65,7 @@ internal sealed partial class Measurement
             : null;
     }
 
-    private static int? SheetOf(SheetsTab tab, string name) => tab.Session.Outline.Sheets.Select((each, i) => (each.Name, Index: (int?)i)).FirstOrDefault(each => each.Name == name).Index;
+    private static SheetId? SheetOf(SheetsTab tab, string name) => tab.Session.Outline.Sheets.FirstOrDefault(each => each.Name == name)?.Id;
 
     private static CellRef? FirstNumber(GridSheet sheet, int fromRow, int fromColumn, int stopColumn)
     {

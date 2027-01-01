@@ -22,7 +22,7 @@ internal enum Followed
 /// Makes the places in the elements that the model only keeps follow a shift: filters, sort orders, page breaks, protected ranges, scenarios, ignored errors and the
 /// frozen panes. An element that is not known here may hold places too, so it refuses the shift.
 /// </summary>
-internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift shift)
+internal sealed class ElementFollower(FormulaFollower follower, SheetId sheet, Shift shift)
 {
     // Those that hold no place of a cell. The lists that the model reads leave an element without their items; pictures and charts follow in a save.
     internal static readonly HashSet<string> s_withoutPlaces = new(StringComparer.Ordinal)
@@ -97,7 +97,7 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
     private static bool Stays(FormulaFollower follower, Worksheet sheet, UnknownElement element) =>
         s_withoutPlaces.Contains(element.LocalName) || (!follower.HasSheetName(element.Xml) && !element.Xml.Contains('&'))
         || (KeptXml.TryParse(element.Xml, out var root)
-            && root.DescendantsAndSelf().SelectMany(each => each.Attributes().Select(a => a.Value).Concat(each.HasElements ? [] : [each.Value])).All(text => StaysFormula(follower, sheet.Index, text)));
+            && root.DescendantsAndSelf().SelectMany(each => each.Attributes().Select(a => a.Value).Concat(each.HasElements ? [] : [each.Value])).All(text => StaysFormula(follower, sheet.Id, text)));
 
     /// <summary>
     /// Makes a filter follow: its range, the places of its columns in it, and its order. It goes with the row of its arrows.
@@ -337,7 +337,7 @@ internal sealed class ElementFollower(FormulaFollower follower, int sheet, Shift
         }
     }
 
-    private static bool StaysFormula(FormulaFollower follower, int sheet, string text)
+    private static bool StaysFormula(FormulaFollower follower, SheetId sheet, string text)
     {
         if (!follower.HasSheetName(text) || !text.Contains('!'))
         {

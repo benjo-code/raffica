@@ -152,13 +152,13 @@ public sealed class WorkbookModelTests
 
         workbook.Sheets[1].SetStyle(s_b3, 1);
         workbook.Styles.AddFont("<font/>");
-        workbook.ActiveSheet = 0;
+        workbook.ActiveSheet = Nth(0);
         workbook.Calc = workbook.Calc with { };
         Assert.False(workbook.IsDirty);
 
         Action[] changes =
         [
-            () => workbook.ActiveSheet = 1,
+            () => workbook.ActiveSheet = Nth(1),
             () => workbook.Calc = workbook.Calc with { Manual = true },
             () => workbook.Names.Add(new DefinedName("N", null, "1", false, [])),
             () => workbook.Unknown.Elements.Add(new UnknownElement("x", "<x/>")),
@@ -172,7 +172,17 @@ public sealed class WorkbookModelTests
             Assert.False(workbook.Sheets[1].IsDirty);
             Assert.False(workbook.Styles.IsDirty);
         });
-        Assert.Throws<ArgumentOutOfRangeException>(() => workbook.ActiveSheet = 2);
-        Assert.Throws<ArgumentOutOfRangeException>(() => workbook.ActiveSheet = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => workbook.ActiveSheet = Nth(2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => workbook.ActiveSheet = SheetId.None);
+    }
+
+    [Fact]
+    public void ASheetIsFoundByItsIdAndIdsAreNotReused()
+    {
+        var workbook = new Workbook();
+        var (a, b) = (workbook.AddSheet("a"), workbook.AddSheet("b"));
+        Assert.NotEqual(a.Id, b.Id);
+        Assert.Same(b, workbook.Sheet(b.Id));
+        Assert.False(workbook.TrySheet(new SheetId(999), out _));
     }
 }

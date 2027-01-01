@@ -14,7 +14,7 @@ internal sealed partial class EntryController
     private int _redos;
 
     // Where the user was at the last of them, or where one of them has led since. He did something else when he is not there any more.
-    private (int Sheet, GridSelection Selection, int Acts, int Opened) _place;
+    private (SheetId Sheet, GridSelection Selection, int Acts, int Opened) _place;
 
     /// <summary>Whether the worker has something of the user that is not done, or not shown, yet.</summary>
     public bool IsUnderWay => !Pending.IsEmpty || _undos + _redos > 0;
@@ -104,7 +104,7 @@ internal sealed partial class EntryController
         Changed?.Invoke();
     }
 
-    private void GoTo(IReadOnlyList<(int Sheet, CellRange Range)> changed)
+    private void GoTo(IReadOnlyList<(SheetId Sheet, CellRange Range)> changed)
     {
         var (cells, sheet) = (_tab.View.Cells, changed[^1].Sheet);
         _tab.GoTo(sheet, changed[^1].Range);

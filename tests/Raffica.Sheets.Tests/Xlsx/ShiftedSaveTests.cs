@@ -49,7 +49,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook();
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Insert(0, Range("A2:A3"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A2:A3"), ShiftKind.InsertRows));
         var saved = await Save(file);
 
         Assert.Equal(["B4", "H1"], Refs(saved, Comments, "comment"));
@@ -74,7 +74,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook();
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Insert(0, Range("B1"), ShiftKind.InsertColumns));
+        Done(book.Editor.Insert(Nth(0), Range("B1"), ShiftKind.InsertColumns));
         var saved = await Save(file);
 
         Assert.Equal(["C2", "I1"], Refs(saved, Comments, "comment"));
@@ -97,7 +97,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook();
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Delete(0, Range(area), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(Nth(0), Range(area), ShiftKind.DeleteRows));
         var saved = await Save(file);
 
         Assert.Equal((comments, threads), (string.Join(',', Refs(saved, Comments, "comment")), string.Join(',', Refs(saved, Threads, "threadedComment"))));
@@ -116,7 +116,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook((Drawing, " editAs=\"oneCell\"", " editAs=\"twoCell\""));
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Delete(0, Range(area), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(Nth(0), Range(area), ShiftKind.DeleteRows));
 
         Assert.Equal(chart, Anchors(await Save(file))[1]);
     }
@@ -128,11 +128,11 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook((Drawing, "<xdr:rowOff>9</xdr:rowOff>", "<xdr:rowOff>0</xdr:rowOff>"));
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Insert(0, Range("A23"), ShiftKind.InsertRows));
-        Done(book.Editor.Insert(0, Range("C23"), ShiftKind.InsertCellsDown));
-        Done(book.Editor.Insert(0, Range("A24"), ShiftKind.InsertRows));
-        Done(book.Editor.Delete(0, Range("A23:A40"), ShiftKind.DeleteRows));
-        Done(book.Editor.Insert(0, Range("K1"), ShiftKind.InsertColumns));
+        Done(book.Editor.Insert(Nth(0), Range("A23"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("C23"), ShiftKind.InsertCellsDown));
+        Done(book.Editor.Insert(Nth(0), Range("A24"), ShiftKind.InsertRows));
+        Done(book.Editor.Delete(Nth(0), Range("A23:A40"), ShiftKind.DeleteRows));
+        Done(book.Editor.Insert(Nth(0), Range("K1"), ShiftKind.InsertColumns));
         Done(book.Set("A30", 1));
 
         Assert.Equal("0:0,8:0 6:7,22:0", Anchors(await Save(file))[1]);
@@ -154,7 +154,7 @@ public sealed class ShiftedSaveTests : IDisposable
     {
         using var file = OpenBook(s_noFilter, (Drawing, " editAs=\"oneCell\"", string.Empty), (Drawing, "<xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row>", "<xdr:col>40</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row>"));
         var book = new EditBook(file.Workbook);
-        EditOutcome Make() => kind is ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight ? book.Editor.Insert(0, Range(area), kind) : book.Editor.Delete(0, Range(area), kind);
+        EditOutcome Make() => kind is ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight ? book.Editor.Insert(Nth(0), Range(area), kind) : book.Editor.Delete(Nth(0), Range(area), kind);
 
         if (chart is null)
         {
@@ -183,7 +183,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook(s_noFilter);
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Move(0, Range(area), 0, At(to)));
+        Done(book.Editor.Move(Nth(0), Range(area), Nth(0), At(to)));
         var saved = await Save(file);
         Assert.Equal(["7:0,2:5", chart, "7:0,8:0 10:0,12:3"], Anchors(saved));
         saved.AssertHolds(file.Workbook);
@@ -199,13 +199,13 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook(s_noFilter, (Drawing, "Sheet1!$B$3", "Sheet1!$K$3"), (Chart, "aName", "Sheet1!$B$1"));
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Delete(0, Range("B1"), ShiftKind.DeleteColumns));
+        Done(book.Editor.Delete(Nth(0), Range("B1"), ShiftKind.DeleteColumns));
         var saved = await Save(file);
         Assert.Equal(["Sheet1!$A$2:$A$5", "Sheet1!#REF!", "(Sheet1!$A$3,Sheet1!$B$5)", "[1]Other!$A$2", "Sheet1!#REF!"], Formulas(saved));
         saved.AssertHolds(file.Workbook);
 
         // The lost ones stay as they are when others go on.
-        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
         Assert.Equal(["Sheet1!$A$3:$A$6", "Sheet1!#REF!", "(Sheet1!$A$4,Sheet1!$B$6)", "[1]Other!$A$2", "Sheet1!#REF!"], Formulas(await Save(file)));
 
         Done(book.Editor.Undo());
@@ -224,7 +224,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook(kind is ShiftKind.InsertCellsRight or ShiftKind.DeleteCellsLeft ? [s_noFilter, (Drawing, "<xdr:row>2</xdr:row>", "<xdr:row>9</xdr:row>")] : s_far);
         var book = new EditBook(file.Workbook);
 
-        Done(kind is ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight ? book.Editor.Insert(0, Range(area), kind) : book.Editor.Delete(0, Range(area), kind));
+        Done(kind is ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight ? book.Editor.Insert(Nth(0), Range(area), kind) : book.Editor.Delete(Nth(0), Range(area), kind));
         var saved = await Save(file);
 
         Assert.Equal((comments, formula), (string.Join(',', Refs(saved, Comments, "comment")), Formulas(saved)[1]));
@@ -238,7 +238,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook(s_noFilter);
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Move(0, Range("B2"), 0, At("E7")));
+        Done(book.Editor.Move(Nth(0), Range("B2"), Nth(0), At("E7")));
         var saved = await Save(file);
 
         Assert.Equal(["E7", "H1"], Refs(saved, Comments, "comment"));
@@ -247,7 +247,7 @@ public sealed class ShiftedSaveTests : IDisposable
         saved.AssertHolds(file.Workbook);
 
         // To another sheet it does not go.
-        await AssertRefused(file, book, MoveObstacle.Notes, () => book.Editor.Move(0, Range("E7"), 1, At("C3")));
+        await AssertRefused(file, book, MoveObstacle.Notes, () => book.Editor.Move(Nth(0), Range("E7"), Nth(1), At("C3")));
         Assert.Equal(["E7", "H1"], Refs(await Save(file), Comments, "comment"));
     }
 
@@ -264,7 +264,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook();
         var book = new EditBook(file.Workbook);
 
-        Done(kind is ShiftKind.DeleteRows ? book.Editor.Delete(sheet, Range(area), kind) : book.Editor.Insert(sheet, Range(area), kind));
+        Done(kind is ShiftKind.DeleteRows ? book.Editor.Delete(Nth(sheet), Range(area), kind) : book.Editor.Insert(Nth(sheet), Range(area), kind));
         var saved = await Save(file);
 
         Assert.DoesNotContain(saved.ChangedSince(Build()), name => name.Contains("drawing", StringComparison.OrdinalIgnoreCase) || name.Contains("comment", StringComparison.OrdinalIgnoreCase) || name == Chart);
@@ -277,7 +277,7 @@ public sealed class ShiftedSaveTests : IDisposable
         var book = new EditBook(file.Workbook);
 
         // Below the cells of the chart and of the notes, above the picture of the chart.
-        Done(book.Editor.Insert(0, Range("A8"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A8"), ShiftKind.InsertRows));
 
         Assert.Equal([Drawing], (await Save(file)).ChangedSince(Build()).Where(name => name is not Sheet1 and not WorkbookPart));
     }
@@ -295,7 +295,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = OpenBook();
         var book = new EditBook(file.Workbook);
 
-        Done(kind == ShiftKind.DeleteRows ? book.Editor.Delete(0, Range(area), kind) : book.Editor.Insert(0, Range(area), kind));
+        Done(kind == ShiftKind.DeleteRows ? book.Editor.Delete(Nth(0), Range(area), kind) : book.Editor.Insert(Nth(0), Range(area), kind));
         SavedPackage? shifted = null;
         if (isSavedBetween)
         {
@@ -323,7 +323,7 @@ public sealed class ShiftedSaveTests : IDisposable
         var book = new EditBook(file.Workbook);
         for (var i = 1; i <= 3; i++)
         {
-            Done(book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+            Done(book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows));
 
             // A copy elsewhere is no reason to count a shift as saved.
             await Save(file);
@@ -344,7 +344,7 @@ public sealed class ShiftedSaveTests : IDisposable
         // What another reader finds in it is where a new edit begins.
         using var reopened = XlsxFile.Open(BookPath);
         reopened.ReadAll(Token);
-        Done(new EditBook(reopened.Workbook).Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
+        Done(new EditBook(reopened.Workbook).Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
         Assert.Equal(["B3", "H2"], Refs(await Save(reopened), Comments, "comment"));
     }
 
@@ -413,9 +413,9 @@ public sealed class ShiftedSaveTests : IDisposable
 
         await AssertRefused(file, book, obstacle, () => kind switch
         {
-            ShiftKind.Move => book.Editor.Move(0, Range(area), target.Length - 1, At(target[^1])),
-            ShiftKind.InsertRows or ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight => book.Editor.Insert(0, Range(area), kind),
-            _ => book.Editor.Delete(0, Range(area), kind),
+            ShiftKind.Move => book.Editor.Move(Nth(0), Range(area), Nth(target.Length - 1), At(target[^1])),
+            ShiftKind.InsertRows or ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight => book.Editor.Insert(Nth(0), Range(area), kind),
+            _ => book.Editor.Delete(Nth(0), Range(area), kind),
         });
 
         // Without the shift it can be saved, and nothing but the cell is another one.
@@ -436,7 +436,7 @@ public sealed class ShiftedSaveTests : IDisposable
 
         var book = new EditBook(file.Workbook);
 
-        await AssertRefused(file, book, MoveObstacle.Controls, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        await AssertRefused(file, book, MoveObstacle.Controls, () => book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows));
     }
 
     [Fact]
@@ -448,7 +448,7 @@ public sealed class ShiftedSaveTests : IDisposable
 
         var book = new EditBook(file.Workbook);
 
-        await AssertRefused(file, book, MoveObstacle.Picture, () => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        await AssertRefused(file, book, MoveObstacle.Picture, () => book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows));
     }
 
     // A reference without a sheet is about the sheet with the drawing, that of the chart for a shape in a chart. The cells of another one are nothing to it.
@@ -469,7 +469,7 @@ public sealed class ShiftedSaveTests : IDisposable
         file.ReadAll(Token);
         var book = new EditBook(file.Workbook);
 
-        Done(sheet == toSheet ? book.Editor.Insert(sheet, Range(cell), ShiftKind.InsertRows) : book.Editor.Move(sheet, Range(cell), toSheet, At("F9")));
+        Done(sheet == toSheet ? book.Editor.Insert(Nth(sheet), Range(cell), ShiftKind.InsertRows) : book.Editor.Move(Nth(sheet), Range(cell), Nth(toSheet), At("F9")));
         var saved = await Save(file);
 
         Assert.Equal(link, TextLink(saved));
@@ -545,14 +545,14 @@ public sealed class ShiftedSaveTests : IDisposable
             {
                 0 => editor => editor.Undo(),
                 1 => editor => editor.Redo(),
-                2 => editor => editor.SetValues(sheet, at, new[,] { { CellValue.Num(value) } }),
-                3 => editor => editor.Move(sheet, area, toSheet, to),
-                4 => editor => editor.Insert(sheet, area, ShiftKind.InsertCellsDown),
-                5 => editor => editor.Delete(sheet, area, ShiftKind.DeleteCellsUp),
-                6 => editor => editor.Insert(sheet, area, ShiftKind.InsertColumns),
-                7 => editor => editor.Delete(sheet, area, ShiftKind.DeleteColumns),
-                8 or 9 => editor => editor.Insert(sheet, area, ShiftKind.InsertRows),
-                _ => editor => editor.Delete(sheet, area, ShiftKind.DeleteRows),
+                2 => editor => editor.SetValues(Nth(sheet), at, new[,] { { CellValue.Num(value) } }),
+                3 => editor => editor.Move(Nth(sheet), area, Nth(toSheet), to),
+                4 => editor => editor.Insert(Nth(sheet), area, ShiftKind.InsertCellsDown),
+                5 => editor => editor.Delete(Nth(sheet), area, ShiftKind.DeleteCellsUp),
+                6 => editor => editor.Insert(Nth(sheet), area, ShiftKind.InsertColumns),
+                7 => editor => editor.Delete(Nth(sheet), area, ShiftKind.DeleteColumns),
+                8 or 9 => editor => editor.Insert(Nth(sheet), area, ShiftKind.InsertRows),
+                _ => editor => editor.Delete(Nth(sheet), area, ShiftKind.DeleteRows),
             };
         }
     }
@@ -567,7 +567,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = XlsxFile.Open(BookPath);
         file.ReadAll(Token);
         var book = new EditBook(file.Workbook);
-        Done(book.Editor.Insert(0, Range("A3:A4"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A3:A4"), ShiftKind.InsertRows));
         var saved = await Save(file);
         Assert.Equal(["B6", "F1", "A15"], Refs(saved, Comments, "comment"));
         if (hasThread)
@@ -577,9 +577,9 @@ public sealed class ShiftedSaveTests : IDisposable
         }
 
         Done(book.Editor.Undo());
-        Done(book.Editor.Delete(0, Range("A13"), ShiftKind.DeleteRows));
-        Done(book.Editor.Delete(0, Range("A4"), ShiftKind.DeleteRows));
-        Done(book.Editor.Delete(0, Range("F1"), ShiftKind.DeleteColumns));
+        Done(book.Editor.Delete(Nth(0), Range("A13"), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(Nth(0), Range("A4"), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(Nth(0), Range("F1"), ShiftKind.DeleteColumns));
         saved = await Save(file);
         KeepForExcel(name + "-all-deleted", saved.Bytes);
         Assert.Empty(Refs(saved, Comments, "comment").Concat(Boxes(saved)).Concat(hasThread ? Refs(saved, Threads, "threadedComment") : []));
@@ -595,14 +595,14 @@ public sealed class ShiftedSaveTests : IDisposable
         file.ReadAll(Token);
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Move(0, Range("A17:G31"), 0, At("L20")));
+        Done(book.Editor.Move(Nth(0), Range("A17:G31"), Nth(0), At("L20")));
         var saved = await Save(file);
         KeepForExcel("chart-moved-with-its-cells", saved.Bytes);
         Assert.Equal(["7:0,2:0", "11:0,19:0 17:0,33:0", "7:0,8:0 10:0,12:0"], Anchors(saved));
 
         // A shape shows C4, and it has to be somewhere.
-        Done(book.Editor.Move(0, Range("C4"), 0, At("E20")));
-        Done(book.Editor.Delete(0, Range("C1"), ShiftKind.DeleteColumns));
+        Done(book.Editor.Move(Nth(0), Range("C4"), Nth(0), At("E20")));
+        Done(book.Editor.Delete(Nth(0), Range("C1"), ShiftKind.DeleteColumns));
         saved = await Save(file);
         KeepForExcel("series-without-cells", saved.Bytes);
         Assert.Equal(["Rules!$A$2:$A$13", "Rules!#REF!"], Formulas(saved));
@@ -618,12 +618,12 @@ public sealed class ShiftedSaveTests : IDisposable
         Assert.Equal(0, file.MovingPartsRead);
 
         // The notes of a sheet are read when its own cells move.
-        Done(book.Editor.Insert(1, Range("A1"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(1), Range("A1"), ShiftKind.InsertRows));
         Assert.Equal(3, file.MovingPartsRead);
         for (var i = 0; i < 4; i++)
         {
-            Done(book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
-            Assert.Equal(EditRefusal.CannotMove, book.Editor.Delete(0, Range("A1:A60"), ShiftKind.DeleteRows).Refusal);
+            Done(book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows));
+            Assert.Equal(EditRefusal.CannotMove, book.Editor.Delete(Nth(0), Range("A1:A60"), ShiftKind.DeleteRows).Refusal);
             Done(book.Editor.Undo());
             Done(book.Editor.Redo());
             await SaveOver(file);
@@ -654,7 +654,7 @@ public sealed class ShiftedSaveTests : IDisposable
         using var file = XlsxFile.Open(BookPath);
         file.ReadAll(Token);
 
-        Done(new EditBook(file.Workbook).Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        Done(new EditBook(file.Workbook).Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows));
         var saved = await Save(file);
 
         Assert.Equal(["\n  Sheet1!A3:A6 ", "SHEET1!B$3:B$6"], Formulas(saved)[..2]);
@@ -682,7 +682,7 @@ public sealed class ShiftedSaveTests : IDisposable
     public async Task ADamagedPartStopsTheSave(string part, string old, string text)
     {
         using var file = OpenBook();
-        Done(new EditBook(file.Workbook).Editor.Insert(0, Range("A2"), ShiftKind.InsertRows));
+        Done(new EditBook(file.Workbook).Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows));
         Damage(file, part, old, text);
         var before = await File.ReadAllBytesAsync(BookPath, Token);
 
@@ -699,7 +699,7 @@ public sealed class ShiftedSaveTests : IDisposable
     {
         using var file = OpenBook();
         var book = new EditBook(file.Workbook);
-        Done(book.Editor.Delete(0, Range("A2"), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(Nth(0), Range("A2"), ShiftKind.DeleteRows));
         await SaveOver(file);
         Done(book.Editor.Undo());
         Damage(file, Comments, "ref=\"B2\"", "ref=\"B3\"");
@@ -722,7 +722,7 @@ public sealed class ShiftedSaveTests : IDisposable
         var book = new EditBook(file.Workbook);
 
         Done(book.Set("B1", "Größe_1"));
-        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
         var saved = await SaveOver(file);
 
         saved.AssertHolds(file.Workbook);
@@ -779,7 +779,7 @@ public sealed class ShiftedSaveTests : IDisposable
         for (var i = 0; i < 3; i++)
         {
             Done(book.Set("A1", 7 + i));
-            Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
+            Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
             (await SaveOver(file)).AssertHolds(file.Workbook);
             Assert.Empty(file.Workbook.Shifts);
         }
@@ -806,12 +806,12 @@ public sealed class ShiftedSaveTests : IDisposable
             (Chart, "</c:barChart>", series + "</c:barChart>"));
         var book = new EditBook(file.Workbook);
         var clock = Stopwatch.StartNew();
-        Done(book.Editor.Insert(0, Range("A50"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A50"), ShiftKind.InsertRows));
         var first = clock.ElapsedMilliseconds;
         clock.Restart();
         for (var i = 1; i < 20; i++)
         {
-            Done(book.Editor.Insert(0, Range($"A{50 + (i * 3)}"), ShiftKind.InsertRows));
+            Done(book.Editor.Insert(Nth(0), Range($"A{50 + (i * 3)}"), ShiftKind.InsertRows));
         }
 
         var others = clock.ElapsedMilliseconds;

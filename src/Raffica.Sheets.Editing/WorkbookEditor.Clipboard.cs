@@ -12,7 +12,7 @@ namespace Raffica.Sheets.Editing;
 public sealed partial class WorkbookEditor
 {
     /// <summary>Pastes cells once, from a cell on. See <see cref="Paste(int, CellRange, CellFragment, PasteWhat)"/>.</summary>
-    public EditOutcome Paste(int sheet, CellRef at, CellFragment fragment, PasteWhat what) => Paste(sheet, new CellRange(at, at), fragment, what);
+    public EditOutcome Paste(SheetId sheet, CellRef at, CellFragment fragment, PasteWhat what) => Paste(sheet, new CellRange(at, at), fragment, what);
 
     /// <summary>
     /// Pastes cells that were copied, from this workbook or from another one, as <see cref="Copy"/> does. Within the workbook they keep their styles; another one gets those it
@@ -24,7 +24,7 @@ public sealed partial class WorkbookEditor
     /// <param name="target">Where they go: a cell, or cells that are filled with copies.</param>
     /// <param name="fragment">The cells.</param>
     /// <param name="what">What of them.</param>
-    public EditOutcome Paste(int sheet, CellRange target, CellFragment fragment, PasteWhat what)
+    public EditOutcome Paste(SheetId sheet, CellRange target, CellFragment fragment, PasteWhat what)
     {
         ArgumentNullException.ThrowIfNull(fragment);
         if (!Enum.IsDefined(what))
@@ -67,7 +67,7 @@ public sealed partial class WorkbookEditor
     /// <param name="at">The cell of the first field.</param>
     /// <param name="text">The text.</param>
     /// <param name="culture">How numbers and dates are written.</param>
-    public EditOutcome PasteText(int sheet, CellRef at, string text, CultureInfo culture)
+    public EditOutcome PasteText(SheetId sheet, CellRef at, string text, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(culture);

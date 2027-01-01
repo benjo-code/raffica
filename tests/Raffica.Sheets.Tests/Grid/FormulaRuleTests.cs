@@ -196,13 +196,13 @@ public sealed class FormulaRuleTests
         Assert.Equal("C1 C3", Coloured("C1:C3"));
 
         _sheet.SetValue(Cell("A3"), CellValue.Num(0));
-        Calculator.CellsChanged(0, Range("A3:A3"));
+        Calculator.CellsChanged(Nth(0), Range("A3:A3"));
         Assert.Equal("C1", Coloured("C1:C3"));
 
         Assert.True(Calculator.Run(() => false));
         Assert.Equal("C1", Coloured("C1:C3"));
         _sheet.SetValue(Cell("A3"), CellValue.Num(4));
-        Calculator.CellsChanged(0, Range("A3:A3"));
+        Calculator.CellsChanged(Nth(0), Range("A3:A3"));
         Assert.True(Calculator.Run(() => false));
         Assert.Equal("C1 C3", Coloured("C1:C3"));
     }
@@ -286,12 +286,12 @@ public sealed class FormulaRuleTests
         _sheet.SetFormula(Cell("B1"), "CELL(\"row\",A1)");
         Assert.True(Calculator.Run(() => false));
 
-        Assert.Equal(CellValue.Num(3), Calculator.EvaluateFrom(0, Cell("C3"), "A1", Cell("C1")));
-        Assert.Equal(CellValue.Num(1), Calculator.EvaluateFrom(0, Cell("C3"), "$A$1:$A$3", Cell("C1")));
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "CELL(\"row\",A1)", Cell("C1")));
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "1+", Cell("C1")));
-        Assert.Equal(CellValue.Num(1), Calculator.EvaluateFrom(0, Cell("C1"), "IF(TRUE,A1,B1)", Cell("C1")));
+        Assert.Equal(CellValue.Num(3), Calculator.EvaluateFrom(Nth(0), Cell("C3"), "A1", Cell("C1")));
+        Assert.Equal(CellValue.Num(1), Calculator.EvaluateFrom(Nth(0), Cell("C3"), "$A$1:$A$3", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B1", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "CELL(\"row\",A1)", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "1+", Cell("C1")));
+        Assert.Equal(CellValue.Num(1), Calculator.EvaluateFrom(Nth(0), Cell("C1"), "IF(TRUE,A1,B1)", Cell("C1")));
         Assert.Equal(0, Calculator.Failures);
     }
 
@@ -301,17 +301,17 @@ public sealed class FormulaRuleTests
         Numbers(0, 3);
         _sheet.SetFormula(Cell("B1"), "A1*2");
         _sheet.SetResult(Cell("B1"), CellValue.Num(2));
-        Assert.Equal(CellValue.Num(2), Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
+        Assert.Equal(CellValue.Num(2), Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B1", Cell("C1")));
 
         _sheet.SetValue(Cell("A1"), CellValue.Num(5));
-        Calculator.CellsChanged(0, Range("A1:A1"));
+        Calculator.CellsChanged(Nth(0), Range("A1:A1"));
 
         Assert.False(Calculator.IsPrepared);
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "SUM(B1:B1048576)", Cell("C1")));
-        Assert.Equal(CellValue.Num(5), Calculator.EvaluateFrom(0, Cell("C1"), "A1", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B1", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "SUM(B1:B1048576)", Cell("C1")));
+        Assert.Equal(CellValue.Num(5), Calculator.EvaluateFrom(Nth(0), Cell("C1"), "A1", Cell("C1")));
         Assert.True(Calculator.Run(() => false));
-        Assert.Equal(CellValue.Num(10), Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
+        Assert.Equal(CellValue.Num(10), Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B1", Cell("C1")));
     }
 
     [Fact]
@@ -323,12 +323,12 @@ public sealed class FormulaRuleTests
         _sheet.SetFormula(Cell("B2"), "2+3");
         _sheet.SetValue(Cell("A1"), CellValue.Num(7));
 
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")));
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
-        Assert.Equal(CellValue.Num(7), Calculator.EvaluateFrom(0, Cell("C1"), "A1", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B2", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B1", Cell("C1")));
+        Assert.Equal(CellValue.Num(7), Calculator.EvaluateFrom(Nth(0), Cell("C1"), "A1", Cell("C1")));
 
         Assert.True(Calculator.Run(() => false));
-        Assert.Equal((CellValue.Num(5), CellValue.Num(6)), (Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")), Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1"))));
+        Assert.Equal((CellValue.Num(5), CellValue.Num(6)), (Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B2", Cell("C1")), Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B1", Cell("C1"))));
     }
 
     [Fact]
@@ -340,12 +340,12 @@ public sealed class FormulaRuleTests
         Assert.True(Calculator.Run(() => false));
 
         _sheet.SetValue(Cell("A1"), CellValue.Num(5));
-        Calculator.CellsChanged(0, Range("A1:A1"));
+        Calculator.CellsChanged(Nth(0), Range("A1:A1"));
 
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B1", Cell("C1")));
-        Assert.Null(Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B1", Cell("C1")));
+        Assert.Null(Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B2", Cell("C1")));
         Assert.True(Calculator.Run(() => false));
-        Assert.Equal(CellValue.Num(6), Calculator.EvaluateFrom(0, Cell("C1"), "B2", Cell("C1")));
+        Assert.Equal(CellValue.Num(6), Calculator.EvaluateFrom(Nth(0), Cell("C1"), "B2", Cell("C1")));
     }
 
     [Fact]
@@ -364,7 +364,7 @@ public sealed class FormulaRuleTests
         Assert.Equal("B2 B3", Coloured("B1:B3"));
 
         _sheet.SetValue(Cell("A2"), CellValue.Num(1));
-        Calculator.CellsChanged(0, Range("A2:A2"));
+        Calculator.CellsChanged(Nth(0), Range("A2:A2"));
         Assert.Equal("B3", Coloured("B1:B3"));
     }
 

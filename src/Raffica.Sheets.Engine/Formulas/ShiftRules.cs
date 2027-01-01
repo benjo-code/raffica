@@ -83,7 +83,7 @@ internal readonly struct ShiftRules
         Rows = shift.To.Row - shift.Area.First.Row;
         Columns = shift.To.Col - shift.Area.First.Col;
         _target = Kind == ShiftKind.Move ? ByOffset(_area) : default;
-        LeavesSheet = Kind == ShiftKind.Move && shift.ToSheet >= 0 && shift.ToSheet != shift.Sheet;
+        LeavesSheet = Kind == ShiftKind.Move && shift.ToSheet != SheetId.None && shift.ToSheet != shift.Sheet;
         IsPossible = IsInSheet(_area) && (Kind != ShiftKind.Move || IsInSheet(_target));
     }
 

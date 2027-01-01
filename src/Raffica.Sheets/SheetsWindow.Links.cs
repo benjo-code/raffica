@@ -99,7 +99,7 @@ internal sealed partial class SheetsWindow
         SheetsCommandIds.Undo or SheetsCommandIds.Redo => EntryController.ReasonOf(tab, id),
         SheetsCommandIds.Paste => EditCommands.ReasonOf(tab, id) ?? (Clips?.WouldMove(tab) == true ? EditCommands.ReasonOfMove(tab) : null),
         _ when EditCommands.ChangesCells(id) => EditCommands.ReasonOf(tab, id),
-        SheetsCommandIds.GoTo => tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells : null,
+        SheetsCommandIds.GoTo => tab.ActiveSheet == SheetId.None ? SheetsStrings.NoSheetOfCells : null,
         SheetsCommandIds.PreviousSheet or SheetsCommandIds.NextSheet => ReasonOfStep(tab, id),
         SheetsCommandIds.ZoomIn or SheetsCommandIds.ZoomOut or SheetsCommandIds.ZoomReset => ReasonOfZoom(tab, id),
         SheetsCommandIds.SelectAll or SheetsCommandIds.OpenLink => ReasonOfSelection(tab, id),
@@ -210,7 +210,7 @@ internal sealed partial class SheetsWindow
             return unknown;
         }
 
-        if (SheetWording.RefusalOf(outline.Sheets[target.Sheet]) is { } refusal)
+        if (SheetWording.RefusalOf(outline.Sheet(target.Sheet)) is { } refusal)
         {
             return refusal;
         }

@@ -237,7 +237,7 @@ internal static class CriteriaFunctions
         // The range to add up comes first, as SUMIFS has it.
         var nodes = sum is null ? rangeNodes : [sum, .. rangeNodes];
         EvaluationContext.RequireRanges(nodes);
-        var areas = new (int Sheet, CellRange Range)[nodes.Length];
+        var areas = new (SheetId Sheet, CellRange Range)[nodes.Length];
         for (var i = 0; i < nodes.Length; i++)
         {
             if (nodes[i] is OperatorNode { Operators: [Operator.Union, ..] })
@@ -311,7 +311,7 @@ internal static class CriteriaFunctions
     private static CellValue Walk(
         EvaluationContext context,
         CellStore[] cells,
-        (int Sheet, CellRange Range)[] areas,
+        (SheetId Sheet, CellRange Range)[] areas,
         (int Rows, int Columns) shape,
         Criteria[] criteria,
         bool hasSum)
@@ -533,7 +533,7 @@ internal static class CriteriaFunctions
     }
 
     // Whether a range has a block in this column of it within these rows of it, both included.
-    private static bool HasBlock(CellStore[] cells, (int Sheet, CellRange Range)[] areas, int column, int first, int last)
+    private static bool HasBlock(CellStore[] cells, (SheetId Sheet, CellRange Range)[] areas, int column, int first, int last)
     {
         for (var i = 0; i < areas.Length; i++)
         {

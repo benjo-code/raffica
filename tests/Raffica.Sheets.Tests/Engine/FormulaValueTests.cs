@@ -18,8 +18,8 @@ public sealed class FormulaValueTests
     public void EachKindHoldsItsContent()
     {
         var range = new CellRange(new CellRef(1, 2), new CellRef(3, 4));
-        var reference = FormulaValue.OfReference(2, range);
-        Assert.Equal((FormulaValueKind.Reference, 2, range), (reference.Kind, reference.Sheet, reference.Range));
+        var reference = FormulaValue.OfReference(Nth(2), range);
+        Assert.Equal((FormulaValueKind.Reference, Nth(2), range), (reference.Kind, reference.Sheet, reference.Range));
         Assert.Equal(CellValue.Num(1), FormulaValue.Of(CellValue.Num(1)).Scalar);
         Assert.Equal(CellError.Calc, FormulaValue.Error(CellError.Calc).Scalar.Error);
         Assert.Equal(FormulaValueKind.Omitted, FormulaValue.Omitted.Kind);

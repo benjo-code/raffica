@@ -24,7 +24,7 @@ public sealed class StartupCreatesNoRecoveryWorkTests
         var sheet = await EditedSheet.OpenAsync(fixture, SampleFiles.Workbook(300, 3));
         var window = sheet.Window;
         sheet.GoTo("A200");
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         await sheet.SettleAsync();
 
         // An entry that is given up is no change, and a workbook without one closes without a trace.
@@ -38,7 +38,7 @@ public sealed class StartupCreatesNoRecoveryWorkTests
         Assert.Equal((null, 0, null, null, false), (window.Autosave, clocks, window.RecoveryOfferTask, window.RecoverySweepTask, Directory.Exists(window.RecoveryFolder)));
 
         // The first change makes them, and no later one makes more.
-        sheet.Tab.ShowSheet(0);
+        sheet.Tab.ShowSheet(Nth(0));
         await sheet.SettleAsync();
         foreach (var text in new[] { "10", "20", "30" })
         {

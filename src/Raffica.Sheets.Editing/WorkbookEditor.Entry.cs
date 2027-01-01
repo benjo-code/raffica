@@ -20,7 +20,7 @@ public sealed partial class WorkbookEditor
     /// <param name="at">The cell.</param>
     /// <param name="typed">What was typed.</param>
     /// <param name="culture">How numbers and dates are written.</param>
-    public EditOutcome Enter(int sheet, CellRef at, string typed, CultureInfo culture)
+    public EditOutcome Enter(SheetId sheet, CellRef at, string typed, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(typed);
         ArgumentNullException.ThrowIfNull(culture);
@@ -55,7 +55,7 @@ public sealed partial class WorkbookEditor
     /// <param name="at">The cell the text was typed in.</param>
     /// <param name="typed">What was typed.</param>
     /// <param name="culture">How numbers and dates are written.</param>
-    public EditOutcome Enter(int sheet, IReadOnlyList<CellRange> ranges, CellRef at, string typed, CultureInfo culture)
+    public EditOutcome Enter(SheetId sheet, IReadOnlyList<CellRange> ranges, CellRef at, string typed, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(ranges);
         ArgumentNullException.ThrowIfNull(typed);
@@ -137,7 +137,7 @@ public sealed partial class WorkbookEditor
     /// <param name="at">The cell.</param>
     /// <param name="typed">What was typed.</param>
     /// <param name="culture">How numbers are written.</param>
-    public EditOutcome EnterNumber(int sheet, CellRef at, string typed, CultureInfo culture)
+    public EditOutcome EnterNumber(SheetId sheet, CellRef at, string typed, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(typed);
         ArgumentNullException.ThrowIfNull(culture);
@@ -153,7 +153,7 @@ public sealed partial class WorkbookEditor
             : EditOutcome.Refused(EditRefusal.Nothing);
     }
 
-    private EditOutcome SetTyped(int sheet, CellRef at, CellValue value, int style, string? code)
+    private EditOutcome SetTyped(SheetId sheet, CellRef at, CellValue value, int style, string? code)
     {
         // Without room for one more format a number goes in with the mark of a quoted text, which says nothing there.
         var losesQuote = value.Kind is not (CellKind.Text or CellKind.Empty) && EntryStyles.IsQuoted(workbook.Styles, style)
@@ -162,9 +162,9 @@ public sealed partial class WorkbookEditor
     }
 
     /// <summary>Puts a value that is no text into a cell and gives it the style for that and a number format, as one step. When that is refused, the formats are as they were too.</summary>
-    private EditOutcome SetWithFormat(int sheet, CellRef at, CellValue value, int style, string? code)
+    private EditOutcome SetWithFormat(SheetId sheet, CellRef at, CellValue value, int style, string? code)
     {
-        var (worksheet, range, styles) = (workbook.Sheets[sheet], new CellRange(at, at), workbook.Styles);
+        var (worksheet, range, styles) = (workbook.Sheet(sheet), new CellRange(at, at), workbook.Styles);
         var found = EntryStyles.Find(styles, style, code);
 
         // A table without an entry gets the default one too.

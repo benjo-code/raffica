@@ -51,7 +51,7 @@ internal static class EditCommand
         }
 
         file.KeepCalcChain = options.Has(KeepChain);
-        calculator?.CellsChanged(sheet.Index, new CellRange(cell, cell));
+        calculator?.CellsChanged(sheet.Id, new CellRange(cell, cell));
         return Save(file, calculator, target, output);
     }
 
@@ -67,7 +67,7 @@ internal static class EditCommand
         var calculator = new Calculator(file.Workbook, CalculateCommand.CalcOptions);
         calculator.Prepare(() => false);
         var editor = new WorkbookEditor(file.Workbook, calculator, new EditOptions());
-        var outcome = kind == ShiftKind.InsertRows ? editor.Insert(sheet.Index, rows, kind) : editor.Delete(sheet.Index, rows, kind);
+        var outcome = kind == ShiftKind.InsertRows ? editor.Insert(sheet.Id, rows, kind) : editor.Delete(sheet.Id, rows, kind);
         if (!outcome.IsDone)
         {
             output.WriteLine($"sheets-corpus edit: refused ({outcome.Refusal})");

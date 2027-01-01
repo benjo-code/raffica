@@ -44,7 +44,7 @@ public sealed class StructureCorpusTests
                 try
                 {
                     var marks = book.Marks();
-                    if (book.Editor.Insert(sheet, area, insert) is { IsDone: false } refused)
+                    if (book.Editor.Insert(Nth(sheet), area, insert) is { IsDone: false } refused)
                     {
                         refusals.AddOrUpdate($"{entry.Id} {refused.Refusal}", 1, (_, count) => count + 1);
                         Assert.Equal(marks, book.Marks());
@@ -55,7 +55,7 @@ public sealed class StructureCorpusTests
                     Assert.Single(book.Workbook.Shifts);
                     book.Run();
                     marks = book.Marks();
-                    if (book.Editor.Delete(sheet, area, delete) is { IsDone: false } kept)
+                    if (book.Editor.Delete(Nth(sheet), area, delete) is { IsDone: false } kept)
                     {
                         // A formula that Excel writes anew in a way that Sheets does not know, or cells of rows that a filter hides, which Excel does not delete.
                         refusals.AddOrUpdate($"{entry.Id} deletion {kept.Refusal}", 1, (_, count) => count + 1);
@@ -98,9 +98,9 @@ public sealed class StructureCorpusTests
                 }
 
                 // Where Excel makes a range smaller for good when a part of its cells goes, the values follow.
-                Shift[] shifts = [new(sheet, insert, area), new(sheet, delete, area)];
+                Shift[] shifts = [new(Nth(sheet), insert, area), new(Nth(sheet), delete, area)];
                 var formulas = original.Sheets.Select(each => Formulas(each, text => shifts.Aggregate(text, (now, shift) => Follow(original, each.Index, now, shift)))).ToList();
-                var names = original.Names.Select(name => shifts.Aggregate(name.Formula, (now, shift) => FollowName(original, name.SheetIndex, now, shift))).ToList();
+                var names = original.Names.Select(name => shifts.Aggregate(name.Formula, (now, shift) => FollowName(original, name.Sheet, now, shift))).ToList();
                 var areSame = original.Sheets.Zip(formulas).All(pair => Formulas(pair.First, text => text).SequenceEqual(pair.Second)) && original.Names.Select(name => name.Formula).SequenceEqual(names);
                 Assert.Equal(names, book.Workbook.Names.Select(name => name.Formula));
                 smaller += areSame ? 0 : 1;
@@ -159,9 +159,9 @@ public sealed class StructureCorpusTests
             .Select(each => $"{each.At}={follow(sheet.FormulaText(each.At)!)} {(each.Formula.Kind is FormulaKind.Normal or FormulaKind.Shared ? null : each.Formula.Kind + " " + each.Formula.Range)}")]
         : [];
 
-    private static string Follow(Workbook workbook, int sheet, string text, Shift shift) => ReferenceRewrite.TryRewrite(text, sheet, shift, workbook, out var now) ? now : "refused";
+    private static string Follow(Workbook workbook, int sheet, string text, Shift shift) => ReferenceRewrite.TryRewrite(text, Nth(sheet), shift, workbook, out var now) ? now : "refused";
 
-    private static string FollowName(Workbook workbook, int? sheet, string text, Shift shift) => ReferenceRewrite.TryRewriteName(text, sheet, shift, workbook, out var now) ? now : "refused";
+    private static string FollowName(Workbook workbook, SheetId? sheet, string text, Shift shift) => ReferenceRewrite.TryRewriteName(text, sheet, shift, workbook, out var now) ? now : "refused";
 
     private static bool LooksTheSame(Workbook expected, Workbook actual, string difference)
     {

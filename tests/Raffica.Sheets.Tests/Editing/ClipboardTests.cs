@@ -42,19 +42,19 @@ public sealed class ClipboardTests
         ["rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => PasteHere(book, "K1:K6", "A1", PasteWhat.Values, 1)),
         ["several times onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, Filtered, book => PasteHere(book, "A8", "K3:K4")),
         ["history"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => PasteHere(book, "A1:H8", "K1")),
-        ["a formula with a name of its sheet"] = (MoveObstacle.Formula, () => With(book => { WithName(book, 0); Done(book.Formula("J5", "Rate*2")); }), book => PasteHere(book, "J5", "A1", toSheet: 1)),
+        ["a formula with a name of its sheet"] = (MoveObstacle.Formula, () => With(book => { WithName(book, Nth(0)); Done(book.Formula("J5", "Rate*2")); }), book => PasteHere(book, "J5", "A1", toSheet: 1)),
         ["formulas whose cells have moved"] = (MoveObstacle.Formula, () => Sample(), book => PasteAfterAShift(book)),
         ["what is there already"] = (EditRefusal.Nothing, () => Sample(), book => PasteHere(book, "E3", "E3")),
-        ["a text where the sheet ends"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(0, At("XFD1"), "1\t2", s_english)),
-        ["a text past the last row"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(0, At("A1048576"), "1\n2", s_english)),
-        ["a text that is too long"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(0, At("K1"), "1\t" + new string('x', SheetLimits.MaxText + 1), s_english)),
-        ["a text without anything"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.PasteText(0, At("K1"), string.Empty, s_english)),
-        ["a text onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => book.Editor.PasteText(0, At("A1"), "x\ty", s_english)),
-        ["a text of which a part would come under merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.PasteText(0, At("G1"), "left\tright", s_english)),
-        ["a text onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(0, At("D2"), "x", s_english)),
-        ["a line that ends in front of a cell of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(0, At("C1"), "1\t2\n3\n4\t5\n6\t7", s_english)),
-        ["a text onto a sheet that is not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Sheet.IsLoaded = false), book => book.Editor.PasteText(0, At("K2"), "1", s_english)),
-        ["a text that needs a style and does not fit"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => book.Editor.PasteText(0, At("A1"), string.Concat(Enumerable.Repeat("50%\t50%\n", 8)), s_english)),
+        ["a text where the sheet ends"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(Nth(0), At("XFD1"), "1\t2", s_english)),
+        ["a text past the last row"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(Nth(0), At("A1048576"), "1\n2", s_english)),
+        ["a text that is too long"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.PasteText(Nth(0), At("K1"), "1\t" + new string('x', SheetLimits.MaxText + 1), s_english)),
+        ["a text without anything"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.PasteText(Nth(0), At("K1"), string.Empty, s_english)),
+        ["a text onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => book.Editor.PasteText(Nth(0), At("A1"), "x\ty", s_english)),
+        ["a text of which a part would come under merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.PasteText(Nth(0), At("G1"), "left\tright", s_english)),
+        ["a text onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(Nth(0), At("D2"), "x", s_english)),
+        ["a line that ends in front of a cell of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.PasteText(Nth(0), At("C1"), "1\t2\n3\n4\t5\n6\t7", s_english)),
+        ["a text onto a sheet that is not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Sheet.IsLoaded = false), book => book.Editor.PasteText(Nth(0), At("K2"), "1", s_english)),
+        ["a text that needs a style and does not fit"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => book.Editor.PasteText(Nth(0), At("A1"), string.Concat(Enumerable.Repeat("50%\t50%\n", 8)), s_english)),
     };
 
     // What cannot come from another workbook.
@@ -68,7 +68,7 @@ public sealed class ClipboardTests
         ["a table"] = (book => book.Sheet.SetFormula(At("K1"), "SUM(Table1[Qty])"), PasteWhat.All, MoveObstacle.Formula),
         ["several sheets"] = (book => book.Sheet.SetFormula(At("K1"), "SUM(Sheet1:Sheet2!A1)"), PasteWhat.All, MoveObstacle.Formula),
         ["a list on another sheet"] = (book => book.Sheet.Validations.Add(new DataValidation([Range("K1")], "list", null, "Sheet2!A1:A3", null, [])), PasteWhat.All, MoveObstacle.Rule),
-        ["results that spill"] = (book => Done(book.Editor.Copy(0, Range("C1"), 0, Range("K1"), PasteWhat.All)), PasteWhat.All, MoveObstacle.Formula),
+        ["results that spill"] = (book => Done(book.Editor.Copy(Nth(0), Range("C1"), Nth(0), Range("K1"), PasteWhat.All)), PasteWhat.All, MoveObstacle.Formula),
         ["a day of another calendar"] = (book => { book.Workbook.Date1904 = true; Done(book.Set("K1", 45_000)); Done(book.Style("K1", DateStyle(book))); }, PasteWhat.Values, MoveObstacle.Other),
         ["a colour of a palette of its own"] = (book =>
         {
@@ -101,16 +101,16 @@ public sealed class ClipboardTests
                     continue;
                 }
 
-                Done(book.Editor.SetValues(0, new CellRef(row + 1, col + 1), Row(fields[row][col])));
+                Done(book.Editor.SetValues(Nth(0), new CellRef(row + 1, col + 1), Row(fields[row][col])));
             }
         }
 
-        var text = TabText.Write(book.Workbook, 0, Range("B2:E4"), s_english)!;
+        var text = TabText.Write(book.Workbook, Nth(0), Range("B2:E4"), s_english)!;
 
         Assert.Equal("plain\t\"with\ttab\"\t\"two\nlines\"\t\"two\r\nlines\"\r\n\"\"\"quoted\"\"\"\tin \"the\" middle\t\"\"\"\"\t\"\"\"\t\"\"\"\r\n\t spaces \tend\t\r\n", text);
         Assert.Equal(fields, TabText.Read(text));
-        Done(book.Editor.PasteText(0, At("H2"), text, s_english));
-        Assert.Equal(text, TabText.Write(book.Workbook, 0, Range("H2:K4"), s_english));
+        Done(book.Editor.PasteText(Nth(0), At("H2"), text, s_english));
+        Assert.Equal(text, TabText.Write(book.Workbook, Nth(0), Range("H2:K4"), s_english));
     }
 
     // Bytes can say of themselves that they come from this workbook, and what they hold could mean something else there.
@@ -123,9 +123,9 @@ public sealed class ClipboardTests
         var fragment = Fragment(book, Range("K1"));
         var plain = Fragment(book, Range("K2"));
 
-        Assert.Equal(MoveObstacle.Formula, book.Editor.Paste(0, At("L5"), fragment.AsForeign(), PasteWhat.All).Obstacle);
-        Done(book.Editor.Paste(0, At("L5"), fragment, PasteWhat.All));
-        Done(book.Editor.Paste(0, At("L6"), plain.AsForeign(), PasteWhat.All));
+        Assert.Equal(MoveObstacle.Formula, book.Editor.Paste(Nth(0), At("L5"), fragment.AsForeign(), PasteWhat.All).Obstacle);
+        Done(book.Editor.Paste(Nth(0), At("L5"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(Nth(0), At("L6"), plain.AsForeign(), PasteWhat.All));
         Assert.Equal(("Sheet2!B5", "B5+1"), (book.FormulaOf("L5"), book.FormulaOf("L6")));
     }
 
@@ -161,16 +161,16 @@ public sealed class ClipboardTests
         Done(book.Style("L1", StyleWith(book, code: "0%")));
         Done(book.Style("O1", StyleWith(book, code: "yyyy\\-mm\\-dd")));
 
-        Assert.Equal("1,234.50\t50%\tTRUE\t#N/A\t2023-03-15\r\n", TabText.Write(book.Workbook, 0, Range("K1:O1"), s_english));
-        Assert.StartsWith("1.234,50\t50%\t", TabText.Write(book.Workbook, 0, Range("K1:O1"), s_german), StringComparison.Ordinal);
+        Assert.Equal("1,234.50\t50%\tTRUE\t#N/A\t2023-03-15\r\n", TabText.Write(book.Workbook, Nth(0), Range("K1:O1"), s_english));
+        Assert.StartsWith("1.234,50\t50%\t", TabText.Write(book.Workbook, Nth(0), Range("K1:O1"), s_german), StringComparison.Ordinal);
 
         // Whole columns end where the sheet does, and the cells under a merged one show nothing.
-        Assert.Equal(20, TabText.Read(TabText.Write(book.Workbook, 0, Columns("A1:B1"), s_english)!).Length);
+        Assert.Equal(20, TabText.Read(TabText.Write(book.Workbook, Nth(0), Columns("A1:B1"), s_english)!).Length);
         book.Sheet.Cells.Set(1, 6, CellValue.Str("covered"));
-        Assert.Equal("merged\t\r\n\t\r\n", TabText.Write(book.Workbook, 0, Range("G1:H2"), s_english));
+        Assert.Equal("merged\t\r\n\t\r\n", TabText.Write(book.Workbook, Nth(0), Range("G1:H2"), s_english));
 
         // Rows that a filter hides are left out.
-        Assert.Equal("1\r\n2\r\n5\r\n", TabText.Write(Filtered().Workbook, 0, Range("K1:K6"), s_english));
+        Assert.Equal("1\r\n2\r\n5\r\n", TabText.Write(Filtered().Workbook, Nth(0), Range("K1:K6"), s_english));
     }
 
     [Fact]
@@ -178,25 +178,25 @@ public sealed class ClipboardTests
     {
         var book = Sample();
 
-        var outcome = book.Editor.PasteText(0, At("K1"), "12\t12.50\t50%\tTRUE\r\n=A2*2\t+A2\t-5\t@x\r\n\ttext\t#N/A\t'1\r\n", s_english);
+        var outcome = book.Editor.PasteText(Nth(0), At("K1"), "12\t12.50\t50%\tTRUE\r\n=A2*2\t+A2\t-5\t@x\r\n\ttext\t#N/A\t'1\r\n", s_english);
 
         Done(outcome);
-        Assert.Equal(((0, Range("K1:N3")), true), (outcome.Changed.Single(), outcome.KeptAsText));
+        Assert.Equal(((Nth(0), Range("K1:N3")), true), (outcome.Changed.Single(), outcome.KeptAsText));
         Assert.Equal([CellValue.Num(12), CellValue.Str("12.50"), CellValue.Num(0.5), CellValue.Bool(true)], Values(book, "K1", "L1", "M1", "N1"));
         Assert.Equal((CellValue.Num(-5), CellValue.Str("@x"), default, CellValue.Str("text")), (book["M2"], book["N2"], book["K3"], book["L3"]));
         Assert.Equal((CellValue.Err(CellError.NA), CellValue.Str("'1")), (book["M3"], book["N3"]));
         Assert.Equal(("A2*2", CellValue.Str("+A2"), null), (book.FormulaOf("K2"), book["L2"], book.FormulaOf("L2")));
-        Assert.Equal("50%", TabText.Write(book.Workbook, 0, Range("M1"), s_english)!.TrimEnd());
+        Assert.Equal("50%", TabText.Write(book.Workbook, Nth(0), Range("M1"), s_english)!.TrimEnd());
         book.Run();
         Assert.Equal(CellValue.Num(4), book["K2"]);
         HistoryTests.AssertCalculated(book);
 
         // The same text in another language, and a formula that cannot be read.
-        Done(book.Editor.PasteText(0, At("K5"), "1,5\t1.5", s_german));
+        Done(book.Editor.PasteText(Nth(0), At("K5"), "1,5\t1.5", s_german));
         Assert.Equal(CellValue.Num(1.5), book["K5"]);
-        outcome = book.Editor.PasteText(0, At("K6"), "=1+", s_english);
+        outcome = book.Editor.PasteText(Nth(0), At("K6"), "=1+", s_english);
         Assert.Equal((EditRefusal.None, true, CellValue.Str("=1+")), (outcome.Refusal, outcome.KeptAsText, book["K6"]));
-        outcome = book.Editor.PasteText(0, At("K7"), "=[9]Sheet1!A1\t=Nowhere[x]", s_english);
+        outcome = book.Editor.PasteText(Nth(0), At("K7"), "=[9]Sheet1!A1\t=Nowhere[x]", s_english);
         Assert.Equal((EditRefusal.None, true, null), (outcome.Refusal, outcome.KeptAsText, book.FormulaOf("K7")));
         Assert.Equal(CellKind.Text, book["L7"].Kind);
     }
@@ -218,13 +218,13 @@ public sealed class ClipboardTests
                 }
             }
 
-            Done(pasted.Editor.PasteText(0, At("K1"), string.Join('\n', typed), s_english));
+            Done(pasted.Editor.PasteText(Nth(0), At("K1"), string.Join('\n', typed), s_english));
             for (var row = 0; row < typed.Length; row++)
             {
-                var outcome = entered.Editor.Enter(0, new CellRef(row, 10), typed[row], s_english);
+                var outcome = entered.Editor.Enter(Nth(0), new CellRef(row, 10), typed[row], s_english);
                 if (outcome.Refusal == EditRefusal.BadFormula)
                 {
-                    Done(entered.Editor.SetValues(0, new CellRef(row, 10), Row(typed[row])));
+                    Done(entered.Editor.SetValues(Nth(0), new CellRef(row, 10), Row(typed[row])));
                 }
             }
 
@@ -243,7 +243,7 @@ public sealed class ClipboardTests
         Done(book.Set("K2", 4, 5, 6));
         Done(book.Style("K2", Red));
 
-        Done(book.Editor.PasteText(0, At("K1"), "a\t\tc\n\n", s_english));
+        Done(book.Editor.PasteText(Nth(0), At("K1"), "a\t\tc\n\n", s_english));
 
         Assert.Equal([CellValue.Str("a"), default, CellValue.Str("c")], Values(book, "K1", "L1", "M1"));
         Assert.Equal([default, CellValue.Num(5), CellValue.Num(6)], Values(book, "K2", "L2", "M2"));
@@ -252,11 +252,11 @@ public sealed class ClipboardTests
         Assert.Equal([CellValue.Num(1), CellValue.Num(2), CellValue.Num(3), CellValue.Num(4)], Values(book, "K1", "L1", "M1", "K2"));
 
         // An array formula goes when all of it is replaced.
-        Done(book.Editor.PasteText(0, At("D1"), "1\t2\n3\n4", s_english));
+        Done(book.Editor.PasteText(Nth(0), At("D1"), "1\t2\n3\n4", s_english));
         Assert.Equal((null, CellValue.Num(3), CellValue.Num(36)), (book.FormulaOf("D1"), book["D2"], book["E2"]));
 
         // Under merged cells there is no place, which an empty field does not need.
-        Done(book.Editor.PasteText(0, At("G1"), "a\t\tc", s_english));
+        Done(book.Editor.PasteText(Nth(0), At("G1"), "a\t\tc", s_english));
         Assert.Equal((CellValue.Str("a"), default, CellValue.Str("c")), (book["G1"], book["H1"], book["I1"]));
         book.Run();
         HistoryTests.AssertCalculated(book);
@@ -268,7 +268,7 @@ public sealed class ClipboardTests
     {
         var book = Sample();
 
-        Done(book.Editor.PasteText(0, At("F6"), "1\t2\n\t3", s_english));
+        Done(book.Editor.PasteText(Nth(0), At("F6"), "1\t2\n\t3", s_english));
 
         Assert.Equal((Red, 0, Bold, Bold), (book.StyleOf("F6"), book.StyleOf("G6"), book.StyleOf("F7"), book.StyleOf("G7")));
         book.Run();
@@ -306,9 +306,9 @@ public sealed class ClipboardTests
             _ => (Range("E1:G3"), Range("K1"), PasteWhat.All, 0),
         };
 
-        Done(copied.Editor.Copy(0, cells, toSheet, to, what));
+        Done(copied.Editor.Copy(Nth(0), cells, Nth(toSheet), to, what));
         var fragment = Fragment(pasted, cells);
-        Done(pasted.Editor.Paste(toSheet, to, fragment, what));
+        Done(pasted.Editor.Paste(Nth(toSheet), to, fragment, what));
         copied.Run();
         pasted.Run();
         AssertSame(copied.Workbook, pasted.Workbook);
@@ -333,7 +333,7 @@ public sealed class ClipboardTests
         var fragment = Fragment(book, Range("K1"));
         var count = book.Workbook.Styles.CellFormats.Count;
 
-        Done(book.Editor.Paste(1, At("B2"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(Nth(1), At("B2"), fragment, PasteWhat.All));
 
         Assert.Equal((style, count), (Shown(book.Workbook.Sheets[1], At("B2")), book.Workbook.Styles.CellFormats.Count));
     }
@@ -346,17 +346,17 @@ public sealed class ClipboardTests
         var fragment = Fragment(book, Range("A2:B3"));
         Done(book.Clear("A2:B3", ClearWhat.All));
 
-        Done(book.Editor.Paste(0, At("K2"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(Nth(0), At("K2"), fragment, PasteWhat.All));
 
         Assert.Equal((CellValue.Num(2), "K2*2"), (book["K2"], book.FormulaOf("L2")));
 
         // Where a shift was taken back, the cells are again where the formulas expect them.
-        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
-        Assert.Equal(EditRefusal.CannotMove, book.Editor.Paste(0, At("K10"), fragment, PasteWhat.All).Refusal);
-        Done(book.Editor.Paste(0, At("K10"), fragment, PasteWhat.Values));
+        Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
+        Assert.Equal(EditRefusal.CannotMove, book.Editor.Paste(Nth(0), At("K10"), fragment, PasteWhat.All).Refusal);
+        Done(book.Editor.Paste(Nth(0), At("K10"), fragment, PasteWhat.Values));
         Done(book.Editor.Undo());
         Done(book.Editor.Undo());
-        Done(book.Editor.Paste(0, At("K10"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(Nth(0), At("K10"), fragment, PasteWhat.All));
     }
 
     // A text with formats in it keeps them where they are known.
@@ -370,11 +370,11 @@ public sealed class ClipboardTests
         book.Sheet.Cells.SetTextId(0, 10, id);
         var fragment = Fragment(book, Range("K1"));
 
-        Done(book.Editor.Paste(0, At("K5"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(Nth(0), At("K5"), fragment, PasteWhat.All));
         Assert.Equal(id, book.Sheet.Cells.TextId(4, 10));
 
         var other = Blank();
-        Done(other.Editor.Paste(0, At("K5"), fragment, PasteWhat.All));
+        Done(other.Editor.Paste(Nth(0), At("K5"), fragment, PasteWhat.All));
         Assert.Equal((CellValue.Str("bold"), null), (other["K5"], other.Workbook.Strings.RichXmlOf(other.Sheet.Cells.TextId(4, 10))));
     }
 
@@ -399,7 +399,7 @@ public sealed class ClipboardTests
         var book = new EditBook(file.Workbook);
         var strings = book.Workbook.Strings.Count;
 
-        Done(book.Editor.Paste(0, At("C3"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(Nth(0), At("C3"), fragment, PasteWhat.All));
         book.Run();
 
         Assert.Equal((CellValue.Num(1), CellValue.Num(8), CellValue.Num(16)), (book["C3"], book["C10"], book["D10"]));
@@ -419,7 +419,7 @@ public sealed class ClipboardTests
         // Again: nothing is added twice, not even after a save has written the entries in its form.
         await SaveAndCompare(file);
         var counts = Counts(styles);
-        Done(book.Editor.Paste(0, At("M3"), fragment, PasteWhat.All));
+        Done(book.Editor.Paste(Nth(0), At("M3"), fragment, PasteWhat.All));
         Assert.Equal((counts, id), (Counts(styles), book.StyleOf("M4")));
         book.Run();
         await SaveAndCompare(file);
@@ -447,7 +447,7 @@ public sealed class ClipboardTests
         Done(source.Set("A1", 1, 0.5));
         Done(source.Style("B1", percent));
 
-        Done(book.Editor.Paste(0, At("A1"), Fragment(source, Range("A1:B1")), PasteWhat.All));
+        Done(book.Editor.Paste(Nth(0), At("A1"), Fragment(source, Range("A1:B1")), PasteWhat.All));
 
         Assert.Equal((0, 1, 1), (book.StyleOf("A1"), book.StyleOf("B1"), book.Workbook.Styles.Fonts.Count));
         Assert.Equal((9, 0), (book.Workbook.Styles.CellFormats[1].NumberFormatId, book.Workbook.Styles.CellFormats[1].FontId));
@@ -463,16 +463,16 @@ public sealed class ClipboardTests
         source.Run();
         var fragment = Fragment(source, Range("K1:L2"));
 
-        AssertRefused(refusal, () => Sample(), book => book.Editor.Paste(0, At("K1"), fragment, what));
+        AssertRefused(refusal, () => Sample(), book => book.Editor.Paste(Nth(0), At("K1"), fragment, what));
 
         // The values mean the same everywhere, but for the days. They may be none, or not calculated.
-        var values = Sample().Editor.Paste(0, At("K1"), fragment, PasteWhat.Values);
+        var values = Sample().Editor.Paste(Nth(0), At("K1"), fragment, PasteWhat.Values);
         Assert.Equal(name == "a day of another calendar", values.Refusal == EditRefusal.CannotMove);
 
         // It is the other workbook that is in the way, unless what is named is nowhere.
         if (name is not ("a table" or "a link to a third workbook"))
         {
-            Done(source.Editor.Paste(0, At("K10"), fragment, what));
+            Done(source.Editor.Paste(Nth(0), At("K10"), fragment, what));
         }
     }
 
@@ -507,14 +507,14 @@ public sealed class ClipboardTests
 
         workbook.MarkClean();
         var book = new EditBook(workbook);
-        Assert.Null(CellFragment.Write(workbook, book.Calculator, 0, Columns("A1")));
-        Assert.Null(CellFragment.Write(workbook, book.Calculator, 0, Range("B1:B300")));
-        var bytes = CellFragment.Write(workbook, book.Calculator, 0, Range("A1:A" + CellFragment.MaxCells));
+        Assert.Null(CellFragment.Write(workbook, book.Calculator, Nth(0), Columns("A1")));
+        Assert.Null(CellFragment.Write(workbook, book.Calculator, Nth(0), Range("B1:B300")));
+        var bytes = CellFragment.Write(workbook, book.Calculator, Nth(0), Range("A1:A" + CellFragment.MaxCells));
         Assert.True(CellFragment.TryRead(bytes, out var fragment));
         Assert.Equal(CellFragment.MaxCells, fragment.Cells.Count);
         sheet.IsLoaded = false;
-        Assert.Null(CellFragment.Write(workbook, book.Calculator, 0, Range("A1")));
-        Assert.Null(TabText.Write(workbook, 0, Range("A1"), s_english));
+        Assert.Null(CellFragment.Write(workbook, book.Calculator, Nth(0), Range("A1")));
+        Assert.Null(TabText.Write(workbook, Nth(0), Range("A1"), s_english));
     }
 
     [Fact]
@@ -621,7 +621,7 @@ public sealed class ClipboardTests
             read++;
             var (target, what) = (i % 2 == 0 ? book : source, (PasteWhat)(i % 5));
             before = GC.GetAllocatedBytesForCurrentThread();
-            var outcome = target.Editor.Paste(0, At("K1"), fragment!, what);
+            var outcome = target.Editor.Paste(Nth(0), At("K1"), fragment!, what);
             most = Math.Max(most, GC.GetAllocatedBytesForCurrentThread() - before);
             if (!outcome.IsDone)
             {
@@ -668,7 +668,7 @@ public sealed class ClipboardTests
         var book = Blank();
         var (watch, before) = (Stopwatch.StartNew(), GC.GetAllocatedBytesForCurrentThread());
 
-        Assert.Equal(EditRefusal.TooLarge, book.Editor.Paste(0, At("A1"), fragment!, PasteWhat.All).Refusal);
+        Assert.Equal(EditRefusal.TooLarge, book.Editor.Paste(Nth(0), At("A1"), fragment!, PasteWhat.All).Refusal);
 
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1L << 30);
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 10);
@@ -734,7 +734,7 @@ public sealed class ClipboardTests
         }
 
         var watch = Stopwatch.StartNew();
-        var outcome = book.Editor.Paste(0, At("A1"), fragment, PasteWhat.All);
+        var outcome = book.Editor.Paste(Nth(0), At("A1"), fragment, PasteWhat.All);
         if (outcome.IsDone)
         {
             Done(book.Editor.Undo());
@@ -833,7 +833,7 @@ public sealed class ClipboardTests
         source.Sheet.Cells.SetTextId(0, 10, id);
         LeftOut Of(EditBook book, string cells, PasteWhat what, EditRefusal refusal = EditRefusal.None)
         {
-            var outcome = book.Editor.Paste(0, At("M1"), Fragment(source, Range(cells)), what);
+            var outcome = book.Editor.Paste(Nth(0), At("M1"), Fragment(source, Range(cells)), what);
             Assert.Equal(refusal, outcome.Refusal);
             return outcome.LeftOut;
         }
@@ -867,9 +867,9 @@ public sealed class ClipboardTests
         foreach (var (from, to, expected) in ((int, int, string)[])[(9, 0, "50%"), (0, 9, "0.5"), (9, 9, "50%"), (2, 9, "0.50"), (0, 0, "0.5")])
         {
             var (source, book) = (Book(from), Book(to));
-            Done(book.Editor.Paste(0, At("C3"), Fragment(source, Range("A1")), PasteWhat.All));
+            Done(book.Editor.Paste(Nth(0), At("C3"), Fragment(source, Range("A1")), PasteWhat.All));
 
-            Assert.Equal(expected + "\r\n", TabText.Write(book.Workbook, 0, Range("C3"), s_english));
+            Assert.Equal(expected + "\r\n", TabText.Write(book.Workbook, Nth(0), Range("C3"), s_english));
             Assert.Equal(from == to ? 1 : 2, book.Workbook.Styles.CellFormats.Count);
         }
     }
@@ -891,7 +891,7 @@ public sealed class ClipboardTests
         Done(source.Set("A1", 45_000));
         Done(source.Style("A1", source.Workbook.Styles.AddCellFormat(new CellFormat(0, 0, 0, 0, 0, "<xf/>")) + source.Workbook.Styles.AddCellFormat(new CellFormat(number, 0, 0, 0, 0, "<xf/>"))));
 
-        Assert.Equal(isDate ? EditRefusal.CannotMove : EditRefusal.None, Blank().Editor.Paste(0, At("A1"), Fragment(source, Range("A1")), PasteWhat.All).Refusal);
+        Assert.Equal(isDate ? EditRefusal.CannotMove : EditRefusal.None, Blank().Editor.Paste(Nth(0), At("A1"), Fragment(source, Range("A1")), PasteWhat.All).Refusal);
     }
 
     [Fact]
@@ -914,7 +914,7 @@ public sealed class ClipboardTests
     }
 
     private static EditOutcome PasteHere(EditBook book, string cells, string to, PasteWhat what = PasteWhat.All, int toSheet = 0) =>
-        book.Editor.Paste(toSheet, Range(to), Fragment(book, Range(cells)), what);
+        book.Editor.Paste(Nth(toSheet), Range(to), Fragment(book, Range(cells)), what);
 
     // Changes the book before it is known how it was, so the shift is there already.
     private static EditOutcome PasteAfterAShift(EditBook book)
@@ -924,11 +924,11 @@ public sealed class ClipboardTests
         // The number of the places stands behind the identifier.
         writer[CellFragment.Mark.Length + sizeof(int) + 16]++;
         Assert.True(CellFragment.TryRead(writer, out var fragment));
-        return book.Editor.Paste(0, At("K2"), fragment, PasteWhat.All);
+        return book.Editor.Paste(Nth(0), At("K2"), fragment, PasteWhat.All);
     }
 
     private static byte[] Bytes(EditBook book, CellRange cells) =>
-        CellFragment.Write(book.Workbook, book.Calculator, 0, cells) ?? throw new InvalidOperationException("The cells have no fragment.");
+        CellFragment.Write(book.Workbook, book.Calculator, Nth(0), cells) ?? throw new InvalidOperationException("The cells have no fragment.");
 
     /// <summary>Cells of a book through their bytes. <paramref name="part"/> is the part of them that is wanted.</summary>
     internal static CellFragment Fragment(EditBook book, CellRange cells, string? part = null)
@@ -954,7 +954,7 @@ public sealed class ClipboardTests
         return book;
     }
 
-    private static void WithName(EditBook book, int? sheet)
+    private static void WithName(EditBook book, SheetId? sheet)
     {
         book.Workbook.Names.Add(new DefinedName("Rate", sheet, "10", false, []));
         book.Calculator.Reset();
@@ -999,8 +999,8 @@ public sealed class ClipboardTests
             Done(book.Set("K" + row, row));
         }
 
-        Done(book.Editor.SetHidden(0, 2, 2, rows: true, hidden: true));
-        Done(book.Editor.SetHidden(0, 5, 1, rows: true, hidden: true));
+        Done(book.Editor.SetHidden(Nth(0), 2, 2, rows: true, hidden: true));
+        Done(book.Editor.SetHidden(Nth(0), 5, 1, rows: true, hidden: true));
         book.Sheet.Unknown.Elements.Add(new UnknownElement("autoFilter",
             $"<autoFilter ref=\"K1:K6\" xmlns=\"{Main}\"><filterColumn colId=\"0\"><filters><filter val=\"2\"/><filter val=\"5\"/></filters></filterColumn></autoFilter>"));
         book.Run();

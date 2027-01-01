@@ -11,7 +11,7 @@ namespace Raffica.Sheets.Editing;
 /// </summary>
 /// <param name="session">The workbook that it goes to.</param>
 /// <param name="mayMove">Whether the outline is around cells of this workbook that were cut.</param>
-internal sealed class CellPaste(WorkbookSession session, int sheet, CellRange to, PasteWhat what, CultureInfo culture, bool mayMove)
+internal sealed class CellPaste(WorkbookSession session, SheetId sheet, CellRange to, PasteWhat what, CultureInfo culture, bool mayMove)
 {
     private enum Way
     {

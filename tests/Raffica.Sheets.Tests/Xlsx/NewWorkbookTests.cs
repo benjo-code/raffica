@@ -60,10 +60,10 @@ public sealed class NewWorkbookTests : IDisposable
         untouched.AssertHolds(file.Workbook);
         KeepForExcel(letter ? "new-letter-empty" : "new-a4-empty", untouched.Bytes);
 
-        Done(book.Editor.Enter(0, default, "12,5%", CultureInfo.GetCultureInfo("de-DE")));
-        Done(book.Editor.Enter(0, new CellRef(1, 0), "text", CultureInfo.InvariantCulture));
-        Done(book.Editor.Enter(0, new CellRef(2, 0), "=A1*2", CultureInfo.InvariantCulture));
-        Done(book.Editor.Enter(0, new CellRef(3, 0), "=LEN(\"ab\")", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), default, "12,5%", CultureInfo.GetCultureInfo("de-DE")));
+        Done(book.Editor.Enter(Nth(0), new CellRef(1, 0), "text", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), new CellRef(2, 0), "=A1*2", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), new CellRef(3, 0), "=LEN(\"ab\")", CultureInfo.InvariantCulture));
         book.Run();
         var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
 
@@ -102,7 +102,7 @@ public sealed class NewWorkbookTests : IDisposable
     {
         using var file = XlsxFile.New("Sheet1");
         var book = new EditBook(file.Workbook);
-        Done(book.Editor.Enter(0, default, "=LEN(\"😀\")", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), default, "=LEN(\"😀\")", CultureInfo.InvariantCulture));
         book.Run();
 
         Assert.False(book.Calculator.CachedValuesAreCurrent);
@@ -210,9 +210,9 @@ public sealed class NewWorkbookTests : IDisposable
         var path = PathOf("book.xlsx");
         await file.SaveAsync(path, token: Token);
 
-        Done(book.Editor.Enter(0, new CellRef(6, 0), "=SUM(A2:A6)", CultureInfo.InvariantCulture));
-        Done(book.Editor.Enter(0, new CellRef(7, 0), "50%", CultureInfo.InvariantCulture));
-        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
+        Done(book.Editor.Enter(Nth(0), new CellRef(6, 0), "=SUM(A2:A6)", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), new CellRef(7, 0), "50%", CultureInfo.InvariantCulture));
+        Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
         book.Run();
         var report = await file.SaveAsync(path, new XlsxSaveOptions(CachedValues: CachedValues.Current), Token);
 
@@ -238,8 +238,8 @@ public sealed class NewWorkbookTests : IDisposable
         hidden.Visibility = SheetVisibility.VeryHidden;
         hidden.Hyperlinks.Add(new Hyperlink(Range("A1"), "https://example.com/", null, null, null));
         workbook.AddSheet("c").SetValue(default, CellValue.Str("x"));
-        workbook.ActiveSheet = 2;
-        workbook.Names.Add(new DefinedName("n", 0, "c!$A$1", false, []));
+        workbook.ActiveSheet = Nth(2);
+        workbook.Names.Add(new DefinedName("n", Nth(0), "c!$A$1", false, []));
 
         using var file = XlsxFile.From(workbook);
         var saved = await SavedPackage.SaveAsync(file);
@@ -248,7 +248,7 @@ public sealed class NewWorkbookTests : IDisposable
         KeepForExcel("three-sheets", saved.Bytes);
         using var again = saved.Open();
         Assert.Equal(["a & b", "_x0041_", "c"], again.Workbook.Sheets.Select(s => s.Name));
-        Assert.Equal((2, true, 0), (again.Workbook.ActiveSheet, again.Workbook.Date1904, again.Workbook.CompatibilityVersion));
+        Assert.Equal((Nth(2), true, 0), (again.Workbook.ActiveSheet, again.Workbook.Date1904, again.Workbook.CompatibilityVersion));
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public sealed class NewWorkbookTests : IDisposable
         await file.SaveAsync(path, token: Token);
         var first = await File.ReadAllBytesAsync(path, Token);
 
-        Done(book.Editor.Enter(0, new CellRef(1, 0), "2", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), new CellRef(1, 0), "2", CultureInfo.InvariantCulture));
         var report = await file.SaveAsync(path, token: Token);
 
         var saved = new SavedPackage(await File.ReadAllBytesAsync(path, Token));
@@ -366,7 +366,7 @@ public sealed class NewWorkbookTests : IDisposable
 
         // Undone behind the save, it is a change again. The first style and a second link come in the same way.
         Done(book.Editor.Undo());
-        Done(book.Editor.Enter(1, new CellRef(1, 0), "50%", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(1), new CellRef(1, 0), "50%", CultureInfo.InvariantCulture));
         workbook.Sheets[1].Hyperlinks.Add(new Hyperlink(Range("A2"), "https://example.com/2", null, null, null));
         await file.SaveAsync(path, token: Token);
         saved = new SavedPackage(await File.ReadAllBytesAsync(path, Token));
@@ -493,7 +493,7 @@ public sealed class NewWorkbookTests : IDisposable
         file.ReadAll(Token);
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Enter(0, new CellRef(0, 1), "50%", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), new CellRef(0, 1), "50%", CultureInfo.InvariantCulture));
         var report = await file.SaveAsync(path, token: Token);
 
         var saved = new SavedPackage(await File.ReadAllBytesAsync(path, Token));
@@ -508,8 +508,8 @@ public sealed class NewWorkbookTests : IDisposable
         }
 
         // The file is the opened one now and has its styles, so the next save finds them.
-        Done(book.Editor.Enter(0, new CellRef(0, 2), "1,5", CultureInfo.GetCultureInfo("de-DE")));
-        Done(book.Editor.Enter(0, new CellRef(0, 3), "2:30", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), new CellRef(0, 2), "1,5", CultureInfo.GetCultureInfo("de-DE")));
+        Done(book.Editor.Enter(Nth(0), new CellRef(0, 3), "2:30", CultureInfo.InvariantCulture));
         await file.SaveAsync(path, token: Token);
         saved = new SavedPackage(await File.ReadAllBytesAsync(path, Token));
         saved.AssertHolds(file.Workbook);
@@ -531,7 +531,7 @@ public sealed class NewWorkbookTests : IDisposable
         file.ReadAll(Token);
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Enter(0, default, "50%", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), default, "50%", CultureInfo.InvariantCulture));
         var saved = await SavedPackage.SaveAsync(file);
 
         Assert.Contains("xl/styles1.xml", saved.Names);

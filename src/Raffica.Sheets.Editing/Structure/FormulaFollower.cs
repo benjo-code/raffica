@@ -26,9 +26,9 @@ internal sealed class FormulaFollower
     public FormulaFollower(Workbook workbook, Shift shift)
     {
         (_workbook, _shift) = (workbook, shift);
-        string[] names = shift.Kind == ShiftKind.Move && shift.ToSheet >= 0 && shift.ToSheet != shift.Sheet
-            ? [workbook.Sheets[shift.Sheet].Name, workbook.Sheets[shift.ToSheet].Name]
-            : [workbook.Sheets[shift.Sheet].Name];
+        string[] names = shift.Kind == ShiftKind.Move && shift.ToSheet != SheetId.None && shift.ToSheet != shift.Sheet
+            ? [workbook.Sheet(shift.Sheet).Name, workbook.Sheet(shift.ToSheet).Name]
+            : [workbook.Sheet(shift.Sheet).Name];
         _names = [.. names.Concat(names.Select(name => name.Replace("'", "''", StringComparison.Ordinal))).Distinct()];
         _sheetNames = names.Length > 1 ? ReferenceRewrite.NamesOf(workbook, shift.Sheet) : null;
         _newNames = _sheetNames is null ? null : new SheetNames(ReferenceRewrite.NamesOf(workbook, shift.ToSheet).Except(_sheetNames, StringComparer.OrdinalIgnoreCase));
@@ -40,13 +40,13 @@ internal sealed class FormulaFollower
     public void Lose(string table, IReadOnlyList<string> columns) => _lost.Add((table, columns));
 
     /// <summary>Whether a formula can have a reference to a sheet of the shift.</summary>
-    public bool MayRefer(int sheet, string text) => sheet == _shift.Sheet || (_shift.Kind == ShiftKind.Move && sheet == _shift.ToSheet) || HasSheetName(text);
+    public bool MayRefer(SheetId sheet, string text) => sheet == _shift.Sheet || (_shift.Kind == ShiftKind.Move && sheet == _shift.ToSheet) || HasSheetName(text);
 
     /// <summary>Whether the name of a sheet of the shift is in a text.</summary>
     public bool HasSheetName(string text) => Array.Exists(_names, name => text.Contains(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The formula of a sheet after the shift; the same string when it stays. False when it cannot be followed.</summary>
-    public bool TryFollow(int sheet, string text, out string result, bool isArray = false)
+    public bool TryFollow(SheetId sheet, string text, out string result, bool isArray = false)
     {
         result = text;
         return !ReadsLost(text) && (!MayRefer(sheet, text) || ReferenceRewrite.TryRewrite(text, sheet, _shift, _workbook, out result, isArray));
@@ -63,7 +63,7 @@ internal sealed class FormulaFollower
     public bool TryFollow(DefinedName name, out string result)
     {
         result = name.Formula;
-        return !ReadsLost(name.Formula) && ReferenceRewrite.TryRewriteName(name.Formula, name.SheetIndex, _shift, _workbook, out result);
+        return !ReadsLost(name.Formula) && ReferenceRewrite.TryRewriteName(name.Formula, name.Sheet, _shift, _workbook, out result);
     }
 
     /// <summary>The references in a formula. False when it cannot be read.</summary>

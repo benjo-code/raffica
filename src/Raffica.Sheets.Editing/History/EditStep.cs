@@ -6,7 +6,7 @@ namespace Raffica.Sheets.Editing.History;
 /// <param name="Done">What was done.</param>
 /// <param name="Back">What takes it back.</param>
 /// <param name="Told">The ranges outside of the moved cells that the calculator has to know of, one way and the other.</param>
-internal sealed record MovedCells(RecordedShift Done, RecordedShift Back, IReadOnlyList<(int Sheet, CellRange Range)> Told)
+internal sealed record MovedCells(RecordedShift Done, RecordedShift Back, IReadOnlyList<(SheetId Sheet, CellRange Range)> Told)
 {
     public MovedCells Inverse => new(Back, Done, Told);
 }
@@ -20,7 +20,7 @@ internal sealed class EditStep
     /// <param name="states">The states of the sheets, shrunk.</param>
     /// <param name="names">The state of the names, shrunk; null when the edit does not touch them.</param>
     /// <param name="moved">Where cells went, null when they stayed.</param>
-    public EditStep(IReadOnlyList<(int Sheet, CellRange Range)> changed, IEnumerable<SheetState> states, WorkbookState? names, MovedCells? moved)
+    public EditStep(IReadOnlyList<(SheetId Sheet, CellRange Range)> changed, IEnumerable<SheetState> states, WorkbookState? names, MovedCells? moved)
     {
         Changed = changed;
         _states = [.. states.Where(state => !state.IsEmpty)];
@@ -30,7 +30,7 @@ internal sealed class EditStep
         Bytes = 128 + (changed.Count * 24L) + _states.Sum(state => state.Bytes) + (Names?.Bytes ?? 0) + (moved is null ? 0 : 512 + (moved.Told.Count * 24L));
     }
 
-    public IReadOnlyList<(int Sheet, CellRange Range)> Changed { get; }
+    public IReadOnlyList<(SheetId Sheet, CellRange Range)> Changed { get; }
 
     public IReadOnlyList<SheetState> States => _states;
 

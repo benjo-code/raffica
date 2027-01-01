@@ -16,9 +16,9 @@ internal sealed record SeriesOrder(bool AlongRows, CultureInfo Culture);
 internal sealed record CopySource(Worksheet Sheet, SheetNames Names, Func<CellRef, bool> IsKnown)
 {
     /// <summary>A sheet of the workbook. A formula that cannot be calculated has the value of the file as long as that is right.</summary>
-    public static CopySource Of(Workbook workbook, Calculator calculator, Worksheet from, Worksheet to) => new(from, SheetNames.LostBetween(workbook, from, to), KnownIn(calculator, from.Index));
+    public static CopySource Of(Workbook workbook, Calculator calculator, Worksheet from, Worksheet to) => new(from, SheetNames.LostBetween(workbook, from, to), KnownIn(calculator, from.Id));
 
-    public static Func<CellRef, bool> KnownIn(Calculator calculator, int sheet) => cell => calculator.StateOf(sheet, cell) is CellState.Current or CellState.NotSupported or CellState.Cycle;
+    public static Func<CellRef, bool> KnownIn(Calculator calculator, SheetId sheet) => cell => calculator.StateOf(sheet, cell) is CellState.Current or CellState.NotSupported or CellState.Cycle;
 }
 
 /// <summary>

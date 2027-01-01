@@ -234,7 +234,7 @@ public sealed class WriterTests
     public async Task ARewrittenWorkbookHasNoFileVersion()
     {
         using var file = OpenAll(FullWorkbook.Builder().Build());
-        file.Workbook.ActiveSheet = 2;
+        file.Workbook.ActiveSheet = Nth(2);
 
         var saved = await SavedPackage.SaveAsync(file);
 
@@ -248,7 +248,7 @@ public sealed class WriterTests
     public async Task TheActiveSheetGetsAViewWhenThereIsNone()
     {
         using var file = OpenAll(new XlsxBuilder().Sheet().Sheet().Build());
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
 
         (await SavedPackage.SaveAsync(file)).AssertHolds(file.Workbook);
     }

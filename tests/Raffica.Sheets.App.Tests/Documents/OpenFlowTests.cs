@@ -151,9 +151,9 @@ public sealed class OpenFlowTests
 
         var (workbook, text) = (window.Workspace.Tabs[0].Session, window.Workspace.Tabs[1].Session);
         Assert.Null(workbook.Csv);
-        Assert.Equal(CellValue.Num(3), workbook.Scene(0)!.Sheet.Cells.Get(2, 0));
+        Assert.Equal(CellValue.Num(3), workbook.Scene(Nth(0))!.Sheet.Cells.Get(2, 0));
         Assert.Equal(';', text.Csv!.Format.Separator);
-        Assert.Equal("n3", text.Scene(0)!.Sheet.Cells.Get(3, 1).Text);
+        Assert.Equal("n3", text.Scene(Nth(0))!.Sheet.Cells.Get(3, 1).Text);
     }
 
     [AvaloniaFact]

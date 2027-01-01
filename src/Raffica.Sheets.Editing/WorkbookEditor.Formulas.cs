@@ -44,10 +44,10 @@ public sealed partial class WorkbookEditor
 
         _released = _history.DroppedFormulas;
         Releasing?.Invoke();
-        var used = new bool[workbook.Sheets.Count][];
+        var used = new Dictionary<SheetId, bool[]>();
         foreach (var sheet in workbook.Sheets)
         {
-            var chunks = used[sheet.Index] = new bool[(sheet.Formulas.Count >> FormulaTable.Shift) + 1];
+            var chunks = used[sheet.Id] = new bool[(sheet.Formulas.Count >> FormulaTable.Shift) + 1];
             for (var top = 0; top < sheet.Cells.RowCount; top += CellBlock.Rows)
             {
                 for (var col = 0; col < sheet.Cells.ColumnCount; col++)
@@ -92,7 +92,8 @@ public sealed partial class WorkbookEditor
         // The reader of a sheet that is not read to its end knows formulas whose cells are still to come.
         foreach (var sheet in workbook.Sheets.Where(sheet => sheet.IsLoaded))
         {
-            ReleasedFormulas += sheet.Formulas.Release(id => used[sheet.Index][id >> FormulaTable.Shift]);
+            var chunks = used[sheet.Id];
+            ReleasedFormulas += sheet.Formulas.Release(id => chunks[id >> FormulaTable.Shift]);
         }
 
         static void Use(bool[] chunks, int id)

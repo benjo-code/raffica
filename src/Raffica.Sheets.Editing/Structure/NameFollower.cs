@@ -20,13 +20,13 @@ internal static class NameFollower
     /// <param name="areLost">Whether these names go with their filters. Otherwise they stay as the filters do.</param>
     /// <param name="now">The names afterwards, null when all stay.</param>
     /// <param name="changed">The names that stand for something else; one empty name when they are too many to look for.</param>
-    public static bool TryFollow(Workbook workbook, FormulaFollower follower, IReadOnlyList<int> filterSheets, bool areLost, out List<DefinedName>? now, out List<string> changed)
+    public static bool TryFollow(Workbook workbook, FormulaFollower follower, IReadOnlyList<SheetId> filterSheets, bool areLost, out List<DefinedName>? now, out List<string> changed)
     {
         (now, changed) = (null, []);
         var (names, isOther) = (new List<DefinedName>(), false);
         foreach (var name in workbook.Names)
         {
-            if (name.SheetIndex is { } sheet && filterSheets.Contains(sheet) && string.Equals(name.Name, FilterName, StringComparison.OrdinalIgnoreCase))
+            if (name.Sheet is { } sheet && filterSheets.Contains(sheet) && string.Equals(name.Name, FilterName, StringComparison.OrdinalIgnoreCase))
             {
                 isOther |= areLost;
                 if (!areLost)

@@ -71,7 +71,7 @@ internal static class NewWorkbook
         return Package(
             [.. workbook.Sheets.Select(s => (s.Name, s.Visibility))],
             Worksheet(SheetFormat, PageMargins),
-            workbook.ActiveSheet,
+            workbook.Sheet(workbook.ActiveSheet).Index,
             workbook.Date1904,
             workbook.CompatibilityVersion,
             hasLook: false);

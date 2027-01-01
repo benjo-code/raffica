@@ -44,7 +44,7 @@ internal sealed class SelectionFigures
     private readonly string?[] _values = new string?[5];
 
     // One view shows every sheet of a file and every reading of a text file, so the ranges alone do not say what is selected.
-    private (WorkbookSession Session, int Sheet, CellRange[] Ranges)? _selected;
+    private (WorkbookSession Session, SheetId Sheet, CellRange[] Ranges)? _selected;
     private (SheetScene Scene, GridSelection Selection)? _asked;
 
     // The last answer for what is selected.

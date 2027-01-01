@@ -164,7 +164,7 @@ public sealed class CycleTests
         // The value of the formula that reads them is one of values that are too old.
         Assert.Equal("A1=1.9 Cycle, B1=1.8 Cycle, C1=6.9 Stale, D1=3 Current", book.Show("A1", "B1", "C1", "D1"));
         Assert.Equal(3, book.Calculator.NotCurrentCells);
-        Assert.Equal((true, false), (book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("A1:D1")), book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("C1:D1"))));
+        Assert.Equal((true, false), (book.Calculator.HasUntoldIn(Nth(0), Editing.EditBook.Range("A1:D1")), book.Calculator.HasUntoldIn(Nth(0), Editing.EditBook.Range("C1:D1"))));
     }
 
     // Excel has 1 in D2 and 10 and 11 in the others: no circle. MEDIAN is not calculated.
@@ -202,12 +202,12 @@ public sealed class CycleTests
         book.Changed("A1:E2");
         var at = new CellRef(row, col);
 
-        Assert.True(book.Calculator.Run(() => false, 0, new CellRange(at, at)));
+        Assert.True(book.Calculator.Run(() => false, Nth(0), new CellRange(at, at)));
 
         Assert.Equal("B1=0 Stale, B2=0 Stale, B3=0 Stale, C1=0 Stale, E1=0 Cycle, E2=1 Current", book.Show("B1", "B2", "B3", "C1", "E1", "E2"));
     }
 
-    private static void RunFrom(CalculatedBook book, int row) => Assert.True(book.Calculator.Run(() => false, 0, new CellRange(new CellRef(row, 0), new CellRef(row, 0))));
+    private static void RunFrom(CalculatedBook book, int row) => Assert.True(book.Calculator.Run(() => false, Nth(0), new CellRange(new CellRef(row, 0), new CellRef(row, 0))));
 
     private static string RandomFormula(Random random)
     {

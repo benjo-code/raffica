@@ -14,7 +14,7 @@ internal interface INumbers
 internal sealed partial class EvaluationContext
 {
     /// <summary>The value of one cell.</summary>
-    public CellValue Read(int target, CellRef cell)
+    public CellValue Read(SheetId target, CellRef cell)
     {
         var cells = Cells(target, new CellRange(cell, cell));
         CheckInterrupted();
@@ -24,7 +24,7 @@ internal sealed partial class EvaluationContext
     /// <summary>
     /// The cells of a sheet, for who reads only <paramref name="range"/> of them and reads it itself: the range counts as read.
     /// </summary>
-    public CellStore Access(int target, CellRange range)
+    public CellStore Access(SheetId target, CellRange range)
     {
         var cells = Cells(target, range);
         CheckInterrupted();
@@ -40,10 +40,10 @@ internal sealed partial class EvaluationContext
     public FormulaTree Parse(List<Token> tokens, string text) => trees.Parse(sheet, at, text, tokens);
 
     /// <summary>The sheet of the cell of the formula.</summary>
-    public int SheetIndex => sheet;
+    public SheetId Sheet => sheet;
 
     /// <summary>The values of a range that are not empty, row by row.</summary>
-    public IEnumerable<CellValue> StoredValues(int target, CellRange range)
+    public IEnumerable<CellValue> StoredValues(SheetId target, CellRange range)
     {
         foreach (var (_, _, value) in Stored(target, range))
         {
@@ -52,7 +52,7 @@ internal sealed partial class EvaluationContext
     }
 
     // The values of a range as an array, with its empty cells; #NUM! for more than an array takes.
-    private FormulaValue ReadArray(int target, CellRange range)
+    private FormulaValue ReadArray(SheetId target, CellRange range)
     {
         if (!TryCreate(range.Last.Row - range.First.Row + 1, range.Last.Col - range.First.Col + 1, out var array))
         {
@@ -67,9 +67,9 @@ internal sealed partial class EvaluationContext
         return FormulaValue.Of(array);
     }
 
-    private CellStore Cells(int target, CellRange range)
+    private CellStore Cells(SheetId target, CellRange range)
     {
-        var worksheet = workbook.Sheets[target];
+        var worksheet = workbook.Sheet(target);
 
         // A sheet that was not read to its end would give empty cells where the file has values.
         if (!worksheet.IsLoaded)
@@ -84,10 +84,10 @@ internal sealed partial class EvaluationContext
     /// <summary>
     /// Gives <paramref name="into"/> the numbers of a range, row by row, without making values of the cells; the first error there is otherwise.
     /// </summary>
-    public CellError Numbers<T>(int target, CellRange range, ref T into)
+    public CellError Numbers<T>(SheetId target, CellRange range, ref T into)
         where T : struct, INumbers
     {
-        var lastRow = Math.Min(range.Last.Row, workbook.Sheets[target].Cells.RowCount - 1);
+        var lastRow = Math.Min(range.Last.Row, workbook.Sheet(target).Cells.RowCount - 1);
         foreach (var (top, blocks) in Blocks(target, range))
         {
             if (blocks.Count == 1)
@@ -151,9 +151,9 @@ internal sealed partial class EvaluationContext
         return CellError.None;
     }
 
-    public IEnumerable<(int Row, int Col, CellValue Value)> Stored(int target, CellRange range)
+    public IEnumerable<(int Row, int Col, CellValue Value)> Stored(SheetId target, CellRange range)
     {
-        var lastRow = Math.Min(range.Last.Row, workbook.Sheets[target].Cells.RowCount - 1);
+        var lastRow = Math.Min(range.Last.Row, workbook.Sheet(target).Cells.RowCount - 1);
         foreach (var (top, blocks) in Blocks(target, range))
         {
             for (var row = Math.Max(top, range.First.Row); row <= Math.Min(top + CellBlock.Mask, lastRow); row++)
@@ -180,7 +180,7 @@ internal sealed partial class EvaluationContext
     }
 
     // The blocks of the columns of a range that have cells, a band of 1,024 rows at a time, with the first row of the band. The list is used again.
-    private IEnumerable<(int Top, List<(int Col, CellBlock Block)> Blocks)> Blocks(int target, CellRange range)
+    private IEnumerable<(int Top, List<(int Col, CellBlock Block)> Blocks)> Blocks(SheetId target, CellRange range)
     {
         var cells = Cells(target, range);
         CheckInterrupted();

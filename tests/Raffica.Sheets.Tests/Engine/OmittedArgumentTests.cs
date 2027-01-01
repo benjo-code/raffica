@@ -49,7 +49,7 @@ public sealed class OmittedArgumentTests
                     foreach (var isArray in (ReadOnlySpan<bool>)[true, false])
                     {
                         var before = evaluator.Failures;
-                        evaluator.Evaluate(0, new CellRef(20, 5), string.Format(CultureInfo.InvariantCulture, around, call), isArray);
+                        evaluator.Evaluate(Nth(0), new CellRef(20, 5), string.Format(CultureInfo.InvariantCulture, around, call), isArray);
                         formulas++;
                         if (evaluator.Failures > before)
                         {
@@ -150,8 +150,8 @@ public sealed class OmittedArgumentTests
         Assert.Throws<InsufficientMemoryException>(() => book.Calculator.Run(() => false));
 
         var evaluator = CalcBook.With(("A1", 1)).Evaluator;
-        var tree = evaluator.Trees.Of(0, default, "SUM(A1:A9)");
-        Assert.Throws<TimeoutException>(() => evaluator.Calculate(tree, 0, new CellRef(1, 1), false, new AskingWatcher(), out _));
+        var tree = evaluator.Trees.Of(Nth(0), default, "SUM(A1:A9)");
+        Assert.Throws<TimeoutException>(() => evaluator.Calculate(tree, Nth(0), new CellRef(1, 1), false, new AskingWatcher(), out _));
         Assert.Equal(0, evaluator.Failures);
     }
 
@@ -169,7 +169,7 @@ public sealed class OmittedArgumentTests
             }
         }
 
-        public void Reads(int sheet, CellRange range)
+        public void Reads(SheetId sheet, CellRange range)
         {
         }
     }

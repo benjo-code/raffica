@@ -32,8 +32,8 @@ public enum ShiftKind
 }
 
 /// <summary>
-/// One insertion, deletion or move of cells: what references to them, and a file that is saved, have to follow. <paramref name="Sheet"/> is the zero-based sheet of
+/// One insertion, deletion or move of cells: what references to them, and a file that is saved, have to follow. <paramref name="Sheet"/> is the sheet of
 /// <paramref name="Area"/>, whose size is what is inserted, deleted or moved. Only a <see cref="ShiftKind.Move"/> uses the two others: <paramref name="ToSheet"/> is
-/// the sheet it goes to, -1 for the same one, and <paramref name="To"/> the first cell there.
+/// the sheet it goes to, <see cref="SheetId.None"/> for the same one, and <paramref name="To"/> the first cell there.
 /// </summary>
-public readonly record struct Shift(int Sheet, ShiftKind Kind, CellRange Area, int ToSheet = -1, CellRef To = default);
+public readonly record struct Shift(SheetId Sheet, ShiftKind Kind, CellRange Area, SheetId ToSheet = default, CellRef To = default);

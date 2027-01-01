@@ -41,7 +41,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     public int Failures { get; private set; }
 
     /// <summary>Tells the calculator of a changed range. A test puts a failing one here.</summary>
-    internal Action<int, CellRange> Tell { get; set; } = calculator.CellsChanged;
+    internal Action<SheetId, CellRange> Tell { get; set; } = calculator.CellsChanged;
 
     /// <summary>The number of steps that can be undone or redone.</summary>
     internal int HistorySteps => _history.Steps;
@@ -88,7 +88,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// <param name="work">Changes the sheets, and the names when cells move. What it cannot do has to be refused before.</param>
     /// <param name="moved">Where cells go, null when they stay.</param>
     /// <param name="told">The other ranges that the calculator has to know of when <paramref name="work"/> changes names or formulas and no cell moves.</param>
-    private EditOutcome Edit(IReadOnlyList<(int Sheet, CellRange Range)> changed, IReadOnlyList<int> sheets, Action work, MovedCells? moved = null, IReadOnlyList<(int Sheet, CellRange Range)>? told = null)
+    private EditOutcome Edit(IReadOnlyList<(SheetId Sheet, CellRange Range)> changed, IReadOnlyList<SheetId> sheets, Action work, MovedCells? moved = null, IReadOnlyList<(SheetId Sheet, CellRange Range)>? told = null)
     {
         var areTotalsRefused = false;
         return Change(
@@ -98,9 +98,9 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             moved is not null || told is not null,
             () =>
             {
-                var lists = sheets.Select(sheet => (Sheet: workbook.Sheets[sheet], Filled: UnknownXml.FilledLists(workbook.Sheets[sheet]))).ToList();
+                var lists = sheets.Select(sheet => (Sheet: workbook.Sheet(sheet), Filled: UnknownXml.FilledLists(workbook.Sheet(sheet)))).ToList();
                 int Totals(Func<Worksheet, List<CellRange>, bool, int> ask) =>
-                    sheets.Sum(sheet => ask(workbook.Sheets[sheet], [.. changed.Where(each => each.Sheet == sheet).Select(each => each.Range)], moved is not null));
+                    sheets.Sum(sheet => ask(workbook.Sheet(sheet), [.. changed.Where(each => each.Sheet == sheet).Select(each => each.Range)], moved is not null));
                 var misfits = Totals(TotalsRow.Misfits);
                 work();
                 lists.ForEach(each => UnknownXml.RemoveEmptied(each.Sheet, each.Filled));
@@ -146,7 +146,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
             () =>
             {
                 var told = step.Changed.Concat(step.Moved is { } moved ? RangesOf(moved.Back.Shift) : []).ToLookup(each => each.Sheet, each => each.Range);
-                List<(int, CellRange)> freed = [.. step.States.SelectMany(state => workbook.Sheets[state.Sheet].Restore(state, [.. told[state.Sheet]]).Select(range => (state.Sheet, range)))];
+                List<(SheetId, CellRange)> freed = [.. step.States.SelectMany(state => workbook.Sheet(state.Sheet).Restore(state, [.. told[state.Sheet]]).Select(range => (state.Sheet, range)))];
                 step.Names?.Restore();
                 return [.. freed, .. step.Moved?.Told ?? []];
             },
@@ -174,22 +174,22 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     /// <param name="work">Makes the change. Gives the ranges outside of <paramref name="changed"/> that the calculator has to know of.</param>
     /// <param name="accept">Gets what was replaced and puts it into the history.</param>
     private EditOutcome Change(
-        IReadOnlyList<(int Sheet, CellRange Range)> changed,
-        IEnumerable<int> sheets,
+        IReadOnlyList<(SheetId Sheet, CellRange Range)> changed,
+        IEnumerable<SheetId> sheets,
         MovedCells? moved,
         bool withNames,
-        Func<IReadOnlyList<(int Sheet, CellRange Range)>> work,
+        Func<IReadOnlyList<(SheetId Sheet, CellRange Range)>> work,
         Func<EditStep, EditRefusal> accept)
     {
         var states = new List<SheetState>();
         var refusal = EditRefusal.Nothing;
-        IReadOnlyList<(int Sheet, CellRange Range)> others;
+        IReadOnlyList<(SheetId Sheet, CellRange Range)> others;
         var names = withNames ? workbook.Capture() : null;
         try
         {
             foreach (var sheet in sheets)
             {
-                states.Add(workbook.Sheets[sheet].Capture());
+                states.Add(workbook.Sheet(sheet).Capture());
             }
 
             others = work();
@@ -239,7 +239,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     }
 
     // The edit is made and recorded by now, so a calculator that knows only a part of it would show wrong values: one that fails begins anew.
-    private void TellCalculator(List<(int Sheet, CellRange Range)> ranges, Shift? moved)
+    private void TellCalculator(List<(SheetId Sheet, CellRange Range)> ranges, Shift? moved)
     {
         try
         {
@@ -270,7 +270,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
     }
 
     /// <summary>The ranges in which a cell can be another one after a shift.</summary>
-    private static IReadOnlyList<(int Sheet, CellRange Range)> RangesOf(Shift shift)
+    private static IReadOnlyList<(SheetId Sheet, CellRange Range)> RangesOf(Shift shift)
     {
         if (shift.Kind != ShiftKind.Move)
         {

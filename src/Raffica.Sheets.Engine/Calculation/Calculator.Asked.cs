@@ -8,7 +8,7 @@ namespace Raffica.Sheets.Engine.Calculation;
 public sealed partial class Calculator
 {
     // What was entered and has no value yet: the ranges until the formulas were read, then the cells.
-    private readonly List<(int Sheet, CellRange Range)> _enteredRanges = [];
+    private readonly List<(SheetId Sheet, CellRange Range)> _enteredRanges = [];
     private CellBits _entered = new();
 
     /// <summary>
@@ -19,14 +19,14 @@ public sealed partial class Calculator
     /// <param name="at">The cell that asks.</param>
     /// <param name="formula">The formula in its file form, with or without "=".</param>
     /// <param name="anchor">The cell the formula is written for: its references move from there to <paramref name="at"/>, and from one edge of the sheet to the other.</param>
-    public CellValue? EvaluateFrom(int sheet, CellRef at, string formula, CellRef anchor) => EvaluateFrom(sheet, at, formula, anchor, () => false, out _);
+    public CellValue? EvaluateFrom(SheetId sheet, CellRef at, string formula, CellRef anchor) => EvaluateFrom(sheet, at, formula, anchor, () => false, out _);
 
     /// <param name="pause">Asked while it calculates; true ends it without an answer.</param>
     /// <param name="allWait">Whether no formula is taken for current, as with <see cref="NotCurrentIn"/>.</param>
     /// <param name="isRefused">Whether Sheets does not calculate it, and will not when more is calculated or read.</param>
-    internal CellValue? EvaluateFrom(int sheet, CellRef at, string formula, CellRef anchor, Func<bool> pause, out bool isRefused, bool allWait = false)
+    internal CellValue? EvaluateFrom(SheetId sheet, CellRef at, string formula, CellRef anchor, Func<bool> pause, out bool isRefused, bool allWait = false)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
+        _ = workbook.Sheet(sheet);
         ArgumentNullException.ThrowIfNull(pause);
         FollowSettings();
         FindWaiting();
@@ -39,11 +39,11 @@ public sealed partial class Calculator
     }
 
     /// <summary>Whether <see cref="EvaluateFrom(int, CellRef, string, CellRef)"/> can have an answer for a formula, as far as its text tells.</summary>
-    internal bool IsSupported(int sheet, string formula, CellRef anchor) =>
+    internal bool IsSupported(SheetId sheet, string formula, CellRef anchor) =>
         _evaluator.Trees.OfMoving(sheet, anchor, formula) is { NotSupported: NotSupported.None, UnknownFunction: null };
 
     /// <summary>Whether the value of a cell is the one it should be, as far as anybody can tell.</summary>
-    internal bool IsCurrent(int sheet, CellRef at, bool allWait = false)
+    internal bool IsCurrent(SheetId sheet, CellRef at, bool allWait = false)
     {
         FindWaiting();
         return !CanBeOld(sheet, OneCell(at), allWait);
@@ -57,7 +57,7 @@ public sealed partial class Calculator
     /// have then, and nothing else. A formula that reads a waiting cell goes on to wait. True at the end, false for a pause: the next call goes on there.
     /// </summary>
     /// <param name="changed">The ranges of an edit. What has no value elsewhere, as in a file without values, stays as it is.</param>
-    public bool RunEntered(Func<bool> pause, params IEnumerable<(int Sheet, CellRange Range)> changed)
+    public bool RunEntered(Func<bool> pause, params IEnumerable<(SheetId Sheet, CellRange Range)> changed)
     {
         ArgumentNullException.ThrowIfNull(changed);
         _enteredRanges.AddRange(changed);
@@ -81,16 +81,16 @@ public sealed partial class Calculator
         _watcher.Begin(this, pause);
         try
         {
-            for (var sheet = 0; _entered.Count > 0 && sheet < workbook.Sheets.Count; sheet++)
+            foreach (var sheet in workbook.Sheets)
             {
-                foreach (var at in _entered.In(sheet, s_wholeSheet))
+                foreach (var at in _entered.In(sheet.Id, s_wholeSheet))
                 {
-                    if (!Enter(new Cell(sheet, at), pause))
+                    if (!Enter(new Cell(sheet.Id, at), pause))
                     {
                         return false;
                     }
 
-                    _entered.Remove(sheet, at);
+                    _entered.Remove(sheet.Id, at);
                 }
             }
 
@@ -106,15 +106,15 @@ public sealed partial class Calculator
     /// The next cell of those that <see cref="NotCurrentCells"/> counts: behind <paramref name="after"/> on its sheet, then on the sheets that follow, and from the first one
     /// on again. A sheet is gone through column by column. Null when there is none on a sheet that <paramref name="isShown"/>.
     /// </summary>
-    public (int Sheet, CellRef Cell)? NextNotCurrent(int sheet, CellRef after, Func<int, bool> isShown)
+    public (SheetId Sheet, CellRef Cell)? NextNotCurrent(SheetId sheet, CellRef after, Func<SheetId, bool> isShown)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
+        var start = workbook.Sheet(sheet).Index;
         ArgumentNullException.ThrowIfNull(isShown);
         for (var step = 0; step <= workbook.Sheets.Count; step++)
         {
-            var index = (sheet + step) % workbook.Sheets.Count;
+            var id = workbook.Sheets[(start + step) % workbook.Sheets.Count].Id;
             CellRef from = default;
-            if (!isShown(index) || (step == 0 && !CellBits.TryNext(s_wholeSheet, after, out from)))
+            if (!isShown(id) || (step == 0 && !CellBits.TryNext(s_wholeSheet, after, out from)))
             {
                 continue;
             }
@@ -122,7 +122,7 @@ public sealed partial class Calculator
             CellRef? next = null;
             foreach (var cells in (ReadOnlySpan<CellBits>)[_stale, _cycles])
             {
-                if (cells.TryFirst(index, s_wholeSheet, from, null, out var found) && (next is not { } best || (found.Col, found.Row).CompareTo((best.Col, best.Row)) < 0))
+                if (cells.TryFirst(id, s_wholeSheet, from, null, out var found) && (next is not { } best || (found.Col, found.Row).CompareTo((best.Col, best.Row)) < 0))
                 {
                     next = found;
                 }
@@ -130,7 +130,7 @@ public sealed partial class Calculator
 
             if (next is { } cell)
             {
-                return (index, cell);
+                return (id, cell);
             }
         }
 
@@ -150,14 +150,14 @@ public sealed partial class Calculator
             return true;
         }
 
-        if (ArrayAt(cell) is null && !workbook.Sheets[cell.Sheet].HasLostFormulas && TreeOf(cell) is { NotSupported: NotSupported.None } tree && ReadsWaiting(cell, tree))
+        if (ArrayAt(cell) is null && !workbook.Sheet(cell.Sheet).HasLostFormulas && TreeOf(cell) is { NotSupported: NotSupported.None } tree && ReadsWaiting(cell, tree))
         {
             // A value from old ones, which the next Run replaces as if it had never been.
             var isArray = _arrays.Contains(cell.Sheet, cell.At);
             var outcome = _evaluator.Calculate(tree, cell.Sheet, cell.At, isArray, new Pausing(pause), out var result);
             if (outcome == Outcome.Calculated)
             {
-                workbook.Sheets[cell.Sheet].SetResult(cell.At, result![0, 0]);
+                workbook.Sheet(cell.Sheet).SetResult(cell.At, result![0, 0]);
             }
 
             return outcome != Outcome.Interrupted;
@@ -186,7 +186,7 @@ public sealed partial class Calculator
     {
         public bool IsInterrupted => pause();
 
-        public void Reads(int sheet, CellRange range)
+        public void Reads(SheetId sheet, CellRange range)
         {
         }
     }
@@ -198,12 +198,12 @@ public sealed partial class Calculator
 
         public bool IsInterrupted => HasReadOld || pause();
 
-        public void Reads(int sheet, CellRange range) => HasReadOld |= owner.CanBeOld(sheet, range, allWait);
+        public void Reads(SheetId sheet, CellRange range) => HasReadOld |= owner.CanBeOld(sheet, range, allWait);
     }
 
-    private bool CanBeOld(int sheet, CellRange range, bool allWait)
+    private bool CanBeOld(SheetId sheet, CellRange range, bool allWait)
     {
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         if (!worksheet.IsLoaded || _waiting.Any(sheet, range) || HasStale(sheet, range) || HasUntoldIn(sheet, range))
         {
             return true;
@@ -214,10 +214,10 @@ public sealed partial class Calculator
     }
 
     // Whether a formula fills a cell of the range. More cells than a few are not looked at: they may when the sheet has formulas.
-    private bool MayHoldResult(int sheet, CellRange range)
+    private bool MayHoldResult(SheetId sheet, CellRange range)
     {
         const int Few = 64;
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         if (worksheet.Formulas.Count == 0)
         {
             return false;
@@ -257,7 +257,7 @@ public sealed partial class Calculator
 
         foreach (var sheet in workbook.Sheets)
         {
-            if (sheet.IsLoaded && sheet.Formulas.Count > 0 && !_valued.Contains(sheet.Index))
+            if (sheet.IsLoaded && sheet.Formulas.Count > 0 && !_valued.Contains(sheet.Id))
             {
                 ValueSearches++;
                 if (LacksValue(sheet.Cells))
@@ -266,7 +266,7 @@ public sealed partial class Calculator
                     return true;
                 }
 
-                _valued.Add(sheet.Index);
+                _valued.Add(sheet.Id);
             }
         }
 

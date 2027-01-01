@@ -358,7 +358,7 @@ public sealed class FilledCellsTests
 
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100L * 1024 * 1024);
         Assert.Equal(0, calculator.Failures);
-        Assert.Equal(CellState.Stale, calculator.StateOf(0, new CellRef(500_000, 9_000)));
+        Assert.Equal(CellState.Stale, calculator.StateOf(Nth(0), new CellRef(500_000, 9_000)));
         Assert.False(calculator.CachedValuesAreCurrent);
     }
 

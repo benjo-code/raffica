@@ -17,8 +17,7 @@ internal sealed class SheetState
 
     internal SheetState(Worksheet sheet, SheetMarks marks) => (_sheet, _marks) = (sheet, marks);
 
-    /// <summary>The place of the sheet in the workbook.</summary>
-    public int Sheet => _sheet.Index;
+    public SheetId Sheet => _sheet.Id;
 
     public IReadOnlyList<CellPatch> Cells { get; private set; } = [];
 

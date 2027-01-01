@@ -40,7 +40,7 @@ public sealed partial class XlsxFile : IDisposable
     private readonly SharedStrings _strings;
 
     // One for each sheet of the workbook, null for a sheet that is no worksheet.
-    private readonly List<SheetReader?> _sheets = [];
+    private readonly Dictionary<SheetId, SheetReader?> _sheets = [];
     private string? _fullPath;
 
     // The files that were open before a save under another name. Nothing is written over one of them without a question.
@@ -51,7 +51,7 @@ public sealed partial class XlsxFile : IDisposable
     private StyleCounts _knownStyles;
 
     // Which sheets are selected in that file, where the view in the model may say something else: it was read from the first file or changed for another one.
-    private readonly Dictionary<int, bool> _selection = [];
+    private readonly Dictionary<SheetId, bool> _selection = [];
 
     // What saves over that file have moved with its cells.
     private ShiftedParts _shifted = ShiftedParts.None;
@@ -73,7 +73,6 @@ public sealed partial class XlsxFile : IDisposable
         _fullPath = path is null ? null : System.IO.Path.GetFullPath(path);
         Stamp = stamp;
         _package = package;
-        _source = new SaveSource(image, package, limits);
 
         // One name table for all parts, so that a name is the same instance in each of them.
         var names = new NameTable();
@@ -93,7 +92,8 @@ public sealed partial class XlsxFile : IDisposable
                 };
             }
 
-            Workbook.FillActiveSheet(package.ActiveTab);
+            _source = new SaveSource(image, package, limits, IdsOf(Workbook));
+            Workbook.FillActiveSheet(_source.ActiveSheet);
             WorkbookReader.Read(reader, Workbook, package.Workbook.OriginalString, totals);
         }
 
@@ -112,7 +112,7 @@ public sealed partial class XlsxFile : IDisposable
         for (var i = 0; i < package.Sheets.Count; i++)
         {
             var sheet = Workbook.Sheets[i];
-            _sheets.Add(sheet.Kind == SheetKind.Cells ? new SheetReader(package, names, package.Sheets[i].Part, Workbook, sheet, _strings, limits, totals) : null);
+            _sheets.Add(sheet.Id, sheet.Kind == SheetKind.Cells ? new SheetReader(package, names, package.Sheets[i], Workbook, sheet, _strings, limits, totals) : null);
         }
 
         _knownStyles = StyleCounts.Of(Workbook.Styles);
@@ -127,7 +127,7 @@ public sealed partial class XlsxFile : IDisposable
         (_isNew, _isConverted) = (true, true);
         Workbook = workbook;
         _package = package;
-        _source = new SaveSource(image, package, limits);
+        _source = new SaveSource(image, package, limits, IdsOf(workbook));
         using (var reader = package.CreateReader(package.Workbook, new NameTable()))
         {
             WorkbookReader.Read(reader, workbook, package.Workbook.OriginalString, new ReadTotals(limits));
@@ -135,8 +135,8 @@ public sealed partial class XlsxFile : IDisposable
 
         foreach (var sheet in workbook.Sheets)
         {
-            NewWorkbook.FillSheet(sheet, package.Sheets[sheet.Index].Part.OriginalString, limits);
-            _sheets.Add(null);
+            NewWorkbook.FillSheet(sheet, _source.PartOf(sheet.Id).OriginalString, limits);
+            _sheets.Add(sheet.Id, null);
         }
 
         _strings = new SharedStrings(package, workbook.Strings, limits);
@@ -155,7 +155,7 @@ public sealed partial class XlsxFile : IDisposable
     public PackageKind Kind => _package.Kind;
 
     /// <summary>Whether everything was read: every worksheet and every shared string. A chart sheet has no cells to read and does not count.</summary>
-    public bool IsComplete => _strings.IsComplete && !_sheets.Where((reader, i) => reader is not null && !Workbook.Sheets[i].IsLoaded).Any();
+    public bool IsComplete => _strings.IsComplete && !Workbook.Sheets.Any(sheet => !sheet.IsLoaded && _sheets.GetValueOrDefault(sheet.Id) is not null);
 
     /// <summary>For tests: how many of the parts that go with cells were read for that.</summary>
     internal int MovingPartsRead => _moving.Reads;
@@ -248,7 +248,7 @@ public sealed partial class XlsxFile : IDisposable
 
         _isDisposed = true;
         Workbook.ObstacleTo = null;
-        foreach (var sheet in _sheets)
+        foreach (var sheet in _sheets.Values)
         {
             sheet?.Dispose();
         }
@@ -262,7 +262,7 @@ public sealed partial class XlsxFile : IDisposable
     internal IReadOnlyList<TablePart> TablePartsOf(Worksheet sheet) => ReaderOf(sheet)?.TableParts ?? [];
 
     /// <summary>Lets go of everything that was read of a sheet, which is then an empty one that is not loaded and cannot be read again.</summary>
-    internal void Forget(int sheet)
+    internal void Forget(SheetId sheet)
     {
         _sheets[sheet]?.Dispose();
         _sheets[sheet] = null;
@@ -285,6 +285,9 @@ public sealed partial class XlsxFile : IDisposable
         }
     }
 
+    // The sheets of a file that has those of the workbook in their order.
+    private static IReadOnlyList<SheetId> IdsOf(Workbook workbook) => [.. workbook.Sheets.Select(sheet => sheet.Id)];
+
     // Of the file itself: a link has a length and a time of its own.
     private static FileStamp? StampOf(string path) => FileStamp.Of(AtomicFile.ResolveLink(System.IO.Path.GetFullPath(path)));
 
@@ -292,8 +295,8 @@ public sealed partial class XlsxFile : IDisposable
     {
         ArgumentNullException.ThrowIfNull(sheet);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        return sheet.Index < _sheets.Count && ReferenceEquals(Workbook.Sheets[sheet.Index], sheet)
-            ? _sheets[sheet.Index]
+        return Workbook.TrySheet(sheet.Id, out var own) && ReferenceEquals(own, sheet) && _sheets.TryGetValue(sheet.Id, out var reader)
+            ? reader
             : throw new ArgumentException("The sheet does not belong to this file.", nameof(sheet));
     }
 }

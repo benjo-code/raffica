@@ -95,17 +95,17 @@ public abstract class SessionFixture : IAsyncDisposable
         string.Create(CultureInfo.InvariantCulture, $"<c r=\"{cell}\"><f>{formula}</f>{(result is { } value ? string.Create(CultureInfo.InvariantCulture, $"<v>{value}</v>") : string.Empty)}</c>");
 
     private protected static Func<WorkbookEditor, EditOutcome> Type(int sheet, string cell, double value) =>
-        editor => editor.SetValues(sheet, At(cell), new[,] { { CellValue.Num(value) } });
+        editor => editor.SetValues(Nth(sheet), At(cell), new[,] { { CellValue.Num(value) } });
 
-    private protected static Func<WorkbookEditor, EditOutcome> TypeFormula(int sheet, string cell, string formula) => editor => editor.SetFormula(sheet, At(cell), formula);
+    private protected static Func<WorkbookEditor, EditOutcome> TypeFormula(int sheet, string cell, string formula) => editor => editor.SetFormula(Nth(sheet), At(cell), formula);
 
-    private protected static CellValue ValueOf(WorkbookSession session, int sheet, string cell) => session.Scene(sheet)!.Sheet.Cells.Get(At(cell).Row, At(cell).Col);
+    private protected static CellValue ValueOf(WorkbookSession session, int sheet, string cell) => session.Scene(Nth(sheet))!.Sheet.Cells.Get(At(cell).Row, At(cell).Col);
 
     private protected static CellMark? MarkOf(WorkbookSession session, int sheet, string cell) =>
-        session.Scene(sheet)!.Facts.Marks.TryGetValue(At(cell), out var mark) ? mark : null;
+        session.Scene(Nth(sheet))!.Facts.Marks.TryGetValue(At(cell), out var mark) ? mark : null;
 
     private protected static string? FormulaOf(WorkbookSession session, int sheet, string cell) =>
-        session.Scene(sheet)! is var scene ? scene.Formulas.TextAt(scene.Sheet.Cells.Formula(At(cell).Row, At(cell).Col), At(cell)) : null;
+        session.Scene(Nth(sheet))! is var scene ? scene.Formulas.TextAt(scene.Sheet.Cells.Formula(At(cell).Row, At(cell).Col), At(cell)) : null;
 
     private protected string Write(byte[] bytes, string extension = ".xlsx")
     {
@@ -123,8 +123,8 @@ public abstract class SessionFixture : IAsyncDisposable
         AfterPublish = AfterPublish,
         Clock = NewClock(),
         Now = () => Now,
-        BeforeScene = sheet => BeforeScene?.Invoke(sheet),
-        BeforeRules = sheet => BeforeRules?.Invoke(sheet),
+        BeforeScene = sheet => BeforeScene?.Invoke(NumberOf(sheet)),
+        BeforeRules = sheet => BeforeRules?.Invoke(NumberOf(sheet)),
         BeforeCopy = token => BeforeCopy?.Invoke(token),
     };
 
@@ -183,7 +183,7 @@ public abstract class SessionFixture : IAsyncDisposable
 
     private void BeforeStep(ReadStep step)
     {
-        if (step.StopRow > ReadSteps.First || step.Sheet > 0)
+        if (step.StopRow > ReadSteps.First || step.Sheet != Nth(0))
         {
             Rest.Wait(step.Token);
         }

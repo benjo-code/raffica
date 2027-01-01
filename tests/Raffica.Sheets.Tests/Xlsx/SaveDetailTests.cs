@@ -112,7 +112,7 @@ public sealed class SaveDetailTests
     {
         var before = ThreeSheets().Build();
         using var file = isRead ? OpenAll(before) : XlsxFile.Open(before);
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
 
         var saved = await SavedPackage.SaveAsync(file);
 
@@ -138,7 +138,7 @@ public sealed class SaveDetailTests
         file.Workbook.Sheets[0].SetValue(default, CellValue.Num(7));
         file.Workbook.Sheets[2].SetValue(default, CellValue.Num(7));
         file.Workbook.Sheets[2].View = file.Workbook.Sheets[2].View with { FrozenRows = 1 };
-        file.Workbook.ActiveSheet = 2;
+        file.Workbook.ActiveSheet = Nth(2);
 
         var saved = await SavedPackage.SaveAsync(file);
 
@@ -154,7 +154,7 @@ public sealed class SaveDetailTests
             .Part(Chart, $"<c:chartsheet xmlns:c=\"{XlsxBuilder.Main}\"><c:sheetViews><c:sheetView zoomScale='80' workbookViewId='0'/></c:sheetViews><c:drawing/></c:chartsheet>", "application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml", WorkbookPart, XlsxBuilder.Rel + "/chartsheet")
             .Part(WorkbookPart, $"<workbook xmlns=\"{XlsxBuilder.Main}\" xmlns:r=\"{XlsxBuilder.Rel}\"><sheets><sheet name=\"a\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"c\" sheetId=\"2\" r:id=\"rId4\"/></sheets></workbook>");
         using var file = OpenAll(builder.Build());
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
 
         var saved = await SavedPackage.SaveAsync(file);
 
@@ -163,7 +163,7 @@ public sealed class SaveDetailTests
 
         // And back again from there.
         using var again = XlsxFile.Open(saved.Bytes);
-        again.Workbook.ActiveSheet = 0;
+        again.Workbook.ActiveSheet = Nth(0);
         var back = await SavedPackage.SaveAsync(again);
         Assert.Equal([true, false], Selected(back, SheetOne, Chart));
     }
@@ -179,13 +179,13 @@ public sealed class SaveDetailTests
         Assert.Equal([SheetOne, WorkbookPart], kept.ChangedSince(before));
         Assert.Equal([true, true, false], Selected(kept, SheetOne, SheetTwo, SheetThree));
 
-        file.Workbook.ActiveSheet = 2;
+        file.Workbook.ActiveSheet = Nth(2);
         var saved = await SavedPackage.SaveAsync(file);
         Assert.Equal([false, false, true], Selected(saved, SheetOne, SheetTwo, SheetThree));
         saved.AssertHolds(file.Workbook);
 
         // The file on disk still is the first one, and so is the sheet that is shown again.
-        file.Workbook.ActiveSheet = 0;
+        file.Workbook.ActiveSheet = Nth(0);
         var back = await SavedPackage.SaveAsync(file);
         Assert.Equal([true, true, false], Selected(back, SheetOne, SheetTwo, SheetThree));
         back.AssertHolds(file.Workbook);
@@ -198,7 +198,7 @@ public sealed class SaveDetailTests
         var path = Path.Combine(folder.Path, "book.xlsx");
         await File.WriteAllBytesAsync(path, ThreeSheets().Build(), Token);
         using var file = XlsxFile.Open(path);
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
         await file.SaveAsync(path, token: Token);
 
         file.ReadAll(Token);
@@ -217,7 +217,7 @@ public sealed class SaveDetailTests
         var before = new XlsxBuilder().Sheet(before: Views("tabSelected=\"1\"", Second)).Sheet(before: Views(string.Empty, "<sheetView workbookViewId=\"1\"/>"))
             .Workbook("<bookViews><workbookView/><workbookView/></bookViews>").Build();
         using var file = OpenAll(before);
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
 
         var saved = await SavedPackage.SaveAsync(file);
 
@@ -232,7 +232,7 @@ public sealed class SaveDetailTests
         var wide = $"<?xml version=\"1.0\" encoding=\"utf-16\"?><worksheet xmlns=\"{XlsxBuilder.Main}\"><sheetPr codeName=\"ü\"/>{Views("tabSelected='1'")}<sheetData/></worksheet>";
         var before = new XlsxBuilder().Sheet().Sheet().Part(SheetOne, [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(wide)]).Build();
         using var file = OpenAll(before);
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
 
         var saved = await SavedPackage.SaveAsync(file);
 
@@ -248,7 +248,7 @@ public sealed class SaveDetailTests
             .Sheet(string.Concat(Enumerable.Range(1, 30_000).Select(r => $"<row r=\"{r}\"><c r=\"A{r}\"><v>{r}</v></c></row>")), before: Views("tabSelected=\"1\""))
             .Sheet(before: Views(string.Empty)).Build();
         using var file = XlsxFile.Open(before);
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
 
         var saved = await SavedPackage.SaveAsync(file);
 
@@ -287,7 +287,7 @@ public sealed class SaveDetailTests
 
         var failure = await Assert.ThrowsAsync<XlsxSaveException>(() => file.SaveAsync(Path.Combine(folder.Path, "a.xlsx"), token: Token));
 
-        Assert.Equal((XlsxSaveProblem.TableHeader, 0, new CellRef(0, 11)), (failure.Problem, failure.SheetIndex, failure.Cell));
+        Assert.Equal((XlsxSaveProblem.TableHeader, Nth(0), new CellRef(0, 11)), (failure.Problem, failure.Sheet, failure.Cell));
         Assert.DoesNotContain("First", failure.Message, StringComparison.Ordinal);
         Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
         Assert.False(file.Workbook.Calc.FullCalcOnLoad);

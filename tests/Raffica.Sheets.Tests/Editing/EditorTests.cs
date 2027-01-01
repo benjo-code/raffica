@@ -19,10 +19,10 @@ public sealed class EditorTests
     {
         var book = Sample();
 
-        var outcome = book.Editor.SetValues(0, At("A2"), new[,] { { CellValue.Num(20), CellValue.Str("x") }, { default, CellValue.Bool(true) } });
+        var outcome = book.Editor.SetValues(Nth(0), At("A2"), new[,] { { CellValue.Num(20), CellValue.Str("x") }, { default, CellValue.Bool(true) } });
 
         Done(outcome);
-        Assert.Equal([(0, Range("A2:B3"))], outcome.Changed);
+        Assert.Equal([(Nth(0), Range("A2:B3"))], outcome.Changed);
         Assert.Equal((CellValue.Num(20), CellValue.Str("x"), default, CellValue.Bool(true)), (book["A2"], book["B2"], book["A3"], book["B3"]));
         Assert.Equal((null, null, "A1*2", "A4*2"), (book.FormulaOf("B2"), book.FormulaOf("B3"), book.FormulaOf("B1"), book.FormulaOf("B4")));
         book.Run();
@@ -36,7 +36,7 @@ public sealed class EditorTests
 
         Done(book.Formula("E5", "A1+A8"));
 
-        Assert.Equal(CellState.Waiting, book.Calculator.StateOf(0, At("E5")));
+        Assert.Equal(CellState.Waiting, book.Calculator.StateOf(Nth(0), At("E5")));
         book.Run();
         Assert.Equal(("A1+A8", CellValue.Num(9)), (book.FormulaOf("E5"), book["E5"]));
     }
@@ -120,7 +120,7 @@ public sealed class EditorTests
     {
         var book = Sample();
 
-        Done(book.Editor.SetValues(0, At("G1"), new[,] { { CellValue.Num(1), CellValue.Num(2) }, { CellValue.Num(3), CellValue.Num(4) }, { CellValue.Num(5), CellValue.Num(6) } }));
+        Done(book.Editor.SetValues(Nth(0), At("G1"), new[,] { { CellValue.Num(1), CellValue.Num(2) }, { CellValue.Num(3), CellValue.Num(4) }, { CellValue.Num(5), CellValue.Num(6) } }));
 
         Assert.Equal((CellValue.Num(1), default, default, default), (book["G1"], book["H1"], book["G2"], book["H2"]));
         Assert.Equal((CellValue.Num(5), CellValue.Num(6)), (book["G3"], book["H3"]));
@@ -197,7 +197,7 @@ public sealed class EditorTests
         var book = Sample();
         var blocks = book.Sheet.Cells.BlockCount;
 
-        Done(book.Editor.SetStyle(0, Columns("E1:J1"), Bold));
+        Done(book.Editor.SetStyle(Nth(0), Columns("E1:J1"), Bold));
 
         Assert.All(["E1", "E100", "F1", "F900000", "J3", "E7", "J7"], cell => Assert.Equal(Bold, book.StyleOf(cell)));
         Assert.Equal((0, 0), (book.StyleOf("D1"), book.StyleOf("K1")));
@@ -213,16 +213,16 @@ public sealed class EditorTests
     {
         var book = Sample();
 
-        Done(book.Editor.SetStyle(0, Columns("K1"), Red));
+        Done(book.Editor.SetStyle(Nth(0), Columns("K1"), Red));
         Assert.Equal((Red, Red, Bold), (book.StyleOf("K7"), book.StyleOf("K8"), book.StyleOf("L7")));
 
-        Done(book.Editor.SetStyle(0, Rows("A9:A10"), Bold));
+        Done(book.Editor.SetStyle(Nth(0), Rows("A9:A10"), Bold));
         Assert.Equal((Bold, Bold, Red), (book.StyleOf("K9"), book.StyleOf("XFD10"), book.StyleOf("K11")));
 
-        Done(book.Editor.Clear(0, Rows("A7"), ClearWhat.Formats));
+        Done(book.Editor.Clear(Nth(0), Rows("A7"), ClearWhat.Formats));
         Assert.Equal((0, 0, 0, Red), (book.StyleOf("A7"), book.StyleOf("K7"), book.StyleOf("F7"), book.StyleOf("K8")));
 
-        Done(book.Editor.Clear(0, Columns("K1"), ClearWhat.Formats));
+        Done(book.Editor.Clear(Nth(0), Columns("K1"), ClearWhat.Formats));
         Assert.Equal((0, 0, Bold), (book.StyleOf("K1"), book.StyleOf("K9"), book.StyleOf("L9")));
         Assert.DoesNotContain(book.Sheet.Columns, c => c.Min == 10);
     }
@@ -232,7 +232,7 @@ public sealed class EditorTests
     {
         var book = Sample();
 
-        Done(book.Editor.SetStyle(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), Red));
+        Done(book.Editor.SetStyle(Nth(0), new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), Red));
 
         Assert.All(["A1", "F3", "F7", "A7", "XFD1048576"], cell => Assert.Equal(Red, book.StyleOf(cell)));
         Assert.Empty(book.Sheet.RowInfos);
@@ -258,7 +258,7 @@ public sealed class EditorTests
         var book = Sample();
 
         Assert.Equal(EditRefusal.Nothing, book.Set(cell, [null]).Refusal);
-        Done(book.Editor.SetValues(0, At(cell), new[,] { { default }, { CellValue.Num(1) } }));
+        Done(book.Editor.SetValues(Nth(0), At(cell), new[,] { { default }, { CellValue.Num(1) } }));
 
         Assert.Equal((style, false), (book.StyleOf(cell), book.Sheet.Cells.Contains(At(cell).Row, At(cell).Col)));
     }
@@ -284,8 +284,8 @@ public sealed class EditorTests
         using var file = XlsxFile.Open(new XlsxBuilder().Formats(3).Sheet("<row r=\"1\"><c r=\"A1\"><v>1</v></c></row>", after: extension).Build());
         file.ReadAll(TestContext.Current.CancellationToken);
         var book = new EditBook(file.Workbook);
-        Done(book.Editor.SetStyle(0, Columns("A1:I1"), Bold));
-        Done(book.Editor.SetValues(0, Range(range).First, Row(5)));
+        Done(book.Editor.SetStyle(Nth(0), Columns("A1:I1"), Bold));
+        Done(book.Editor.SetValues(Nth(0), Range(range).First, Row(5)));
         var marks = book.Marks();
 
         foreach (var what in (ClearWhat[])[ClearWhat.Formats, ClearWhat.All])
@@ -306,10 +306,10 @@ public sealed class EditorTests
         var book = Sample();
         book.Workbook.Sheets[1].IsLoaded = false;
 
-        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.SetValues(1, default, Row(1)).Refusal);
-        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.SetFormula(1, default, "1").Refusal);
-        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.Clear(1, Range("A1"), ClearWhat.All).Refusal);
-        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.SetStyle(1, Range("A1"), Bold).Refusal);
+        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.SetValues(Nth(1), default, Row(1)).Refusal);
+        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.SetFormula(Nth(1), default, "1").Refusal);
+        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.Clear(Nth(1), Range("A1"), ClearWhat.All).Refusal);
+        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.SetStyle(Nth(1), Range("A1"), Bold).Refusal);
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class EditorTests
         Assert.Equal(EditRefusal.TooLarge, book.Formula("E10", "1" + string.Concat(Enumerable.Repeat("+1", 4_096))).Refusal);
         Done(book.Formula("E10", "11" + string.Concat(Enumerable.Repeat("+1", 4_095))));
         Assert.Equal(EditRefusal.TooLarge, book.Set("XFD1", 1, 2).Refusal);
-        Assert.Equal(EditRefusal.TooLarge, book.Editor.SetValues(0, new CellRef(CellRef.MaxRows - 1, 0), new CellValue[2, 1]).Refusal);
+        Assert.Equal(EditRefusal.TooLarge, book.Editor.SetValues(Nth(0), new CellRef(CellRef.MaxRows - 1, 0), new CellValue[2, 1]).Refusal);
 
         // The cells would fill more than a file may hold.
         Assert.Equal(EditRefusal.TooLarge, book.Style("A1:CV1048000", Bold).Refusal);
@@ -357,7 +357,7 @@ public sealed class EditorTests
         var book = Sample();
         var marks = book.Marks();
 
-        Assert.Equal(EditRefusal.Nothing, book.Editor.SetValues(0, At("A1"), new CellValue[0, 0]).Refusal);
+        Assert.Equal(EditRefusal.Nothing, book.Editor.SetValues(Nth(0), At("A1"), new CellValue[0, 0]).Refusal);
         Assert.Equal(EditRefusal.Nothing, book.Set("A1", 1).Refusal);
         Assert.Equal(EditRefusal.Nothing, book.Formula("E1", "SUM(C1:C8)").Refusal);
         Assert.Equal(EditRefusal.Nothing, book.Clear("M1:Z99").Refusal);
@@ -367,8 +367,8 @@ public sealed class EditorTests
         Assert.Equal(EditRefusal.Nothing, book.Editor.Redo().Refusal);
 
         Assert.Equal(marks, book.Marks());
-        Done(book.Editor.SetStyle(0, Rows("A7:A30"), Bold));
-        Assert.Equal(EditRefusal.Nothing, book.Editor.SetStyle(0, Rows("A7:A30"), Bold).Refusal);
+        Done(book.Editor.SetStyle(Nth(0), Rows("A7:A30"), Bold));
+        Assert.Equal(EditRefusal.Nothing, book.Editor.SetStyle(Nth(0), Rows("A7:A30"), Bold).Refusal);
         Assert.Equal(1, book.Editor.HistorySteps);
     }
 
@@ -377,13 +377,13 @@ public sealed class EditorTests
     {
         var editor = Sample().Editor;
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetValues(2, default, Row(1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetValues(0, new CellRef(-1, 0), Row(1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetFormula(0, new CellRef(0, CellRef.MaxColumns), "1"));
-        Assert.Throws<ArgumentOutOfRangeException>(() => editor.Clear(0, new CellRange(At("B2"), At("A1")), ClearWhat.All));
-        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetStyle(0, Range("A1"), 3));
-        Assert.Throws<ArgumentException>(() => editor.SetValues(0, default, new[,] { { CellValue.Num(1), new CellValue(CellKind.Error, 0, null, CellError.None) } }));
-        Assert.Throws<ArgumentException>(() => editor.SetValues(0, default, new[,] { { new CellValue(CellKind.Number, double.NaN, null, CellError.None) } }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetValues(Nth(2), default, Row(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetValues(Nth(0), new CellRef(-1, 0), Row(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetFormula(Nth(0), new CellRef(0, CellRef.MaxColumns), "1"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => editor.Clear(Nth(0), new CellRange(At("B2"), At("A1")), ClearWhat.All));
+        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetStyle(Nth(0), Range("A1"), 3));
+        Assert.Throws<ArgumentException>(() => editor.SetValues(Nth(0), default, new[,] { { CellValue.Num(1), new CellValue(CellKind.Error, 0, null, CellError.None) } }));
+        Assert.Throws<ArgumentException>(() => editor.SetValues(Nth(0), default, new[,] { { new CellValue(CellKind.Number, double.NaN, null, CellError.None) } }));
         Assert.False(editor.CanUndo);
     }
 
@@ -434,7 +434,7 @@ public sealed class EditorTests
             {
                 var text = workbook.Sheets[sheet].Formulas[id].Text;
                 var isTaken = FormulaText.Check(text) == FormulaProblem.None;
-                Assert.Equal(trees.Of(sheet, at, text).NotSupported != NotSupported.Unreadable, isTaken);
+                Assert.Equal(trees.Of(Nth(sheet), at, text).NotSupported != NotSupported.Unreadable, isTaken);
                 taken += isTaken ? 1 : 0;
             }
         }

@@ -5,9 +5,9 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Engine.Calculation;
 
 /// <summary>Formulas with the same tree in rows that follow each other.</summary>
-internal sealed class FormulaRun(int sheet, int col, int first, int last, FormulaTree tree)
+internal sealed class FormulaRun(SheetId sheet, int col, int first, int last, FormulaTree tree)
 {
-    public int Sheet { get; } = sheet;
+    public SheetId Sheet { get; } = sheet;
 
     public int Col { get; } = col;
 

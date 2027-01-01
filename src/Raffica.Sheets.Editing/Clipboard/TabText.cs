@@ -24,7 +24,7 @@ public static class TabText
     /// <param name="range">The cells.</param>
     /// <param name="culture">How numbers and dates are written.</param>
     /// <returns>The text; null when the sheet is not read to its end, or for more than 67 million characters.</returns>
-    public static string? Write(Workbook workbook, int sheet, CellRange range, CultureInfo culture)
+    public static string? Write(Workbook workbook, SheetId sheet, CellRange range, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(workbook);
         ArgumentNullException.ThrowIfNull(culture);

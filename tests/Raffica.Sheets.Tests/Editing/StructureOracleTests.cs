@@ -155,14 +155,14 @@ public sealed class StructureOracleTests
                     1 => (new CellRange(cells.First with { Row = 0 }, cells.Last with { Row = CellRef.MaxRows - 1 }), to with { First = to.First with { Row = 0 } }),
                     _ => (cells, to),
                 };
-                return ($"Move {cells} of sheet {sheet.Index + 1} to {to.First} of sheet {other.Index + 1}", book.Editor.Move(sheet.Index, cells, other.Index, to.First));
+                return ($"Move {cells} of sheet {sheet.Index + 1} to {to.First} of sheet {other.Index + 1}", book.Editor.Move(sheet.Id, cells, other.Id, to.First));
             case < 17:
                 var what = Enum.GetValues<PasteWhat>()[random.Next(5)];
-                return ($"Copy {what} {cells} of sheet {sheet.Index + 1} to {to} of sheet {other.Index + 1}", book.Editor.Copy(sheet.Index, cells, other.Index, to, what));
+                return ($"Copy {what} {cells} of sheet {sheet.Index + 1} to {to} of sheet {other.Index + 1}", book.Editor.Copy(sheet.Id, cells, other.Id, to, what));
             case 17:
-                return ($"Fill down {cells} of sheet {sheet.Index + 1}", book.Editor.FillDown(sheet.Index, cells));
+                return ($"Fill down {cells} of sheet {sheet.Index + 1}", book.Editor.FillDown(sheet.Id, cells));
             case 18:
-                return ($"Fill right {cells} of sheet {sheet.Index + 1}", book.Editor.FillRight(sheet.Index, cells));
+                return ($"Fill right {cells} of sheet {sheet.Index + 1}", book.Editor.FillRight(sheet.Id, cells));
             default:
                 var by = 1 + random.Next(6);
                 var target = random.Next(4) switch
@@ -172,7 +172,7 @@ public sealed class StructureOracleTests
                     2 => cells with { First = cells.First with { Row = Math.Max(0, cells.First.Row - by) } },
                     _ => cells with { First = cells.First with { Col = Math.Max(0, cells.First.Col - by) } },
                 };
-                return ($"Fill {cells} of sheet {sheet.Index + 1} to {target}", book.Editor.Fill(sheet.Index, cells, target, CultureInfo.InvariantCulture));
+                return ($"Fill {cells} of sheet {sheet.Index + 1} to {target}", book.Editor.Fill(sheet.Id, cells, target, CultureInfo.InvariantCulture));
         }
     }
 
@@ -198,7 +198,7 @@ public sealed class StructureOracleTests
             case 1:
                 return ("redo", book.Editor.Redo());
             case 2:
-                return ($"value at {at}", book.Editor.SetValues(sheet.Index, at, new[,] { { CellValue.Num(random.Next(100)) } }));
+                return ($"value at {at}", book.Editor.SetValues(sheet.Id, at, new[,] { { CellValue.Num(random.Next(100)) } }));
             case 3 or 4:
                 var name = "'" + sheets[random.Next(sheets.Count)].Name.Replace("'", "''", StringComparison.Ordinal) + "'!";
                 var which = random.Next(5);
@@ -210,13 +210,13 @@ public sealed class StructureOracleTests
                     3 => $"ROW()+COUNT({range})",
                     _ => $"SUM({read}:INDEX({range},1,1))",
                 };
-                return ($"formula {which} at {at} of {range}", book.Editor.SetFormula(sheet.Index, at, text));
+                return ($"formula {which} at {at} of {range}", book.Editor.SetFormula(sheet.Id, at, text));
             case 5:
                 var isHidden = random.Next(2) == 0;
-                return (isHidden ? "hidden" : "shown", book.Editor.SetHidden(sheet.Index, at.Row, area.Rows, rows: true, isHidden));
+                return (isHidden ? "hidden" : "shown", book.Editor.SetHidden(sheet.Id, at.Row, area.Rows, rows: true, isHidden));
             default:
                 var kind = s_kinds[random.Next(s_kinds.Length)];
-                return ($"{kind} {area} of sheet {sheet.Index + 1}", s_kinds.Take(4).Contains(kind) ? book.Editor.Insert(sheet.Index, area, kind) : book.Editor.Delete(sheet.Index, area, kind));
+                return ($"{kind} {area} of sheet {sheet.Index + 1}", s_kinds.Take(4).Contains(kind) ? book.Editor.Insert(sheet.Id, area, kind) : book.Editor.Delete(sheet.Id, area, kind));
         }
     }
 

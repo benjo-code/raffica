@@ -6,11 +6,23 @@ using Raffica.Sheets.Xlsx.Reading;
 
 namespace Raffica.Sheets.Xlsx.Writing;
 
-/// <summary>The file a save starts from: its bytes, its parts and the names of their entries.</summary>
-internal sealed record SaveSource(FileImage Image, PackageIndex Package, XlsxLimits Limits)
+/// <summary>The file a save starts from: its bytes, its parts and the sheets they belong to.</summary>
+/// <param name="Image">The bytes.</param>
+/// <param name="Package">The parts.</param>
+/// <param name="Limits">The limits it is read with.</param>
+/// <param name="Sheets">The sheet of the workbook for each of <see cref="PackageIndex.Sheets"/>, in the order of the file.</param>
+internal sealed record SaveSource(FileImage Image, PackageIndex Package, XlsxLimits Limits, IReadOnlyList<SheetId> Sheets)
 {
+    private readonly Dictionary<SheetId, int> _places = Sheets.Index().ToDictionary(each => each.Item, each => each.Index);
+
+    /// <summary>The sheet that is active in the file.</summary>
+    public SheetId ActiveSheet => Sheets[Package.ActiveTab];
+
     /// <summary>All of the file; waits until it was read.</summary>
     public ReadOnlyMemory<byte> Bytes => Image.All();
+
+    /// <summary>The part of a sheet, wherever the sheet stands in the workbook now.</summary>
+    public Uri PartOf(SheetId sheet) => Package.Sheets[_places[sheet]].Part;
 }
 
 /// <summary>The part of a sheet that is copied with nothing changed but whether the sheet is selected.</summary>
@@ -39,7 +51,7 @@ internal sealed class SavePlan
     /// <param name="options">What the caller wants.</param>
     /// <param name="keepCalcChain">See <see cref="XlsxFile.KeepCalcChain"/>.</param>
     /// <param name="token">Asked while a sheet is written.</param>
-    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, MovingParts moving, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
+    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<SheetId, bool> selection, MovingParts moving, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
     {
         (_source, _workbook, _token) = (source, workbook, token);
         _names = new EntryNames(source.Bytes);
@@ -127,7 +139,7 @@ internal sealed class SavePlan
     public ShiftedParts Shifted { get; }
 
     /// <summary>Whether each sheet is selected in the new file, for the sheets this save was about; the others are as they were.</summary>
-    public Dictionary<int, bool> Selection { get; } = [];
+    public Dictionary<SheetId, bool> Selection { get; } = [];
 
     // A result counts as a change of its own: a calculation that stopped, or that could not give every formula one, has written some and left others.
     private static bool MayHoldOldResults(Workbook workbook, CachedValues values) => values switch
@@ -151,7 +163,7 @@ internal sealed class SavePlan
                 var cell = first with { Col = first.Col + i };
                 if (sheet.Cells.Get(cell.Row, cell.Col) is not { Kind: CellKind.Text } header || !string.Equals(header.Text, table.Columns[i], StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new XlsxSaveException(XlsxSaveProblem.TableHeader, sheet.Index, cell);
+                    throw new XlsxSaveException(XlsxSaveProblem.TableHeader, sheet.Id, cell);
                 }
             }
         }
@@ -161,29 +173,28 @@ internal sealed class SavePlan
     /// With another active sheet that one becomes the only selected one, in the views of the model and, by a copy that differs in this alone, in the parts that are not
     /// written anew. Without one nothing changes, and a view an earlier save to another place had changed goes back to what the file says.
     /// </summary>
-    private void SelectSheets(List<Worksheet> written, Dictionary<int, bool> selection)
+    private void SelectSheets(List<Worksheet> written, Dictionary<SheetId, bool> selection)
     {
-        var parts = _source.Package.Sheets;
-        if (_workbook.ActiveSheet == _source.Package.ActiveTab)
+        if (_workbook.ActiveSheet == _source.ActiveSheet)
         {
-            foreach (var (index, isSelected) in selection)
+            foreach (var (sheet, isSelected) in selection)
             {
-                Select(index, isSelected);
+                Select(sheet, isSelected);
             }
 
             return;
         }
 
-        for (var i = 0; i < parts.Count; i++)
+        foreach (var id in _source.Sheets)
         {
-            var part = parts[i].Part;
-            var isActive = i == _workbook.ActiveSheet;
-            var isWritten = written.Contains(_workbook.Sheets[i]);
+            var part = _source.PartOf(id);
+            var isActive = id == _workbook.ActiveSheet;
+            var isWritten = written.Contains(_workbook.Sheet(id));
             var head = SheetHead.Read(_source.Package, part, _source.Limits);
             if (head is not null)
             {
-                selection[i] = head.IsSelected;
-                Selection[i] = isActive;
+                selection[id] = head.IsSelected;
+                Selection[id] = isActive;
                 if (!isWritten && head.IsSelected != isActive)
                 {
                     Selected[_names.Of(part)] = new SelectedCopy(part, head, isActive);
@@ -197,16 +208,16 @@ internal sealed class SavePlan
 
             if (head is not null || isWritten)
             {
-                Select(i, isActive);
+                Select(id, isActive);
             }
         }
 
-        void Select(int index, bool isSelected)
+        void Select(SheetId id, bool isSelected)
         {
-            var sheet = _workbook.Sheets[index];
+            var sheet = _workbook.Sheet(id);
             if (sheet.IsLoaded)
             {
-                sheet.FillView(SelectedSheet.Apply(sheet.View, isSelected, parts[index].Part.OriginalString, _source.Limits));
+                sheet.FillView(SelectedSheet.Apply(sheet.View, isSelected, _source.PartOf(id).OriginalString, _source.Limits));
             }
         }
     }
@@ -228,7 +239,7 @@ internal sealed class SavePlan
 
     private void AddSheet(Worksheet sheet, List<TablePart> tables)
     {
-        var part = _source.Package.Sheets[sheet.Index].Part;
+        var part = _source.PartOf(sheet.Id);
         var tidy = sheet.Tables.Select((table, i) => TablePatch.Apply(table, tables[i].Part.OriginalString, _source.Limits)).ToList();
         for (var i = 0; i < tidy.Count; i++)
         {

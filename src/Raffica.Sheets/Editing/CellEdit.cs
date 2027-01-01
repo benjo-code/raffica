@@ -10,7 +10,7 @@ namespace Raffica.Sheets.Editing;
 /// <param name="original">The content of the cell as an edit shows it. Null when it is not known.</param>
 /// <param name="text">What the entry begins with; the caret stands behind it.</param>
 /// <param name="mode">Whether something is typed over the content or the content is edited.</param>
-internal sealed class CellEdit(int sheet, CellRef cell, string? original, string text, EntryMode mode)
+internal sealed class CellEdit(SheetId sheet, CellRef cell, string? original, string text, EntryMode mode)
 {
     // Without a pointed reference; what is shown says that there is one.
     private EntryMode _mode = mode == EntryMode.Edit ? EntryMode.Edit : EntryMode.Enter;
@@ -24,7 +24,7 @@ internal sealed class CellEdit(int sheet, CellRef cell, string? original, string
     /// <summary>The text, the caret or the mode is another one.</summary>
     public event Action? Changed;
 
-    public int Sheet { get; } = sheet;
+    public SheetId Sheet { get; } = sheet;
 
     public CellRef Cell { get; } = cell;
 

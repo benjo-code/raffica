@@ -153,7 +153,7 @@ public sealed class LinkTests
         using var fixture = new WindowFixture();
         var (window, cells) = await OpenAsync(fixture, WithLink(target, location));
         Click(window, LinkIn(cells, window), RawInputModifiers.Control);
-        Assert.Equal((sheet, false, null), (window.Workspace.Active!.ActiveSheet, window.Host.IsOpen, window.Status.Message));
+        Assert.Equal((Nth(sheet), false, null), (window.Workspace.Active!.ActiveSheet, window.Host.IsOpen, window.Status.Message));
         await WaitAsync(() => cells.Scene is not null);
         Assert.Equal(Range(range), cells.Position.Selection.Primary);
         Layout(window);
@@ -192,7 +192,7 @@ public sealed class LinkTests
         var (window, cells) = await OpenAsync(fixture, WithLink(null, location));
         var before = cells.Position.Selection;
         Click(window, LinkIn(cells, window), RawInputModifiers.Control);
-        Assert.Equal((0, reason), (window.Workspace.Active!.ActiveSheet, window.Status.Message));
+        Assert.Equal((Nth(0), reason), (window.Workspace.Active!.ActiveSheet, window.Status.Message));
         Assert.Same(before, cells.Position.Selection);
     }
 
@@ -201,10 +201,10 @@ public sealed class LinkTests
     {
         using var rest = new ManualResetEventSlim();
         using var fixture = new WindowFixture();
-        fixture.HoldBack(step => step.Sheet == 1 ? rest : null);
+        fixture.HoldBack(step => step.Sheet == Nth(1) ? rest : null);
         var (window, cells) = await OpenAsync(fixture, WithLink(null, "Sheet2!B800"));
         Click(window, LinkIn(cells, window), RawInputModifiers.Control);
-        Assert.Equal((1, null), (window.Workspace.Active!.ActiveSheet, cells.Scene));
+        Assert.Equal((Nth(1), null), (window.Workspace.Active!.ActiveSheet, cells.Scene));
         rest.Set();
         await WaitAsync(() => cells.Scene?.Sheet.IsComplete == true);
         window.CaptureRenderedFrame()?.Dispose();
@@ -266,11 +266,11 @@ public sealed class LinkTests
             window.Workspace.Select(window.Workspace.Tabs[0]);
             Assert.Equal((false, "This workbook has no sheet of cells to show."), (command.IsEnabled, command.DisabledReason!()));
             window.Workspace.Select(window.Workspace.Tabs[1]);
-            window.Workspace.Active!.ShowSheet(1);
+            window.Workspace.Active!.ShowSheet(Nth(1));
             Assert.Equal((false, "Charts are not shown yet."), (command.IsEnabled, command.DisabledReason!()));
             window.Workspace.Select(window.Workspace.Tabs[2]);
-            window.Workspace.Active!.ShowSheet(1);
-            await WaitAsync(() => window.Workspace.Active.Session.FailureOf(1) is not null);
+            window.Workspace.Active!.ShowSheet(Nth(1));
+            await WaitAsync(() => window.Workspace.Active.Session.FailureOf(Nth(1)) is not null);
             Pump();
             Assert.Equal((false, "This sheet could not be read."), (command.IsEnabled, command.DisabledReason!()));
         }

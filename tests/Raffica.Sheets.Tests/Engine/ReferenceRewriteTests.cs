@@ -14,8 +14,8 @@ namespace Raffica.Sheets.Tests.Engine;
 /// </summary>
 public sealed class ReferenceRewriteTests
 {
-    private const int Data = 0;
-    private const int Other = 1;
+    private static readonly SheetId Data = Nth(0);
+    private static readonly SheetId Other = Nth(1);
 
     private static readonly string[] s_sheets = Lines("sheets.txt");
 
@@ -55,12 +55,12 @@ public sealed class ReferenceRewriteTests
         return new CellRange(first, last);
     }
 
-    private static Shift Shift(ShiftKind kind, string area, int toSheet = -1, string to = "A1", int sheet = Data) =>
-        new(sheet, kind, Area(area), toSheet, Area(to).First);
+    private static Shift Shift(ShiftKind kind, string area, SheetId toSheet = default, string to = "A1", SheetId? sheet = null) =>
+        new(sheet ?? Data, kind, Area(area), toSheet, Area(to).First);
 
-    private static string Rewritten(string formula, Shift shift, int home = Data, bool isArray = false)
+    private static string Rewritten(string formula, Shift shift, SheetId? home = null, bool isArray = false)
     {
-        Assert.True(ReferenceRewrite.TryRewrite(formula, home, shift, Book(), out var result, isArray), "The formula was refused.");
+        Assert.True(ReferenceRewrite.TryRewrite(formula, home ?? Data, shift, Book(), out var result, isArray), "The formula was refused.");
         return result;
     }
 
@@ -70,7 +70,7 @@ public sealed class ReferenceRewriteTests
         return result;
     }
 
-    private static string Name(string formula, Shift shift, int? scope = null)
+    private static string Name(string formula, Shift shift, SheetId? scope = null)
     {
         Assert.True(ReferenceRewrite.TryRewriteName(formula, scope, shift, Book(), out var result), "The formula was refused.");
         return result;
@@ -124,8 +124,8 @@ public sealed class ReferenceRewriteTests
             var f = line.Split('\t');
             var (home, before, after) = (f[5], f[6], f[7]);
             var kind = Enum.Parse<ShiftKind>(f[0]);
-            var shift = Shift(kind, f[2], f[3].Length == 0 ? -1 : int.Parse(f[3], CultureInfo.InvariantCulture), f[4].Length == 0 ? "A1" : f[4],
-                int.Parse(f[1], CultureInfo.InvariantCulture));
+            var shift = Shift(kind, f[2], f[3].Length == 0 ? SheetId.None : Nth(int.Parse(f[3], CultureInfo.InvariantCulture)), f[4].Length == 0 ? "A1" : f[4],
+                Nth(int.Parse(f[1], CultureInfo.InvariantCulture)));
             if (home.Contains("plain", StringComparison.Ordinal))
             {
                 // A file has no "@" where Excel reads one cell of a range because the formula is no array formula.
@@ -139,7 +139,7 @@ public sealed class ReferenceRewriteTests
                 "moved" or "movedplain" => ReferenceRewrite.TryRewriteMoved(text, shift, workbook, out result),
                 "name" => ReferenceRewrite.TryRewriteName(text, null, shift, workbook, out result),
                 "plain" => ReferenceRewrite.TryRewrite(text, Data, shift, workbook, out result),
-                _ => ReferenceRewrite.TryRewrite(text, int.Parse(home, CultureInfo.InvariantCulture), shift, workbook, out result, isArray: true),
+                _ => ReferenceRewrite.TryRewrite(text, Nth(int.Parse(home, CultureInfo.InvariantCulture)), shift, workbook, out result, isArray: true),
             };
             var sheets = isRead ? FormulaText.Shown(result) : null;
             if (sheets is not null && IsSame(sheets, after))
@@ -216,7 +216,7 @@ public sealed class ReferenceRewriteTests
             Assert.Same(formula, Name(formula, shift, Data));
         }
 
-        Assert.Same(formula, Rewritten(formula, Shift(ShiftKind.Move, "C5:D9", toSheet: 2, to: "Z99")));
+        Assert.Same(formula, Rewritten(formula, Shift(ShiftKind.Move, "C5:D9", toSheet: Nth(2), to: "Z99")));
     }
 
     [Theory]
@@ -257,7 +257,7 @@ public sealed class ReferenceRewriteTests
         var there = Shift(ShiftKind.Move, "B2:C4", toSheet: Other, to: "F9");
         Assert.Equal("'Other sheet'!F9+'Other sheet'!$G$11+F10+'Other sheet'!G10", Rewritten("B2+Data!$C$4+F10+Data!C3", there));
         Assert.Equal("'Other sheet'!F9+#REF!+F12+B2+'Other sheet'!#REF!", Rewritten("Data!B2+F10+F12+B2+'Other sheet'!G11", there, Other));
-        Assert.Equal("'Other sheet'!F9+F10", Rewritten("Data!B2+F10", there, home: 2));
+        Assert.Equal("'Other sheet'!F9+F10", Rewritten("Data!B2+F10", there, home: Nth(2)));
     }
 
     [Theory]
@@ -333,7 +333,7 @@ public sealed class ReferenceRewriteTests
     [Fact]
     public void AFormulaThatMovesInsideItsSheetIsLikeOneThatStays()
     {
-        foreach (var toSheet in new[] { -1, Data })
+        foreach (var toSheet in new[] { SheetId.None, Data })
         {
             Assert.Equal("F9+A9+local_name+#REF!", Moved("B2+A9+local_name+G11", Shift(ShiftKind.Move, "B2:C4", toSheet, "F9")));
         }
@@ -410,12 +410,12 @@ public sealed class ReferenceRewriteTests
     [InlineData("INDEX(D1:D9,MATCH(1,(C5:C9=1)*1,0))")]
     public void ARangeThatStandsForOneCellMovesOnlyInAnArrayFormula(string formula)
     {
-        foreach (var toSheet in new[] { Data, Other, 2 })
+        foreach (var toSheet in new[] { Data, Other, Nth(2) })
         {
             var shift = Shift(ShiftKind.Move, "C5:C9", toSheet, "F9");
             Assert.False(ReferenceRewrite.TryRewrite(formula, Data, shift, Book(), out var result));
             Assert.Same(formula, result);
-            var there = toSheet == Data ? "F9:F13" : SheetPrefix.Of(s_sheets[toSheet]) + "F9:F13";
+            var there = toSheet == Data ? "F9:F13" : SheetPrefix.Of(s_sheets[NumberOf(toSheet)]) + "F9:F13";
             Assert.Equal(formula.Replace("C5:C9", there, StringComparison.Ordinal), Rewritten(formula, shift, isArray: true));
         }
 
@@ -538,7 +538,7 @@ public sealed class ReferenceRewriteTests
         workbook.AddSheet("a:b");
         foreach (var target in new[] { 1, 2 })
         {
-            var shift = Shift(ShiftKind.Move, "C5", toSheet: target);
+            var shift = Shift(ShiftKind.Move, "C5", toSheet: Nth(target));
             Assert.False(ReferenceRewrite.TryRewrite("C5", Data, shift, workbook, out _));
             Assert.True(ReferenceRewrite.TryRewrite("C6", Data, shift, workbook, out _));
         }

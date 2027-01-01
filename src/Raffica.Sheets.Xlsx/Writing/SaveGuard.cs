@@ -204,7 +204,7 @@ internal sealed class SaveGuard : IDisposable
 
     private bool IsOfFirstStyles(Child child) => _plan.FirstStyles is { } styles && child.Name == "Override" && EntryNames.AreSame(child.PartName, "/" + styles);
 
-    private Uri PartOf(Worksheet sheet) => _before.Package.Sheets[sheet.Index].Part;
+    private Uri PartOf(Worksheet sheet) => _before.PartOf(sheet.Id);
 
     private string NameOf(Worksheet sheet) => _beforeNames.Of(PartOf(sheet));
 
@@ -390,19 +390,22 @@ internal sealed class SaveGuard : IDisposable
             foreach (var sheet in _plan.Sheets)
             {
                 var name = NameOf(sheet);
+
+                // The new file has the sheets in the order of the workbook; the ids of the two have nothing to do with each other.
+                var read = actual.Sheets[sheet.Index];
                 Guarded(XlsxSaveProblem.ModelNotReadable, name, () =>
                 {
                     var differs = WorkbookComparer.SheetDiffers(workbook, actual, sheet.Index, stopRow =>
                     {
                         _token.ThrowIfCancellationRequested();
-                        written.ReadRows(actual.Sheets[sheet.Index], stopRow);
+                        written.ReadRows(read, stopRow);
                     });
                     if (differs)
                     {
                         throw new XlsxSaveException(XlsxSaveProblem.ModelNotReadable, name);
                     }
                 });
-                written.Forget(sheet.Index);
+                written.Forget(read.Id);
             }
         }
         finally

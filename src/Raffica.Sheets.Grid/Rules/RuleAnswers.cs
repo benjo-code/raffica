@@ -126,7 +126,7 @@ internal sealed class RuleAsker
             }
 
             var cells = pieces.Sum(CellsOf);
-            var isKnown = rule.Formulas.All(formula => calculator.IsSupported(sheet.Index, formula, rule.Anchor));
+            var isKnown = rule.Formulas.All(formula => calculator.IsSupported(sheet.Id, formula, rule.Anchor));
             if (!isKnown || cells > left)
             {
                 _skipped.Add(i);
@@ -201,7 +201,7 @@ internal sealed class RuleAsker
             return first is { Kind: CellKind.Number or CellKind.Bool, Number: not 0 } || (first.Kind == CellKind.Text && Operand.IsTrue(first.Text)) ? RuleState.Yes : RuleState.No;
         }
 
-        if (!_calculator.IsCurrent(_sheet.Index, cell, _allWait))
+        if (!_calculator.IsCurrent(_sheet.Id, cell, _allWait))
         {
             return RuleState.Unknown;
         }
@@ -227,7 +227,7 @@ internal sealed class RuleAsker
 
     private CellValue? ValueOf(FormulaRule rule, int formula, CellRef cell, Func<bool> pause)
     {
-        var value = _calculator.EvaluateFrom(_sheet.Index, cell, rule.Formulas[formula], rule.Anchor, pause, out var isRefused, _allWait);
+        var value = _calculator.EvaluateFrom(_sheet.Id, cell, rule.Formulas[formula], rule.Anchor, pause, out var isRefused, _allWait);
         if (isRefused)
         {
             _skipped.Add(_rule);

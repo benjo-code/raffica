@@ -41,27 +41,27 @@ public sealed class ReadsInsideReferencesTests
 
     private sealed class Watcher : IReadWatcher
     {
-        public List<(int Sheet, CellRange Range)> Seen { get; } = [];
+        public List<(SheetId Sheet, CellRange Range)> Seen { get; } = [];
 
         public bool IsInterrupted => false;
 
-        public void Reads(int sheet, CellRange range) => Seen.Add((sheet, range));
+        public void Reads(SheetId sheet, CellRange range) => Seen.Add((sheet, range));
     }
 
     // The first range that is read and in no reference, and how many were read.
     private (string? Outside, int Reads) Check(FormulaTree tree, int sheet, CellRef at, bool isArray)
     {
         var watcher = new Watcher();
-        Evaluator.Calculate(tree, sheet, at, isArray, watcher, out _);
+        Evaluator.Calculate(tree, Nth(sheet), at, isArray, watcher, out _);
         if (tree.IsVolatile)
         {
             return (null, watcher.Seen.Count);
         }
 
-        var known = new List<(int Sheet, CellRange Range)>();
+        var known = new List<(SheetId Sheet, CellRange Range)>();
         foreach (var reference in tree.References)
         {
-            if (reference.TryResolve(sheet, at, out var target, out var range))
+            if (reference.TryResolve(Nth(sheet), at, out var target, out var range))
             {
                 known.Add((target, range));
             }
@@ -107,13 +107,13 @@ public sealed class ReadsInsideReferencesTests
 
         // H20 is a cell that none of them reads.
         var at = new CellRef(19, 7);
-        var tree = Trees.Of(1, at, formula);
+        var tree = Trees.Of(Nth(1), at, formula);
         Assert.Equal(NotSupported.None, tree.NotSupported);
         Assert.False(tree.IsVolatile);
 
         var watcher = new Watcher();
-        Assert.Equal(Outcome.Calculated, Evaluator.Calculate(tree, 1, at, true, watcher, out _));
-        Assert.Contains((1, expected), watcher.Seen);
+        Assert.Equal(Outcome.Calculated, Evaluator.Calculate(tree, Nth(1), at, true, watcher, out _));
+        Assert.Contains((Nth(1), expected), watcher.Seen);
         Assert.Null(Check(tree, 1, at, isArray: true).Outside);
     }
 
@@ -133,7 +133,7 @@ public sealed class ReadsInsideReferencesTests
     {
         Name("Moving", "INDEX(Case!$C:$C,5)");
 
-        Assert.True(Trees.Of(1, new CellRef(19, 7), formula).IsVolatile);
+        Assert.True(Trees.Of(Nth(1), new CellRef(19, 7), formula).IsVolatile);
     }
 
     [Theory]
@@ -151,7 +151,7 @@ public sealed class ReadsInsideReferencesTests
     [InlineData("COUNTIFS(A1:A3,1,B1:B3,2)")]
     public void OtherFormulasKeepTheReferencesTheyAreWrittenWith(string formula)
     {
-        var tree = Trees.Of(1, new CellRef(19, 7), formula);
+        var tree = Trees.Of(Nth(1), new CellRef(19, 7), formula);
 
         Assert.False(tree.IsVolatile);
         Assert.Equal(Lexer.Read(formula).Count(token => token.Kind == TokenKind.Reference), tree.References.Count);
@@ -166,7 +166,7 @@ public sealed class ReadsInsideReferencesTests
             text += $"_xlpm.n{i},_xlpm.n{i - 1}:_xlpm.n{i - 1},";
         }
 
-        var tree = Trees.Of(1, new CellRef(19, 7), text + "SUM(_xlpm.n119))");
+        var tree = Trees.Of(Nth(1), new CellRef(19, 7), text + "SUM(_xlpm.n119))");
 
         Assert.Equal(NotSupported.None, tree.NotSupported);
         Assert.False(tree.IsVolatile);
@@ -181,7 +181,7 @@ public sealed class ReadsInsideReferencesTests
             Name("w" + i + "_", $"Case!{new CellRef(i, i)}");
         }
 
-        var tree = Trees.Of(1, new CellRef(19, 7), "SUM(" + string.Join(':', Enumerable.Range(1, 30).Select(i => $"w{i}_")) + ")");
+        var tree = Trees.Of(Nth(1), new CellRef(19, 7), "SUM(" + string.Join(':', Enumerable.Range(1, 30).Select(i => $"w{i}_")) + ")");
 
         Assert.True(tree.IsVolatile);
         Assert.Equal(30, tree.References.Count);
@@ -204,7 +204,7 @@ public sealed class ReadsInsideReferencesTests
             // Where the case was asked, and in the middle of the values, where a range is intersected.
             foreach (var at in (CellRef[])[default, new CellRef(4, 2)])
             {
-                var tree = Trees.Of(1, at, text);
+                var tree = Trees.Of(Nth(1), at, text);
 
                 // OFFSET and INDIRECT always are.
                 volatiles += tree.IsVolatile && !text.Contains("OFFSET(", StringComparison.Ordinal) && !text.Contains("INDIRECT(", StringComparison.Ordinal) ? 1 : 0;
@@ -244,7 +244,7 @@ public sealed class ReadsInsideReferencesTests
                 ? $"SUM({Range(random, 3)})"
                 : $"SUMIF({Range(random, 1)},\">0\",{Range(random, 2)})";
             text = random.Next(4) == 0 ? $"_xlfn.LET(_xlpm.x,{Range(random, 1)},{text.Replace("Here_", "_xlpm.x", StringComparison.Ordinal)})" : text;
-            var tree = Trees.Of(1, from, text);
+            var tree = Trees.Of(Nth(1), from, text);
             Assert.True(tree.NotSupported == NotSupported.None, text);
             volatiles += tree.IsVolatile ? 1 : 0;
             foreach (var row in (int[])[from.Row, random.Next(12), MaxRow - random.Next(12)])

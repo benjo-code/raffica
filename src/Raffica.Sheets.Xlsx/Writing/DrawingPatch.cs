@@ -238,12 +238,12 @@ internal static class DrawingPatch
             }
         }
 
-        public override MovingItem? Follow(CellStep step, int? sheet, int? home)
+        public override MovingItem? Follow(CellStep step, SheetId? sheet, SheetId? home)
         {
             var now = this;
-            if (sheet is { } index && IsAnchor)
+            if (sheet is { } own && IsAnchor)
             {
-                if (At is not { } anchor || !step.TryFollow(index, ref anchor))
+                if (At is not { } anchor || !step.TryFollow(own, ref anchor))
                 {
                     return null;
                 }

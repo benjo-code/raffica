@@ -18,7 +18,7 @@ internal sealed partial class SheetsWindow
     private bool _isNavigatorWanted;
 
     // The sheet the navigator knows to be on screen, null while the pane is not open.
-    private (SheetsTab Tab, int Sheet)? _marked;
+    private (SheetsTab Tab, SheetId Sheet)? _marked;
 
     // A row of the navigator is on its way to its place, and stays marked there.
     private bool _isFollowing;
@@ -157,7 +157,7 @@ internal sealed partial class SheetsWindow
     }
 
     /// <summary>Shows a sheet where it was left and says its name: the keyboard stays in the cells, and nothing else would tell.</summary>
-    private static void ShowSheet(SheetsTab tab, int sheet)
+    private static void ShowSheet(SheetsTab tab, SheetId sheet)
     {
         if (sheet == tab.ActiveSheet)
         {
@@ -165,7 +165,7 @@ internal sealed partial class SheetsWindow
         }
 
         tab.ShowSheet(sheet);
-        var entry = tab.Session.Outline.Sheets[sheet];
+        var entry = tab.Session.Outline.Sheet(sheet);
         var name = SheetWording.NameOf(entry);
         tab.View.Cells.Announcer.Say(entry.Kind == SheetKind.Cells ? name : $"{name}. {tab.View.Statement}");
     }
@@ -179,14 +179,15 @@ internal sealed partial class SheetsWindow
     }
 
     /// <summary>The visible sheet in front of or behind the one on screen, in the order of the file. When none is on screen the first one is behind it.</summary>
-    private static int? NeighborOf(SheetsTab tab, int step)
+    private static SheetId? NeighborOf(SheetsTab tab, int step)
     {
         var sheets = tab.Session.Outline.Sheets;
-        for (var i = tab.ActiveSheet + step; i >= 0 && i < sheets.Count; i += step)
+        var active = tab.ActiveSheet == SheetId.None ? -1 : tab.Session.Outline.Sheet(tab.ActiveSheet).Index;
+        for (var i = active + step; i >= 0 && i < sheets.Count; i += step)
         {
             if (sheets[i].Visibility == SheetVisibility.Visible)
             {
-                return i;
+                return sheets[i].Id;
             }
         }
 
@@ -197,7 +198,7 @@ internal sealed partial class SheetsWindow
     {
         var isBack = id == SheetsCommandIds.PreviousSheet;
         return NeighborOf(tab, isBack ? -1 : 1) is not null ? null
-            : tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells
+            : tab.ActiveSheet == SheetId.None ? SheetsStrings.NoSheetOfCells
             : isBack ? SheetsStrings.ReasonFirstSheet
             : SheetsStrings.ReasonLastSheet;
     }

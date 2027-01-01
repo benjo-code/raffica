@@ -8,6 +8,8 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="xunit.v3" />
     <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
+    <Compile Include="..\Shared\SheetIds.cs" Link="Shared\SheetIds.cs" />
+    <Using Include="Raffica.TestSupport.SheetIds" Static="true" />
     <ProjectReference Include="..\..\bench\sheets-bench\SheetsBench.csproj" />
     <ProjectReference Include="..\..\bench\sheets-corpus\SheetsCorpus.csproj" />
     <ProjectReference Include="..\..\src\Raffica.Sheets.Csv\Raffica.Sheets.Csv.csproj" />

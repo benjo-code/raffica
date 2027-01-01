@@ -78,7 +78,7 @@ public sealed class CalculatorPauseTests
             book.Calculator.MarkAll();
             Assert.True(CellRange.TryParse("Y1:Z1", out var view));
             var left = n;
-            if (!book.Calculator.Run(() => left-- <= 0, 0, view))
+            if (!book.Calculator.Run(() => left-- <= 0, Nth(0), view))
             {
                 Assert.False(book.Calculator.CachedValuesAreCurrent);
                 unfinished += book.Calculator.WaitingCells == 0 ? 1 : 0;
@@ -105,7 +105,7 @@ public sealed class CalculatorPauseTests
         book.Edit("A1", 2);
         Assert.True(CellRange.TryParse("A496:Z500", out var view));
 
-        Assert.False(book.Calculator.Run(() => book["C500", 1] != CellValue.Num(0), 1, view));
+        Assert.False(book.Calculator.Run(() => book["C500", 1] != CellValue.Num(0), Nth(1), view));
 
         Assert.Equal(CellValue.Num(498), book["B496", 1]);
         Assert.Equal(CellValue.Num(502), book["B500", 1]);
@@ -116,7 +116,7 @@ public sealed class CalculatorPauseTests
 
         // Another view goes first after a pause.
         Assert.True(CellRange.TryParse("B1000", out view));
-        Assert.False(book.Calculator.Run(() => book["B1000"] != CellValue.Num(0), 0, view));
+        Assert.False(book.Calculator.Run(() => book["B1000"] != CellValue.Num(0), Nth(0), view));
         Assert.Equal(CellState.Current, book.State("B1000"));
         Assert.Equal(1_993, book.Calculator.WaitingCells);
     }
@@ -213,11 +213,11 @@ public sealed class CalculatorPauseTests
 
             // It begins anew after an interruption, with its old value till then.
             sheet.SetResult(default, CellValue.Num(7));
-            calculator.CellsChanged(0, default);
+            calculator.CellsChanged(Nth(0), default);
             asked = 0;
             Assert.False(calculator.Run(() => asked++ == 5));
             Assert.Equal(CellValue.Num(7), sheet.Cells.Get(0, 0));
-            Assert.Equal(CellState.Waiting, calculator.StateOf(0, default));
+            Assert.Equal(CellState.Waiting, calculator.StateOf(Nth(0), default));
             Assert.True(calculator.Run(() => false));
             Assert.Equal(CellValue.Num(600_000), sheet.Cells.Get(0, 0));
         }
@@ -337,7 +337,7 @@ public sealed class CalculatorPauseTests
                     break;
             }
 
-            calculator?.CellsChanged(sheet, range);
+            calculator?.CellsChanged(Nth(sheet), range);
         };
     }
 
@@ -352,8 +352,8 @@ public sealed class CalculatorPauseTests
                     var at = new CellRef(row, col);
                     var (left, right) = (sheet.Cells.Get(row, col), actual.Sheets[sheet.Index].Cells.Get(row, col));
                     Assert.True(
-                        left == right && full.StateOf(sheet.Index, at) == calculator.StateOf(sheet.Index, at),
-                        $"{what}, {sheet.Name}!{at}: {CalculatedBook.Text(left)} {full.StateOf(sheet.Index, at)}, but {CalculatedBook.Text(right)} {calculator.StateOf(sheet.Index, at)}");
+                        left == right && full.StateOf(sheet.Id, at) == calculator.StateOf(sheet.Id, at),
+                        $"{what}, {sheet.Name}!{at}: {CalculatedBook.Text(left)} {full.StateOf(sheet.Id, at)}, but {CalculatedBook.Text(right)} {calculator.StateOf(sheet.Id, at)}");
                 }
             }
         }
@@ -370,20 +370,20 @@ public sealed class CalculatorPauseTests
         {
             var range = new CellRange(new CellRef(3, 1), new CellRef(Rows + 6, 7));
             var states = Enumerable.Range(3, Rows + 4).SelectMany(row => Enumerable.Range(1, 7).Select(col => new CellRef(row, col)))
-                .Select(cell => (cell, State: calculator.StateOf(sheet.Index, cell)))
+                .Select(cell => (cell, State: calculator.StateOf(sheet.Id, cell)))
                 .Where(cell => cell.State is CellState.Waiting or CellState.Stale or CellState.Cycle)
                 .ToDictionary(cell => cell.cell, cell => cell.State);
-            Assert.Equal(states.OrderBy(cell => (cell.Key.Row, cell.Key.Col)), calculator.NotCurrentIn(sheet.Index, range).OrderBy(cell => (cell.Key.Row, cell.Key.Col)));
+            Assert.Equal(states.OrderBy(cell => (cell.Key.Row, cell.Key.Col)), calculator.NotCurrentIn(sheet.Id, range).OrderBy(cell => (cell.Key.Row, cell.Key.Col)));
 
             // Or every formula waits that is not worth less, with the cells that arrays fill.
             var results = workbook.Sheets[sheet.Index].ArrayRanges().Select(array => array.Range).ToList();
-            var all = calculator.NotCurrentIn(sheet.Index, range, allWait: true);
+            var all = calculator.NotCurrentIn(sheet.Id, range, allWait: true);
             Assert.All(states, cell => Assert.Equal(cell.Value, all[cell.Key]));
             Assert.All(all.Keys.Except(states.Keys), cell => Assert.Equal(CellState.Waiting, all[cell]));
             Assert.All(
                 Enumerable.Range(3, Rows + 4).SelectMany(row => Enumerable.Range(1, 7).Select(col => new CellRef(row, col))),
                 cell => Assert.Equal(states.ContainsKey(cell) || sheet.Cells.Formula(cell.Row, cell.Col) >= 0 || results.Exists(array => array.Contains(cell)), all.ContainsKey(cell)));
-            count += calculator.NotCurrentIn(sheet.Index, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1))).Count;
+            count += calculator.NotCurrentIn(sheet.Id, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1))).Count;
         }
 
         Assert.Equal(calculator.HasNotCurrent, count > 0);
@@ -402,11 +402,11 @@ public sealed class CalculatorPauseTests
         book.Edit("A1", 10);
 
         var view = new CellRange(new CellRef(295, 2), new CellRef(299, 2));
-        Assert.True(book.Calculator.RunView(() => false, 0, view));
+        Assert.True(book.Calculator.RunView(() => false, Nth(0), view));
 
         Assert.Equal("C300=618 Current, B299=309 Current, B300=301 Waiting, B1=2 Waiting", book.Show("C300", "B299", "B300", "B1"));
-        Assert.Empty(book.Calculator.NotCurrentIn(0, view));
-        Assert.Equal(299, book.Calculator.NotCurrentIn(0, new CellRange(new CellRef(0, 1), new CellRef(299, 1))).Count);
+        Assert.Empty(book.Calculator.NotCurrentIn(Nth(0), view));
+        Assert.Equal(299, book.Calculator.NotCurrentIn(Nth(0), new CellRange(new CellRef(0, 1), new CellRef(299, 1))).Count);
         book.Run();
         Assert.Equal(("B300=310 Current", false), (book.Show("B300"), book.Calculator.HasNotCurrent));
     }
@@ -430,8 +430,8 @@ public sealed class CalculatorPauseTests
     {
         var book = new CalculatedBook().Fill("A1", "=NOSUCH(1)", 5).Fill("B1", "=1+1", 2);
 
-        Assert.Equal(NotSupported.None, book.Calculator.ReasonOf(0, new CellRef(0, 1)));
-        Assert.NotEqual(NotSupported.None, book.Calculator.ReasonOf(0, default));
+        Assert.Equal(NotSupported.None, book.Calculator.ReasonOf(Nth(0), new CellRef(0, 1)));
+        Assert.NotEqual(NotSupported.None, book.Calculator.ReasonOf(Nth(0), default));
         Assert.False(book.Calculator.IsPrepared);
     }
 }

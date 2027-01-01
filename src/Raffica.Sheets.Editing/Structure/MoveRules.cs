@@ -8,7 +8,7 @@ namespace Raffica.Sheets.Editing.Structure;
 /// these it comes apart, as in Excel. What a rule says of the cells that others are moved to stays when nothing else of it changes, and goes otherwise, or when whole rows or
 /// columns move on their sheet: Excel does so too (probed, testdata/sheets-copies). The rules that cells take to another sheet are copies.
 /// </summary>
-internal sealed class MoveRules(FormulaFollower follower, MovePlaces places, int sheet) : IRuleFollower
+internal sealed class MoveRules(FormulaFollower follower, MovePlaces places, SheetId sheet) : IRuleFollower
 {
     private readonly bool _isTouched = sheet == places.FromSheet || sheet == places.ToSheet;
     private readonly bool _cutsTarget = !places.LeavesSheet && (places.AreRows || places.AreColumns);

@@ -16,14 +16,14 @@ public sealed partial class Calculator
     private readonly CellBits _open = new();
     private readonly Dictionary<Cell, (Cell First, bool HasReadStale)> _waitsFor = [];
     private readonly Watcher _watcher = new();
-    private (int Sheet, CellRange Range) _view = (-1, default);
+    private (SheetId Sheet, CellRange Range) _view;
     private bool _isIterative;
 
     /// <summary>
     /// Calculates what waits, that in <paramref name="view"/> first; true when nothing waits any more. When <paramref name="pause"/> gives true because a change is
     /// waiting, it stops: a formula that was interrupted has its old value and begins anew the next time. The formulas are read before if they have not been yet.
     /// </summary>
-    public bool Run(Func<bool> pause, int viewSheet = -1, CellRange view = default)
+    public bool Run(Func<bool> pause, SheetId viewSheet = default, CellRange view = default)
     {
         if (!RunView(pause, viewSheet, view))
         {
@@ -35,9 +35,9 @@ public sealed partial class Calculator
             // More than once when a range that has grown makes cells wait that were passed already.
             while (_waiting.Count > 0)
             {
-                for (var sheet = 0; _waiting.Count > 0 && sheet < workbook.Sheets.Count; sheet++)
+                foreach (var sheet in workbook.Sheets)
                 {
-                    if (!Calculate(sheet, s_wholeSheet, pause))
+                    if (_waiting.Count > 0 && !Calculate(sheet.Id, s_wholeSheet, pause))
                     {
                         return false;
                     }
@@ -58,7 +58,7 @@ public sealed partial class Calculator
     /// something else to do before the rest, such as a sheet to load; its cells can come out differently then, so <see cref="Reset"/> makes those wait again that read it.
     /// True when nothing waits in the view any more.
     /// </summary>
-    public bool RunView(Func<bool> pause, int viewSheet, CellRange view)
+    public bool RunView(Func<bool> pause, SheetId viewSheet, CellRange view)
     {
         ArgumentNullException.ThrowIfNull(pause);
         if (!Prepare(pause))
@@ -80,7 +80,7 @@ public sealed partial class Calculator
         }
 
         // More than once when a range that has grown makes cells wait that were passed already.
-        while (viewSheet >= 0 && _waiting.Any(viewSheet, view))
+        while (viewSheet != SheetId.None && _waiting.Any(viewSheet, view))
         {
             if (!Calculate(viewSheet, view, pause))
             {
@@ -167,7 +167,7 @@ public sealed partial class Calculator
         _waitsFor.Clear();
     }
 
-    private bool Calculate(int sheet, CellRange range, Func<bool> pause)
+    private bool Calculate(SheetId sheet, CellRange range, Func<bool> pause)
     {
         foreach (var at in _waiting.In(sheet, range))
         {
@@ -224,7 +224,7 @@ public sealed partial class Calculator
                 // Whoever took the formula out has not said so.
                 Done(cell);
             }
-            else if (tree.NotSupported != NotSupported.None || workbook.Sheets[cell.Sheet].HasLostFormulas || array is { CanCalculate: false })
+            else if (tree.NotSupported != NotSupported.None || workbook.Sheet(cell.Sheet).HasLostFormulas || array is { CanCalculate: false })
             {
                 if (!Refuse(cell))
                 {
@@ -369,7 +369,7 @@ public sealed partial class Calculator
     // Where a stale value led into the circle, nobody knows whether there is one: its cells are stale then, and so is what reads them.
     private void SettleCircle(Cell cell, bool isStale)
     {
-        var value = workbook.Sheets[cell.Sheet].Cells.Get(cell.At.Row, cell.At.Col);
+        var value = workbook.Sheet(cell.Sheet).Cells.Get(cell.At.Row, cell.At.Col);
         var keeps = _isIterative && value.Kind != CellKind.Empty;
         var array = ArrayAt(cell);
         if (array is null)
@@ -406,7 +406,7 @@ public sealed partial class Calculator
             _lacking.Add(cell.Sheet, cell.At);
         }
 
-        var worksheet = workbook.Sheets[cell.Sheet];
+        var worksheet = workbook.Sheet(cell.Sheet);
         var hasValue = worksheet.Cells.Get(cell.At.Row, cell.At.Col).Kind != CellKind.Empty;
         var array = ArrayAt(cell);
         if (!hasValue && !worksheet.HasLostFormulas && array is null or { CanCalculate: true })
@@ -440,7 +440,7 @@ public sealed partial class Calculator
 
     private void Settle(Cell cell, in CellValue value)
     {
-        var worksheet = workbook.Sheets[cell.Sheet];
+        var worksheet = workbook.Sheet(cell.Sheet);
         if ((_edited is not null || _lacksSheet) && worksheet.Cells.Get(cell.At.Row, cell.At.Col) != value)
         {
             if (_edited?.Contains(cell.Sheet, cell.At) == false)
@@ -531,10 +531,10 @@ public sealed partial class Calculator
         return _waiting.Count > before;
     }
 
-    private readonly record struct Cell(int Sheet, CellRef At);
+    private readonly record struct Cell(SheetId Sheet, CellRef At);
 
     // On the stack: a formula, or a range whose waiting cells from Next on are to be calculated.
-    private readonly record struct Frame(int Sheet, CellRange Range, CellRef Next, bool IsCell)
+    private readonly record struct Frame(SheetId Sheet, CellRange Range, CellRef Next, bool IsCell)
     {
         public static Frame Of(Cell cell) => new(cell.Sheet, default, cell.At, IsCell: true);
     }
@@ -574,7 +574,7 @@ public sealed partial class Calculator
 
         public void BeginFormula() => (IsAsked, WaitsFor, HasReadStale, _cells, _questions) = (false, null, false, 0, 0);
 
-        public void Reads(int sheet, CellRange range)
+        public void Reads(SheetId sheet, CellRange range)
         {
             if (WaitsFor is null)
             {

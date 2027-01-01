@@ -252,7 +252,7 @@ public sealed class BlockedSpillTests
             {
                 // Whatever it wants at last is stale, though it wanted other cells most of the time.
                 Assert.Equal(CellValue.Num(last), book["A9"]);
-                Assert.All(Enumerable.Range(3, last - 1), col => Assert.Equal(CellState.Stale, book.Calculator.StateOf(0, new CellRef(3, col))));
+                Assert.All(Enumerable.Range(3, last - 1), col => Assert.Equal(CellState.Stale, book.Calculator.StateOf(Nth(0), new CellRef(3, col))));
             }
         }
 

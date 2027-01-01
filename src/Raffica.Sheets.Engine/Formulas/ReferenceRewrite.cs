@@ -33,7 +33,7 @@ public static class ReferenceRewrite
     /// Whether it is an array formula. In any other one "C5:C9*2" stands for the cell in the row or column of the formula, and Excel leaves such a range when its cells
     /// move, unless the formula reads one of them in another way too. So a move that would change nothing but such ranges is refused.
     /// </param>
-    public static bool TryRewrite(string formula, int formulaSheet, Shift shift, Workbook workbook, out string result, bool isArray = false) =>
+    public static bool TryRewrite(string formula, SheetId formulaSheet, Shift shift, Workbook workbook, out string result, bool isArray = false) =>
         new Pass(formula, formulaSheet, shift, workbook) { IsArray = isArray }.TryRun(out result);
 
     /// <summary>
@@ -49,18 +49,18 @@ public static class ReferenceRewrite
         new Pass(formula, shift.Sheet, shift, workbook) { IsMoved = true, SheetNames = sheetNames }.TryRun(out result);
 
     /// <summary>The defined names that are limited to a sheet.</summary>
-    public static IReadOnlySet<string> NamesOf(Workbook workbook, int sheet)
+    public static IReadOnlySet<string> NamesOf(Workbook workbook, SheetId sheet)
     {
         ArgumentNullException.ThrowIfNull(workbook);
-        return workbook.Names.Where(n => n.SheetIndex == sheet).Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return workbook.Names.Where(n => n.Sheet == sheet).Select(n => n.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
     /// Rewrites what a defined name stands for; <paramref name="nameSheet"/> is the sheet the name is limited to, null for the whole workbook. Only what has a dollar
     /// sign follows: the rest of a reference in a name has its place from the cell that asks.
     /// </summary>
-    public static bool TryRewriteName(string formula, int? nameSheet, Shift shift, Workbook workbook, out string result) =>
-        new Pass(formula, nameSheet ?? Pass.NoSheet, shift, workbook) { IsName = true }.TryRun(out result);
+    public static bool TryRewriteName(string formula, SheetId? nameSheet, Shift shift, Workbook workbook, out string result) =>
+        new Pass(formula, nameSheet ?? SheetId.None, shift, workbook) { IsName = true }.TryRun(out result);
 
     /// <summary>The two ends of a reference by their zero-based rows and columns, in the order they are written.</summary>
     private readonly record struct Ends(CellRef First, CellRef Last)
@@ -84,14 +84,17 @@ public static class ReferenceRewrite
 
     private sealed class Pass
     {
-        public const int NoSheet = -1;
+        // The row or column of an end that has only the other one: "A:C" has no rows.
+        private const int NoPart = -1;
 
         private readonly string _formula;
-        private readonly int _home;
+
+        // None for a name of the whole workbook.
+        private readonly SheetId _home;
         private readonly Shift _shift;
         private readonly Workbook _workbook;
         private readonly ShiftRules _rules;
-        private readonly int _toSheet;
+        private readonly SheetId _toSheet;
         private readonly string _source;
         private readonly string _target;
         private StringBuilder? _written;
@@ -99,15 +102,15 @@ public static class ReferenceRewrite
         private bool _isFollowed;
         private bool _isInDoubt;
 
-        public Pass(string formula, int home, Shift shift, Workbook workbook)
+        public Pass(string formula, SheetId home, Shift shift, Workbook workbook)
         {
             ArgumentNullException.ThrowIfNull(formula);
             ArgumentNullException.ThrowIfNull(workbook);
             (_formula, _home, _shift, _workbook) = (formula, home, shift, workbook);
             _rules = new ShiftRules(shift);
             _toSheet = _rules.LeavesSheet ? shift.ToSheet : shift.Sheet;
-            _source = workbook.Sheets[shift.Sheet].Name;
-            _target = workbook.Sheets[_toSheet].Name;
+            _source = workbook.Sheet(shift.Sheet).Name;
+            _target = workbook.Sheet(_toSheet).Name;
         }
 
         public bool IsMoved { get; init; }
@@ -211,7 +214,7 @@ public static class ReferenceRewrite
             return SheetNames.Contains(word);
         }
 
-        private int SheetOf(in Token token)
+        private SheetId SheetOf(in Token token)
         {
             if (token.Sheet is not { } sheet)
             {
@@ -220,7 +223,7 @@ public static class ReferenceRewrite
 
             return string.Equals(sheet, _source, StringComparison.OrdinalIgnoreCase) ? _shift.Sheet
                 : string.Equals(sheet, _target, StringComparison.OrdinalIgnoreCase) ? _toSheet
-                : NoSheet;
+                : SheetId.None;
         }
 
         private bool TryReference(in Token token)
@@ -234,7 +237,7 @@ public static class ReferenceRewrite
             }
 
             var sheet = SheetOf(token);
-            var isUnknown = IsName && token.Sheet is null && _home == NoSheet;
+            var isUnknown = IsName && token.Sheet is null && _home == SheetId.None;
             if (!isUnknown && sheet != _shift.Sheet && sheet != _toSheet)
             {
                 return true;
@@ -264,7 +267,7 @@ public static class ReferenceRewrite
             }
         }
 
-        private ShiftOutcome Of(bool isRange, int sheet, ref Ends ends)
+        private ShiftOutcome Of(bool isRange, SheetId sheet, ref Ends ends)
         {
             var box = ends.Box;
             var outcome = sheet == _toSheet && _rules.LeavesSheet ? _rules.OnTarget(ref box) : _rules.OnSource(ref box, isRange);
@@ -276,7 +279,7 @@ public static class ReferenceRewrite
         /// In a name a part without a dollar sign is a distance. Excel lets a range follow as a whole only when both ends have the same dollar signs, and otherwise each
         /// end on its own.
         /// </summary>
-        private ShiftOutcome OfName(in Token token, bool isRange, int sheet, ref Ends ends)
+        private ShiftOutcome OfName(in Token token, bool isRange, SheetId sheet, ref Ends ends)
         {
             var (first, last) = (token.First, token.Last);
             var hasOneSign = first.FixedRow != last.FixedRow || first.FixedColumn != last.FixedColumn;
@@ -319,7 +322,7 @@ public static class ReferenceRewrite
         }
 
         /// <summary>Whole rows or columns take along each part that has a dollar sign on their axis.</summary>
-        private ShiftOutcome OfNameAlong(in Token token, bool isRange, int sheet, bool rows, bool hasOneSign, ref Ends ends)
+        private ShiftOutcome OfNameAlong(in Token token, bool isRange, SheetId sheet, bool rows, bool hasOneSign, ref Ends ends)
         {
             var (isFirstFixed, isLastFixed) = rows ? (token.First.FixedRow, token.Last.FixedRow) : (token.First.FixedColumn, token.Last.FixedColumn);
             if (!hasOneSign)
@@ -333,7 +336,7 @@ public static class ReferenceRewrite
             return isDeleted ? ShiftOutcome.Deleted : ShiftOutcome.Kept;
         }
 
-        private ShiftOutcome OfCell(int sheet, ref CellRef cell)
+        private ShiftOutcome OfCell(SheetId sheet, ref CellRef cell)
         {
             var ends = new Ends(cell, cell);
             var outcome = Of(false, sheet, ref ends);
@@ -392,8 +395,8 @@ public static class ReferenceRewrite
                 firstEnd--;
             }
 
-            WriteEnd(token.TargetStart, firstEnd, token.First, isWholeColumns ? NoSheet : now.First.Row, isWholeRows ? NoSheet : now.First.Col);
-            WriteEnd(second, end, token.Last, isWholeColumns ? NoSheet : now.Last.Row, isWholeRows ? NoSheet : now.Last.Col);
+            WriteEnd(token.TargetStart, firstEnd, token.First, isWholeColumns ? NoPart : now.First.Row, isWholeRows ? NoPart : now.First.Col);
+            WriteEnd(second, end, token.Last, isWholeColumns ? NoPart : now.Last.Row, isWholeRows ? NoPart : now.Last.Col);
             return true;
         }
 

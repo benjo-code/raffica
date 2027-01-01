@@ -92,8 +92,8 @@ internal static class WorkbookReader
         {
             var attributes = new ElementAttributes(reader, partName);
             var name = EscapedText.Unescape(attributes.TakeRequired("name"));
-            var sheet = attributes.TakeInt("localSheetId");
-            if (sheet < 0 || sheet >= workbook.Sheets.Count)
+            var place = attributes.TakeInt("localSheetId");
+            if (place < 0 || place >= workbook.Sheets.Count)
             {
                 throw XlsxFormatException.ForPart(partName);
             }
@@ -102,7 +102,7 @@ internal static class WorkbookReader
 
             // xml:space says how the text is written, not what it is.
             attributes.Take("space", Names.Xml);
-            workbook.Names.Fill(new DefinedName(name, sheet, text.ReadFormula(reader).ToString(), hidden, attributes.Rest()));
+            workbook.Names.Fill(new DefinedName(name, place is { } own ? workbook.Sheets[own].Id : null, text.ReadFormula(reader).ToString(), hidden, attributes.Rest()));
         });
     }
 }

@@ -50,9 +50,9 @@ public sealed class SessionSaveTests : SessionFixture
         var path = Workbook(Numbers(3));
         var session = await OpenAsync(path, openWorkbook: Held());
         await UntilIdleAsync(session);
-        var before = session.EditAsync(0, Type(0, "A1", 10));
+        var before = session.EditAsync(Nth(0), Type(0, "A1", 10));
         var save = session.SaveAsync(path, isSaveAs: false, overwriteChanged: false);
-        var after = session.EditAsync(0, Type(0, "A1", 20));
+        var after = session.EditAsync(Nth(0), Type(0, "A1", 20));
         Assert.True(await Task.Run(() => _written.Wait(Patience, Token), Token));
 
         // What was typed meanwhile interrupts nothing, and waits.
@@ -94,9 +94,9 @@ public sealed class SessionSaveTests : SessionFixture
             return file;
         });
         await UntilIdleAsync(session);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var save = session.SaveAsync(path, isSaveAs: false, overwriteChanged: false);
-        var (second, third) = (session.EditAsync(0, Type(0, "A2", 20)), session.EditAsync(0, Type(0, "A2", 30)));
+        var (second, third) = (session.EditAsync(Nth(0), Type(0, "A2", 20)), session.EditAsync(Nth(0), Type(0, "A2", 30)));
         Assert.Equal(SaveProblem.WriteFailed, (await SavedAsync(save)).Failure?.Problem);
         await DoneAsync(second);
         await DoneAsync(third);
@@ -117,7 +117,7 @@ public sealed class SessionSaveTests : SessionFixture
         // The file asks for a calculation, which it gets when it is opened.
         var path = Write(new XlsxBuilder().Workbook(after: "<calcPr fullCalcOnLoad=\"1\"/>").Sheet(Sheet("A1+1", 5)).Build());
         var session = await ReadAsync(path);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var reply = await SavedAsync(session.SaveAsync(path, isSaveAs: false, overwriteChanged: false));
         Assert.Equal((null, 0), (reply.Failure, reply.NotCurrent));
         Assert.Equal((10, 11, false), Read(path));
@@ -128,7 +128,7 @@ public sealed class SessionSaveTests : SessionFixture
     {
         var path = Workbook(Sheet("WEBSERVICE(A1)", 5));
         var session = await ReadAsync(path);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var reply = await SavedAsync(session.SaveAsync(path, isSaveAs: false, overwriteChanged: false));
         Assert.Equal((null, 1), (reply.Failure, reply.NotCurrent));
         Assert.Equal((10, 5, true), Read(path));
@@ -141,7 +141,7 @@ public sealed class SessionSaveTests : SessionFixture
     {
         var path = Write(new XlsxBuilder().Workbook(after: settings).Sheet(Sheet("A1+1", 2)).Build());
         var session = await ReadAsync(path);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         await UntilIdleAsync(session);
         Assert.Equal(CalcPhase.WaitsForUser, session.Status.Calculation.Phase);
         Assert.Null((await SavedAsync(session.SaveAsync(path, isSaveAs: false, overwriteChanged: false))).Failure);
@@ -160,7 +160,7 @@ public sealed class SessionSaveTests : SessionFixture
 
         // Each look at the clock is a second. The save is there before the calculation can go on behind the edit.
         Tick = 1_000;
-        var edit = session.EditAsync(0, Type(0, "A1", 10));
+        var edit = session.EditAsync(Nth(0), Type(0, "A1", 10));
         var reply = await SavedAsync(session.SaveAsync(path, isSaveAs: false, overwriteChanged: false));
         await DoneAsync(edit);
         Assert.Equal((null, 0), (reply.Failure, reply.NotCurrent));
@@ -189,7 +189,7 @@ public sealed class SessionSaveTests : SessionFixture
         var path = Text("id;name\n1;a\n2;b\n");
         var content = await File.ReadAllBytesAsync(path, Token);
         var session = await ReadAsync(path);
-        await DoneAsync(session.EditAsync(0, TypeFormula(0, "C2", "A2+A3")));
+        await DoneAsync(session.EditAsync(Nth(0), TypeFormula(0, "C2", "A2+A3")));
 
         // Not over itself, whatever anybody says; the user has a choice after that.
         Assert.Equal(SaveProblem.TargetIsNoWorkbook, (await SavedAsync(session.SaveAsync(path, isSaveAs: true, overwriteChanged: true))).Failure?.Problem);
@@ -209,7 +209,7 @@ public sealed class SessionSaveTests : SessionFixture
         }
 
         // From now on it is the file that is open.
-        await DoneAsync(session.EditAsync(0, Type(0, "A2", 5)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A2", 5)));
         Assert.Null((await SavedAsync(session.SaveAsync(target, isSaveAs: false, overwriteChanged: false))).Failure);
     }
 
@@ -245,8 +245,8 @@ public sealed class SessionSaveTests : SessionFixture
     {
         var path = Workbook(Numbers(3), Numbers(3) + "<bad");
         var session = await ReadAsync(path);
-        Assert.NotNull(session.FailureOf(1));
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        Assert.NotNull(session.FailureOf(Nth(1)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         Assert.Null((await SavedAsync(session.SaveAsync(path, isSaveAs: false, overwriteChanged: false))).Failure);
         using var saved = XlsxFile.Open(path);
         saved.ReadSheet(saved.Workbook.Sheets[0], Token);
@@ -269,7 +269,7 @@ public sealed class SessionSaveTests : SessionFixture
         var path = Workbook(Numbers(3));
         var session = await ReadAsync(path);
         var first = session.SaveAsync(path, isSaveAs: false, overwriteChanged: false);
-        var edit = session.EditAsync(0, Type(0, "A1", 10));
+        var edit = session.EditAsync(Nth(0), Type(0, "A1", 10));
         var second = session.SaveAsync(path, isSaveAs: false, overwriteChanged: false);
         Assert.Equal((null, 0L), ((await SavedAsync(first)).Failure, (await SavedAsync(first)).State));
         Assert.Equal((null, (await DoneAsync(edit)).State), ((await SavedAsync(second)).Failure, (await SavedAsync(second)).State));
@@ -317,7 +317,7 @@ public sealed class SessionSaveTests : SessionFixture
             return file;
         });
         await UntilIdleAsync(session);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         Assert.Equal(SaveProblem.TargetExists, (await SavedAsync(session.SaveAsync(target, isSaveAs: true, overwriteChanged: false))).Failure?.Problem);
         Assert.Equal(content, await File.ReadAllBytesAsync(target, Token));
         Assert.True(session.Status.IsDirty);
@@ -333,11 +333,11 @@ public sealed class SessionSaveTests : SessionFixture
         var session = Keep(await WorkbookSession.NewAsync("Sheet1", letter: false, System.Globalization.CultureInfo.InvariantCulture, new DateOnly(2026, 6, 15), default, Seams()).WaitAsync(Patience, Token));
         await UntilIdleAsync(session);
         Assert.False(session.Status.IsDirty);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var target = NewPath();
         Assert.Null((await SavedAsync(session.SaveAsync(target, isSaveAs: true, overwriteChanged: false))).Failure);
         Assert.Equal(10, Read(target).A1);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 20)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 20)));
         Assert.Null((await SavedAsync(session.SaveAsync(target, isSaveAs: false, overwriteChanged: false))).Failure);
         Assert.Equal(20, Read(target).A1);
     }
@@ -362,11 +362,11 @@ public sealed class SessionSaveTests : SessionFixture
             Enum.GetValues<SaveFailureReason>().Select(reason => SaveProblems.Of(new SaveFailureException(reason, "x")).Problem));
         Assert.Equal(
             [
-                new SaveFailure(SaveProblem.TableHeader, 1, At("B2")), new SaveFailure(SaveProblem.CheckFailed), new SaveFailure(SaveProblem.CheckFailed), new SaveFailure(SaveProblem.CheckFailed),
+                new SaveFailure(SaveProblem.TableHeader, Nth(1), At("B2")), new SaveFailure(SaveProblem.CheckFailed), new SaveFailure(SaveProblem.CheckFailed), new SaveFailure(SaveProblem.CheckFailed),
                 new SaveFailure(SaveProblem.TargetIsNoWorkbook),
             ],
             Enum.GetValues<XlsxSaveProblem>().Select(problem => SaveProblems.Of(problem == XlsxSaveProblem.TableHeader
-                ? new XlsxSaveException(problem, 1, At("B2")) : new XlsxSaveException(problem, "x"))));
+                ? new XlsxSaveException(problem, Nth(1), At("B2")) : new XlsxSaveException(problem, "x"))));
         Assert.Equal((SaveProblem.TooLarge, SaveProblem.Other), (SaveProblems.Of(new XlsxLimitException(XlsxLimitKind.CellText, "x")).Problem, SaveProblems.Of(new InvalidOperationException("x")).Problem));
     }
 }

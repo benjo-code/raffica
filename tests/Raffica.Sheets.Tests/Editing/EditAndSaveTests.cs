@@ -20,40 +20,40 @@ public sealed class EditAndSaveTests
         ["formula in a styled row"] = book => book.Formula("J2", "C1+1"),
         ["contents"] = book => book.Clear("A1:C2"),
         ["contents of the sheet"] = book => book.Clear("M1:N9") is { IsDone: true } done ? done : book.Clear("A3:F9"),
-        ["contents of rows"] = book => book.Editor.Clear(0, Rows("A2:A6"), ClearWhat.Contents),
-        ["contents of columns"] = book => book.Editor.Clear(0, Columns("C1:F1"), ClearWhat.Contents),
+        ["contents of rows"] = book => book.Editor.Clear(Nth(0), Rows("A2:A6"), ClearWhat.Contents),
+        ["contents of columns"] = book => book.Editor.Clear(Nth(0), Columns("C1:F1"), ClearWhat.Contents),
         ["formats"] = book => book.Clear("A1:H5", ClearWhat.Formats) is { IsDone: true } done ? done : book.Clear("A1:F5", ClearWhat.Formats),
-        ["formats of columns"] = book => book.Editor.Clear(0, Columns("C1:D1"), ClearWhat.Formats),
-        ["formats of rows"] = book => book.Editor.Clear(0, Rows("A5"), ClearWhat.Formats) is { IsDone: true } done ? done : book.Editor.Clear(0, Columns("A1:F1"), ClearWhat.Formats),
+        ["formats of columns"] = book => book.Editor.Clear(Nth(0), Columns("C1:D1"), ClearWhat.Formats),
+        ["formats of rows"] = book => book.Editor.Clear(Nth(0), Rows("A5"), ClearWhat.Formats) is { IsDone: true } done ? done : book.Editor.Clear(Nth(0), Columns("A1:F1"), ClearWhat.Formats),
         ["all"] = book => book.Clear("A3:F9", ClearWhat.All),
-        ["all of columns"] = book => book.Editor.Clear(0, Columns("A1:F1"), ClearWhat.All),
+        ["all of columns"] = book => book.Editor.Clear(Nth(0), Columns("A1:F1"), ClearWhat.All),
         ["style"] = book => book.Style("A1:F9", 2),
         ["default style"] = book => book.Style("A1:F9", 0),
-        ["style of a column"] = book => book.Editor.SetStyle(0, Columns("C1"), 2),
-        ["same style of a column"] = book => book.Editor.SetStyle(0, Columns("C1:E1"), 1),
-        ["default style of a column"] = book => book.Editor.SetStyle(0, Columns("C1"), 0),
-        ["style of a row"] = book => book.Editor.SetStyle(0, Rows("A5"), 1),
-        ["style of rows"] = book => book.Editor.SetStyle(0, Rows("A1:A6"), 2),
-        ["default style of rows"] = book => book.Editor.SetStyle(0, Rows("A2:A6"), 0),
-        ["style of the sheet"] = book => book.Editor.SetStyle(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), 1),
-        ["default style of the sheet"] = book => book.Editor.SetStyle(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), 0),
+        ["style of a column"] = book => book.Editor.SetStyle(Nth(0), Columns("C1"), 2),
+        ["same style of a column"] = book => book.Editor.SetStyle(Nth(0), Columns("C1:E1"), 1),
+        ["default style of a column"] = book => book.Editor.SetStyle(Nth(0), Columns("C1"), 0),
+        ["style of a row"] = book => book.Editor.SetStyle(Nth(0), Rows("A5"), 1),
+        ["style of rows"] = book => book.Editor.SetStyle(Nth(0), Rows("A1:A6"), 2),
+        ["default style of rows"] = book => book.Editor.SetStyle(Nth(0), Rows("A2:A6"), 0),
+        ["style of the sheet"] = book => book.Editor.SetStyle(Nth(0), new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), 1),
+        ["default style of the sheet"] = book => book.Editor.SetStyle(Nth(0), new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), 0),
     };
 
     // Each leaves a cell with the default style where neither its row nor its column has another one any more.
     private static readonly Dictionary<string, (string Cell, Action<EditBook> Before, Func<EditBook, EditOutcome> Edit)> s_blanks = new(StringComparer.Ordinal)
     {
-        ["style of a column"] = ("T3", Column, book => book.Editor.SetStyle(0, Columns("T1"), 0)),
-        ["formats of a column"] = ("T3", Column, book => book.Editor.Clear(0, Columns("T1"), ClearWhat.Formats)),
-        ["all of a column"] = ("T3", Column, book => book.Editor.Clear(0, Columns("S1:U1"), ClearWhat.All)),
-        ["style of a row"] = ("T30", Row, book => book.Editor.SetStyle(0, Rows("A30"), 0)),
-        ["formats of a row"] = ("T30", Row, book => book.Editor.Clear(0, Rows("A30"), ClearWhat.Formats)),
-        ["all of a row"] = ("T30", Row, book => book.Editor.Clear(0, Rows("A29:A31"), ClearWhat.All)),
-        ["style of the sheet"] = ("T3", Column, book => book.Editor.SetStyle(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), 0)),
+        ["style of a column"] = ("T3", Column, book => book.Editor.SetStyle(Nth(0), Columns("T1"), 0)),
+        ["formats of a column"] = ("T3", Column, book => book.Editor.Clear(Nth(0), Columns("T1"), ClearWhat.Formats)),
+        ["all of a column"] = ("T3", Column, book => book.Editor.Clear(Nth(0), Columns("S1:U1"), ClearWhat.All)),
+        ["style of a row"] = ("T30", Row, book => book.Editor.SetStyle(Nth(0), Rows("A30"), 0)),
+        ["formats of a row"] = ("T30", Row, book => book.Editor.Clear(Nth(0), Rows("A30"), ClearWhat.Formats)),
+        ["all of a row"] = ("T30", Row, book => book.Editor.Clear(Nth(0), Rows("A29:A31"), ClearWhat.All)),
+        ["style of the sheet"] = ("T3", Column, book => book.Editor.SetStyle(Nth(0), new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), 0)),
         ["contents after the style"] = ("T3", book =>
         {
             Column(book);
             Done(book.Set("T3", 5));
-            Done(book.Editor.SetStyle(0, Columns("T1"), 0));
+            Done(book.Editor.SetStyle(Nth(0), Columns("T1"), 0));
         }, book => book.Clear("T3")),
     };
 
@@ -130,13 +130,13 @@ public sealed class EditAndSaveTests
             var area = random.Next(3) switch { 0 => range, 1 => columns, _ => rows };
             _ = random.Next(8) switch
             {
-                0 => book.Editor.SetValues(0, at, EditBook.Row(random.Next(9), null, "t")),
-                1 => book.Editor.SetFormula(0, at, "K2+1"),
-                2 => book.Editor.Clear(0, area, ClearWhat.Contents),
-                3 => book.Editor.Clear(0, area, ClearWhat.Formats),
-                4 => book.Editor.Clear(0, area, ClearWhat.All),
+                0 => book.Editor.SetValues(Nth(0), at, EditBook.Row(random.Next(9), null, "t")),
+                1 => book.Editor.SetFormula(Nth(0), at, "K2+1"),
+                2 => book.Editor.Clear(Nth(0), area, ClearWhat.Contents),
+                3 => book.Editor.Clear(Nth(0), area, ClearWhat.Formats),
+                4 => book.Editor.Clear(Nth(0), area, ClearWhat.All),
                 5 => book.Editor.Undo(),
-                _ => book.Editor.SetStyle(0, area, random.Next(3)),
+                _ => book.Editor.SetStyle(Nth(0), area, random.Next(3)),
             };
             if (random.Next(6) == 0)
             {
@@ -157,13 +157,13 @@ public sealed class EditAndSaveTests
 
     private static void Column(EditBook book)
     {
-        Done(book.Editor.SetStyle(0, Columns("T1"), 1));
+        Done(book.Editor.SetStyle(Nth(0), Columns("T1"), 1));
         Done(book.Style("T3", 0));
     }
 
     private static void Row(EditBook book)
     {
-        Done(book.Editor.SetStyle(0, Rows("A30"), 1));
+        Done(book.Editor.SetStyle(Nth(0), Rows("A30"), 1));
         Done(book.Style("T30", 0));
     }
 

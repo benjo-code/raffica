@@ -90,7 +90,7 @@ public sealed class CellFragment
     /// <param name="calculator">Its calculator, which knows the results that are not right.</param>
     /// <param name="sheet">The place of the sheet.</param>
     /// <param name="range">The cells.</param>
-    public static byte[]? Write(Workbook workbook, Calculator calculator, int sheet, CellRange range)
+    public static byte[]? Write(Workbook workbook, Calculator calculator, SheetId sheet, CellRange range)
     {
         ArgumentNullException.ThrowIfNull(workbook);
         ArgumentNullException.ThrowIfNull(calculator);
@@ -131,7 +131,7 @@ public sealed class CellFragment
 
         var (styles, shared) = (new Dictionary<int, int> { [0] = 0 }, new Dictionary<int, int>());
         var (cells, sharedTexts) = (new List<FragmentCell>(stored.Count), new List<SharedText>());
-        var isKnown = Fill.CopySource.KnownIn(calculator, sheet.Index);
+        var isKnown = Fill.CopySource.KnownIn(calculator, sheet.Id);
         var hasUnknown = false;
         foreach (var at in stored)
         {

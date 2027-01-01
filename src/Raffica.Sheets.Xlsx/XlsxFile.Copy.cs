@@ -21,12 +21,15 @@ internal sealed class FrozenWorkbook
 
     public required XlsxLimits Limits { get; init; }
 
+    /// <summary>The sheets of that file, in its order.</summary>
+    public required IReadOnlyList<SheetId> Sheets { get; init; }
+
     /// <summary>The table parts of each sheet.</summary>
-    public required IReadOnlyList<IReadOnlyList<TablePart>> TableParts { get; init; }
+    public required IReadOnlyDictionary<SheetId, IReadOnlyList<TablePart>> TableParts { get; init; }
 
     public required StyleCounts KnownStyles { get; init; }
 
-    public required Dictionary<int, bool> Selection { get; init; }
+    public required Dictionary<SheetId, bool> Selection { get; init; }
 
     public required ShiftedParts Shifted { get; init; }
 
@@ -69,11 +72,12 @@ public sealed partial class XlsxFile
             Workbook = Workbook.Freeze(),
             Image = _source.Image,
             Limits = _source.Limits,
+            Sheets = _source.Sheets,
 
             // The reader of a sheet that is not read to its end still adds to its list. Nothing is written of such a sheet.
-            TableParts = [.. Workbook.Sheets.Select(sheet => sheet.IsLoaded ? [.. TablePartsOf(sheet)] : (IReadOnlyList<TablePart>)[])],
+            TableParts = Workbook.Sheets.ToDictionary(sheet => sheet.Id, sheet => sheet.IsLoaded ? [.. TablePartsOf(sheet)] : (IReadOnlyList<TablePart>)[]),
             KnownStyles = _knownStyles,
-            Selection = new Dictionary<int, bool>(_selection),
+            Selection = new Dictionary<SheetId, bool>(_selection),
             Shifted = _shifted,
             IsConverted = _isConverted,
             KeepCalcChain = KeepCalcChain,
@@ -119,9 +123,9 @@ public sealed partial class XlsxFile
             // An index of its own: that of the opened file belongs to the thread of the workbook.
             var image = new FileImage(BytesOf(frozen.Image));
             using var package = PackageIndex.Open(image, frozen.Limits);
-            var source = new SaveSource(image, package, frozen.Limits);
+            var source = new SaveSource(image, package, frozen.Limits, frozen.Sheets);
             var options = new XlsxSaveOptions(CachedValues: CachedValues.NotCurrent, RewriteAll: frozen.IsConverted);
-            var plan = new SavePlan(source, frozen.Workbook, sheet => frozen.TableParts[sheet.Index], frozen.KnownStyles, frozen.Selection, new MovingParts(), frozen.Shifted, options, frozen.KeepCalcChain, token);
+            var plan = new SavePlan(source, frozen.Workbook, sheet => frozen.TableParts[sheet.Id], frozen.KnownStyles, frozen.Selection, new MovingParts(), frozen.Shifted, options, frozen.KeepCalcChain, token);
             long length;
 
             // A new copy is for the user alone: it lies where nobody was asked about it.

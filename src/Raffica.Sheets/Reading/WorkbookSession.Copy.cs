@@ -13,10 +13,9 @@ internal sealed partial class WorkbookSession
     /// edits that are sent meanwhile wait. A result that is not right all the same is never written as if it were: there is no text then. The task always ends: with
     /// <paramref name="token"/> and with <see cref="Dispose"/> it is cancelled, and when the sheet cannot be read it throws that failure.
     /// </summary>
-    public Task<ClipContent> CopyOutAsync(int sheet, CellRange range, CancellationToken token = default)
+    public Task<ClipContent> CopyOutAsync(SheetId sheet, CellRange range, CancellationToken token = default)
     {
-        CheckSheet(sheet);
-        if (_outline.Sheets[sheet].Kind != SheetKind.Cells)
+        if (_outline.Sheet(sheet).Kind != SheetKind.Cells)
         {
             return Task.FromResult(new ClipContent(null, null, null));
         }
@@ -29,7 +28,7 @@ internal sealed partial class WorkbookSession
         }
     }
 
-    private ClipContent CopyOut(int sheet, CellRange range, CancellationToken token)
+    private ClipContent CopyOut(SheetId sheet, CellRange range, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var calculator = ReadyCalculator();
@@ -51,7 +50,7 @@ internal sealed partial class WorkbookSession
     }
 
     // It shows what it has from time to time, as every calculation does, but nothing else comes in between.
-    private void CalculateRange(Calculator calculator, int sheet, CellRange range, CancellationToken token)
+    private void CalculateRange(Calculator calculator, SheetId sheet, CellRange range, CancellationToken token)
     {
         try
         {

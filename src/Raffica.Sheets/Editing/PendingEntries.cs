@@ -4,7 +4,7 @@ namespace Raffica.Sheets.Editing;
 
 /// <summary>A text that was entered, or what a command does, and that no scene shows yet.</summary>
 /// <param name="Ranges">Where the text goes to; for a command the cells that it empties, which show nothing already.</param>
-internal sealed record PendingEntry(int Sheet, IReadOnlyList<CellRange> Ranges, string Text)
+internal sealed record PendingEntry(SheetId Sheet, IReadOnlyList<CellRange> Ranges, string Text)
 {
     /// <summary>Whether nobody typed it: when it is refused there is nothing to be put right.</summary>
     public bool IsCommand { get; init; }
@@ -31,7 +31,7 @@ internal sealed class PendingEntries
 
     public IReadOnlyList<PendingEntry> Entries => _entries;
 
-    public PendingEntry Add(int sheet, IReadOnlyList<CellRange> ranges, string text, bool isCommand = false)
+    public PendingEntry Add(SheetId sheet, IReadOnlyList<CellRange> ranges, string text, bool isCommand = false)
     {
         var entry = new PendingEntry(sheet, ranges, text) { IsCommand = isCommand };
         _entries.Add(entry);
@@ -68,5 +68,5 @@ internal sealed class PendingEntries
     }
 
     /// <summary>What was typed into a cell last, null when nothing is on its way there.</summary>
-    public string? TextAt(int sheet, CellRef cell) => _entries.FindLast(each => each.Sheet == sheet && each.Ranges.Any(range => range.Contains(cell)))?.Text;
+    public string? TextAt(SheetId sheet, CellRef cell) => _entries.FindLast(each => each.Sheet == sheet && each.Ranges.Any(range => range.Contains(cell)))?.Text;
 }

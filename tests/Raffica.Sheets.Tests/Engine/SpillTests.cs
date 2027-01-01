@@ -247,14 +247,14 @@ public sealed class SpillTests
         var formulas = workbook.Sheets.Single(s => s.Formulas.Ranged.Any(id => s.Formulas[id].Range?.ToString() == "C4:C6"));
 
         data.SetValue(CalcBook.At("A3"), CellValue.Num(100));
-        calculator.CellsChanged(data.Index, new CellRange(CalcBook.At("A3"), CalcBook.At("A3")));
+        calculator.CellsChanged(data.Id, new CellRange(CalcBook.At("A3"), CalcBook.At("A3")));
         Assert.True(calculator.Run(() => false));
 
-        Assert.Equal(new CellRange(CalcBook.At("C4"), CalcBook.At("C6")), calculator.SpillOf(formulas.Index, CalcBook.At("C4")));
+        Assert.Equal(new CellRange(CalcBook.At("C4"), CalcBook.At("C6")), calculator.SpillOf(formulas.Id, CalcBook.At("C4")));
         for (var row = 0; row < 3; row++)
         {
             Assert.Equal(CellValue.Num(data.Cells.Get(1 + row, 0).Number + 10), formulas.Cells.Get(3 + row, 2));
-            Assert.Equal(CellState.Current, calculator.StateOf(formulas.Index, new CellRef(3 + row, 2)));
+            Assert.Equal(CellState.Current, calculator.StateOf(formulas.Id, new CellRef(3 + row, 2)));
         }
     }
 
@@ -326,7 +326,7 @@ public sealed class SpillTests
         Assert.Equal("C1=7 Stale, C2=8 Stale, D1=7 Stale, D2=8 Stale, E1=16 Stale", book.Show("C1", "C2", "D1", "D2", "E1"));
         Assert.Equal("F1=#Name Stale, F2=#Name Stale, G1=#Name Stale", book.Show("F1", "F2", "G1"));
         Assert.Equal("D1:D2", book.Spill("D1"));
-        Assert.Equal(NotSupported.UnknownFunction, book.Calculator.ReasonOf(0, CalcBook.At("C2")));
+        Assert.Equal(NotSupported.UnknownFunction, book.Calculator.ReasonOf(Nth(0), CalcBook.At("C2")));
         Assert.False(book.Calculator.CachedValuesAreCurrent);
     }
 
@@ -374,7 +374,7 @@ public sealed class SpillTests
                 .Fill("G2", "=SUM(C4:F4)", 1).Open();
             book.Edit("A1", 4);
             Assert.True(CellRange.TryParse(view, out var cells));
-            Assert.True(book.Calculator.Run(() => false, 0, cells));
+            Assert.True(book.Calculator.Run(() => false, Nth(0), cells));
 
             Assert.Equal("C4=1 Current, D4=2 Current, D2=#Spill Current, D3=- Current, G1=#Spill Current, G2=10 Current", book.Show("C4", "D4", "D2", "D3", "G1", "G2"));
             Assert.True(book.Calculator.CachedValuesAreCurrent);
@@ -416,8 +416,8 @@ public sealed class SpillTests
         Assert.Equal(0, book.Calculator.WaitingCells);
         if (book.State("D2") == CellState.Current && book.State("F1") == CellState.Current)
         {
-            Assert.Equal(CalculatedBook.Text(book["F1"]), CalculatedBook.Text(book.Calculator.Evaluate(0, CalcBook.At("F1"), size[1..], isArray: false)[0, 0]));
-            var spill = book.Calculator.SpillOf(0, CalcBook.At("D2"))!.Value;
+            Assert.Equal(CalculatedBook.Text(book["F1"]), CalculatedBook.Text(book.Calculator.Evaluate(Nth(0), CalcBook.At("F1"), size[1..], isArray: false)[0, 0]));
+            var spill = book.Calculator.SpillOf(Nth(0), CalcBook.At("D2"))!.Value;
             Assert.Equal(book["F1"].Number, spill.Last.Row - spill.First.Row + 1);
         }
         else
@@ -542,7 +542,7 @@ public sealed class SpillTests
             var book = Hits().Fill("F1", "=SUM(INDIRECT(\"D4:D9\"))", 0).Open();
             book.Edit("A3", 9);
             var left = steps;
-            pauses += book.Calculator.Run(() => left-- == 0, 0, new CellRange(CalcBook.At("F1"), CalcBook.At("F1"))) ? 0 : 1;
+            pauses += book.Calculator.Run(() => left-- == 0, Nth(0), new CellRange(CalcBook.At("F1"), CalcBook.At("F1"))) ? 0 : 1;
 
             Assert.True(!book.Calculator.CachedValuesAreCurrent || CalculatedBook.Text(book["F1"]) == "7", $"After {steps} steps.");
         }
@@ -583,15 +583,15 @@ public sealed class SpillTests
         void Edit(string cell, CellValue value)
         {
             Assert.Equal(CellChange.Changed, sheet.SetValue(CalcBook.At(cell), value));
-            calculator.CellsChanged(0, new CellRange(CalcBook.At(cell), CalcBook.At(cell)));
+            calculator.CellsChanged(Nth(0), new CellRange(CalcBook.At(cell), CalcBook.At(cell)));
         }
 
         Edit("A3", CellValue.Str("new"));
         Edit("B3", CellValue.Num(50));
         Assert.True(calculator.Run(() => false));
         Assert.True(calculator.CachedValuesAreCurrent);
-        Assert.Equal("D2:D6", calculator.SpillOf(0, CalcBook.At("D2")).ToString());
-        Assert.Equal("F2:G6", calculator.SpillOf(0, CalcBook.At("F2")).ToString());
+        Assert.Equal("D2:D6", calculator.SpillOf(Nth(0), CalcBook.At("D2")).ToString());
+        Assert.Equal("F2:G6", calculator.SpillOf(Nth(0), CalcBook.At("F2")).ToString());
 
         var saved = await SavedPackage.SaveAsync(file, new XlsxSaveOptions(CachedValues: CachedValues.Current));
         saved.AssertHolds(file.Workbook);
@@ -617,7 +617,7 @@ public sealed class SpillTests
         sheet = again.Workbook.Sheets[0];
         Edit("D7", default);
         Assert.True(calculator.Run(() => false));
-        Assert.Equal("D2:D7", calculator.SpillOf(0, CalcBook.At("D2")).ToString());
+        Assert.Equal("D2:D7", calculator.SpillOf(Nth(0), CalcBook.At("D2")).ToString());
     }
 
     [Fact]
@@ -864,7 +864,7 @@ public sealed class SpillTests
         var view = first is null ? default : new CellRange(CalcBook.At(first), CalcBook.At(first));
 
         book.Changed("A1");
-        Assert.True(book.Calculator.Run(() => false, first is null ? -1 : 0, view));
+        Assert.True(book.Calculator.Run(() => false, first is null ? SheetId.None : Nth(0), view));
 
         // Which of the values iterations end with is not known, so the circle is marked, and nobody knows then whether C3 has room. It has its cells still, and all the
         // same wherever the calculation began.

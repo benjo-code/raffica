@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Raffica.Hosting;
+using Raffica.Sheets.Model;
 using Raffica.Shell.Controls;
 
 namespace Raffica.Sheets.Bars;
@@ -12,10 +13,10 @@ namespace Raffica.Sheets.Bars;
 /// <summary>The notes about the sheet that is shown. What was on screen when the user closed the bar is not said again for that sheet; a note of another kind opens the bar again, alone.</summary>
 internal sealed class NotesBar : UserControl
 {
-    private readonly HashSet<(int Sheet, SheetNoteKind Kind)> _closed = [];
-    private readonly HashSet<(int Sheet, SheetNoteKind Kind)> _said = [];
+    private readonly HashSet<(SheetId Sheet, SheetNoteKind Kind)> _closed = [];
+    private readonly HashSet<(SheetId Sheet, SheetNoteKind Kind)> _said = [];
     private readonly TextBlock _text = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private int _sheet;
+    private SheetId _sheet;
     private IReadOnlyList<SheetNote> _notes = [];
 
     public NotesBar()
@@ -51,7 +52,7 @@ internal sealed class NotesBar : UserControl
     internal LiveAnnouncer Announcer { get; }
 
     /// <summary>Shows what was not closed yet of the notes of a sheet, and nothing when there is none.</summary>
-    public void Show(int sheet, IReadOnlyList<SheetNote> notes)
+    public void Show(SheetId sheet, IReadOnlyList<SheetNote> notes)
     {
         ArgumentNullException.ThrowIfNull(notes);
         (_sheet, _notes) = (sheet, [.. notes.Where(n => !_closed.Contains((sheet, n.Kind)))]);

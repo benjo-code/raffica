@@ -34,7 +34,7 @@ public sealed class UndoTests
     private static async Task<EditedSheet> OpenAsync(WindowFixture fixture)
     {
         var sheet = await EditedSheet.OpenAsync(fixture, Values());
-        await WaitAsync(() => sheet.Tab.Session.Scene(1) is { Sheet.IsComplete: true } && !sheet.Tab.IsReading);
+        await WaitAsync(() => sheet.Tab.Session.Scene(Nth(1)) is { Sheet.IsComplete: true } && !sheet.Tab.IsReading);
         return sheet;
     }
 
@@ -79,14 +79,14 @@ public sealed class UndoTests
         sheet.Type("x");
         sheet.Press(PhysicalKey.Enter, sheet.Command);
         await sheet.SettleAsync();
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         Pump();
         Assert.Equal((null, NothingToRedo), (ReasonOf(sheet, SheetsCommandIds.Undo), ReasonOf(sheet, SheetsCommandIds.Redo)));
 
         // To the sheet, and every cell of the change is selected.
         Undo(sheet);
         await sheet.SettleAsync();
-        Assert.Equal((0, SheetKit.Range("B2:B4"), string.Empty), (sheet.Tab.ActiveSheet, sheet.Cells.Position.Selection.Primary, sheet.Value("B3")));
+        Assert.Equal((Nth(0), SheetKit.Range("B2:B4"), string.Empty), (sheet.Tab.ActiveSheet, sheet.Cells.Position.Selection.Primary, sheet.Value("B3")));
         Assert.Contains("B2", sheet.Cells.Announcer.Last, StringComparison.Ordinal);
 
         // One that is out of view is brought into it, and its value of now is said.
@@ -174,7 +174,7 @@ public sealed class UndoTests
                 sheet.Type("w");
                 break;
             default:
-                sheet.Tab.ShowSheet(1);
+                sheet.Tab.ShowSheet(Nth(1));
                 break;
         }
 

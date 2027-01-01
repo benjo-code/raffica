@@ -306,7 +306,7 @@ public sealed class EditOracleTests
         private static IEnumerable<(int Sheet, CellRef At)> StaleCells(EditBook book) =>
             from sheet in book.Workbook.Sheets
             from at in sheet.Cells.CellsInRowOrder()
-            where book.Calculator.StateOf(sheet.Index, at) == CellState.Stale
+            where book.Calculator.StateOf(sheet.Id, at) == CellState.Stale
             select (sheet.Index, at);
 
         private static void CalculateWhole(EditBook book)

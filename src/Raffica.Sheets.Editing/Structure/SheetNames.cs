@@ -12,7 +12,7 @@ internal sealed class SheetNames
 
     /// <summary>The names of the two sheets that cells go between; none when these are the same.</summary>
     public SheetNames(Workbook workbook, Worksheet from, Worksheet to)
-        : this(from == to ? [] : ReferenceRewrite.NamesOf(workbook, from.Index).Concat(ReferenceRewrite.NamesOf(workbook, to.Index)))
+        : this(from == to ? [] : ReferenceRewrite.NamesOf(workbook, from.Id).Concat(ReferenceRewrite.NamesOf(workbook, to.Id)))
     {
     }
 
@@ -21,8 +21,8 @@ internal sealed class SheetNames
     /// it is meant from then on, as in Excel, which gives the other sheet a name of its own when there is none.
     /// </summary>
     public static SheetNames LostBetween(Workbook workbook, Worksheet from, Worksheet to) =>
-        new(from == to ? [] : ReferenceRewrite.NamesOf(workbook, from.Index)
-            .Except(workbook.Names.Where(name => name.SheetIndex is not { } sheet || sheet == to.Index).Select(name => name.Name), StringComparer.OrdinalIgnoreCase));
+        new(from == to ? [] : ReferenceRewrite.NamesOf(workbook, from.Id)
+            .Except(workbook.Names.Where(name => name.Sheet is not { } sheet || sheet == to.Id).Select(name => name.Name), StringComparer.OrdinalIgnoreCase));
 
     public bool IsEmpty => _names.Count == 0;
 

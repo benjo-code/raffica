@@ -10,8 +10,8 @@ namespace Raffica.Sheets.Editing.Structure;
 /// </summary>
 internal sealed class MoveElements(MovePlaces places, Worksheet sheet)
 {
-    private readonly bool _isFrom = sheet.Index == places.FromSheet;
-    private readonly bool _isTo = sheet.Index == places.ToSheet;
+    private readonly bool _isFrom = sheet.Id == places.FromSheet;
+    private readonly bool _isTo = sheet.Id == places.ToSheet;
 
     /// <summary>Whether the filter of the sheet stays where it is, and with it the name that Excel has for its range.</summary>
     public bool KeepsFilter { get; private set; }
@@ -90,7 +90,7 @@ internal sealed class MoveElements(MovePlaces places, Worksheet sheet)
         var (stayed, moved) = (new List<CellRange>(), new List<CellRange>());
         foreach (var range in ranges)
         {
-            if (places.Move(sheet.Index, range, stayed, cutsTarget: true) is { } now && takesAlong)
+            if (places.Move(sheet.Id, range, stayed, cutsTarget: true) is { } now && takesAlong)
             {
                 moved.Add(now);
             }
@@ -121,7 +121,7 @@ internal sealed class MoveElements(MovePlaces places, Worksheet sheet)
         }
 
         var cells = root.Descendants(KeptXml.Main + "inputCells").Select(cell => CellRef.TryParse(cell.Attribute("r")?.Value, out var at) ? new CellRange(at, at) : MovePlaces.WholeSheet);
-        return GoesAway([.. cells]) ? Followed.Refused : ElementFollower.Inputs(root, places.On(sheet.Index));
+        return GoesAway([.. cells]) ? Followed.Refused : ElementFollower.Inputs(root, places.On(sheet.Id));
     }
 
     private Followed Filter(XElement filter)

@@ -308,7 +308,7 @@ public sealed partial class XlsxFile
         try
         {
             var image = FileImage.Read(temporary, BeforeReadBack);
-            return new SaveSource(image, PackageIndex.Open(image, _source.Limits), _source.Limits);
+            return new SaveSource(image, PackageIndex.Open(image, _source.Limits), _source.Limits, IdsOf(Workbook));
         }
         catch (Exception ex) when (ex is XlsxFormatException or XlsxLimitException)
         {

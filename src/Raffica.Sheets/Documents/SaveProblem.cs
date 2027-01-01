@@ -39,8 +39,8 @@ internal enum SaveProblem
     Other,
 }
 
-/// <param name="Sheet">The index of the sheet of <paramref name="Cell"/>, -1 for a problem of no cell.</param>
-internal sealed record SaveFailure(SaveProblem Problem, int Sheet = -1, CellRef Cell = default);
+/// <param name="Sheet">The sheet of <paramref name="Cell"/>, <see cref="SheetId.None"/> for a problem of no cell.</param>
+internal sealed record SaveFailure(SaveProblem Problem, SheetId Sheet = default, CellRef Cell = default);
 
 internal static class SaveProblems
 {
@@ -57,7 +57,7 @@ internal static class SaveProblems
             SaveFailureReason.VerificationFailed => SaveProblem.CheckFailed,
             _ => SaveProblem.Other,
         }),
-        XlsxSaveException { Problem: XlsxSaveProblem.TableHeader, SheetIndex: { } sheet, Cell: { } cell } => new SaveFailure(SaveProblem.TableHeader, sheet, cell),
+        XlsxSaveException { Problem: XlsxSaveProblem.TableHeader, Sheet: { } sheet, Cell: { } cell } => new SaveFailure(SaveProblem.TableHeader, sheet, cell),
         XlsxSaveException { Problem: XlsxSaveProblem.TargetIsNoWorkbook } => new SaveFailure(SaveProblem.TargetIsNoWorkbook),
         XlsxSaveException => new SaveFailure(SaveProblem.CheckFailed),
         XlsxLimitException => new SaveFailure(SaveProblem.TooLarge),

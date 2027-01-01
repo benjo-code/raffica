@@ -59,7 +59,7 @@ public sealed class ExcelStructureTests
         foreach (var sheet in file.Workbook.Sheets.Where(_ => kind != "None"))
         {
             var shift = Enum.Parse<ShiftKind>(kind);
-            var outcome = kind.StartsWith("Insert", StringComparison.Ordinal) ? book.Editor.Insert(sheet.Index, EditBook.Range(area), shift) : book.Editor.Delete(sheet.Index, EditBook.Range(area), shift);
+            var outcome = kind.StartsWith("Insert", StringComparison.Ordinal) ? book.Editor.Insert(sheet.Id, EditBook.Range(area), shift) : book.Editor.Delete(sheet.Id, EditBook.Range(area), shift);
             refusals.Add(sheet.Name, outcome.Refusal);
         }
 

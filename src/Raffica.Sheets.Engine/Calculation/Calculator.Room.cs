@@ -44,7 +44,7 @@ public sealed partial class Calculator
     // Whether an array may fill a range, before anything is written. The cells it has now are free for it, and so are those of the arrays that make way.
     private bool HasRoomToFill(ArrayCells array, CellRange range, List<ArrayCells> inTheWay)
     {
-        var sheet = workbook.Sheets[array.Cell.Sheet];
+        var sheet = workbook.Sheet(array.Cell.Sheet);
         var need = new Need(AreaOf(range) - AreaOf(array.Range) - inTheWay.Sum(other => AreaOf(other.Range) - 1), 0, 0);
         var blocks = BlockAreaOf(range);
         var most = blocks + workbook.Sheets.Sum(s => (long)s.Cells.BlockCount);
@@ -193,7 +193,7 @@ public sealed partial class Calculator
 
         var (tracked, used) = (_tracked, Used());
         var asked = new List<ArrayCells>();
-        foreach (var (cell, need) in _crowded.OrderBy(entry => (entry.Key.Sheet, entry.Key.At.Col, entry.Key.At.Row)).ToList())
+        foreach (var (cell, need) in _crowded.OrderBy(entry => (workbook.Sheet(entry.Key.Sheet).Index, entry.Key.At.Col, entry.Key.At.Row)).ToList())
         {
             if (!_ranges.TryGetValue(cell, out var array))
             {

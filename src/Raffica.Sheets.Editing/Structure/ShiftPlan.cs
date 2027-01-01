@@ -20,17 +20,17 @@ internal sealed class ShiftPlan
     public ShiftPlan(Workbook workbook, Shift shift)
     {
         (_workbook, _shift, _places) = (workbook, shift, new ShiftPlaces(shift));
-        _home = workbook.Sheets[shift.Sheet];
+        _home = workbook.Sheet(shift.Sheet);
         _follower = new FormulaFollower(workbook, shift);
     }
 
     /// <summary>The sheets that are changed.</summary>
-    public IReadOnlyList<int> Sheets => [.. _sheets.Select(plan => plan.Sheet.Index)];
+    public IReadOnlyList<SheetId> Sheets => [.. _sheets.Select(plan => plan.Sheet.Id)];
 
     /// <summary>
     /// The ranges that the calculator has to know of besides the cells that can have moved. They are the same before and after the shift, so they serve its undo too.
     /// </summary>
-    public IReadOnlyList<(int Sheet, CellRange Range)> Told => [.. _sheets.SelectMany(plan => plan.Formulas.Told.Select(range => (plan.Sheet.Index, range)))];
+    public IReadOnlyList<(SheetId Sheet, CellRange Range)> Told => [.. _sheets.SelectMany(plan => plan.Formulas.Told.Select(range => (plan.Sheet.Id, range)))];
 
     /// <summary>Finds out what is to be done, or why it cannot be done.</summary>
     public Reason Make()
@@ -64,7 +64,7 @@ internal sealed class ShiftPlan
             return _home.FixedParts;
         }
 
-        var elements = new ElementFollower(_follower, _home.Index, _shift);
+        var elements = new ElementFollower(_follower, _home.Id, _shift);
         if (FollowElements(elements, out var unknown) is var obstacle and not MoveObstacle.None)
         {
             return obstacle;
@@ -75,7 +75,7 @@ internal sealed class ShiftPlan
             return MoveObstacle.Other;
         }
 
-        if (!NameFollower.TryFollow(_workbook, _follower, elements.HasLostFilter ? [_home.Index] : [], areLost: true, out _names, out var changedNames))
+        if (!NameFollower.TryFollow(_workbook, _follower, elements.HasLostFilter ? [_home.Id] : [], areLost: true, out _names, out var changedNames))
         {
             return MoveObstacle.Name;
         }
@@ -95,7 +95,7 @@ internal sealed class ShiftPlan
                 return MoveObstacle.Table;
             }
 
-            if (!RuleLists.TryFollow(sheet, new RuleFollower(_follower, sheet.Index, _shift), out var formats, out var validations))
+            if (!RuleLists.TryFollow(sheet, new RuleFollower(_follower, sheet.Id, _shift), out var formats, out var validations))
             {
                 return MoveObstacle.Rule;
             }

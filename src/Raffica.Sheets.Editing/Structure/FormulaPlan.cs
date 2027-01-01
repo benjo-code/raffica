@@ -128,7 +128,7 @@ internal sealed class FormulaPlan
     private bool IsAnew(CellRef cell) => _places is { } places && places.IsCarried(cell);
 
     private bool TryFollow(CellRef cell, string text, out string now, bool isArray) =>
-        IsAnew(cell) ? _follower.TryFollowMoved(text, out now) : _follower.TryFollow(_sheet.Index, text, out now, isArray);
+        IsAnew(cell) ? _follower.TryFollowMoved(text, out now) : _follower.TryFollow(_sheet.Id, text, out now, isArray);
 
     /// <summary>
     /// Finds the new ranges of the array formulas, null for one that goes. One that was entered the old way has to stay in one piece; the results of a dynamic one are
@@ -159,7 +159,7 @@ internal sealed class FormulaPlan
             }
 
             trees ??= new TreeCache(_workbook);
-            if (!places.CanCut(range) || !_sheet.IsDynamicArray(range.First) || trees.OfFormula(_sheet.Index, id).NotSupported != NotSupported.None)
+            if (!places.CanCut(range) || !_sheet.IsDynamicArray(range.First) || trees.OfFormula(_sheet.Id, id).NotSupported != NotSupported.None)
             {
                 return EditRefusal.PartOfArray;
             }
@@ -178,10 +178,10 @@ internal sealed class FormulaPlan
     private bool TryPlaceShared(int id, List<(CellRef From, CellRef To)> members, List<CellRef> told)
     {
         var formula = _sheet.Formulas[id];
-        if (_places is null && !_follower.MayRefer(_sheet.Index, formula.Text) && !ReadsChangedName(formula.Text))
+        if (_places is null && !_follower.MayRefer(_sheet.Id, formula.Text) && !ReadsChangedName(formula.Text))
         {
             // A table that goes is named in the first text as in all the others.
-            return _follower.TryFollow(_sheet.Index, formula.Text, out _);
+            return _follower.TryFollow(_sheet.Id, formula.Text, out _);
         }
 
         var readsName = ReadsChangedName(formula.Text);

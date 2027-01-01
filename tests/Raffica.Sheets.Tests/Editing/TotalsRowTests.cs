@@ -22,12 +22,12 @@ public sealed class TotalsRowTests
         ["a text with signs"] = (book => book.Set("B5", " a\nb_x0041_ "), Label(" a_x000a_b_x005f_x0041_ ")),
         ["a long text"] = (book => book.Set("B5", new string('x', 8192)), Label(new string('x', 8192))),
         ["a longer text than the table can say"] = (book => book.Set("B5", new string('x', 32_000)), Nothing),
-        ["a typed text"] = (book => book.Editor.Enter(0, At("B5"), "typed", CultureInfo.InvariantCulture), Label("typed")),
-        ["a pasted text"] = (book => book.Editor.PasteText(0, At("A5"), "x\ty", CultureInfo.InvariantCulture), Label("y")),
+        ["a typed text"] = (book => book.Editor.Enter(Nth(0), At("B5"), "typed", CultureInfo.InvariantCulture), Label("typed")),
+        ["a pasted text"] = (book => book.Editor.PasteText(Nth(0), At("A5"), "x\ty", CultureInfo.InvariantCulture), Label("y")),
         ["nothing"] = (book => book.Clear("B5"), Nothing),
-        ["a typed nothing"] = (book => book.Editor.Enter(0, At("B5"), "", CultureInfo.InvariantCulture), Nothing),
+        ["a typed nothing"] = (book => book.Editor.Enter(Nth(0), At("B5"), "", CultureInfo.InvariantCulture), Nothing),
         ["a formula"] = (book => book.Formula("B5", "1+D1"), Custom("1+D1")),
-        ["a typed formula"] = (book => book.Editor.Enter(0, At("B5"), "=1+D1", CultureInfo.InvariantCulture), Custom("1+D1")),
+        ["a typed formula"] = (book => book.Editor.Enter(Nth(0), At("B5"), "=1+D1", CultureInfo.InvariantCulture), Custom("1+D1")),
         ["a formula with signs that XML cannot hold"] = (book => book.Formula("B5", "\"a\u0001_x0041_\uffff\""), Custom("\"a_x0001__x005F_x0041__xFFFF_\"")),
         ["a copied formula with such signs"] = (book => Copy(book, "F1", "B5"), Custom("\"b_x0002_\"")),
         ["a formula with such signs moved there"] = (book => Move(book, "F1", "B5"), Custom("\"b_x0002_\"")),
@@ -71,8 +71,8 @@ public sealed class TotalsRowTests
             book => book.Set("A5", 5),
             book => book.Set("A5", true),
             book => book.Set("A5", CellValue.Err(CellError.NA)),
-            book => book.Editor.Enter(0, At("A5"), "5", CultureInfo.InvariantCulture),
-            book => book.Editor.PasteText(0, At("A5"), "5", CultureInfo.InvariantCulture),
+            book => book.Editor.Enter(Nth(0), At("A5"), "5", CultureInfo.InvariantCulture),
+            book => book.Editor.PasteText(Nth(0), At("A5"), "5", CultureInfo.InvariantCulture),
             book => Copy(book, "B2", "A5"),
             book => Move(book, "B6", "A5"),
         ])
@@ -94,7 +94,7 @@ public sealed class TotalsRowTests
 
         Done(book.Set("B5", "text"));
         Done(book.Set("A5", 6));
-        Done(book.Editor.Insert(0, Range("A3"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A3"), ShiftKind.InsertRows));
 
         Assert.Contains(Label("text"), book.Sheet.Tables[0].Xml, StringComparison.Ordinal);
     }
@@ -105,7 +105,7 @@ public sealed class TotalsRowTests
         var book = new EditBook(Open().Workbook);
 
         Done(book.Set("B1", "a [new] name"));
-        Done(book.Editor.Insert(0, Range("A3"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A3"), ShiftKind.InsertRows));
 
         Assert.Equal("SUBTOTAL(109,Table1[a '[new'] name])", book.FormulaOf("B6"));
         Assert.Contains("name=\"a [new] name\" totalsRowFunction=\"sum\" />", book.Sheet.Tables[0].Xml, StringComparison.Ordinal);
@@ -118,7 +118,7 @@ public sealed class TotalsRowTests
         var book = new EditBook(file.Workbook);
 
         Done(book.Set("A1", "_x0041_"));
-        Done(book.Editor.Insert(0, Range("A3"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A3"), ShiftKind.InsertRows));
         Done(book.Formula("B6", "SUM(Table1[_x0041_])+1"));
 
         // In the cells it is as it is read; in the file, and so in the XML of the table, the first "_" is an escape.
@@ -157,9 +157,9 @@ public sealed class TotalsRowTests
 
     private static string Custom(string formula) => $"<tableColumn id=\"2\" name=\"two\" totalsRowFunction=\"custom\"><totalsRowFormula>{formula}</totalsRowFormula></tableColumn>";
 
-    private static EditOutcome Copy(EditBook book, string cells, string to) => book.Editor.Copy(0, Range(cells), 0, Range(to), PasteWhat.All);
+    private static EditOutcome Copy(EditBook book, string cells, string to) => book.Editor.Copy(Nth(0), Range(cells), Nth(0), Range(to), PasteWhat.All);
 
-    private static EditOutcome Move(EditBook book, string cells, string to) => book.Editor.Move(0, Range(cells), 0, At(to));
+    private static EditOutcome Move(EditBook book, string cells, string to) => book.Editor.Move(Nth(0), Range(cells), Nth(0), At(to));
 
     // A1:B5 is a table with a label and a sum at its end.
     internal static XlsxFile Open(string first = "<c r=\"A5\" t=\"inlineStr\"><is><t>Total</t></is></c>", bool formulas = false) => StructureTests.Open(new XlsxBuilder()

@@ -126,15 +126,15 @@ internal static class NotesPatch
             }
         }
 
-        public override MovingItem? Follow(CellStep step, int? sheet, int? home)
+        public override MovingItem? Follow(CellStep step, SheetId? sheet, SheetId? home)
         {
-            if (sheet is not { } index || IsGone)
+            if (sheet is not { } own || IsGone)
             {
                 return this;
             }
 
             var cell = At;
-            return Cell is null ? null : step.Follow(index, ref cell) switch
+            return Cell is null ? null : step.Follow(own, ref cell) switch
             {
                 CellFate.Unclear => null,
                 CellFate.Gone => this with { IsGone = true },

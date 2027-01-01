@@ -32,7 +32,7 @@ internal sealed partial class EntryController : IOpenEntry
     private bool _isInBar;
 
     // The last entry that was made and not said yet, as its value is still calculated, with the selection there was then.
-    private (int Sheet, CellRef Cell, string? Note, GridSelection Selection)? _untold;
+    private (SheetId Sheet, CellRef Cell, string? Note, GridSelection Selection)? _untold;
 
     // The keyboard goes to the cells and not back into the box.
     private bool _isClosing;
@@ -41,7 +41,7 @@ internal sealed partial class EntryController : IOpenEntry
     private bool _isOpening;
 
     // The sheet that the cells show.
-    private int _sheet;
+    private SheetId _sheet;
 
     // How many entries were opened: with what is done in the cells it tells whether the user did anything since a moment.
     private int _opened;
@@ -192,7 +192,7 @@ internal sealed partial class EntryController : IOpenEntry
     }
 
     /// <summary>Whether another sheet can be shown. A formula that wants a reference is taken along; everything else ends.</summary>
-    public bool MayLeaveSheet(int sheet) =>
+    public bool MayLeaveSheet(SheetId sheet) =>
         _edit is not { } edit || edit.Sheet == sheet || edit.WantsReference || (Close(EntryEnd.Stay, showsSheet: false) && _edit is null);
 
     public void Choose(CellRange range)
@@ -202,7 +202,7 @@ internal sealed partial class EntryController : IOpenEntry
             return;
         }
 
-        var sheet = _tab.ActiveSheet == edit.Sheet ? null : _tab.Session.Outline.Sheets[_tab.ActiveSheet].Name;
+        var sheet = _tab.ActiveSheet == edit.Sheet ? null : _tab.Session.Outline.Sheet(_tab.ActiveSheet).Name;
         if (ReferencePointer.Of(range, sheet) is { } reference)
         {
             edit.Point(reference);
@@ -461,7 +461,7 @@ internal sealed partial class EntryController : IOpenEntry
     }
 
     // Another one afterwards tells that the user went to another place, pressed a key in the cells or began another entry.
-    private (int Sheet, GridSelection Selection, int Acts, int Opened) Now() => (_tab.ActiveSheet, _tab.View.Cells.Position.Selection, _tab.View.Cells.Acts, _opened);
+    private (SheetId Sheet, GridSelection Selection, int Acts, int Opened) Now() => (_tab.ActiveSheet, _tab.View.Cells.Position.Selection, _tab.View.Cells.Acts, _opened);
 
     // Once for several entries that were typed one after the other: about the last one.
     private void Tell(EditReply reply, PendingEntry pending, Refused entry)
@@ -566,11 +566,11 @@ internal sealed partial class EntryController : IOpenEntry
         }
     }
 
-    private Refused? WaitingAt(int sheet, CellRef cell) => _waiting.Find(each => (each.Sheet, each.Cell) == (sheet, cell));
+    private Refused? WaitingAt(SheetId sheet, CellRef cell) => _waiting.Find(each => (each.Sheet, each.Cell) == (sheet, cell));
 
     private string WaitingText(Refused entry)
     {
-        var sheet = entry.Sheet == _tab.ActiveSheet ? null : _tab.Session.Outline.Sheets[entry.Sheet].Name;
+        var sheet = entry.Sheet == _tab.ActiveSheet ? null : _tab.Session.Outline.Sheet(entry.Sheet).Name;
         var cell = ReferencePointer.Of(new CellRange(entry.Cell, entry.Cell), sheet) ?? entry.Cell.ToString();
         return SheetsStrings.Fill(SheetsStrings.NoteEntryWaits, cell).Replace("{1}", entry.Reason, StringComparison.Ordinal);
     }
@@ -590,5 +590,5 @@ internal sealed partial class EntryController : IOpenEntry
         }
     }
 
-    private sealed record Refused(int Sheet, CellRef Cell, string? Original, string Text, GridSelection Selection, string Reason);
+    private sealed record Refused(SheetId Sheet, CellRef Cell, string? Original, string Text, GridSelection Selection, string Reason);
 }

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Raffica.Sheets.Model;
 
 /// <summary>A workbook: its sheets and what they share. One thread at a time uses it; other threads read cells through a <see cref="CellSnapshot"/>.</summary>
@@ -7,7 +9,11 @@ public sealed partial class Workbook : IChangeOwner
     internal const int NewCompatibilityVersion = 2;
 
     private readonly List<Worksheet> _sheets = [];
-    private int _activeSheet;
+
+    // By the value of their ids, null for one that is not there.
+    private readonly List<Worksheet?> _byId = [null];
+
+    private SheetId _activeSheet;
     private CalcSettings _calc = new(false, false, []);
     private long _cleanRevision;
     private readonly List<RecordedShift> _shifts = [];
@@ -35,14 +41,13 @@ public sealed partial class Workbook : IChangeOwner
 
     public TrackedList<DefinedName> Names { get; }
 
-    /// <summary>The zero-based index of the sheet that is shown.</summary>
-    public int ActiveSheet
+    /// <summary>The sheet that is shown, <see cref="SheetId.None"/> only without any sheet.</summary>
+    public SheetId ActiveSheet
     {
         get => _activeSheet;
         set
         {
-            ArgumentOutOfRangeException.ThrowIfNegative(value);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(value, _sheets.Count);
+            _ = Sheet(value);
             if (_activeSheet != value)
             {
                 _activeSheet = value;
@@ -119,17 +124,37 @@ public sealed partial class Workbook : IChangeOwner
     /// <summary>The same number as long as every cell is where it was: another one after each shift, and the former one again when the last shift is taken back.</summary>
     internal long Places { get; private set; }
 
+    /// <summary>The highest id given so far. Ids are given from 1 up, so these are all there can be.</summary>
+    internal SheetId LastId => new(_byId.Count - 1);
+
+    /// <summary>The sheet with an id.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The workbook has no such sheet.</exception>
+    public Worksheet Sheet(SheetId id) => TrySheet(id, out var sheet) ? sheet : throw new ArgumentOutOfRangeException(nameof(id), id, "The workbook has no such sheet.");
+
+    public bool TrySheet(SheetId id, [NotNullWhen(true)] out Worksheet? sheet)
+    {
+        sheet = (uint)id.Value < (uint)_byId.Count ? _byId[id.Value] : null;
+        return sheet is not null;
+    }
+
     /// <summary>
-    /// The index of the sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else -1.
+    /// The sheet a viewer shows first: <see cref="ActiveSheet"/> when it is a visible sheet of cells, else the first such sheet, else <see cref="SheetId.None"/>.
     /// </summary>
-    public int FirstSheetToShow() => IsToShow(_activeSheet) ? _activeSheet : _sheets.FindIndex(IsToShow);
+    public SheetId FirstSheetToShow() =>
+        TrySheet(_activeSheet, out var active) && IsToShow(active) ? _activeSheet : _sheets.Find(IsToShow) is { } first ? first.Id : SheetId.None;
 
     /// <summary>Adds an empty, loaded sheet at the end.</summary>
     public Worksheet AddSheet(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        var sheet = new Worksheet(this, _sheets.Count, name);
+        var sheet = new Worksheet(this, new SheetId(_byId.Count), _sheets.Count, name);
         _sheets.Add(sheet);
+        _byId.Add(sheet);
+        if (_activeSheet == SheetId.None)
+        {
+            _activeSheet = sheet.Id;
+        }
+
         Revision++;
         return sheet;
     }
@@ -142,18 +167,16 @@ public sealed partial class Workbook : IChangeOwner
 
     private static bool IsToShow(Worksheet sheet) => sheet is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible };
 
-    private bool IsToShow(int index) => index >= 0 && index < _sheets.Count && IsToShow(_sheets[index]);
-
-    /// <summary>Sets the active sheet for a reader, which must keep it inside <see cref="Sheets"/>.</summary>
-    internal void FillActiveSheet(int index) => _activeSheet = index;
+    /// <summary>Sets the active sheet for a reader, which must take one of <see cref="Sheets"/>.</summary>
+    internal void FillActiveSheet(SheetId sheet) => _activeSheet = sheet;
 
     internal void FillCalc(CalcSettings calc) => _calc = calc;
 
     /// <summary>Puts an empty sheet that is not loaded in the place of one, for a reader that is done with it.</summary>
-    internal void ForgetSheet(int index)
+    internal void ForgetSheet(SheetId id)
     {
-        var old = _sheets[index];
-        _sheets[index] = new Worksheet(this, index, old.Name) { IsLoaded = false, Kind = old.Kind, Visibility = old.Visibility };
+        var old = Sheet(id);
+        _sheets[old.Index] = _byId[id.Value] = new Worksheet(this, id, old.Index, old.Name) { IsLoaded = false, Kind = old.Kind, Visibility = old.Visibility };
     }
 
     internal void AddShift(RecordedShift shift)

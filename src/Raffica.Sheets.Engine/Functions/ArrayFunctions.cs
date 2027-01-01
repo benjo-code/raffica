@@ -246,7 +246,7 @@ internal static class ArrayFunctions
             }
         }
 
-        var subtotals = new Dictionary<(int Sheet, int Formula), bool>();
+        var subtotals = new Dictionary<(SheetId Sheet, int Formula), bool>();
         return context.Map([function], (context, values) =>
         {
             if (context.ToNumber(values[0], out var number) is var error and not CellError.None)
@@ -270,13 +270,13 @@ internal static class ArrayFunctions
         IReadOnlyList<FormulaValue> areas,
         int function,
         bool skipsHidden,
-        Dictionary<(int Sheet, int Formula), bool> subtotals)
+        Dictionary<(SheetId Sheet, int Formula), bool> subtotals)
     {
         var numbers = new List<double>();
         var filled = 0L;
         foreach (var area in areas)
         {
-            var sheet = context.Workbook.Sheets[area.Sheet];
+            var sheet = context.Workbook.Sheet(area.Sheet);
             var range = area.Range;
             var hidden = new HashSet<int>();
             foreach (var (row, info) in sheet.RowInfos)
@@ -295,7 +295,7 @@ internal static class ArrayFunctions
 
             foreach (var (row, col, value) in context.Stored(area.Sheet, range))
             {
-                if ((skipsHidden && hidden.Contains(row)) || IsSubtotal(sheet, area.Sheet, row, col, subtotals))
+                if ((skipsHidden && hidden.Contains(row)) || IsSubtotal(sheet, row, col, subtotals))
                 {
                     continue;
                 }
@@ -355,7 +355,7 @@ internal static class ArrayFunctions
     }
 
     // A cell that is itself a subtotal does not count, wherever in its formula the SUBTOTAL or AGGREGATE stands.
-    private static bool IsSubtotal(Worksheet sheet, int index, int row, int col, Dictionary<(int Sheet, int Formula), bool> known)
+    private static bool IsSubtotal(Worksheet sheet, int row, int col, Dictionary<(SheetId Sheet, int Formula), bool> known)
     {
         var id = sheet.Cells.Formula(row, col);
         if (id < 0)
@@ -363,7 +363,7 @@ internal static class ArrayFunctions
             return false;
         }
 
-        if (!known.TryGetValue((index, id), out var isSubtotal))
+        if (!known.TryGetValue((sheet.Id, id), out var isSubtotal))
         {
             var text = sheet.Formulas.At(id).Text;
             try
@@ -378,7 +378,7 @@ internal static class ArrayFunctions
                 throw EvaluationContext.Refused();
             }
 
-            known.Add((index, id), isSubtotal);
+            known.Add((sheet.Id, id), isSubtotal);
         }
 
         return isSubtotal;

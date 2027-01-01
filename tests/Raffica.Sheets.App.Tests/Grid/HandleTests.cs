@@ -304,7 +304,7 @@ public sealed class HandleTests
         // The editor alone, with the same ranges.
         using var other = new WindowFixture();
         var alone = await EditedSheet.OpenAsync(other, Rows());
-        await alone.Tab.Session.EditAsync(0, editor => editor.Fill(0, SheetKit.Range("A1:B2"), SheetKit.Range("A1:B6"), CultureInfo.InvariantCulture));
+        await alone.Tab.Session.EditAsync(Nth(0), editor => editor.Fill(Nth(0), SheetKit.Range("A1:B2"), SheetKit.Range("A1:B6"), CultureInfo.InvariantCulture));
         await alone.SettleAsync();
         Assert.Equal(Enumerable.Range(1, 6).Select(row => (alone.Value($"A{row}"), alone.Value($"B{row}"))), filled);
         Assert.Equal(("11", "10"), filled[5]);
@@ -421,7 +421,7 @@ public sealed class HandleTests
 
     private sealed class NoEntry : IOpenEntry
     {
-        public CellEdit Edit { get; } = new(0, SheetKit.Cell("F1"), string.Empty, string.Empty, EntryMode.Edit);
+        public CellEdit Edit { get; } = new(Nth(0), SheetKit.Cell("F1"), string.Empty, string.Empty, EntryMode.Edit);
 
         public bool TryLeave() => true;
 

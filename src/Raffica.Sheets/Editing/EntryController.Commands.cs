@@ -6,7 +6,7 @@ namespace Raffica.Sheets.Editing;
 
 /// <summary>A change of cells that nobody types: of a command or a drag.</summary>
 /// <param name="Edit">Run by the worker. It keeps nothing of the editor.</param>
-internal sealed record CellCommand(int Sheet, Func<WorkbookEditor, EditOutcome> Edit)
+internal sealed record CellCommand(SheetId Sheet, Func<WorkbookEditor, EditOutcome> Edit)
 {
     public EditNeeds Needs { get; init; }
 
@@ -103,7 +103,7 @@ internal sealed partial class EntryController
     /// <summary>
     /// Has the worker copy cells as they are behind everything that was entered before. Null when that failed, or was given up with <paramref name="token"/>: at once then.
     /// </summary>
-    public async Task<ClipContent?> CopyAsync(int sheet, CellRange range, CancellationToken token)
+    public async Task<ClipContent?> CopyAsync(SheetId sheet, CellRange range, CancellationToken token)
     {
         using var watch = new Watch(this);
         try

@@ -442,7 +442,7 @@ public sealed class SheetsRecoveryTests : IDisposable
             window.Workspace.Tabs.Select(t => (t.Title, t.SuggestedName, t.RestoredFrom)));
         Assert.All(window.Workspace.Tabs, tab => Assert.Equal((null, true, true, true), (tab.Path, tab.IsDirty, tab.Chip.IsDirty, tab.NeedsName)));
         await WaitAsync(() => window.Workspace.Tabs.All(t => t.Session.IsIdle));
-        Assert.Equal(4, window.Workspace.Tabs[2].Session.Scene(0)!.Sheet.Cells.Get(3, 0).Number);
+        Assert.Equal(4, window.Workspace.Tabs[2].Session.Scene(Nth(0))!.Sheet.Cells.Get(3, 0).Number);
 
         // The copies are those of the workbooks now: the next beat writes them again in the same place, under this process.
         await BeatAsync(window);

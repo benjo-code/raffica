@@ -4,7 +4,7 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Engine.Calculation;
 
 /// <summary>The rows <paramref name="FirstRow"/> to <paramref name="LastRow"/>, both inside, of a column of formulas.</summary>
-internal readonly record struct FormulaCells(int Sheet, int Col, int FirstRow, int LastRow);
+internal readonly record struct FormulaCells(SheetId Sheet, int Col, int FirstRow, int LastRow);
 
 /// <summary>
 /// Which formulas read which cells. It holds runs, formulas of one tree in rows that follow each other, and no cells: a column that was filled down is one entry. It
@@ -12,7 +12,7 @@ internal readonly record struct FormulaCells(int Sheet, int Col, int FirstRow, i
 /// </summary>
 internal sealed class FormulaGraph
 {
-    // By sheet, and the runs then by column.
+    // By the value of the id of the sheet, and the runs then by column.
     private readonly List<RunColumn?[]> _runs = [];
     private readonly List<ReaderIndex> _readers = [];
 
@@ -28,7 +28,7 @@ internal sealed class FormulaGraph
     public void Add(FormulaCells cells, FormulaTree tree)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        ArgumentOutOfRangeException.ThrowIfNegative(cells.Sheet);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cells.Sheet.Value);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)cells.Col, (uint)CellRef.MaxColumns);
         ArgumentOutOfRangeException.ThrowIfNegative(cells.FirstRow);
         ArgumentOutOfRangeException.ThrowIfLessThan(cells.LastRow, cells.FirstRow);
@@ -75,7 +75,7 @@ internal sealed class FormulaGraph
     }
 
     /// <summary>Takes the formulas out of a range. A run that goes on at both sides of it becomes two.</summary>
-    public void Remove(int sheet, CellRange range)
+    public void Remove(SheetId sheet, CellRange range)
     {
         var columns = ColumnsOf(sheet);
         for (var col = range.First.Col; col <= Math.Min(range.Last.Col, columns.Length - 1); col++)
@@ -92,17 +92,17 @@ internal sealed class FormulaGraph
     }
 
     /// <summary>The tree of the formula in a cell, null without one.</summary>
-    public FormulaTree? TreeAt(int sheet, CellRef at) => RunAt(sheet, at)?.Tree;
+    public FormulaTree? TreeAt(SheetId sheet, CellRef at) => RunAt(sheet, at)?.Tree;
 
     /// <summary>The run that a cell is in, null without a formula. For reading only, and only until the next change.</summary>
-    public FormulaRun? RunAt(int sheet, CellRef at)
+    public FormulaRun? RunAt(SheetId sheet, CellRef at)
     {
         var columns = ColumnsOf(sheet);
         return at.Col < columns.Length && columns[at.Col]?.Above(at.Row + 1) is { } run && run.Last >= at.Row ? run : null;
     }
 
     /// <summary>Adds the formulas in a range to <paramref name="into"/>, a run at a time, by column and row. No cell is in it twice.</summary>
-    public void FormulasIn(int sheet, CellRange range, List<FormulaCells> into)
+    public void FormulasIn(SheetId sheet, CellRange range, List<FormulaCells> into)
     {
         ArgumentNullException.ThrowIfNull(into);
         var columns = ColumnsOf(sheet);
@@ -124,12 +124,12 @@ internal sealed class FormulaGraph
     /// Adds the formulas with a reference to a cell of <paramref name="changed"/> to <paramref name="into"/>, in no order: not those that read these in turn. A formula
     /// is in it once for each of its references that does. No cell is visited, and nothing is made but the entries of the list.
     /// </summary>
-    public void Dependents(int sheet, CellRange changed, List<FormulaCells> into)
+    public void Dependents(SheetId sheet, CellRange changed, List<FormulaCells> into)
     {
         ArgumentNullException.ThrowIfNull(into);
-        if (sheet < _readers.Count)
+        if (sheet.Value < _readers.Count)
         {
-            _readers[sheet].Readers(changed, into);
+            _readers[sheet.Value].Readers(changed, into);
         }
     }
 
@@ -213,29 +213,29 @@ internal sealed class FormulaGraph
     private ReaderIndex ReadersOf(FormulaRun run, int reference)
     {
         var target = run.Tree.References[reference].Sheet;
-        target = target < 0 ? run.Sheet : target;
-        while (_readers.Count <= target)
+        target = target == SheetId.None ? run.Sheet : target;
+        while (_readers.Count <= target.Value)
         {
             _readers.Add(new ReaderIndex());
         }
 
-        return _readers[target];
+        return _readers[target.Value];
     }
 
-    private RunColumn?[] ColumnsOf(int sheet) => sheet < _runs.Count ? _runs[sheet] : [];
+    private RunColumn?[] ColumnsOf(SheetId sheet) => sheet.Value < _runs.Count ? _runs[sheet.Value] : [];
 
-    private RunColumn ColumnOf(int sheet, int col)
+    private RunColumn ColumnOf(SheetId sheet, int col)
     {
-        while (_runs.Count <= sheet)
+        while (_runs.Count <= sheet.Value)
         {
             _runs.Add([]);
         }
 
-        var columns = _runs[sheet];
+        var columns = _runs[sheet.Value];
         if (col >= columns.Length)
         {
             Array.Resize(ref columns, Math.Min(CellRef.MaxColumns, Math.Max(col + 1, 2 * columns.Length)));
-            _runs[sheet] = columns;
+            _runs[sheet.Value] = columns;
         }
 
         return columns[col] ??= new RunColumn();

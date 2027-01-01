@@ -15,9 +15,9 @@ namespace Raffica.SheetsApp.Tests.Panes;
 public sealed class NavigatorRowsTests
 {
     private static SheetEntry Sheet(int index, string name, SheetVisibility visibility = SheetVisibility.Visible, SheetKind kind = SheetKind.Cells) =>
-        new(index, name, kind, visibility, RightToLeft: false);
+        new(Nth(index), index, name, kind, visibility, RightToLeft: false);
 
-    private static GoToTarget Target(int sheet, string range = "A1") => new(sheet, SheetKit.Range(range));
+    private static GoToTarget Target(int sheet, string range = "A1") => new(Nth(sheet), SheetKit.Range(range));
 
     private static WorkbookOutline Outline(params SheetEntry[] sheets) => WorkbookOutline.Empty with { Sheets = sheets, IsComplete = true };
 
@@ -33,9 +33,9 @@ public sealed class NavigatorRowsTests
     {
         var outline = Outline(Sheet(0, "One"), Sheet(1, "Secret", SheetVisibility.VeryHidden), Sheet(2, "Pie", kind: SheetKind.Chart), Sheet(3, "Last")) with
         {
-            Names = [new("Rate", null, "Last!$C$9", IsHidden: false), new("Old", null, "One!$A$1", IsHidden: true), new("Area", 3, "One!$B$2:$C$3", IsHidden: false)],
-            Tables = [new(3, "Table1", SheetKit.Range("B2:D9"))],
-            SheetsWithDrawings = [0],
+            Names = [new("Rate", null, "Last!$C$9", IsHidden: false), new("Old", null, "One!$A$1", IsHidden: true), new("Area", Nth(3), "One!$B$2:$C$3", IsHidden: false)],
+            Tables = [new(Nth(3), "Table1", SheetKit.Range("B2:D9"))],
+            SheetsWithDrawings = [Nth(0)],
             ExternalLinks = 2,
         };
         Assert.Equal(
@@ -67,8 +67,8 @@ public sealed class NavigatorRowsTests
                 new("here", null, "One!$A$1", IsHidden: false), new("there", null, "Secret!$A$1", IsHidden: false), new("chart", null, "Pie!$A$1", IsHidden: false),
                 new("tax", null, "0.19", IsHidden: false), new("old", null, "One!$A$1", IsHidden: true),
             ],
-            Tables = [new(1, "Table1", SheetKit.Range("B2:D9"))],
-            SheetsWithDrawings = [0, 1],
+            Tables = [new(Nth(1), "Table1", SheetKit.Range("B2:D9"))],
+            SheetsWithDrawings = [Nth(0), Nth(1)],
             ExternalLinks = 1,
         };
         Assert.Equal(
@@ -85,9 +85,9 @@ public sealed class NavigatorRowsTests
     {
         var outline = Outline(Sheet(0, "One"), Sheet(1, "\u202E")) with
         {
-            Names = [new("Area", 1, "One!$A$1", IsHidden: false)],
-            Tables = [new(1, "Table1", SheetKit.Range("B2:D9"))],
-            SheetsWithDrawings = [1],
+            Names = [new("Area", Nth(1), "One!$A$1", IsHidden: false)],
+            Tables = [new(Nth(1), "Table1", SheetKit.Range("B2:D9"))],
+            SheetsWithDrawings = [Nth(1)],
         };
         Assert.Equal(["One", "Sheet 2", "Area (Sheet 2)", "Table1", "Sheet 2"], NavigatorRows.Of(outline).Select(r => r.Text));
         Assert.Equal("Sheet 2!B2:D9", NavigatorRows.Of(outline).Single(r => r.Group == Tables).Detail);
@@ -110,7 +110,7 @@ public sealed class NavigatorRowsTests
         var outline = Outline(Sheet(0, "One"), Sheet(1, "Secret", SheetVisibility.Hidden), Sheet(2, "Pie", kind: SheetKind.Chart)) with
         {
             Names = [new("Rate", null, formula, IsHidden: false), new("Other", null, "One!$A$1", IsHidden: false)],
-            Tables = [new(0, "Table1", SheetKit.Range("B2:D9"))],
+            Tables = [new(Nth(0), "Table1", SheetKit.Range("B2:D9"))],
         };
         var row = NavigatorRows.Of(outline).Single(r => r.Text == "Rate");
         Assert.Equal((Names, formula, (GoToTarget?)null), (row.Group, row.Detail, row.Target));
@@ -120,14 +120,14 @@ public sealed class NavigatorRowsTests
     [Fact]
     public void ANameLikeACellLeadsToItsOwnRange()
     {
-        var outline = Outline(Sheet(0, "One")) with { Names = [new("TAX2024", null, "One!$B$2", IsHidden: false), new("TAX2025", 0, "One!$B$3", IsHidden: false)] };
+        var outline = Outline(Sheet(0, "One")) with { Names = [new("TAX2024", null, "One!$B$2", IsHidden: false), new("TAX2025", Nth(0), "One!$B$3", IsHidden: false)] };
         Assert.Equal([Target(0, "B2"), Target(0, "B3")], NavigatorRows.Of(outline).Where(r => r.Group == Names).Select(r => r.Target!.Value));
     }
 
     [Fact]
     public void HiddenPlacesOfTablesAndDrawingsHaveNoTarget()
     {
-        var outline = Outline(Sheet(0, "Secret", SheetVisibility.Hidden)) with { Tables = [new(0, "Table1", SheetKit.Range("B2:D9"))], SheetsWithDrawings = [0] };
+        var outline = Outline(Sheet(0, "Secret", SheetVisibility.Hidden)) with { Tables = [new(Nth(0), "Table1", SheetKit.Range("B2:D9"))], SheetsWithDrawings = [Nth(0)] };
         Assert.All(NavigatorRows.Of(outline), r => Assert.Null(r.Target));
         Assert.Equal([Tables, Drawings, Hidden], NavigatorRows.Of(outline).Select(r => r.Group));
     }
@@ -136,7 +136,7 @@ public sealed class NavigatorRowsTests
     [Fact]
     public void ANameOfExcelIsShownWithoutItsPrefix()
     {
-        var outline = Outline(Sheet(0, "One")) with { Names = [new("_xlnm.Print_Area", 0, "One!$A$1:$B$9", IsHidden: false)] };
+        var outline = Outline(Sheet(0, "One")) with { Names = [new("_xlnm.Print_Area", Nth(0), "One!$A$1:$B$9", IsHidden: false)] };
         Assert.Equal(new NavigatorRow(Names, "Print_Area (One)", "One!$A$1:$B$9", Target(0, "A1:B9")), NavigatorRows.Of(outline)[1]);
     }
 
@@ -175,7 +175,7 @@ public sealed class NavigatorRowsTests
     [Fact]
     public void WhatTheFileSaysIsPlainAndNotTooLong()
     {
-        var outline = Outline(Sheet(0, "O\u202En\ne")) with { Names = [new("n\u0007" + new string('x', 100_000), 0, "One!\n" + new string('9', 100_000), IsHidden: false)] };
+        var outline = Outline(Sheet(0, "O\u202En\ne")) with { Names = [new("n\u0007" + new string('x', 100_000), Nth(0), "One!\n" + new string('9', 100_000), IsHidden: false)] };
         var rows = NavigatorRows.Of(outline);
         Assert.Equal("On e", rows[0].Text);
         Assert.All(rows, r => Assert.InRange(r.Text.Length + (r.Detail?.Length ?? 0), 1, 1_000));

@@ -21,7 +21,7 @@ internal sealed class WorkbookWriter
             workbook.FillCalc(calc with { OtherAttributes = [.. calc.OtherAttributes.Where(a => !IsMode(a))] });
         }
 
-        if (workbook.ActiveSheet > 0 && !workbook.Unknown.Elements.Any(HasView))
+        if (PlaceOf(workbook.ActiveSheet) > 0 && !workbook.Unknown.Elements.Any(HasView))
         {
             // Without a view there is no place for the active sheet.
             var views = Fragment.Normalize($"<{BookViews}><workbookView/></{BookViews}>", partName, limits);
@@ -51,30 +51,33 @@ internal sealed class WorkbookWriter
 
     private static bool IsMode(RawAttr attribute) => attribute.LocalName == "calcMode" && attribute.Prefix.Length == 0;
 
+    // A file says a sheet by its place.
+    private int PlaceOf(SheetId sheet) => _workbook.Sheet(sheet).Index;
+
     private bool HasView(UnknownElement element) =>
         element.LocalName == BookViews && Fragment.Parse(element.Xml, _partName, _limits).Descendants(Fragment.Main + "workbookView").Any();
 
     // The model holds the active sheet and not the element, see WorkbookReader.
     private void WriteKept(PartWriter writer, UnknownElement element)
     {
-        if (_workbook.ActiveSheet == 0 || !HasView(element))
+        if (PlaceOf(_workbook.ActiveSheet) == 0 || !HasView(element))
         {
             writer.Raw(element.Xml);
             return;
         }
 
         var views = Fragment.Parse(element.Xml, _partName, _limits);
-        views.Descendants(Fragment.Main + "workbookView").First().SetAttributeValue("activeTab", _workbook.ActiveSheet);
+        views.Descendants(Fragment.Main + "workbookView").First().SetAttributeValue("activeTab", PlaceOf(_workbook.ActiveSheet));
         views.WriteTo(writer.Xml);
     }
 
-    private static void WriteName(PartWriter writer, DefinedName name)
+    private void WriteName(PartWriter writer, DefinedName name)
     {
         writer.Start("definedName");
         writer.Attribute("name", EscapedText.Escape(name.Name));
-        if (name.SheetIndex is { } sheet)
+        if (name.Sheet is { } sheet)
         {
-            writer.Attribute("localSheetId", sheet);
+            writer.Attribute("localSheetId", PlaceOf(sheet));
         }
 
         writer.Flag("hidden", name.Hidden);

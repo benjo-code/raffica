@@ -42,7 +42,7 @@ public sealed class FixedPartsTests
         var editor = new EditBook(file.Workbook).Editor;
         foreach (var (sheet, obstacle) in ((int, MoveObstacle)[])[(0, first), (1, second)])
         {
-            var outcome = editor.Insert(sheet, EditBook.Range("A1"), ShiftKind.InsertRows);
+            var outcome = editor.Insert(Nth(sheet), EditBook.Range("A1"), ShiftKind.InsertRows);
             Assert.Equal((obstacle == MoveObstacle.None ? EditRefusal.None : EditRefusal.CannotMove, obstacle), (outcome.Refusal, outcome.Obstacle));
         }
     }

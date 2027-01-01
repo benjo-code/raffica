@@ -27,7 +27,7 @@ public sealed partial class Calculator
     // The ranges with more than one cell, and those that a formula with #SPILL! wants.
     private RangeIndex _filled = new();
     private RangeIndex _wanted = new();
-    private readonly Dictionary<int, Obstacles> _obstacles = [];
+    private readonly Dictionary<SheetId, Obstacles> _obstacles = [];
 
     // Those of these that are wanted by a formula whose place is in doubt, how many such formulas there are, and those that Reset has lost sight of with their cells.
     private RangeIndex _doubted = new();
@@ -58,10 +58,9 @@ public sealed partial class Calculator
     /// The cells that the array formula of a cell fills now: that cell alone when it shows #SPILL!, and null when it has no array formula of its own. A formula that
     /// waits has the range of its last result.
     /// </summary>
-    public CellRange? SpillOf(int sheet, CellRef anchor)
+    public CellRange? SpillOf(SheetId sheet, CellRef anchor)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         var id = worksheet.Cells.Formula(anchor.Row, anchor.Col);
         if (id < 0)
         {
@@ -119,9 +118,9 @@ public sealed partial class Calculator
     }
 
     // The array formula of a cell that was read; null for one of a single cell that does not spill.
-    private ArrayCells? AddArray(int sheet, CellRef at, FormulaMore formula)
+    private ArrayCells? AddArray(SheetId sheet, CellRef at, FormulaMore formula)
     {
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         var range = formula.Range ?? OneCell(at);
         var isDynamic = worksheet.IsDynamicArray(at);
         if (formula.Kind == FormulaKind.Array && range.First == range.Last && !isDynamic)
@@ -170,7 +169,7 @@ public sealed partial class Calculator
     private bool IsCalculable(ArrayCells array)
     {
         var (sheet, at) = array.Cell;
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         return array is { IsFormula: true, IsTracked: true } && array.Range.First == at && !worksheet.HasLostFormulas && !HasOtherFormula(worksheet, array.Range)
             && (!array.HasOthers || _filled.Keys(sheet, array.Range).TrueForAll(anchor => anchor == at));
     }
@@ -238,7 +237,7 @@ public sealed partial class Calculator
         }
     }
 
-    private static void AddRange(CellBits cells, int sheet, CellRange range)
+    private static void AddRange(CellBits cells, SheetId sheet, CellRange range)
     {
         for (var col = range.First.Col; col <= range.Last.Col; col++)
         {
@@ -263,7 +262,7 @@ public sealed partial class Calculator
     }
 
     // An array whose first cell was changed may be gone with all its results.
-    private void ForgetArray(int sheet, CellRef anchor)
+    private void ForgetArray(SheetId sheet, CellRef anchor)
     {
         if (!_ranges.Remove(new Cell(sheet, anchor), out var array))
         {
@@ -307,14 +306,14 @@ public sealed partial class Calculator
         }
     }
 
-    private bool HasStale(int sheet, CellRange range) =>
+    private bool HasStale(SheetId sheet, CellRange range) =>
         _stale.Any(sheet, range) || (_largeStale.Count > 0 && _largeStaleRanges.Keys(sheet, range).Count > 0)
         || (_doubts > 0 && _doubted.Keys(sheet, range).Count > 0 && (range.First != range.Last || IsFree(sheet, range.First)));
 
     // What is in a cell already stays there, unless it was spilled: then its formula is in doubt too.
-    private bool IsFree(int sheet, CellRef at)
+    private bool IsFree(SheetId sheet, CellRef at)
     {
-        var cells = workbook.Sheets[sheet].Cells;
+        var cells = workbook.Sheet(sheet).Cells;
         return cells.Formula(at.Row, at.Col) < 0 && cells.Get(at.Row, at.Col).Kind == CellKind.Empty && _filled.Keys(sheet, OneCell(at)).Count == 0;
     }
 
@@ -333,14 +332,14 @@ public sealed partial class Calculator
             _largeStaleRanges.Set(array.Cell.Sheet, array.Cell.At, range);
         }
 
-        foreach (var (_, col, first, last) in BlocksOf(workbook.Sheets[array.Cell.Sheet], range))
+        foreach (var (_, col, first, last) in BlocksOf(workbook.Sheet(array.Cell.Sheet), range))
         {
             _stale.AddRows(new FormulaCells(array.Cell.Sheet, col, first, last), null);
         }
     }
 
     // The formulas that would spill if these cells were free.
-    private void MarkWanting(int sheet, CellRange range)
+    private void MarkWanting(SheetId sheet, CellRange range)
     {
         foreach (var anchor in _wanted.Keys(sheet, range))
         {
@@ -432,7 +431,7 @@ public sealed partial class Calculator
 
         if (range.First != range.Last)
         {
-            CountFilled(workbook.Sheets[sheet], range);
+            CountFilled(workbook.Sheet(sheet), range);
         }
 
         _crowded.Remove(array.Cell);
@@ -497,7 +496,7 @@ public sealed partial class Calculator
     private void KeepWithoutRoom(ArrayCells array)
     {
         var (sheet, at) = array.Cell;
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         if (worksheet.Cells.Get(at.Row, at.Col).Kind == CellKind.Empty)
         {
             worksheet.PutResult(at, CellValue.Err(CellError.Name));
@@ -528,7 +527,7 @@ public sealed partial class Calculator
     private bool Write(ArrayCells array, CellValue[,] result, bool mayPause)
     {
         var ((sheet, _), range) = (array.Cell, array.Range);
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         var (rows, columns) = (result.GetLength(0), result.GetLength(1));
 
         var hasMoved = _edited?.Contains(sheet, array.Cell.At) == false;
@@ -607,7 +606,7 @@ public sealed partial class Calculator
 
         Miss(sheet, old);
         Miss(sheet, range);
-        MoveRange(workbook.Sheets[sheet], at, old, range);
+        MoveRange(workbook.Sheet(sheet), at, old, range);
         array.Range = range;
         if (range.First == range.Last)
         {
@@ -660,7 +659,7 @@ public sealed partial class Calculator
     // Whether a range has something else than arrays, or than those given here.
     private bool IsTaken(ArrayCells array, CellRange range, List<ArrayCells> others)
     {
-        var worksheet = workbook.Sheets[array.Cell.Sheet];
+        var worksheet = workbook.Sheet(array.Cell.Sheet);
         if (IsObstructed(worksheet, range))
         {
             return true;
@@ -839,7 +838,7 @@ public sealed partial class Calculator
     }
 
     // The formulas in doubt that want cells of a range where something has changed.
-    private void AskDoubtful(int sheet, CellRange range)
+    private void AskDoubtful(SheetId sheet, CellRange range)
     {
         foreach (var array in _wanted.Keys(sheet, range).Select(anchor => _ranges[new Cell(sheet, anchor)]).Where(array => array.IsDoubtful))
         {
@@ -883,9 +882,9 @@ public sealed partial class Calculator
             return false;
         }
 
-        if (!_obstacles.TryGetValue(worksheet.Index, out var obstacles))
+        if (!_obstacles.TryGetValue(worksheet.Id, out var obstacles))
         {
-            _obstacles[worksheet.Index] = obstacles = new Obstacles();
+            _obstacles[worksheet.Id] = obstacles = new Obstacles();
         }
 
         return obstacles.Any(worksheet, range);
@@ -1037,11 +1036,11 @@ public sealed partial class Calculator
                 foreach (var (i, obstacle) in ranges.Index())
                 {
                     // Known by a number.
-                    _index.Set(0, new CellRef(i % CellRef.MaxRows, i / CellRef.MaxRows), obstacle);
+                    _index.Set(worksheet.Id, new CellRef(i % CellRef.MaxRows, i / CellRef.MaxRows), obstacle);
                 }
             }
 
-            return _index.Keys(0, range).Count > 0;
+            return _index.Keys(worksheet.Id, range).Count > 0;
         }
     }
 }

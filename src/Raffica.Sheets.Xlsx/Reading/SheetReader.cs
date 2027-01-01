@@ -20,6 +20,7 @@ internal sealed partial class SheetReader : IDisposable
 
     private readonly PackageIndex _package;
     private readonly NameTable _names;
+    private readonly SheetPart _own;
     private readonly Uri _part;
     private readonly string _partName;
     private readonly Workbook _workbook;
@@ -38,12 +39,13 @@ internal sealed partial class SheetReader : IDisposable
     private Stage _stage;
     private ExceptionDispatchInfo? _failure;
 
-    public SheetReader(PackageIndex package, NameTable names, Uri part, Workbook workbook, Worksheet sheet, SharedStrings strings, XlsxLimits limits, ReadTotals totals)
+    public SheetReader(PackageIndex package, NameTable names, SheetPart own, Workbook workbook, Worksheet sheet, SharedStrings strings, XlsxLimits limits, ReadTotals totals)
     {
         _package = package;
         _names = names;
-        _part = part;
-        _partName = part.OriginalString;
+        _own = own;
+        _part = own.Part;
+        _partName = own.Part.OriginalString;
         _workbook = workbook;
         _sheet = sheet;
         _strings = strings;
@@ -139,7 +141,7 @@ internal sealed partial class SheetReader : IDisposable
                 continue;
             }
 
-            _sheet.FixedParts = _package.FixedParts.On(_package.Sheets[_sheet.Index]);
+            _sheet.FixedParts = _package.FixedParts.On(_own);
             Dispose();
             _stage = Stage.Done;
             _sheet.IsLoaded = true;

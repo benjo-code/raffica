@@ -5,7 +5,7 @@ public sealed partial class Worksheet
     /// <summary>The same sheet for a frozen workbook, see <see cref="Workbook.Freeze"/>.</summary>
     internal Worksheet Freeze(Workbook workbook)
     {
-        var frozen = IsLoaded ? new Worksheet(workbook, Index, Name, Cells.Freeze(), Formulas.Freeze()) : new Worksheet(workbook, Index, Name);
+        var frozen = IsLoaded ? new Worksheet(workbook, Id, Index, Name, Cells.Freeze(), Formulas.Freeze()) : new Worksheet(workbook, Id, Index, Name);
         (frozen.Kind, frozen.Visibility, frozen.IsLoaded) = (Kind, Visibility, IsLoaded);
         (frozen.HasLostFormulas, frozen.FixedParts, frozen.ResultsChanged) = (HasLostFormulas, FixedParts, ResultsChanged);
         (frozen.Revision, frozen._cleanRevision, frozen._cleanFormulaRevision) = (Revision, _cleanRevision, _cleanFormulaRevision);

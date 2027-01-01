@@ -53,7 +53,7 @@ internal static class CalculateCommand
         if (file.Workbook.Sheets.Count > 0)
         {
             var corner = new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1);
-            calculator.CellsChanged(0, new CellRange(corner, corner));
+            calculator.CellsChanged(file.Workbook.Sheets[0].Id, new CellRange(corner, corner));
             calculator.Run(() => true);
         }
 
@@ -76,7 +76,7 @@ internal static class CalculateCommand
 
     private sealed class Comparison(Calculator calculator, TextWriter output)
     {
-        private readonly HashSet<(int Sheet, CellRef At)> _notCalculated = [];
+        private readonly HashSet<(SheetId Sheet, CellRef At)> _notCalculated = [];
 
         public long Formulas { get; private set; }
 
@@ -97,9 +97,9 @@ internal static class CalculateCommand
             foreach (var at in sheet.Cells.CellsInRowOrder())
             {
                 Formulas += sheet.Cells.Formula(at.Row, at.Col) >= 0 ? 1 : 0;
-                if (calculator.StateOf(sheet.Index, at) != CellState.Current)
+                if (calculator.StateOf(sheet.Id, at) != CellState.Current)
                 {
-                    _notCalculated.Add((sheet.Index, at));
+                    _notCalculated.Add((sheet.Id, at));
                 }
             }
         }
@@ -115,21 +115,21 @@ internal static class CalculateCommand
                     expected.Cells.Read(top, col, RowsAtOnce, 1, expectedValues);
                     for (var i = 0; i < RowsAtOnce; i++)
                     {
-                        CompareCell(sheet.Index, new CellRef(top + i, col), actualValues[i], expectedValues[i], expected);
+                        CompareCell(sheet, new CellRef(top + i, col), actualValues[i], expectedValues[i], expected);
                     }
                 }
             }
         }
 
-        private void CompareCell(int sheet, CellRef at, in CellValue actual, in CellValue wanted, Worksheet expected)
+        private void CompareCell(Worksheet sheet, CellRef at, in CellValue actual, in CellValue wanted, Worksheet expected)
         {
             if (actual.Kind == CellKind.Empty && wanted.Kind == CellKind.Empty)
             {
                 return;
             }
 
-            var isNotCalculated = _notCalculated.Contains((sheet, at));
-            if (!isNotCalculated && calculator.StateOf(sheet, at) == CellState.Waiting)
+            var isNotCalculated = _notCalculated.Contains((sheet.Id, at));
+            if (!isNotCalculated && calculator.StateOf(sheet.Id, at) == CellState.Waiting)
             {
                 Volatile++;
                 return;
@@ -146,7 +146,7 @@ internal static class CalculateCommand
                 var (kind, other) = (Describe(actual), Describe(wanted));
                 output.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"sheet {sheet + 1} {at}: {kind}, {(kind == other ? "another " : "")}{other} expected{(isNotCalculated ? " (not calculated)" : "")}"));
+                    $"sheet {sheet.Index + 1} {at}: {kind}, {(kind == other ? "another " : "")}{other} expected{(isNotCalculated ? " (not calculated)" : "")}"));
             }
         }
 

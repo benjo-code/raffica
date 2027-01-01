@@ -15,14 +15,14 @@ internal enum EditKind
 }
 
 /// <summary>What was typed into a cell: a value, a formula in its file form without "=", which spills or not, or nothing, which empties the cell.</summary>
-internal sealed record Edit(int Sheet, CellRef At, CellValue Value, string? Formula = null, bool Spills = false)
+internal sealed record Edit(SheetId Sheet, CellRef At, CellValue Value, string? Formula = null, bool Spills = false)
 {
     public EditKind Kind => Spills ? EditKind.Spill : Formula is not null ? EditKind.Formula : Value.Kind == CellKind.Empty ? EditKind.Emptied : EditKind.Value;
 
     /// <summary>Changes the workbook and says so to its calculator; false when the cell belongs to an array formula, and nothing has changed then.</summary>
     public bool TryApply(Workbook workbook, Calculator calculator)
     {
-        var sheet = workbook.Sheets[Sheet];
+        var sheet = workbook.Sheet(Sheet);
         if ((Formula is null ? sheet.SetValue(At, Value) : sheet.SetFormula(At, Formula)) == CellChange.PartOfArray)
         {
             return false;
@@ -173,13 +173,13 @@ internal static class CalculationOracle
     }
 
     /// <summary>The formulas that show #SPILL! because they have no room.</summary>
-    public static List<(int Sheet, CellRef At)> BlockedSpills(Workbook workbook, Calculator calculator) =>
+    public static List<(SheetId Sheet, CellRef At)> BlockedSpills(Workbook workbook, Calculator calculator) =>
         [.. from sheet in workbook.Sheets
             from id in sheet.Formulas.Ranged
             let at = sheet.Formulas[id].Anchor
-            where sheet.Cells.Formula(at.Row, at.Col) == id && calculator.SpillOf(sheet.Index, at) is not null
+            where sheet.Cells.Formula(at.Row, at.Col) == id && calculator.SpillOf(sheet.Id, at) is not null
                 && sheet.Cells.Get(at.Row, at.Col) is { Kind: CellKind.Error, Error: CellError.Spill }
-            select (sheet.Index, at)];
+            select (sheet.Id, at)];
 
     /// <summary>
     /// Opens the workbook again, makes the same edits, calculates everything, and compares every value (numbers by their bits), every state and every range of an array
@@ -217,24 +217,25 @@ internal static class CalculationOracle
     private static HashSet<(CellRange Range, CellState State)> PlacesOf(Worksheet sheet, Calculator calculator) =>
         [.. from id in sheet.Formulas.Ranged
             let at = sheet.Formulas[id].Anchor
-            let range = calculator.SpillOf(sheet.Index, at)
+            let range = calculator.SpillOf(sheet.Id, at)
             where range is not null
-            select (range.Value, calculator.StateOf(sheet.Index, at))];
+            select (range.Value, calculator.StateOf(sheet.Id, at))];
 
     private static void Compare(Side full, Side incremental, string label, OracleTally tally)
     {
         tally.Comparisons++;
-        var kept = new HashSet<(int Sheet, CellRef At)>();
-        var (current, stale) = (new List<(int Sheet, CellRef At)>(), new List<(int Sheet, CellRef At)>());
+        var kept = new HashSet<(SheetId Sheet, CellRef At)>();
+        var (current, stale) = (new List<(SheetId Sheet, CellRef At)>(), new List<(SheetId Sheet, CellRef At)>());
         var allCurrent = true;
         Assert.Equal(full.Workbook.Sheets.Count, incremental.Workbook.Sheets.Count);
-        for (var sheet = 0; sheet < full.Workbook.Sheets.Count; sheet++)
+        foreach (var (wanted, found) in full.Workbook.Sheets.Zip(incremental.Workbook.Sheets))
         {
-            foreach (var at in CellsOf(full.Workbook.Sheets[sheet], incremental.Workbook.Sheets[sheet]))
+            var sheet = found.Id;
+            foreach (var at in CellsOf(wanted, found))
             {
-                var (expected, actual) = (full.Workbook.Sheets[sheet].Cells.Get(at.Row, at.Col), incremental.Workbook.Sheets[sheet].Cells.Get(at.Row, at.Col));
-                var (expectedState, actualState) = (full.Calculator.StateOf(sheet, at), incremental.Calculator.StateOf(sheet, at));
-                var (expectedRange, actualRange) = (full.Calculator.SpillOf(sheet, at), incremental.Calculator.SpillOf(sheet, at));
+                var (expected, actual) = (wanted.Cells.Get(at.Row, at.Col), found.Cells.Get(at.Row, at.Col));
+                var (expectedState, actualState) = (full.Calculator.StateOf(wanted.Id, at), incremental.Calculator.StateOf(sheet, at));
+                var (expectedRange, actualRange) = (full.Calculator.SpillOf(wanted.Id, at), incremental.Calculator.SpillOf(sheet, at));
                 if (expectedState != actualState || expectedRange != actualRange || (!AreSame(expected, actual) && actualState != CellState.Stale && !(actualState == CellState.Cycle && incremental.IsIterative)))
                 {
                     Assert.Fail($"{label}: {Place(sheet, at)} is {Describe(actual, actualState, actualRange)}, a full calculation gives {Describe(expected, expectedState, expectedRange)}, {(AreSame(expected, actual) ? "the same value" : "another value")}.");
@@ -251,7 +252,7 @@ internal static class CalculationOracle
                     stale.Add((sheet, at));
                 }
 
-                if (incremental.Workbook.Sheets[sheet].Cells.Formula(at.Row, at.Col) >= 0)
+                if (found.Cells.Formula(at.Row, at.Col) >= 0)
                 {
                     if (actualState == CellState.Current)
                     {
@@ -293,7 +294,7 @@ internal static class CalculationOracle
 
     // Whether the value of a stale cell may be an older one: its formula cannot be calculated from what it reads now, or it reads such a cell, or it is in a circle
     // of a workbook with iterative calculation.
-    private static bool MayKeep(Side side, int sheet, CellRef at, HashSet<(int Sheet, CellRef At)> kept)
+    private static bool MayKeep(Side side, SheetId sheet, CellRef at, HashSet<(SheetId Sheet, CellRef At)> kept)
     {
         var anchor = side.AnchorOf(sheet, at);
         return side.ReadsOf(sheet, anchor) is not { } reads
@@ -302,10 +303,10 @@ internal static class CalculationOracle
     }
 
     // Goes on from what the formula reads until it comes back to it.
-    private static bool IsInCircle(Side side, int sheet, CellRef start)
+    private static bool IsInCircle(Side side, SheetId sheet, CellRef start)
     {
-        var seen = new HashSet<(int, CellRef)>();
-        var next = new Stack<(int Sheet, CellRef At)>([(sheet, start)]);
+        var seen = new HashSet<(SheetId, CellRef)>();
+        var next = new Stack<(SheetId Sheet, CellRef At)>([(sheet, start)]);
         while (next.TryPop(out var cell))
         {
             foreach (var read in side.ReadsOf(cell.Sheet, cell.At) ?? [])
@@ -350,7 +351,7 @@ internal static class CalculationOracle
     private static bool AreSame(in CellValue a, in CellValue b) =>
         a == b && (a.Kind != CellKind.Number || BitConverter.DoubleToInt64Bits(a.Number) == BitConverter.DoubleToInt64Bits(b.Number));
 
-    private static string Place(int sheet, CellRef at) => string.Create(CultureInfo.InvariantCulture, $"sheet {sheet + 1} {at}");
+    private static string Place(SheetId sheet, CellRef at) => string.Create(CultureInfo.InvariantCulture, $"sheet {NumberOf(sheet) + 1} {at}");
 
     private static string Describe(in CellValue value, CellState state, CellRange? range) =>
         (value.Kind == CellKind.Error ? "error " + value.Error : value.Kind.ToString()) + " " + state + (range is { } spill ? " over " + spill : "");
@@ -366,28 +367,28 @@ internal static class CalculationOracle
         public bool IsIterative { get; } = workbook.Calc.OtherAttributes.Any(a => a is { LocalName: "iterate", Value: "1" or "true" });
 
         /// <summary>The cell whose formula fills a cell, that one itself mostly.</summary>
-        public CellRef AnchorOf(int sheet, CellRef at)
+        public CellRef AnchorOf(SheetId sheet, CellRef at)
         {
-            var worksheet = workbook.Sheets[sheet];
+            var worksheet = workbook.Sheet(sheet);
             return worksheet.Cells.Formula(at.Row, at.Col) >= 0
                 ? at
                 : worksheet.Formulas.Ranged.Select(id => worksheet.Formulas[id].Anchor).First(anchor => calculator.SpillOf(sheet, anchor)?.Contains(at) == true);
         }
 
         /// <summary>The cells that a formula reads with the values there are now; null when it cannot be calculated from them.</summary>
-        public List<(int Sheet, CellRange Range)>? ReadsOf(int sheet, CellRef at)
+        public List<(SheetId Sheet, CellRange Range)>? ReadsOf(SheetId sheet, CellRef at)
         {
-            var id = workbook.Sheets[sheet].Cells.Formula(at.Row, at.Col);
-            var formula = workbook.Sheets[sheet].Formulas[id];
+            var id = workbook.Sheet(sheet).Cells.Formula(at.Row, at.Col);
+            var formula = workbook.Sheet(sheet).Formulas[id];
             var reads = new Reads();
-            var fills = formula.Kind == FormulaKind.Array && !workbook.Sheets[sheet].IsDynamicArray(at) ? formula.Range : null;
+            var fills = formula.Kind == FormulaKind.Array && !workbook.Sheet(sheet).IsDynamicArray(at) ? formula.Range : null;
             return _evaluator.Calculate(_evaluator.Trees.OfFormula(sheet, id), sheet, at, formula.Kind == FormulaKind.Array, reads, out _, fills) == Outcome.Calculated ? reads.Ranges : null;
         }
 
         /// <summary>The formulas with cells in a range that are stale or in a circle.</summary>
-        public IEnumerable<CellRef> NotCurrentFormulas(int sheet, CellRange range)
+        public IEnumerable<CellRef> NotCurrentFormulas(SheetId sheet, CellRange range)
         {
-            var cells = workbook.Sheets[sheet].Cells;
+            var cells = workbook.Sheet(sheet).Cells;
             for (var row = range.First.Row; row <= Math.Min(range.Last.Row, cells.RowCount - 1); row++)
             {
                 for (var col = range.First.Col; col <= Math.Min(range.Last.Col, cells.ColumnCount - 1); col++)
@@ -402,11 +403,11 @@ internal static class CalculationOracle
 
         private sealed class Reads : IReadWatcher
         {
-            public List<(int Sheet, CellRange Range)> Ranges { get; } = [];
+            public List<(SheetId Sheet, CellRange Range)> Ranges { get; } = [];
 
             public bool IsInterrupted => false;
 
-            void IReadWatcher.Reads(int sheet, CellRange range) => Ranges.Add((sheet, range));
+            void IReadWatcher.Reads(SheetId sheet, CellRange range) => Ranges.Add((sheet, range));
         }
     }
 }

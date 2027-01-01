@@ -9,13 +9,13 @@ internal sealed partial class WorkbookSession
 {
     // Of the worker: what was found out, for which sheet; and what is being found out.
     private RuleAnswers? _answers;
-    private int _answersSheet = -1;
+    private SheetId _answersSheet;
     private RuleAsker? _asker;
-    private int _askerSheet = -1;
+    private SheetId _askerSheet;
 
-    // The values that each of the two goes by: the revision of the cells of each sheet, -1 for one that was not there.
-    private long[] _answersFrom = [];
-    private long[] _askerFrom = [];
+    // The values that each of the two goes by: the revision of the cells of each sheet that was there.
+    private Dictionary<SheetId, long> _answersFrom = [];
+    private Dictionary<SheetId, long> _askerFrom = [];
 
     // Whether they are to be asked again as some were not known, and since when they go by former values, which some of them do then.
     private bool _isAskingAgain;
@@ -56,23 +56,13 @@ internal sealed partial class WorkbookSession
         }
     }
 
-    private bool HasOtherValues(long[] before)
-    {
-        for (var i = 0; i < before.Length; i++)
-        {
-            if (before[i] >= 0 && before[i] != _workbook.Sheets[i].Cells.Revision)
-            {
-                return true;
-            }
-        }
+    private bool HasOtherValues(Dictionary<SheetId, long> before) =>
+        before.Any(each => !_workbook.TrySheet(each.Key, out var sheet) || sheet.Cells.Revision != each.Value);
 
-        return false;
-    }
-
-    private RuleAnswers? AnswersOf(int sheet, FormulaRules rules) => sheet == _answersSheet && ReferenceEquals(_answers?.Of, rules) ? _answers : null;
+    private RuleAnswers? AnswersOf(SheetId sheet, FormulaRules rules) => sheet == _answersSheet && ReferenceEquals(_answers?.Of, rules) ? _answers : null;
 
     // Former colours are not shown for longer than a moment.
-    private RuleAnswers? AnswersToShow(int sheet, FormulaRules rules)
+    private RuleAnswers? AnswersToShow(SheetId sheet, FormulaRules rules)
     {
         if (sheet != _shown.Sheet || AnswersOf(sheet, rules) is not { } answers)
         {
@@ -88,7 +78,7 @@ internal sealed partial class WorkbookSession
     }
 
     private bool HasRulesToAsk() =>
-        _shown.Sheet >= 0 && Scene(_shown.Sheet) is { Sheet.IsComplete: true, Rules.Formulas: { Count: > 0 } rules }
+        _shown.Sheet != SheetId.None && Scene(_shown.Sheet) is { Sheet.IsComplete: true, Rules.Formulas: { Count: > 0 } rules }
         && (AnswersOf(_shown.Sheet, rules) is not { } answers || _isAskingAgain || _outdatedSince is not null || !ViewFacts.IsEnough(answers.Area, _shown.View));
 
     /// <summary>Asks about the view, and when that is known and published about the page around it.</summary>
@@ -105,8 +95,8 @@ internal sealed partial class WorkbookSession
                 || !(hasView ? ViewFacts.IsEnough(asker.Area, view) : asker.Area.Contains(view)))
             {
                 var parts = ViewFacts.Parts(area, (scene.Sheet.FrozenFrom, scene.Sheet.FrozenTo));
-                (_asker, _askerSheet) = (asker = new RuleAsker(rules, ReadyCalculator(), _workbook.Sheets[sheet], _culture, area, parts, AllWait), sheet);
-                _askerFrom = [.. _workbook.Sheets.Select(each => each.IsLoaded ? each.Cells.Revision : -1)];
+                (_asker, _askerSheet) = (asker = new RuleAsker(rules, ReadyCalculator(), _workbook.Sheet(sheet), _culture, area, parts, AllWait), sheet);
+                _askerFrom = _workbook.Sheets.Where(each => each.IsLoaded).ToDictionary(each => each.Id, each => each.Cells.Revision);
             }
 
             var before = asker.Asked;
@@ -153,10 +143,10 @@ internal sealed partial class WorkbookSession
     /// The next cell behind this one whose value is not the one it should be though nothing waits, on this sheet and then on the others that are shown, and from the first
     /// one on again. Null when there is none.
     /// </summary>
-    public Task<(int Sheet, CellRef Cell)?> NextNotCurrentAsync(int sheet, CellRef after)
+    public Task<(SheetId Sheet, CellRef Cell)?> NextNotCurrentAsync(SheetId sheet, CellRef after)
     {
         CheckSheet(sheet);
-        return Add(new Job<(int Sheet, CellRef Cell)?>(
-            -1, () => _calculator?.NextNotCurrent(sheet, after, index => _outline.Sheets[index] is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible } && IsWhole(index))));
+        return Add(new Job<(SheetId Sheet, CellRef Cell)?>(
+            SheetId.None, () => _calculator?.NextNotCurrent(sheet, after, id => _outline.Sheet(id) is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible } && IsWhole(id))));
     }
 }

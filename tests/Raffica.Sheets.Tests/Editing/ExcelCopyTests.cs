@@ -190,12 +190,12 @@ public sealed partial class ExcelCopyTests
 
     private static EditOutcome Make(WorkbookEditor editor, string kind, int sheet, CellRange cells, int toSheet, CellRange target) => kind switch
     {
-        "Move" => editor.Move(sheet, cells, toSheet, target.First),
-        "Copy" => editor.Copy(sheet, cells, toSheet, target, PasteWhat.All),
-        "FillDown" => editor.FillDown(sheet, cells),
-        "FillRight" => editor.FillRight(sheet, cells),
-        "Fill" => editor.Fill(sheet, cells, target, CultureInfo.GetCultureInfo("de-DE")),
-        _ => editor.Copy(sheet, cells, toSheet, target, Enum.Parse<PasteWhat>(kind)),
+        "Move" => editor.Move(Nth(sheet), cells, Nth(toSheet), target.First),
+        "Copy" => editor.Copy(Nth(sheet), cells, Nth(toSheet), target, PasteWhat.All),
+        "FillDown" => editor.FillDown(Nth(sheet), cells),
+        "FillRight" => editor.FillRight(Nth(sheet), cells),
+        "Fill" => editor.Fill(Nth(sheet), cells, target, CultureInfo.GetCultureInfo("de-DE")),
+        _ => editor.Copy(Nth(sheet), cells, Nth(toSheet), target, Enum.Parse<PasteWhat>(kind)),
     };
 
     /// <summary>A range, also of whole columns ("C:E") or rows ("5:9").</summary>

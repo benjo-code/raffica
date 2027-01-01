@@ -9,7 +9,7 @@ internal interface IReadWatcher
     bool IsInterrupted { get; }
 
     /// <summary>Told before the values of a range are read.</summary>
-    void Reads(int sheet, CellRange range);
+    void Reads(SheetId sheet, CellRange range);
 
     /// <summary>Whether the watcher itself is at work. What goes wrong there is no fault of the formula.</summary>
     bool IsAsked => false;

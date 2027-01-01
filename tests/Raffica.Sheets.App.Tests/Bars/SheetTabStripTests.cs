@@ -10,6 +10,7 @@ using Avalonia.VisualTree;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.SheetsApp.Tests.Grid;
@@ -95,7 +96,7 @@ public sealed class SheetTabStripTests
         Assert.Equal("one", Current(window));
 
         ClickAt(window, TabOf(window, "four"));
-        Assert.Equal((3, "four"), (window.Workspace.Active!.ActiveSheet, Current(window)));
+        Assert.Equal((Nth(3), "four"), (window.Workspace.Active!.ActiveSheet, Current(window)));
 
         // The pointer is done with the tab: the arrow keys belong to the cells again, also after a click on the tab that is current.
         Assert.True(window.Workspace.Active.View.Cells.IsFocused);
@@ -112,20 +113,20 @@ public sealed class SheetTabStripTests
         var tab = window.Workspace.Active!;
         ClickAt(window, TabOf(window, "two"));
         ClickAt(window, TabOf(window, "two"), RawInputModifiers.Control);
-        Assert.Equal((1, "two", true), (tab.ActiveSheet, Current(window), tab.View.Cells.IsFocused));
+        Assert.Equal((Nth(1), "two", true), (tab.ActiveSheet, Current(window), tab.View.Cells.IsFocused));
 
         TabOf(window, "two").Focus(NavigationMethod.Tab);
         Press(window, PhysicalKey.Space, RawInputModifiers.Control);
         Layout(window);
-        Assert.Equal((1, "two"), (tab.ActiveSheet, Current(window)));
+        Assert.Equal((Nth(1), "two"), (tab.ActiveSheet, Current(window)));
 
         ControlAutomationPeer.CreatePeerForElement(TabOf(window, "two")).GetProvider<ISelectionItemProvider>()!.RemoveFromSelection();
         Layout(window);
-        Assert.Equal((1, "two"), (tab.ActiveSheet, Current(window)));
+        Assert.Equal((Nth(1), "two"), (tab.ActiveSheet, Current(window)));
 
         // With Ctrl another tab is chosen as without it.
         ClickAt(window, TabOf(window, "three"), RawInputModifiers.Control);
-        Assert.Equal((2, "three"), (tab.ActiveSheet, Current(window)));
+        Assert.Equal((Nth(2), "three"), (tab.ActiveSheet, Current(window)));
     }
 
     [AvaloniaFact]
@@ -221,12 +222,12 @@ public sealed class SheetTabStripTests
         var tab = window.Workspace.Active!;
         foreach (var (key, step, end) in new[] { (PhysicalKey.PageDown, 1, 29), (PhysicalKey.PageUp, -1, 0) })
         {
-            while (tab.ActiveSheet != end)
+            while (tab.ActiveSheet != Nth(end))
             {
-                var sheet = tab.ActiveSheet + step;
+                var sheet = NumberOf(tab.ActiveSheet) + step;
                 Press(window, key, RawInputModifiers.Control);
                 Settle(window);
-                Assert.Equal((sheet, $"S{sheet + 1}", true), (tab.ActiveSheet, Current(window), IsCurrentInView(window)));
+                Assert.Equal((Nth(sheet), $"S{sheet + 1}", true), (tab.ActiveSheet, Current(window), IsCurrentInView(window)));
             }
         }
     }
@@ -249,7 +250,7 @@ public sealed class SheetTabStripTests
             window.KeyTextInput($"{tab.Session.Outline.Sheets[sheet - 1].Name}!A1");
             Press(window, PhysicalKey.Enter);
             Settle(window);
-            Assert.Equal((sheet - 1, true), (tab.ActiveSheet, IsCurrentInView(window)));
+            Assert.Equal((Nth(sheet - 1), true), (tab.ActiveSheet, IsCurrentInView(window)));
         }
     }
 
@@ -271,7 +272,7 @@ public sealed class SheetTabStripTests
             foreach (var sheet in new[] { 0, 29, 28, 1, 15 })
             {
                 events = 0;
-                tab.ShowSheet(sheet);
+                tab.ShowSheet(Nth(sheet));
                 Settle(window);
                 AssertRest($"sheet {sheet}");
             }
@@ -376,7 +377,7 @@ public sealed class SheetTabStripTests
         foreach (var key in new[] { PhysicalKey.PageUp, PhysicalKey.PageDown, PhysicalKey.PageDown, PhysicalKey.PageDown, PhysicalKey.PageUp })
         {
             Press(window, key, RawInputModifiers.Control);
-            went.Add(tab.ActiveSheet);
+            went.Add(NumberOf(tab.ActiveSheet));
             if (went.Count == 4)
             {
                 Assert.Equal((false, "This is the last sheet."), (next.IsEnabled, next.CurrentDisabledReason));
@@ -413,14 +414,14 @@ public sealed class SheetTabStripTests
         using var fixture = new WindowFixture();
         var window = await OpenAsync(fixture, SampleFiles.WithChartSheet("hidden"));
         var tab = window.Workspace.Active!;
-        Assert.Equal((SheetsStrings.NoSheetOfCells, -1), (tab.View.Statement, tab.ActiveSheet));
+        Assert.Equal((SheetsStrings.NoSheetOfCells, SheetId.None), (tab.View.Statement, tab.ActiveSheet));
         Assert.Equal(["b"], NamesOf(window));
         Assert.Null(Current(window));
         var previous = CommandOf(window, SheetsCommandIds.PreviousSheet);
         Assert.Equal((false, SheetsStrings.NoSheetOfCells), (previous.IsEnabled, previous.CurrentDisabledReason));
 
         Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
-        Assert.Equal((1, "b", SheetsStrings.ChartNotShown), (tab.ActiveSheet, Current(window), tab.View.Statement));
+        Assert.Equal((Nth(1), "b", SheetsStrings.ChartNotShown), (tab.ActiveSheet, Current(window), tab.View.Statement));
         Assert.Equal("This is the last sheet.", CommandOf(window, SheetsCommandIds.NextSheet).CurrentDisabledReason);
     }
 
@@ -439,7 +440,7 @@ public sealed class SheetTabStripTests
         Click(strip.Forward);
         Layout(window);
         Assert.True(IsInView(window, TabOf(window, hidden)));
-        Assert.Equal((true, 0), (strip.Back.IsEnabled, tab.ActiveSheet));
+        Assert.Equal((true, Nth(0)), (strip.Back.IsEnabled, tab.ActiveSheet));
         Click(strip.Back);
         Layout(window);
         Assert.True(IsInView(window, TabOf(window, "Sheet 1")));
@@ -451,13 +452,13 @@ public sealed class SheetTabStripTests
         Layout(window);
         Assert.True(TabOf(window, "Sheet 300").IsFocused);
         Assert.True(IsInView(window, TabOf(window, "Sheet 300")));
-        Assert.Equal((0, false, true), (tab.ActiveSheet, strip.Forward.IsEnabled, strip.Back.IsEnabled));
+        Assert.Equal((Nth(0), false, true), (tab.ActiveSheet, strip.Forward.IsEnabled, strip.Back.IsEnabled));
         Press(window, PhysicalKey.Enter);
         Layout(window);
-        Assert.Equal((299, "Sheet 300", true), (tab.ActiveSheet, Current(window), tab.View.Cells.IsFocused));
+        Assert.Equal((Nth(299), "Sheet 300", true), (tab.ActiveSheet, Current(window), tab.View.Cells.IsFocused));
 
         // Another way to a sheet brings its tab into view.
-        tab.ShowSheet(150);
+        tab.ShowSheet(Nth(150));
         Layout(window);
         Assert.Equal("Sheet 151", Current(window));
         Assert.True(IsInView(window, TabOf(window, "Sheet 151")));
@@ -488,7 +489,7 @@ public sealed class SheetTabStripTests
         using var fixture = new WindowFixture();
         var window = await OpenAsync(fixture, Sheets(("one", null), ("two", null), ("three", null)));
         var tab = window.Workspace.Active!;
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Layout(window);
 
         // The strip stands right in front of the status bar.
@@ -508,9 +509,9 @@ public sealed class SheetTabStripTests
         }
 
         // They only move the keyboard; Space and Enter choose.
-        Assert.Equal(1, tab.ActiveSheet);
+        Assert.Equal(Nth(1), tab.ActiveSheet);
         Press(window, PhysicalKey.Space);
-        Assert.Equal((0, true), (tab.ActiveSheet, tab.View.Cells.IsFocused));
+        Assert.Equal((Nth(0), true), (tab.ActiveSheet, tab.View.Cells.IsFocused));
 
         TabOf(window, "two").Focus(NavigationMethod.Tab);
         Press(window, PhysicalKey.Tab);
@@ -532,7 +533,7 @@ public sealed class SheetTabStripTests
         Assert.False(two.GetProvider<ISelectionItemProvider>()!.IsSelected);
         two.GetProvider<ISelectionItemProvider>()!.Select();
         Pump();
-        Assert.Equal(1, window.Workspace.Active!.ActiveSheet);
+        Assert.Equal(Nth(1), window.Workspace.Active!.ActiveSheet);
         Assert.True(two.GetProvider<ISelectionItemProvider>()!.IsSelected);
     }
 

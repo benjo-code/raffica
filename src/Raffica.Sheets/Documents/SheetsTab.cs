@@ -20,14 +20,14 @@ internal sealed partial class SheetsTab : IDisposable
     private readonly Dispatcher _dispatcher;
 
     // The places of the sheets that are not shown, as the view gave them: they hold more than their numbers say.
-    private readonly Dictionary<int, GridPosition> _positions = [];
+    private readonly Dictionary<SheetId, GridPosition> _positions = [];
 
     private EntryController? _entries;
     private Arrivals _arrivals;
     private CancellationTokenSource? _reopening;
 
     // Whose cells the view has.
-    private (WorkbookSession Session, int Sheet)? _shown;
+    private (WorkbookSession Session, SheetId Sheet)? _shown;
 
     // Where the shown sheet is to go once it has a scene.
     private CellRange? _awaited;
@@ -92,8 +92,8 @@ internal sealed partial class SheetsTab : IDisposable
     /// <summary>Another one after <see cref="ReopenCsvAsync"/>: not to be kept.</summary>
     public WorkbookSession Session { get; private set; }
 
-    /// <summary>The index of the sheet that is shown, -1 in a workbook without one that has cells.</summary>
-    public int ActiveSheet { get; private set; }
+    /// <summary>The sheet that is shown, <see cref="SheetId.None"/> in a workbook without one that has cells.</summary>
+    public SheetId ActiveSheet { get; private set; }
 
     /// <summary>Whether more of the file is still to come. False too when what is missing cannot be read.</summary>
     public bool IsReading { get; private set; }
@@ -122,9 +122,9 @@ internal sealed partial class SheetsTab : IDisposable
     /// <summary>
     /// Shows a sheet where it was left. One of which nothing was read yet is read next. Nothing happens when an entry is open that cannot end, which is said.
     /// </summary>
-    public void ShowSheet(int sheet)
+    public void ShowSheet(SheetId sheet)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)Session.Outline.Sheets.Count, nameof(sheet));
+        _ = Session.Outline.Sheet(sheet);
         if (_isDisposed || sheet == ActiveSheet || _entries?.MayLeaveSheet(sheet) == false || sheet == ActiveSheet)
         {
             return;
@@ -139,7 +139,7 @@ internal sealed partial class SheetsTab : IDisposable
     }
 
     /// <summary>Shows a range of a sheet and selects it, as soon as the first rows of the sheet are there. A sheet shown in the meantime drops it.</summary>
-    public void GoTo(int sheet, CellRange range)
+    public void GoTo(SheetId sheet, CellRange range)
     {
         ShowSheet(sheet);
         if (ActiveSheet != sheet)
@@ -295,8 +295,8 @@ internal sealed partial class SheetsTab : IDisposable
     private void ShowState()
     {
         // In front of the scene, which the worker published earlier: so a sheet of which something was read never counts as one that cannot be read.
-        var isLost = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
-        var scene = ActiveSheet < 0 ? null : Session.Scene(ActiveSheet);
+        var isLost = ActiveSheet != SheetId.None && Session.FailureOf(ActiveSheet) is not null;
+        var scene = ActiveSheet == SheetId.None ? null : Session.Scene(ActiveSheet);
         IsReading = HasMoreToRead();
         FollowCalculation();
         _told = (scene, isLost, Session.Outline, IsReading, Session.Csv, Session.Status.CanUndo, Session.Status.CanRedo, IsDirty, Calculation);
@@ -332,10 +332,10 @@ internal sealed partial class SheetsTab : IDisposable
         }
 
         _entries?.FollowScene();
-        SheetKind? kind = ActiveSheet >= 0 ? Session.Outline.Sheets[ActiveSheet].Kind : null;
+        SheetKind? kind = ActiveSheet != SheetId.None ? Session.Outline.Sheet(ActiveSheet).Kind : null;
         var hasCells = kind == SheetKind.Cells;
         FollowLoading(hasCells && scene is null && !isLost);
-        View.Statement = ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells
+        View.Statement = ActiveSheet == SheetId.None ? SheetsStrings.NoSheetOfCells
             : kind == SheetKind.Chart ? SheetsStrings.ChartNotShown
             : !hasCells ? SheetsStrings.SheetWithoutCells
             : scene is not null ? null
@@ -346,7 +346,7 @@ internal sealed partial class SheetsTab : IDisposable
 
     // Not what the outline says: it is never complete when a sheet cannot be read.
     private bool HasMoreToRead() => !Session.Outline.IsComplete
-        && Session.Outline.Sheets.Any(s => s.Kind == SheetKind.Cells && Session.FailureOf(s.Index) is null && Session.Scene(s.Index)?.Sheet.IsComplete != true);
+        && Session.Outline.Sheets.Any(s => s.Kind == SheetKind.Cells && Session.FailureOf(s.Id) is null && Session.Scene(s.Id)?.Sheet.IsComplete != true);
 
     // From one sheet that is loading to the next the time goes on, and the word stays: the place of the cells is empty all along.
     private void FollowLoading(bool isLoading)

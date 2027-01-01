@@ -13,7 +13,7 @@ public sealed partial class Calculator
     /// </summary>
     public void Moved(Shift shift)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)shift.Sheet, (uint)workbook.Sheets.Count, nameof(shift));
+        _ = workbook.Sheet(shift.Sheet);
         var places = new MovedPlaces(shift);
         Reset();
 
@@ -68,7 +68,7 @@ public sealed partial class Calculator
         private readonly Shift _shift;
         private readonly ShiftPlaces _places;
         private readonly CellRange _target;
-        private readonly int _toSheet;
+        private readonly SheetId _toSheet;
 
         public MovedPlaces(Shift shift)
         {
@@ -80,13 +80,13 @@ public sealed partial class Calculator
                 return;
             }
 
-            _toSheet = shift.ToSheet < 0 ? shift.Sheet : shift.ToSheet;
+            _toSheet = shift.ToSheet == SheetId.None ? shift.Sheet : shift.ToSheet;
             _target = new CellRange(shift.To, new CellRef(shift.To.Row + shift.Area.Rows - 1, shift.To.Col + shift.Area.Columns - 1));
             Changed = [(shift.Sheet, shift.Area), (_toSheet, _target)];
         }
 
         /// <summary>The cells that may be others afterwards.</summary>
-        public IReadOnlyList<(int Sheet, CellRange Range)> Changed { get; }
+        public IReadOnlyList<(SheetId Sheet, CellRange Range)> Changed { get; }
 
         public bool TryMove(Cell cell, out Cell to)
         {

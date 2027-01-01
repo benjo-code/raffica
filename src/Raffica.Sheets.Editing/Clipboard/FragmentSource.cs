@@ -128,7 +128,7 @@ internal sealed class FragmentSource(CellFragment fragment, Workbook workbook, W
 
     private Worksheet SheetWith(int[] styles)
     {
-        var sheet = new Worksheet(workbook, -1, fragment.SheetName);
+        var sheet = new Worksheet(workbook, SheetId.None, -1, fragment.SheetName);
         fragment.Merges.ForEach(sheet.Merges.Fill);
         if (TakesLooks)
         {

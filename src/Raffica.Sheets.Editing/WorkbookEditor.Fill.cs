@@ -17,7 +17,7 @@ public sealed partial class WorkbookEditor
     /// <param name="toSheet">The place of the sheet they go to.</param>
     /// <param name="target">Where they go.</param>
     /// <param name="what">What of them.</param>
-    public EditOutcome Copy(int sheet, CellRange source, int toSheet, CellRange target, PasteWhat what)
+    public EditOutcome Copy(SheetId sheet, CellRange source, SheetId toSheet, CellRange target, PasteWhat what)
     {
         if (!Enum.IsDefined(what))
         {
@@ -64,7 +64,7 @@ public sealed partial class WorkbookEditor
     /// <summary>
     /// Copies the first row of a range into the rows below it, or the row above into a range of one row. Series do not go on.
     /// </summary>
-    public EditOutcome FillDown(int sheet, CellRange range)
+    public EditOutcome FillDown(SheetId sheet, CellRange range)
     {
         var worksheet = SheetAt(sheet, range);
         var row = range.Rows == 1 ? range.First.Row - 1 : range.First.Row;
@@ -73,7 +73,7 @@ public sealed partial class WorkbookEditor
     }
 
     /// <summary>Copies the first column of a range into the ones on its right, or the column on the left into a range of one column. Series do not go on.</summary>
-    public EditOutcome FillRight(int sheet, CellRange range)
+    public EditOutcome FillRight(SheetId sheet, CellRange range)
     {
         var worksheet = SheetAt(sheet, range);
         var col = range.Columns == 1 ? range.First.Col - 1 : range.First.Col;
@@ -89,7 +89,7 @@ public sealed partial class WorkbookEditor
     /// <param name="source">The cells that are there.</param>
     /// <param name="target">These and the ones to be filled, on one side of them.</param>
     /// <param name="culture">The language of the user: how the formats of dates are read, and which of two languages a name is taken for.</param>
-    public EditOutcome Fill(int sheet, CellRange source, CellRange target, CultureInfo culture)
+    public EditOutcome Fill(SheetId sheet, CellRange source, CellRange target, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
         var worksheet = SheetAt(sheet, target);
@@ -113,6 +113,6 @@ public sealed partial class WorkbookEditor
     {
         var plan = new CopyPlan(workbook, source, to, tiling, what, isFill, series);
         var refusal = plan.Make(cells => HasRoom(to, tiling.Target, cells, Math.Min(cells, BlocksOf(tiling.Target))));
-        return refusal.IsRefused ? EditOutcome.Refused(refusal) : Edit([(to.Index, changed)], [to.Index], plan.Apply);
+        return refusal.IsRefused ? EditOutcome.Refused(refusal) : Edit([(to.Id, changed)], [to.Id], plan.Apply);
     }
 }

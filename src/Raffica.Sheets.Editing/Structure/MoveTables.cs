@@ -13,7 +13,7 @@ internal sealed class MoveTables(FormulaFollower follower, MovePlaces places, Wo
     {
         foreach (var table in sheet.Tables)
         {
-            var isFrom = sheet.Index == places.FromSheet;
+            var isFrom = sheet.Id == places.FromSheet;
             if (isFrom && places.Source.Contains(table.Range))
             {
                 // A table cannot be given to another sheet: it is a part of the file that belongs to the one it is on.
@@ -30,7 +30,7 @@ internal sealed class MoveTables(FormulaFollower follower, MovePlaces places, Wo
                 continue;
             }
 
-            if (table.HasHeader && ((isFrom && HeaderOf(table).Overlaps(places.Source)) || (sheet.Index == places.ToSheet && HeaderOf(table).Overlaps(places.Target))))
+            if (table.HasHeader && ((isFrom && HeaderOf(table).Overlaps(places.Source)) || (sheet.Id == places.ToSheet && HeaderOf(table).Overlaps(places.Target))))
             {
                 return EditRefusal.TableHeader;
             }
@@ -45,7 +45,7 @@ internal sealed class MoveTables(FormulaFollower follower, MovePlaces places, Wo
         tables = [];
         foreach (var table in sheet.Tables)
         {
-            var moves = sheet.Index == places.FromSheet && places.Source.Contains(table.Range);
+            var moves = sheet.Id == places.FromSheet && places.Source.Contains(table.Range);
             if (!moves && !TableFollower.MayHaveFormulas(table))
             {
                 tables.Add(table);
@@ -53,7 +53,7 @@ internal sealed class MoveTables(FormulaFollower follower, MovePlaces places, Wo
             }
 
             if (!KeptXml.TryParse(table.Xml, out var root)
-                || !TableFollower.TryFormulas(root, (string text, bool isArray, out string now) => moves ? follower.TryFollowMoved(text, out now) : follower.TryFollow(sheet.Index, text, out now, isArray))
+                || !TableFollower.TryFormulas(root, (string text, bool isArray, out string now) => moves ? follower.TryFollowMoved(text, out now) : follower.TryFollow(sheet.Id, text, out now, isArray))
                 || (moves && !TryPlace(root)))
             {
                 return false;

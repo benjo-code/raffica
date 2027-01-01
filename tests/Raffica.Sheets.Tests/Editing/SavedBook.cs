@@ -46,7 +46,7 @@ internal static class SavedBook
             Assert.Equal(sheet.Cells.CellsInRowOrder().Where(at => !IsEmpty(sheet, at)), full.Cells.CellsInRowOrder().Where(at => !IsEmpty(full, at)));
             foreach (var at in sheet.Cells.CellsInRowOrder())
             {
-                var (state, fullState, other) = (book.Calculator.StateOf(sheet.Index, at), calculator.StateOf(full.Index, at), full);
+                var (state, fullState, other) = (book.Calculator.StateOf(sheet.Id, at), calculator.StateOf(full.Id, at), full);
                 Assert.Equal(sheet.FormulaText(at), full.FormulaText(at));
                 if (state != CellState.Stale && fullState == CellState.Stale && saved.Calc.FullCalcOnLoad)
                 {
@@ -56,7 +56,7 @@ internal static class SavedBook
                         trusting = (second, Calculated(second, fullCalcOnLoad: false));
                     }
 
-                    (fullState, other) = (trusting.Value.Calculator.StateOf(full.Index, at), trusting.Value.Workbook.Sheets[full.Index]);
+                    (fullState, other) = (trusting.Value.Calculator.StateOf(full.Id, at), trusting.Value.Workbook.Sheets[full.Index]);
                 }
 
                 Assert.True(state == fullState, $"{label}: sheet {sheet.Index + 1} {at} is {state}, a full calculation says {fullState}");

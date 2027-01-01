@@ -20,12 +20,12 @@ internal sealed class CellStep
 {
     private const string Lost = "#REF!";
 
-    private readonly int _sheet;
-    private readonly int _toSheet;
+    private readonly SheetId _sheet;
+    private readonly SheetId _toSheet;
     private readonly CellRange _area;
     private readonly CellRange _target;
     private readonly ShiftPlaces? _places;
-    private readonly Func<string, int?, Workbook, string?> _rewrite;
+    private readonly Func<string, SheetId?, Workbook, string?> _rewrite;
     private readonly Workbook _workbook;
 
     /// <param name="recorded">The shift.</param>
@@ -41,15 +41,15 @@ internal sealed class CellStep
             return;
         }
 
-        _toSheet = shift.ToSheet >= 0 ? shift.ToSheet : shift.Sheet;
+        _toSheet = shift.ToSheet == SheetId.None ? shift.Sheet : shift.ToSheet;
         _target = new CellRange(shift.To, new CellRef(shift.To.Row + _area.Rows - 1, shift.To.Col + _area.Columns - 1));
     }
 
     /// <summary>The sheets on which cells go to other places.</summary>
-    public IEnumerable<int> Sheets => _toSheet == _sheet ? [_sheet] : [_sheet, _toSheet];
+    public IEnumerable<SheetId> Sheets => _toSheet == _sheet ? [_sheet] : [_sheet, _toSheet];
 
     /// <summary>Follows the cell that something of a sheet belongs to.</summary>
-    public CellFate Follow(int sheet, ref CellRef cell)
+    public CellFate Follow(SheetId sheet, ref CellRef cell)
     {
         if (_places is { } places)
         {
@@ -66,7 +66,7 @@ internal sealed class CellStep
     }
 
     /// <summary>Follows an anchor of a sheet. False when it is not known, or not certain, where it goes.</summary>
-    public bool TryFollow(int sheet, ref Anchor anchor) =>
+    public bool TryFollow(SheetId sheet, ref Anchor anchor) =>
         _places is { } places
             ? sheet != _sheet || anchor.TryFollow(places)
             : _toSheet == _sheet ? sheet != _sheet || anchor.TryFollow(_area, _target)
@@ -78,7 +78,7 @@ internal sealed class CellStep
     /// <param name="formula">The formula.</param>
     /// <param name="home">The sheet that a reference without one means, null when that is not known.</param>
     /// <param name="mayBeLost">Whether it may read nothing but a lost reference afterwards.</param>
-    public string? Follow(string formula, int? home, bool mayBeLost = false)
+    public string? Follow(string formula, SheetId? home, bool mayBeLost = false)
     {
         if (string.IsNullOrWhiteSpace(formula))
         {

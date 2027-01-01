@@ -29,14 +29,15 @@ public sealed partial class Worksheet : IChangeOwner
     private long _cleanRevision;
     private long _cleanFormulaRevision;
 
-    internal Worksheet(Workbook workbook, int index, string name)
-        : this(workbook, index, name, new CellStore(workbook.Strings), new FormulaTable())
+    internal Worksheet(Workbook workbook, SheetId id, int index, string name)
+        : this(workbook, id, index, name, new CellStore(workbook.Strings), new FormulaTable())
     {
     }
 
-    private Worksheet(Workbook workbook, int index, string name, CellStore cells, FormulaTable formulas)
+    private Worksheet(Workbook workbook, SheetId id, int index, string name, CellStore cells, FormulaTable formulas)
     {
         _workbook = workbook;
+        Id = id;
         Index = index;
         Name = name;
         Cells = cells;
@@ -51,7 +52,10 @@ public sealed partial class Worksheet : IChangeOwner
         _extras = new CellExtras(this);
     }
 
-    /// <summary>The zero-based place of the sheet in the workbook.</summary>
+    /// <summary>What the sheet is known by, see <see cref="SheetId"/>.</summary>
+    public SheetId Id { get; }
+
+    /// <summary>The zero-based place of the sheet in the workbook, for its order and for files. Whatever keeps a sheet for later keeps <see cref="Id"/>.</summary>
     public int Index { get; }
 
     public string Name { get; }

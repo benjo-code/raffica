@@ -123,7 +123,7 @@ public sealed class ExcelEditFilesTests
 
                 var (kind, text) = value.Kind switch
                 {
-                    _ when book.Calculator.StateOf(sheet.Index, at) != CellState.Current || unknown.Contains((sheet.Index, at)) => ("?", string.Empty),
+                    _ when book.Calculator.StateOf(sheet.Id, at) != CellState.Current || unknown.Contains((sheet.Id, at)) => ("?", string.Empty),
                     CellKind.Number => ("n", value.Number.ToString("R", CultureInfo.InvariantCulture)),
                     CellKind.Text => ("t", value.Text!),
                     CellKind.Bool => ("b", value.Number != 0 ? "TRUE" : "FALSE"),
@@ -140,23 +140,23 @@ public sealed class ExcelEditFilesTests
         lines.Add("end");
     }
 
-    private static HashSet<(int Sheet, CellRef At)> ReadersOfCircles(EditBook book)
+    private static HashSet<(SheetId Sheet, CellRef At)> ReadersOfCircles(EditBook book)
     {
         var (graph, trees) = (new FormulaGraph(), new TreeCache(book.Workbook));
-        var circles = new Stack<(int Sheet, CellRef At)>();
+        var circles = new Stack<(SheetId Sheet, CellRef At)>();
         foreach (var sheet in book.Workbook.Sheets)
         {
             foreach (var at in sheet.FormulaCells(new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1))))
             {
-                graph.Add(new FormulaCells(sheet.Index, at.Col, at.Row, at.Row), trees.OfFormula(sheet.Index, sheet.Cells.Formula(at.Row, at.Col)));
-                if (book.Calculator.StateOf(sheet.Index, at) == CellState.Cycle)
+                graph.Add(new FormulaCells(sheet.Id, at.Col, at.Row, at.Row), trees.OfFormula(sheet.Id, sheet.Cells.Formula(at.Row, at.Col)));
+                if (book.Calculator.StateOf(sheet.Id, at) == CellState.Cycle)
                 {
-                    circles.Push((sheet.Index, at));
+                    circles.Push((sheet.Id, at));
                 }
             }
         }
 
-        var readers = new HashSet<(int Sheet, CellRef At)>();
+        var readers = new HashSet<(SheetId Sheet, CellRef At)>();
         while (circles.TryPop(out var cell))
         {
             var found = new List<FormulaCells>();
@@ -207,39 +207,39 @@ public sealed class ExcelEditFilesTests
         {
             case "Enter":
                 var typed = random.Next(2) == 0 ? One(random, s_typed) : "=" + Formula(random, sheet);
-                return (Line(area.First.ToString(), 0, string.Empty, typed), editor => editor.Enter(sheet, area.First, typed, CultureInfo.InvariantCulture));
+                return (Line(area.First.ToString(), 0, string.Empty, typed), editor => editor.Enter(Nth(sheet), area.First, typed, CultureInfo.InvariantCulture));
             case "RenameHeader":
                 var (header, name) = (new CellRef(0, random.Next(3)), "Column " + random.Next(100).ToString(CultureInfo.InvariantCulture));
                 sheet = 2;
-                return (Line(header.ToString(), 0, string.Empty, name), editor => editor.Enter(2, header, name, CultureInfo.InvariantCulture));
+                return (Line(header.ToString(), 0, string.Empty, name), editor => editor.Enter(Nth(2), header, name, CultureInfo.InvariantCulture));
             case "Clear":
-                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.Clear(sheet, area, ClearWhat.Contents));
+                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.Clear(Nth(sheet), area, ClearWhat.Contents));
             case "HideRows" or "ShowRows":
-                return (Line($"{line}", 0, string.Empty, string.Empty), editor => editor.SetHidden(sheet, line.First.Row, line.Rows, rows: true, kind == "HideRows"));
+                return (Line($"{line}", 0, string.Empty, string.Empty), editor => editor.SetHidden(Nth(sheet), line.First.Row, line.Rows, rows: true, kind == "HideRows"));
             case "HideColumns":
-                return (Line($"{line}", 0, string.Empty, string.Empty), editor => editor.SetHidden(sheet, line.First.Col, line.Columns, rows: false, hidden: true));
+                return (Line($"{line}", 0, string.Empty, string.Empty), editor => editor.SetHidden(Nth(sheet), line.First.Col, line.Columns, rows: false, hidden: true));
             case "FillDown":
-                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.FillDown(sheet, area));
+                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.FillDown(Nth(sheet), area));
             case "FillRight":
-                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.FillRight(sheet, area));
+                return (Line($"{area}", 0, string.Empty, string.Empty), editor => editor.FillRight(Nth(sheet), area));
             case "Fill":
                 var target = random.Next(2) == 0 ? line with { Last = line.Last with { Row = line.Last.Row + 3 } } : line with { Last = line.Last with { Col = line.Last.Col + 3 } };
-                return (Line($"{line}", sheet, $"{target}", string.Empty), editor => editor.Fill(sheet, line, target, CultureInfo.InvariantCulture));
+                return (Line($"{line}", sheet, $"{target}", string.Empty), editor => editor.Fill(Nth(sheet), line, target, CultureInfo.InvariantCulture));
             case "Move" or "MoveToOther":
                 var other = kind == "Move" ? sheet : 1 - sheet;
-                return (Line($"{area}", other, to.ToString(), string.Empty), editor => editor.Move(sheet, area, other, to));
+                return (Line($"{area}", other, to.ToString(), string.Empty), editor => editor.Move(Nth(sheet), area, Nth(other), to));
             case "Copy" or "Values" or "Formulas" or "Transposed":
                 var (onto, what) = (random.Next(2), kind == "Copy" ? PasteWhat.All : Enum.Parse<PasteWhat>(kind));
 
                 // Its automation wants the whole of merged cells for the first of them.
                 var place = book.Workbook.Sheets[onto].Merges.Where(merge => merge.Contains(to)).Select(merge => merge.ToString()).FirstOrDefault(to.ToString());
-                return (Line($"{area}", onto, place, string.Empty), editor => editor.Copy(sheet, area, onto, new CellRange(to, to), what));
+                return (Line($"{area}", onto, place, string.Empty), editor => editor.Copy(Nth(sheet), area, Nth(onto), new CellRange(to, to), what));
             case "PasteText":
                 var text = string.Join("|", Enumerable.Range(0, 2).Select(_ => string.Join(";", Enumerable.Range(0, 2).Select(_ => One(random, s_pasted)))));
-                return (Line(to.ToString(), 0, string.Empty, text), editor => editor.PasteText(sheet, to, text.Replace('|', '\n').Replace(';', '\t'), CultureInfo.InvariantCulture));
+                return (Line(to.ToString(), 0, string.Empty, text), editor => editor.PasteText(Nth(sheet), to, text.Replace('|', '\n').Replace(';', '\t'), CultureInfo.InvariantCulture));
             default:
                 var shift = Enum.Parse<ShiftKind>(kind);
-                return (Line($"{line}", 0, string.Empty, string.Empty), editor => kind.StartsWith("Insert", StringComparison.Ordinal) ? editor.Insert(sheet, line, shift) : editor.Delete(sheet, line, shift));
+                return (Line($"{line}", 0, string.Empty, string.Empty), editor => kind.StartsWith("Insert", StringComparison.Ordinal) ? editor.Insert(Nth(sheet), line, shift) : editor.Delete(Nth(sheet), line, shift));
         }
 
         string Line(string cells, int other, string target, string text) => string.Create(CultureInfo.InvariantCulture, $"edit\t{kind}\t{sheet + 1}\t{cells}\t{other + 1}\t{target}\t{text}");

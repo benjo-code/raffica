@@ -42,7 +42,7 @@ public sealed class EditCommandTests
     private static async Task<EditedSheet> OpenAsync(WindowFixture fixture, string culture = "")
     {
         var sheet = await EditedSheet.OpenAsync(fixture, Values(), culture);
-        await WaitAsync(() => sheet.Tab.Session.Scene(1) is { Sheet.IsComplete: true } && !sheet.Tab.IsReading);
+        await WaitAsync(() => sheet.Tab.Session.Scene(Nth(1)) is { Sheet.IsComplete: true } && !sheet.Tab.IsReading);
         return sheet;
     }
 
@@ -74,7 +74,7 @@ public sealed class EditCommandTests
     // The history has no room for a change of more than a few cells.
     private static async Task ShrinkHistoryAsync(EditedSheet sheet)
     {
-        await sheet.Tab.Session.EditAsync(0, editor =>
+        await sheet.Tab.Session.EditAsync(Nth(0), editor =>
         {
             editor.Options = editor.Options with { MaxBytes = 2_000 };
             return new EditOutcome(EditRefusal.Nothing, []);
@@ -747,7 +747,7 @@ public sealed class EditCommandTests
         _ = sheet.HoldWorker(gate);
         sheet.GoTo("A2");
         sheet.Press(PhysicalKey.Delete);
-        _ = session.EditAsync(0, _ =>
+        _ = session.EditAsync(Nth(0), _ =>
         {
             wasIndexed = session.HasIndexedTexts;
             return new EditOutcome(EditRefusal.Nothing, []);

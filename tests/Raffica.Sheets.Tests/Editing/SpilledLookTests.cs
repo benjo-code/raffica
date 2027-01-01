@@ -34,8 +34,8 @@ public sealed class SpilledLookTests
 
         AssertLooksGoBack(book, () => edit.Split(' ') switch
         {
-            ["delete", var column] => book.Editor.Delete(0, Range(column + "1"), ShiftKind.DeleteColumns),
-            ["insert", var column] => book.Editor.Insert(0, Range(column + "1"), ShiftKind.InsertColumns),
+            ["delete", var column] => book.Editor.Delete(Nth(0), Range(column + "1"), ShiftKind.DeleteColumns),
+            ["insert", var column] => book.Editor.Insert(Nth(0), Range(column + "1"), ShiftKind.InsertColumns),
             ["clear", var cell] => book.Clear(cell),
             [_, var cell] => book.Set(cell, 6),
             _ => throw new ArgumentException("No edit.", nameof(edit)),
@@ -53,7 +53,7 @@ public sealed class SpilledLookTests
         calculated.Workbook.Sheets[0].SetRow(3, new RowInfo(null, false, false, Red, 0, false, []));
         calculated.Workbook.Sheets[0].SetRow(4, new RowInfo(30, true, false, null, 0, false, []));
         var book = Calculated(calculated);
-        AssertLooksGoBack(book, () => book.Editor.Delete(0, Range("A" + row), ShiftKind.DeleteRows));
+        AssertLooksGoBack(book, () => book.Editor.Delete(Nth(0), Range("A" + row), ShiftKind.DeleteRows));
     }
 
     // Two steps back before anything is calculated: the result is still there when the column gets its style back.
@@ -66,8 +66,8 @@ public sealed class SpilledLookTests
         calculated.Workbook.Sheets[0].Columns.Add(new ColumnInfo(3, 3, 12, true, false, Red, []));
         var book = Calculated(calculated);
         var looks = Looks(book);
-        Done(book.Editor.SetStyle(0, Columns("B1:D1"), 0));
-        Done(book.Editor.SetStyle(0, Columns("B1:B1"), Bold));
+        Done(book.Editor.SetStyle(Nth(0), Columns("B1:D1"), 0));
+        Done(book.Editor.SetStyle(Nth(0), Columns("B1:B1"), Bold));
         Done(book.Set("F9", 5));
         book.Run();
         Assert.Equal("0 1 0 0 0 0 0 0", Looks(book)[..15]);
@@ -93,14 +93,14 @@ public sealed class SpilledLookTests
     public void ACellOfItsOwnLookKeepsItWhenTheArrayComesBack(string edit)
     {
         var book = Calculated(Styled(new CalculatedBook().FillDynamic("A1", "=SEQUENCE(3,5)"), null));
-        Done(book.Editor.SetStyle(0, Rows("A3:A3"), Red));
+        Done(book.Editor.SetStyle(Nth(0), Rows("A3:A3"), Red));
         Done(book.Clear("E3", ClearWhat.Formats));
         Assert.Equal("2 2 2 2 0 2 2", Looks(book).Substring(2 * 16, 13));
         AssertLooksGoBack(book, () => edit switch
         {
-            "delete column" => book.Editor.Delete(0, Range("B1"), ShiftKind.DeleteColumns),
-            "delete cells" => book.Editor.Delete(0, Range("E3"), ShiftKind.DeleteCellsLeft),
-            _ => book.Editor.Insert(0, Range("F1"), ShiftKind.InsertColumns),
+            "delete column" => book.Editor.Delete(Nth(0), Range("B1"), ShiftKind.DeleteColumns),
+            "delete cells" => book.Editor.Delete(Nth(0), Range("E3"), ShiftKind.DeleteCellsLeft),
+            _ => book.Editor.Insert(Nth(0), Range("F1"), ShiftKind.InsertColumns),
         });
     }
 
@@ -223,12 +223,12 @@ public sealed class SpilledLookTests
         {
             0 => ("H8 " + size, () => book.Set("H8", size)),
             1 => ("H9 " + size, () => book.Set("H9", size)),
-            2 => ($"style {style} {area}", () => book.Editor.SetStyle(0, area, style)),
-            3 => ($"clear formats {area}", () => book.Editor.Clear(0, area, ClearWhat.Formats)),
+            2 => ($"style {style} {area}", () => book.Editor.SetStyle(Nth(0), area, style)),
+            3 => ($"clear formats {area}", () => book.Editor.Clear(Nth(0), area, ClearWhat.Formats)),
             4 => ($"clear all {first}", () => book.Clear(first.ToString(), ClearWhat.All)),
             5 => ($"set {first}", () => book.Set(first.ToString(), size)),
-            6 when random.Next(4) is var way => ($"insert {way} {first}", () => book.Editor.Insert(0, new CellRange(first, first), s_inserts[way])),
-            _ when random.Next(4) is var way => ($"delete {way} {first}", () => book.Editor.Delete(0, new CellRange(first, first), s_deletes[way])),
+            6 when random.Next(4) is var way => ($"insert {way} {first}", () => book.Editor.Insert(Nth(0), new CellRange(first, first), s_inserts[way])),
+            _ when random.Next(4) is var way => ($"delete {way} {first}", () => book.Editor.Delete(Nth(0), new CellRange(first, first), s_deletes[way])),
             _ => throw new InvalidOperationException(),
         };
     }

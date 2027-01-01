@@ -77,7 +77,7 @@ internal sealed record ViewFacts(CellRange Area, IReadOnlyDictionary<CellRef, Ce
     /// <param name="view">A range of the sheet (<see cref="OnSheet"/>).</param>
     /// <param name="frozen">The frozen rows and columns of the sheet from the first cell to the one behind the last.</param>
     /// <param name="allWait">Whether every formula waits, whatever the calculator can say of it.</param>
-    public static ViewFacts Of(Calculator calculator, int sheet, CellRange view, (CellRef From, CellRef To) frozen, bool allWait)
+    public static ViewFacts Of(Calculator calculator, SheetId sheet, CellRange view, (CellRef From, CellRef To) frozen, bool allWait)
     {
         var area = Around(view);
         var marks = new Dictionary<CellRef, CellMark>();

@@ -95,15 +95,15 @@ public sealed class CellEditTests
     {
         var pending = new PendingEntries();
         var (a1, b2) = (new CellRef(0, 0), new CellRef(1, 1));
-        var first = pending.Add(0, [new CellRange(a1, a1)], "1");
-        var second = pending.Add(0, [new CellRange(a1, b2)], "2");
-        Assert.Equal(("2", "2", null), (pending.TextAt(0, a1), pending.TextAt(0, b2), pending.TextAt(1, a1)));
+        var first = pending.Add(Nth(0), [new CellRange(a1, a1)], "1");
+        var second = pending.Add(Nth(0), [new CellRange(a1, b2)], "2");
+        Assert.Equal(("2", "2", null), (pending.TextAt(Nth(0), a1), pending.TextAt(Nth(0), b2), pending.TextAt(Nth(1), a1)));
         pending.Remove(second);
-        Assert.Equal(("1", null), (pending.TextAt(0, a1), pending.TextAt(0, b2)));
+        Assert.Equal(("1", null), (pending.TextAt(Nth(0), a1), pending.TextAt(Nth(0), b2)));
         pending.Remove(first);
         pending.Remove(first);
         Assert.True(pending.IsEmpty);
     }
 
-    private static CellEdit Edit(string text, EntryMode mode = EntryMode.Enter) => new(0, default, string.Empty, text, mode);
+    private static CellEdit Edit(string text, EntryMode mode = EntryMode.Enter) => new(Nth(0), default, string.Empty, text, mode);
 }

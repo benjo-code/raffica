@@ -14,7 +14,7 @@ public sealed partial class WorkbookEditor
     /// <param name="sheet">The place of the sheet.</param>
     /// <param name="area">Where the new cells are; of whole rows or columns only these count.</param>
     /// <param name="kind">One of the four kinds that insert.</param>
-    public EditOutcome Insert(int sheet, CellRange area, ShiftKind kind) =>
+    public EditOutcome Insert(SheetId sheet, CellRange area, ShiftKind kind) =>
         kind is ShiftKind.InsertRows or ShiftKind.InsertColumns or ShiftKind.InsertCellsDown or ShiftKind.InsertCellsRight
             ? MakeShift(sheet, area, kind)
             : throw new ArgumentOutOfRangeException(nameof(kind));
@@ -27,7 +27,7 @@ public sealed partial class WorkbookEditor
     /// <param name="sheet">The place of the sheet.</param>
     /// <param name="area">The cells that go; of whole rows or columns only these count.</param>
     /// <param name="kind">One of the four kinds that delete.</param>
-    public EditOutcome Delete(int sheet, CellRange area, ShiftKind kind) =>
+    public EditOutcome Delete(SheetId sheet, CellRange area, ShiftKind kind) =>
         kind is ShiftKind.DeleteRows or ShiftKind.DeleteColumns or ShiftKind.DeleteCellsUp or ShiftKind.DeleteCellsLeft
             ? MakeShift(sheet, area, kind)
             : throw new ArgumentOutOfRangeException(nameof(kind));
@@ -38,7 +38,7 @@ public sealed partial class WorkbookEditor
     /// <param name="count">How many.</param>
     /// <param name="rows">Whether these are rows, and not columns.</param>
     /// <param name="hidden">Whether they are hidden afterwards.</param>
-    public EditOutcome SetHidden(int sheet, int first, int count, bool rows, bool hidden)
+    public EditOutcome SetHidden(SheetId sheet, int first, int count, bool rows, bool hidden)
     {
         var limit = rows ? CellRef.MaxRows : CellRef.MaxColumns;
         ArgumentOutOfRangeException.ThrowIfNegative(first);
@@ -73,7 +73,7 @@ public sealed partial class WorkbookEditor
     /// <param name="source">The cells.</param>
     /// <param name="toSheet">The place of the sheet they go to, which may be the same.</param>
     /// <param name="to">Where the first of them goes.</param>
-    public EditOutcome Move(int sheet, CellRange source, int toSheet, CellRef to)
+    public EditOutcome Move(SheetId sheet, CellRange source, SheetId toSheet, CellRef to)
     {
         SheetAt(sheet, source);
         var target = SheetAt(toSheet, new CellRange(to, to));
@@ -101,7 +101,7 @@ public sealed partial class WorkbookEditor
             : Edit([(sheet, source), (toSheet, plan.Target)], plan.Sheets, plan.Apply, moved);
     }
 
-    private EditOutcome MakeShift(int sheet, CellRange area, ShiftKind kind)
+    private EditOutcome MakeShift(SheetId sheet, CellRange area, ShiftKind kind)
     {
         var worksheet = SheetAt(sheet, area);
         var shift = new Shift(sheet, kind, area);
@@ -146,7 +146,7 @@ public sealed partial class WorkbookEditor
     /// <summary>
     /// A shift and what takes it back, also for the parts of a file that the model does not hold. In their formulas a range is always meant as a whole.
     /// </summary>
-    private static MovedCells Moved(Shift shift, Shift back, IReadOnlyList<(int Sheet, CellRange Range)> told)
+    private static MovedCells Moved(Shift shift, Shift back, IReadOnlyList<(SheetId Sheet, CellRange Range)> told)
     {
         var edit = new object();
         return new MovedCells(Recorded(shift), Recorded(back), told);
@@ -157,7 +157,7 @@ public sealed partial class WorkbookEditor
             {
                 var references = new List<Token>();
                 return FormulaFollower.TryReferences(text, references) && (home is not null || references.TrueForAll(reference => reference.Sheet is not null))
-                    && ReferenceRewrite.TryRewrite(text, home ?? -1, each, saved, out var now, isArray: true) ? now : null;
+                    && ReferenceRewrite.TryRewrite(text, home ?? SheetId.None, each, saved, out var now, isArray: true) ? now : null;
             },
             edit);
     }

@@ -104,7 +104,7 @@ public sealed class KilledProcessTests : IDisposable
         for (var step = from; step <= to; step++)
         {
             var number = step;
-            Assert.Equal(EditRefusal.None, (await session.EditAsync(0, editor => RecoverySteps.Do(editor, number)).WaitAsync(s_patience, Token)).Outcome.Refusal);
+            Assert.Equal(EditRefusal.None, (await session.EditAsync(Nth(0), editor => RecoverySteps.Do(editor, number)).WaitAsync(s_patience, Token)).Outcome.Refusal);
         }
     }
 

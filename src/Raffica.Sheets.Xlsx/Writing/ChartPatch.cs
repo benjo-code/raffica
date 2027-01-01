@@ -1,4 +1,5 @@
 using System.Xml;
+using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Xlsx.Writing;
 
@@ -19,7 +20,7 @@ internal static class ChartPatch
         public override PlacedItem Now => Original.With(_ => Text);
 
         // A chart always names the sheet, and what one without means is not known.
-        public override MovingItem? Follow(CellStep step, int? sheet, int? home) =>
+        public override MovingItem? Follow(CellStep step, SheetId? sheet, SheetId? home) =>
             step.Follow(Text, null, Original.Kind == OfSeries) is not { } now ? null : now == Text ? this : this with { Text = now };
     }
 

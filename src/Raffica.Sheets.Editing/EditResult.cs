@@ -9,7 +9,7 @@ namespace Raffica.Sheets.Editing;
 public sealed record EditOptions(int MaxSteps = 1000, long MaxBytes = 16L << 20, bool AllowUnrecorded = false);
 
 /// <summary>What became of an edit. <paramref name="Changed"/> are the ranges the user edited, none for a refusal; the results of formulas elsewhere may follow from them.</summary>
-public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(int Sheet, CellRange Range)> Changed)
+public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(SheetId Sheet, CellRange Range)> Changed)
 {
     /// <summary>Whether the edit was made.</summary>
     public bool IsDone => Refusal == EditRefusal.None;

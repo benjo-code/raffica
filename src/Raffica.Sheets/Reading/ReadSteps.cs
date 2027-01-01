@@ -1,3 +1,5 @@
+using Raffica.Sheets.Model;
+
 namespace Raffica.Sheets.Reading;
 
 /// <summary>
@@ -21,4 +23,4 @@ internal static class ReadSteps
 }
 
 /// <summary>A step of a read as the worker is about to take it. <paramref name="Token"/> ends it when a short job is waiting or the session is disposed.</summary>
-internal readonly record struct ReadStep(int Sheet, int StopRow, CancellationToken Token);
+internal readonly record struct ReadStep(SheetId Sheet, int StopRow, CancellationToken Token);
