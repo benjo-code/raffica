@@ -226,18 +226,18 @@ internal sealed class MovingParts
     }
 
     /// <summary>
-    /// One more of the shifts. The sheets are asked for their names and for the pictures of their headers and footers, which no edit changes, so a shift gives the same
-    /// whenever it is followed.
+    /// One more of the shifts. It gives the same whenever it is followed: it has the names its sheets had, and the pictures of headers and footers are changed by no edit. So
+    /// one of a sheet that was removed since is followed like any other. What belongs to that sheet follows too: it has to be right when the sheet comes back.
     /// </summary>
     private MoveObstacle Follow(SaveSource source, Workbook workbook, ShiftedParts before, State state, List<RecordedShift> shifts, CancellationToken token, out State next)
     {
         next = state;
-        var step = new CellStep(shifts[state.Count], workbook);
+        var step = new CellStep(shifts[state.Count]);
         var moved = new Dictionary<Part, IReadOnlyList<MovingItem>>(state.Moved);
         foreach (var part in _parts!)
         {
             token.ThrowIfCancellationRequested();
-            if (!TryOwner(part, step, id => OfPages(workbook.Sheet(id), source.Limits), out var sheet))
+            if (!TryOwner(part, step, id => OfPages(workbook, id, source.Limits), out var sheet))
             {
                 return ObstacleOf(part.Kind);
             }
@@ -311,22 +311,31 @@ internal sealed class MovingParts
         return sheet is null || part.Home is not null;
     }
 
-    /// <summary>The relationships of a sheet to the pictures of its headers and footers. It is loaded when its cells move.</summary>
-    private HashSet<string> OfPages(Worksheet sheet, XlsxLimits limits)
+    /// <summary>
+    /// The relationships of a sheet to the pictures of its headers and footers. The sheet is loaded when its cells move, and an edit asks before it moves them, so they are
+    /// known of a sheet that is removed later. What begins with nothing read, as a copy does, takes those of a removed sheet for boxes of notes and refuses them.
+    /// </summary>
+    private HashSet<string> OfPages(Workbook workbook, SheetId id, XlsxLimits limits)
     {
-        if (_ofPages.TryGetValue(sheet.Id, out var ids))
+        if (_ofPages.TryGetValue(id, out var ids))
         {
             return ids;
         }
 
-        _ofPages[sheet.Id] = ids = new HashSet<string>(StringComparer.Ordinal);
+        ids = new HashSet<string>(StringComparer.Ordinal);
+        if (!workbook.TrySheet(id, out var sheet))
+        {
+            return ids;
+        }
+
+        _ofPages[id] = ids;
         try
         {
             foreach (var element in sheet.Unknown.Elements.Where(element => element.LocalName == "legacyDrawingHF"))
             {
-                if (Fragment.Parse(element.Xml, string.Empty, limits).Attribute(System.Xml.Linq.XName.Get("id", Names.Relationships)) is { } id)
+                if (Fragment.Parse(element.Xml, string.Empty, limits).Attribute(System.Xml.Linq.XName.Get("id", Names.Relationships)) is { } relationship)
                 {
-                    ids.Add(id.Value);
+                    ids.Add(relationship.Value);
                 }
             }
         }

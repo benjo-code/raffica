@@ -271,7 +271,7 @@ public sealed class FreezeTests
         workbook.Unknown.RootAttributes.Add(new RawAttr(string.Empty, "n" + round, string.Empty, string.Empty));
         workbook.Calc = workbook.Calc with { FullCalcOnLoad = !workbook.Calc.FullCalcOnLoad };
         workbook.ActiveSheet = workbook.Sheets[1 - workbook.Sheet(workbook.ActiveSheet).Index].Id;
-        workbook.AddShift(new RecordedShift(new Shift(Nth(0), ShiftKind.InsertRows, Range("A1:A1")), (text, _, _) => text, new object()));
+        workbook.AddShift(new RecordedShift(new Shift(Nth(0), ShiftKind.InsertRows, Range("A1:A1")), (text, _) => text, new object()));
         for (var row = 0; row < 12; row++)
         {
             sheet.SetValue(new CellRef(row, 0), CellValue.Num(100 + round + row));

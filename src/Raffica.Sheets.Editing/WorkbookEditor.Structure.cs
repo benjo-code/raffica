@@ -146,19 +146,23 @@ public sealed partial class WorkbookEditor
     /// <summary>
     /// A shift and what takes it back, also for the parts of a file that the model does not hold. In their formulas a range is always meant as a whole.
     /// </summary>
-    private static MovedCells Moved(Shift shift, Shift back, IReadOnlyList<(SheetId Sheet, CellRange Range)> told)
+    private MovedCells Moved(Shift shift, Shift back, IReadOnlyList<(SheetId Sheet, CellRange Range)> told)
     {
         var edit = new object();
         return new MovedCells(Recorded(shift), Recorded(back), told);
 
-        RecordedShift Recorded(Shift each) => new(
-            each,
-            (text, home, saved) =>
-            {
-                var references = new List<Token>();
-                return FormulaFollower.TryReferences(text, references) && (home is not null || references.TrueForAll(reference => reference.Sheet is not null))
-                    && ReferenceRewrite.TryRewrite(text, home ?? SheetId.None, each, saved, out var now, isArray: true) ? now : null;
-            },
-            edit);
+        RecordedShift Recorded(Shift each)
+        {
+            var names = ReferenceRewrite.SheetsOf(each, workbook);
+            return new RecordedShift(
+                each,
+                (text, home) =>
+                {
+                    var references = new List<Token>();
+                    return FormulaFollower.TryReferences(text, references) && (home is not null || references.TrueForAll(reference => reference.Sheet is not null))
+                        && ReferenceRewrite.TryRewrite(text, home ?? SheetId.None, each, names, out var now) ? now : null;
+                },
+                edit);
+        }
     }
 }

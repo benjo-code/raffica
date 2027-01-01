@@ -37,6 +37,25 @@ public static partial class ReferenceRewrite
         new Pass(formula, formulaSheet, shift, workbook) { IsArray = isArray }.TryRun(out result);
 
     /// <summary>
+    /// As <see cref="TryRewrite(string, SheetId, Shift, Workbook, out string, bool)"/> for an array formula, when the workbook is another one by now: a shift is followed
+    /// again after its sheet was removed or got another name.
+    /// </summary>
+    /// <param name="formula">The formula.</param>
+    /// <param name="formulaSheet">The sheet of the formula.</param>
+    /// <param name="shift">What happened to the cells.</param>
+    /// <param name="names">What its sheets were called then, as <see cref="SheetsOf(Shift, Workbook)"/> gave it.</param>
+    /// <param name="result">The formula afterwards.</param>
+    internal static bool TryRewrite(string formula, SheetId formulaSheet, Shift shift, (string From, string To) names, out string result) =>
+        new Pass(formula, formulaSheet, shift, names) { IsArray = true }.TryRun(out result);
+
+    /// <summary>The names of the sheet whose cells a shift moves and of the one they come to, which is the same but for some moves.</summary>
+    internal static (string From, string To) SheetsOf(Shift shift, Workbook workbook)
+    {
+        ArgumentNullException.ThrowIfNull(workbook);
+        return (workbook.Sheet(shift.Sheet).Name, workbook.Sheet(new ShiftRules(shift).LeavesSheet ? shift.ToSheet : shift.Sheet).Name);
+    }
+
+    /// <summary>
     /// Rewrites a formula of a cell that a <see cref="ShiftKind.Move"/> takes along. On another sheet a reference to cells that stayed gets the name of the old sheet, one
     /// to cells that moved too stays without a name, and a range of which only a part moved keeps that part, as in Excel.
     /// </summary>
@@ -104,7 +123,9 @@ public static partial class ReferenceRewrite
         // None for a name of the whole workbook.
         private readonly SheetId _home;
         private readonly Shift _shift;
-        private readonly Workbook _workbook;
+
+        // Null when only the names of the sheets are known. Cells that a move takes along need more.
+        private readonly Workbook? _workbook;
         private readonly ShiftRules _rules;
         private readonly SheetId _toSheet;
         private readonly string _source;
@@ -115,14 +136,15 @@ public static partial class ReferenceRewrite
         private bool _isInDoubt;
 
         public Pass(string formula, SheetId home, Shift shift, Workbook workbook)
+            : this(formula, home, shift, SheetsOf(shift, workbook)) => _workbook = workbook;
+
+        public Pass(string formula, SheetId home, Shift shift, (string From, string To) names)
         {
             ArgumentNullException.ThrowIfNull(formula);
-            ArgumentNullException.ThrowIfNull(workbook);
-            (_formula, _home, _shift, _workbook) = (formula, home, shift, workbook);
+            (_formula, _home, _shift) = (formula, home, shift);
+            (_source, _target) = names;
             _rules = new ShiftRules(shift);
             _toSheet = _rules.LeavesSheet ? shift.ToSheet : shift.Sheet;
-            _source = workbook.Sheet(shift.Sheet).Name;
-            _target = workbook.Sheet(_toSheet).Name;
         }
 
         public bool IsMoved { get; init; }
@@ -210,7 +232,7 @@ public static partial class ReferenceRewrite
         /// <summary>Whether a name is one of the old sheet: on another sheet it needs the sheet in front of it. Excel makes a second name there instead.</summary>
         private bool IsOldName(string word)
         {
-            SheetNames ??= NamesOf(_workbook, _shift.Sheet);
+            SheetNames ??= NamesOf(_workbook!, _shift.Sheet);
             return SheetNames.Contains(word);
         }
 
