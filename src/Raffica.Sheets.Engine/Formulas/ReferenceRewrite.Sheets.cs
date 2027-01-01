@@ -83,9 +83,13 @@ public static partial class ReferenceRewrite
     }
 
     /// <summary>
-    /// The first and last sheet of a reference over several sheets that begins with a token, none when there is none. "Data:'Last'!A1" counts as one: here it is the name
-    /// "Data" and a cell, but Excel, which was not asked and writes the quotes around both sheets, could read two sheets.
+    /// The sheets that are the first or last one of a reference over several sheets that begins with a token, none when there is none. "Data:'Last'!A1" counts as one: here
+    /// it is the name "Data" and a cell, but Excel, which was not asked and writes the quotes around both sheets, could read two sheets.
     /// </summary>
+    /// <remarks>
+    /// In "Q1:'Q4'!A1" only the word in front counts. It is a range from the cell Q1 for anyone who has no sheet "Q1", and the sheet behind it can be followed. Without
+    /// the quotes Excel reads the cell (probed). A number or a logical word in front needs no rule: such a formula cannot be read.
+    /// </remarks>
     private static string[] EndsOf(string formula, List<Token> tokens, int i)
     {
         var token = tokens[i];
@@ -94,10 +98,22 @@ public static partial class ReferenceRewrite
             return OwnSheets(SheetsOf(formula, token)) is { Length: > 1 } ends ? ends : [];
         }
 
-        // A name of LET is marked in a file and is no sheet.
-        return token is { Kind: TokenKind.Name, Sheet: null } && !token.Text.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase)
-            && tokens[i + 1] is { Kind: TokenKind.Operator, Text: ":" } && OwnSheets(SheetsOf(formula, tokens[i + 2])) is { Length: > 0 } behind
-            ? [token.Text, .. behind] : [];
+        if (token.Kind is not (TokenKind.Name or TokenKind.Reference) || tokens[i + 1] is not { Kind: TokenKind.Operator, Text: ":" }
+            || OwnSheets(SheetsOf(formula, tokens[i + 2])) is not { Length: > 0 } behind)
+        {
+            return [];
+        }
+
+        if (token.Kind == TokenKind.Name)
+        {
+            // A name of LET is marked in a file and is no sheet.
+            return token.Sheet is null && !token.Text.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase) ? [token.Text, .. behind] : [];
+        }
+
+        // "A1:Q1" is one token, and its last word stands in front of the next ":".
+        var target = formula[Math.Max(token.Start, token.TargetStart)..token.End];
+        var colon = target.LastIndexOf(':');
+        return formula[tokens[i + 2].Start] == '\'' && (token.Sheet is null || colon >= 0) ? [target[(colon + 1)..].Trim()] : [];
     }
 
     /// <summary>What stands in front of a token up to the "!", without quotes: "Data", "Data:Last", "[1]Data" or "[1]". Null for nothing.</summary>

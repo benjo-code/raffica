@@ -28,7 +28,7 @@ What Raffica Sheets makes of a workbook whose sheets change is compared with Exc
 Sheets also refuses some formulas that no line above has:
 
 - a rename to a name that a formula holds already (`Plain!A1` in a workbook without a sheet `Plain`): it reads nothing so far and would silently read the renamed sheet from then on. Excel was not asked;
-- `Data:'Last'!A1`, when one of the two is renamed or deleted: Sheets reads a name and a cell, Excel could read two sheets. Excel was not asked, and it writes the quotes around both;
+- `Data:'Last'!A1`, when one of the two is renamed or deleted: Sheets reads a name and a cell, Excel could read two sheets. Excel was not asked, and it writes the quotes around both. In `Q1:'Q4'!A1` this holds for a sheet `Q1` only, because the same text is a range from the cell Q1;
 - a sheet or table whose name is the same only by the letter case of Excel or only by that of .NET (`µ`, the micro sign, and `μ`, the Greek letter): a workbook can have a sheet of each.
 
 ## Not asked

@@ -218,6 +218,60 @@ public sealed partial class SheetRewriteTests
         Assert.Same(formula, result);
     }
 
+    /// <summary>A sheet whose name is a cell, a number or a logical word may be the first of two when only the second has quotes.</summary>
+    [Theory]
+    [InlineData("SUM(Q1:'Q4'!A1)", "Q1")]
+    [InlineData("SUM(q1 : 'Q4'!A1)", "Q1")]
+    [InlineData("SUM(A1:Q1:'Q4'!A1)", "Q1")]
+    [InlineData("SUM(Last!A1:Q1:'Q4'!A1)", "Q1")]
+    [InlineData("SUM(A:C:'Last'!A1)", "C")]
+    [InlineData("SUM(1:2024:'Last'!A1)", "2024")]
+    [InlineData("SUM(2024:'Last'!A1)", "2024")]
+    [InlineData("SUM(1.5:'Last'!A1)", "1.5")]
+    [InlineData("SUM(1E5:'Last'!A1)", "1E5")]
+    [InlineData("SUM(1a:'Last'!A1)", "1a")]
+    [InlineData("SUM(TRUE:'Last'!A1)", "TRUE")]
+    [InlineData("SUM(false:'Last'!A1)", "FALSE")]
+    [InlineData("SUM(R1C1:'Last'!A1)", "R1C1")]
+    [InlineData("SUM(\u00BD:'Last'!A1)", "\u00BD")]
+    public void ACellLikeSheetInFrontOfAQuotedOneIsRefused(string formula, string name)
+    {
+        Assert.False(ReferenceRewrite.TryRenameSheet(formula, name, "New one", out var result));
+        Assert.Same(formula, result);
+        Assert.False(ReferenceRewrite.TryRenameSheet(formula, "Data", name, out _));
+        Assert.False(ReferenceRewrite.TryRemoveSheet(formula, name, s_none, out result));
+        Assert.Same(formula, result);
+        Assert.True(ReferenceRewrite.IsEndOfSpan(formula, name));
+    }
+
+    /// <summary>A range from a cell stays one, also in a workbook with a sheet that is called like the cell.</summary>
+    [Theory]
+    [InlineData("A1:B2", "A1")]
+    [InlineData("SUM(A1:B2,'A1:Last'!C3)", "B2")]
+    [InlineData("A1:Data!B2", "A1")]
+    [InlineData("Data!A1:'Data'!B2", "A1")]
+    [InlineData("A1:'Data'!B2", "B2")]
+    [InlineData("$A$1:'Data'!B2", "A1")]
+    [InlineData("A1:INDEX('Data'!A:A,3)", "A1")]
+    [InlineData("A1,'Data'!B2", "A1")]
+    public void ARangeFromACellIsNoReferenceOverSheets(string formula, string name)
+    {
+        Assert.Same(formula, Renamed(formula, "New one", from: name));
+        Assert.Same(formula, Removed(formula, name));
+        Assert.False(ReferenceRewrite.IsEndOfSpan(formula, name));
+    }
+
+    [Theory]
+    [InlineData("A1:Data!B2", "A1:'Plain'!B2", "A1:#REF!")]
+    [InlineData("A1:'Data'!B2", "A1:'Plain'!B2", "A1:#REF!")]
+    [InlineData("Data!A1:B2:'Data'!C3", "Plain!A1:B2:'Plain'!C3", "#REF!:#REF!")]
+    public void TheSheetBehindACellFollows(string formula, string renamed, string removed)
+    {
+        Assert.Equal(renamed, Renamed(formula, "Plain"));
+        Assert.Equal(removed, Removed(formula));
+        Assert.False(ReferenceRewrite.IsEndOfSpan(formula, "Data"));
+    }
+
     /// <summary>A reference to a sheet that the workbook does not have would read the renamed one from then on.</summary>
     [Theory]
     [InlineData("Plain!A1")]
