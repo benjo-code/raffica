@@ -158,17 +158,24 @@ public sealed partial class WorkbookEditor
     private SheetId ShownAfter(SheetId sheet) =>
         workbook.TrySheet(sheet, out var edited) && edited.Visibility == SheetVisibility.Visible ? sheet : workbook.SheetToShow();
 
-    /// <summary>What refuses every change of the sheets.</summary>
+    /// <summary>
+    /// What refuses every change of the sheets of a workbook for good: <see cref="EditRefusal.StructureProtected"/>, <see cref="EditRefusal.SharedWorkbook"/> or
+    /// <see cref="EditRefusal.None"/>. No edit changes it, and no sheet has to be read for it.
+    /// </summary>
+    public static EditRefusal LockOfSheets(Workbook workbook)
+    {
+        ArgumentNullException.ThrowIfNull(workbook);
+        return workbook.Unknown.Elements.Any(LocksStructure) ? EditRefusal.StructureProtected
+            : workbook.IsShared ? EditRefusal.SharedWorkbook
+            : EditRefusal.None;
+    }
+
+    /// <summary>What refuses every change of the sheets now.</summary>
     private Reason CheckSheets()
     {
-        if (workbook.Unknown.Elements.Any(LocksStructure))
+        if (LockOfSheets(workbook) is var locked and not EditRefusal.None)
         {
-            return EditRefusal.StructureProtected;
-        }
-
-        if (workbook.IsShared)
-        {
-            return EditRefusal.SharedWorkbook;
+            return locked;
         }
 
         var sheets = workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).ToList();

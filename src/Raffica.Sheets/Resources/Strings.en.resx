@@ -84,6 +84,21 @@
   <data name="CmdNextSheet" xml:space="preserve">
     <value>Next sheet</value>
   </data>
+  <data name="CmdAddSheet" xml:space="preserve">
+    <value>New sheet</value>
+  </data>
+  <data name="CmdRenameSheet" xml:space="preserve">
+    <value>Rename sheet</value>
+  </data>
+  <data name="CmdDeleteSheet" xml:space="preserve">
+    <value>Delete sheet</value>
+  </data>
+  <data name="CmdMoveSheetLeft" xml:space="preserve">
+    <value>Move sheet left</value>
+  </data>
+  <data name="CmdMoveSheetRight" xml:space="preserve">
+    <value>Move sheet right</value>
+  </data>
   <data name="CmdSave" xml:space="preserve">
     <value>Save</value>
   </data>
@@ -678,6 +693,9 @@
   <data name="GroupCells" xml:space="preserve">
     <value>Cells</value>
   </data>
+  <data name="GroupSheet" xml:space="preserve">
+    <value>Sheet</value>
+  </data>
   <data name="CmdEditCell" xml:space="preserve">
     <value>Edit cell</value>
   </data>
@@ -762,11 +780,23 @@
   <data name="DescShowColumns" xml:space="preserve">
     <value>Shows the hidden columns in the selection</value>
   </data>
+  <data name="DescAddSheet" xml:space="preserve">
+    <value>Inserts an empty sheet in front of this one</value>
+  </data>
+  <data name="DescRenameSheet" xml:space="preserve">
+    <value>Gives this sheet another name, also in every formula that refers to it</value>
+  </data>
+  <data name="DescDeleteSheet" xml:space="preserve">
+    <value>Deletes this sheet with everything on it</value>
+  </data>
   <data name="ReasonSeveralRanges" xml:space="preserve">
     <value>This works with a single range only.</value>
   </data>
   <data name="ReasonAllSheets" xml:space="preserve">
     <value>This moves cells, so all sheets have to be read first.</value>
+  </data>
+  <data name="ReasonSheetsLoading" xml:space="preserve">
+    <value>All sheets have to be read first.</value>
   </data>
   <data name="ReasonStillWorking" xml:space="preserve">
     <value>The last change is not finished yet.</value>
@@ -827,6 +857,24 @@
   </data>
   <data name="RefusedSheetName" xml:space="preserve">
     <value>A sheet cannot have this name.</value>
+  </data>
+  <data name="SheetNameEmpty" xml:space="preserve">
+    <value>A sheet needs a name.</value>
+  </data>
+  <data name="SheetNameTooLong" xml:space="preserve">
+    <value>The name of a sheet can have 31 characters at most.</value>
+  </data>
+  <data name="SheetNameCharacter" xml:space="preserve">
+    <value>This name has a character that the name of a sheet cannot have, such as : \ / ? * [ or ].</value>
+  </data>
+  <data name="SheetNameApostrophe" xml:space="preserve">
+    <value>The name of a sheet cannot begin or end with an apostrophe.</value>
+  </data>
+  <data name="SheetNameTaken" xml:space="preserve">
+    <value>Another sheet already has this name. It may be hidden.</value>
+  </data>
+  <data name="SheetNameInFormula" xml:space="preserve">
+    <value>A formula names a sheet like this that does not exist. It would read this sheet then.</value>
   </data>
   <data name="RefusedLastSheet" xml:space="preserve">
     <value>A workbook needs at least one visible sheet with cells.</value>

@@ -84,6 +84,21 @@
   <data name="CmdNextSheet" xml:space="preserve">
     <value>Nächstes Blatt</value>
   </data>
+  <data name="CmdAddSheet" xml:space="preserve">
+    <value>Neues Blatt</value>
+  </data>
+  <data name="CmdRenameSheet" xml:space="preserve">
+    <value>Blatt umbenennen</value>
+  </data>
+  <data name="CmdDeleteSheet" xml:space="preserve">
+    <value>Blatt löschen</value>
+  </data>
+  <data name="CmdMoveSheetLeft" xml:space="preserve">
+    <value>Blatt nach links verschieben</value>
+  </data>
+  <data name="CmdMoveSheetRight" xml:space="preserve">
+    <value>Blatt nach rechts verschieben</value>
+  </data>
   <data name="CmdSave" xml:space="preserve">
     <value>Speichern</value>
   </data>
@@ -678,6 +693,9 @@
   <data name="GroupCells" xml:space="preserve">
     <value>Zellen</value>
   </data>
+  <data name="GroupSheet" xml:space="preserve">
+    <value>Blatt</value>
+  </data>
   <data name="CmdEditCell" xml:space="preserve">
     <value>Zelle bearbeiten</value>
   </data>
@@ -762,11 +780,23 @@
   <data name="DescShowColumns" xml:space="preserve">
     <value>Zeigt die ausgeblendeten Spalten in der Auswahl</value>
   </data>
+  <data name="DescAddSheet" xml:space="preserve">
+    <value>Fügt vor diesem Blatt ein leeres ein</value>
+  </data>
+  <data name="DescRenameSheet" xml:space="preserve">
+    <value>Gibt diesem Blatt einen anderen Namen, auch in allen Formeln, die sich darauf beziehen</value>
+  </data>
+  <data name="DescDeleteSheet" xml:space="preserve">
+    <value>Löscht dieses Blatt mit allem, was darauf steht</value>
+  </data>
   <data name="ReasonSeveralRanges" xml:space="preserve">
     <value>Das geht nur mit einem einzelnen Bereich.</value>
   </data>
   <data name="ReasonAllSheets" xml:space="preserve">
     <value>Das verschiebt Zellen und geht erst, wenn alle Blätter gelesen sind.</value>
+  </data>
+  <data name="ReasonSheetsLoading" xml:space="preserve">
+    <value>Das geht erst, wenn alle Blätter gelesen sind.</value>
   </data>
   <data name="ReasonStillWorking" xml:space="preserve">
     <value>Die letzte Änderung ist noch nicht fertig.</value>
@@ -827,6 +857,24 @@
   </data>
   <data name="RefusedSheetName" xml:space="preserve">
     <value>Ein Blatt kann diesen Namen nicht haben.</value>
+  </data>
+  <data name="SheetNameEmpty" xml:space="preserve">
+    <value>Ein Blatt braucht einen Namen.</value>
+  </data>
+  <data name="SheetNameTooLong" xml:space="preserve">
+    <value>Der Name eines Blatts kann höchstens 31 Zeichen haben.</value>
+  </data>
+  <data name="SheetNameCharacter" xml:space="preserve">
+    <value>Dieser Name enthält ein Zeichen, das im Namen eines Blatts nicht erlaubt ist, zum Beispiel : \ / ? * [ oder ].</value>
+  </data>
+  <data name="SheetNameApostrophe" xml:space="preserve">
+    <value>Der Name eines Blatts kann nicht mit einem Apostroph beginnen oder enden.</value>
+  </data>
+  <data name="SheetNameTaken" xml:space="preserve">
+    <value>Ein anderes Blatt hat diesen Namen schon. Es kann ausgeblendet sein.</value>
+  </data>
+  <data name="SheetNameInFormula" xml:space="preserve">
+    <value>Eine Formel nennt ein Blatt mit diesem Namen, das es nicht gibt. Sie würde dann dieses Blatt lesen.</value>
   </data>
   <data name="RefusedLastSheet" xml:space="preserve">
     <value>Eine Arbeitsmappe braucht mindestens ein sichtbares Blatt mit Zellen.</value>

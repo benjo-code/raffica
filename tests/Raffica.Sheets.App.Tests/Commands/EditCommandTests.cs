@@ -97,8 +97,9 @@ public sealed class EditCommandTests
             TestCulture.Use(language);
             var refusals = Enum.GetValues<EditRefusal>().Where(each => each is not (EditRefusal.None or EditRefusal.CannotMove)).Select(each => RefusalText.Of(new EditOutcome(each, [])));
             var obstacles = Enum.GetValues<MoveObstacle>().Where(each => each != MoveObstacle.None).Select(each => RefusalText.Of(new EditOutcome(EditRefusal.CannotMove, []) { Obstacle = each }));
-            List<string> words = [.. refusals, .. obstacles];
-            Assert.Equal(Enum.GetValues<EditRefusal>().Length + Enum.GetValues<MoveObstacle>().Length - 3, words.Count);
+            var names = Enum.GetValues<SheetNameProblem>().Where(each => each != SheetNameProblem.None).Select(each => RefusalText.Of(new EditOutcome(EditRefusal.SheetName, []) { NameProblem = each }));
+            List<string> words = [.. refusals, .. obstacles, .. names];
+            Assert.Equal(Enum.GetValues<EditRefusal>().Length + Enum.GetValues<MoveObstacle>().Length + Enum.GetValues<SheetNameProblem>().Length - 4, words.Count);
             Assert.All(words, text => Assert.False(string.IsNullOrWhiteSpace(text)));
             Assert.DoesNotContain(SheetsStrings.RefusedOther, words);
             Assert.Equal(words.Count, words.Distinct().Count());

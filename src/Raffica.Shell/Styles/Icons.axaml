@@ -214,4 +214,7 @@
   <StreamGeometry x:Key="Raffica.Icon.ClipboardList">M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1H9a1 1 0 0 1 -1 -1V3a1 1 0 0 1 1 -1z M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H6a2 2 0 0 1 -2 -2V6a2 2 0 0 1 2 -2h2 M12 11h4 M12 16h4 M8 11h.01 M8 16h.01</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.Calculator">M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2H6a2 2 0 0 1 -2 -2V4a2 2 0 0 1 2 -2z M8 6h8 M16 14v4 M16 10h.01 M12 10h.01 M8 10h.01 M12 14h.01 M8 14h.01 M12 18h.01 M8 18h.01</StreamGeometry>
   <StreamGeometry x:Key="Raffica.Icon.Hand">M18 11V6a2 2 0 0 0 -4 0 M14 10V4a2 2 0 0 0 -4 0v2 M10 10.5V6a2 2 0 0 0 -4 0v8 M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1 -8 8h-2c-2.8 0 -4.5 -.86 -5.99 -2.34l-3.6 -3.6a2 2 0 0 1 2.83 -2.82L7 15</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.TextCursorInput">M12 20h-1a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2H6 M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-7 M5 16H4a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2h1 M6 4h1a2 2 0 0 1 2 2a2 2 0 0 1 2 -2h1 M9 6v12</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.MoveLeft">M6 8L2 12L6 16 M2 12H22</StreamGeometry>
+  <StreamGeometry x:Key="Raffica.Icon.MoveRight">M18 8L22 12L18 16 M2 12H22</StreamGeometry>
 </ResourceDictionary>

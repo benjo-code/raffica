@@ -5,7 +5,24 @@ namespace Raffica.Sheets.Editing;
 /// <summary>Why an edit was refused, in the language of the user.</summary>
 internal static class RefusalText
 {
-    public static string Of(EditOutcome outcome) => outcome.Refusal == EditRefusal.CannotMove ? Of(outcome.Obstacle) : Of(outcome.Refusal);
+    public static string Of(EditOutcome outcome) => outcome.Refusal switch
+    {
+        EditRefusal.CannotMove => Of(outcome.Obstacle),
+        EditRefusal.SheetName => Of(outcome.NameProblem),
+        _ => Of(outcome.Refusal),
+    };
+
+    /// <summary>What is wrong with the name of a sheet.</summary>
+    public static string Of(SheetNameProblem problem) => problem switch
+    {
+        SheetNameProblem.Empty => SheetsStrings.SheetNameEmpty,
+        SheetNameProblem.TooLong => SheetsStrings.SheetNameTooLong,
+        SheetNameProblem.Character => SheetsStrings.SheetNameCharacter,
+        SheetNameProblem.Apostrophe => SheetsStrings.SheetNameApostrophe,
+        SheetNameProblem.Taken => SheetsStrings.SheetNameTaken,
+        SheetNameProblem.InFormula => SheetsStrings.SheetNameInFormula,
+        _ => SheetsStrings.RefusedSheetName,
+    };
 
     public static string Of(EditRefusal refusal) => refusal switch
     {

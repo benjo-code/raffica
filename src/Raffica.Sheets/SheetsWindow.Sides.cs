@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Panes;
 using Raffica.Shell.Frame;
@@ -169,6 +170,39 @@ internal sealed partial class SheetsWindow
         if (Workspace.Active is { } tab && tab.Outline.NeighborOf(tab.ActiveSheet, step) is var sheet && sheet != SheetId.None)
         {
             ShowSheet(tab, sheet);
+        }
+    }
+
+    // ---- changes of the sheets ----
+
+    private void ChangeActiveSheet(string id)
+    {
+        if (Workspace.Active is { } tab)
+        {
+            ChangeSheet(tab, id, tab.ActiveSheet);
+        }
+    }
+
+    /// <summary>Does what a command does with a sheet of the file on screen. The keyboard is in the cells afterwards, or in the tab that gets another name.</summary>
+    private void ChangeSheet(SheetsTab tab, string id, SheetId sheet)
+    {
+        if (id == SheetsCommandIds.RenameSheet)
+        {
+            _ = GuardAsync(() => BeginRenameAsync(tab, sheet));
+        }
+        else if (SheetCommands.Of(tab, id, sheet) is { } command)
+        {
+            FocusDocument(evenFromAnotherPart: true);
+            _ = tab.Entries.ChangeSheetsAsync(command);
+        }
+    }
+
+    // An entry that is open ends first, as before every other change of the sheets, and one that was refused needs the keyboard itself.
+    private async Task BeginRenameAsync(SheetsTab tab, SheetId sheet)
+    {
+        if (await EndEntriesAsync(tab) && !IsClosing && !IsStartShown && !Host.IsOpen && ReferenceEquals(Workspace.Active, tab))
+        {
+            (tab.View.SheetTabs as SheetTabStrip)?.BeginRename(sheet);
         }
     }
 

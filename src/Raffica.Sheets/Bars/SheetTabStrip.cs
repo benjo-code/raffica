@@ -95,6 +95,19 @@ internal sealed class SheetTabStrip : UserControl
         }
     }
 
+    /// <summary>Brings the tab of a sheet into view and gives it the keyboard, for a new name. Nothing happens for a sheet without a tab.</summary>
+    public void BeginRename(SheetId sheet) => Dispatcher.Post(
+        () =>
+        {
+            // After the layout: behind Start the strip has none yet.
+            if (_tabs.FindIndex(tab => tab.Sheet == sheet) is >= 0 and var at)
+            {
+                List.ScrollIntoView(at);
+                List.ContainerFromIndex(at)?.Focus(NavigationMethod.Directional);
+            }
+        },
+        DispatcherPriority.Loaded);
+
     private static ScrollTabsButton ScrollButton(string icon, string name, Action scroll)
     {
         var shape = new StrokeIcon { Size = 14 };

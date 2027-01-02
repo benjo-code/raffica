@@ -359,7 +359,13 @@ public sealed class SheetCommandTests
         var outcome = await ChangeAsync(sheet, SheetCommands.Rename(sheet.Tab, IdOf(sheet, "One"), name));
 
         Assert.Equal((EditRefusal.SheetName, problem), (outcome?.Refusal, outcome?.NameProblem));
-        Assert.Equal(("One Two Secret [Three]", SheetsStrings.RefusedSheetName), (Names(sheet), sheet.Window.Status.Message));
+        var words = problem switch
+        {
+            SheetNameProblem.Empty => "A sheet needs a name.",
+            SheetNameProblem.Taken => "Another sheet already has this name. It may be hidden.",
+            _ => "This name has a character that the name of a sheet cannot have, such as : \\ / ? * [ or ].",
+        };
+        Assert.Equal(("One Two Secret [Three]", words), (Names(sheet), sheet.Window.Status.Message));
         Assert.Equal((false, false), (sheet.Tab.IsDirty, sheet.Tab.Session.Status.CanUndo));
 
         // A whole character of this kind is a name.

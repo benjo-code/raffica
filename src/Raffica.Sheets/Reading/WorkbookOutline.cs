@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Xml;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Reading;
@@ -41,6 +42,9 @@ internal sealed record WorkbookOutline(
 
     /// <summary>What is shown in the place of a sheet that is gone: the active sheet of the workbook, or the first one of cells. <see cref="SheetId.None"/> for none.</summary>
     public SheetId SheetToShow { get; private init; }
+
+    /// <summary>Why the sheets can never be changed: the structure is protected, or the workbook is shared. <see cref="EditRefusal.None"/> when they can.</summary>
+    public EditRefusal SheetsLock { get; private init; }
 
     /// <summary>The sheet with this id.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The workbook has no such sheet.</exception>
@@ -94,6 +98,7 @@ internal sealed record WorkbookOutline(
         !workbook.Sheets.Any(s => s.Kind == SheetKind.Cells))
     {
         SheetToShow = workbook.FirstSheetToShow(),
+        SheetsLock = WorkbookEditor.LockOfSheets(workbook),
     };
 
     /// <summary>The outline with what a read step found out about a sheet.</summary>

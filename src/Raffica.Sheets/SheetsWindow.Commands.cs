@@ -53,7 +53,7 @@ internal sealed partial class SheetsWindow
         if (!DefinitionOf(id).IsEnabled)
         {
             // Off for a moment only, which a key or a list that was open already does not show.
-            if ((EditCommands.ChangesCells(id) || id == SheetsCommandIds.CalculateNow) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            if ((EditCommands.ChangesCells(id) || SheetCommands.ChangesSheets(id) || id == SheetsCommandIds.CalculateNow) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
             {
                 tab.Note(reason);
             }
@@ -113,6 +113,11 @@ internal sealed partial class SheetsWindow
         foreach (var id in SheetsCommandCatalog.Commands.Select(c => c.Id).Where(id => EditCommands.ChangesCells(id) && !Actions.ContainsKey(id)))
         {
             Actions[id] = value => ChangeCells(id, value as string);
+        }
+
+        foreach (var id in SheetsCommandCatalog.Commands.Select(c => c.Id).Where(SheetCommands.ChangesSheets))
+        {
+            Actions[id] = _ => ChangeActiveSheet(id);
         }
 
         Actions[SheetsCommandIds.GoTo] = _ => FocusNameBox();

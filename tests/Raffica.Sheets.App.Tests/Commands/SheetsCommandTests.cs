@@ -54,6 +54,7 @@ public sealed class SheetsCommandTests
     [InlineData(SheetsCommandIds.ClearContents, "Delete", "Delete")]
     [InlineData(SheetsCommandIds.FillDown, "Ctrl+D", "Meta+D")]
     [InlineData(SheetsCommandIds.FillRight, "Ctrl+R", "Meta+R")]
+    [InlineData(SheetsCommandIds.AddSheet, "Shift+F11", "Shift+F11")]
     public void TheKeysAreCmdOnTheMacExceptTheSheetKeys(string id, string elsewhere, string mac)
     {
         var found = SheetsCommandCatalog.Commands.Single(c => c.Id == id);
@@ -84,7 +85,7 @@ public sealed class SheetsCommandTests
     public void NoShortcutIsReservedOnMacOs()
     {
         var audited = SheetsCommandCatalog.Commands.Where(c => c.Shortcut is not null).ToList();
-        Assert.Equal(25, audited.Count);
+        Assert.Equal(26, audited.Count);
         Assert.All(audited, c => Assert.DoesNotContain(ReservedShortcuts.MacOs, r => c.ShortcutFor(macOs: true)!.Matches(r.Key, r.Modifiers, Meta)));
         foreach (var mac in new[] { false, true })
         {

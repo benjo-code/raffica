@@ -28,6 +28,11 @@ internal static class SheetsCommandIds
     public const string ShowRows = "rows.show";
     public const string HideColumns = "columns.hide";
     public const string ShowColumns = "columns.show";
+    public const string AddSheet = "sheet.add";
+    public const string RenameSheet = "sheet.rename";
+    public const string DeleteSheet = "sheet.delete";
+    public const string MoveSheetLeft = "sheet.moveLeft";
+    public const string MoveSheetRight = "sheet.moveRight";
     public const string GoTo = "go.to";
     public const string PreviousSheet = "go.previousSheet";
     public const string NextSheet = "go.nextSheet";

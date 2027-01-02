@@ -46,6 +46,11 @@ internal static class SheetsStrings
     public static string DescGoTo => Table.Get("DescGoTo");
     public static string CmdPreviousSheet => Table.Get("CmdPreviousSheet");
     public static string CmdNextSheet => Table.Get("CmdNextSheet");
+    public static string CmdAddSheet => Table.Get("CmdAddSheet");
+    public static string CmdRenameSheet => Table.Get("CmdRenameSheet");
+    public static string CmdDeleteSheet => Table.Get("CmdDeleteSheet");
+    public static string CmdMoveSheetLeft => Table.Get("CmdMoveSheetLeft");
+    public static string CmdMoveSheetRight => Table.Get("CmdMoveSheetRight");
     public static string CmdUndo => Table.Get("CmdUndo");
     public static string DescUndo => Table.Get("DescUndo");
     public static string CmdRedo => Table.Get("CmdRedo");
@@ -243,6 +248,7 @@ internal static class SheetsStrings
     public static string MenuZoomWindow => Table.Get("MenuZoomWindow");
     public static string MenuBringAllToFront => Table.Get("MenuBringAllToFront");
     public static string GroupCells => Table.Get("GroupCells");
+    public static string GroupSheet => Table.Get("GroupSheet");
     public static string CmdEditCell => Table.Get("CmdEditCell");
     public static string DescEditCell => Table.Get("DescEditCell");
     public static string CmdClearContents => Table.Get("CmdClearContents");
@@ -271,8 +277,12 @@ internal static class SheetsStrings
     public static string CmdHideColumns => Table.Get("CmdHideColumns");
     public static string CmdShowColumns => Table.Get("CmdShowColumns");
     public static string DescShowColumns => Table.Get("DescShowColumns");
+    public static string DescAddSheet => Table.Get("DescAddSheet");
+    public static string DescRenameSheet => Table.Get("DescRenameSheet");
+    public static string DescDeleteSheet => Table.Get("DescDeleteSheet");
     public static string ReasonSeveralRanges => Table.Get("ReasonSeveralRanges");
     public static string ReasonAllSheets => Table.Get("ReasonAllSheets");
+    public static string ReasonSheetsLoading => Table.Get("ReasonSheetsLoading");
     public static string ReasonStillWorking => Table.Get("ReasonStillWorking");
     public static string StatusWorking => Table.Get("StatusWorking");
     public static string RefusedPushesOff => Table.Get("RefusedPushesOff");
@@ -293,6 +303,12 @@ internal static class SheetsStrings
     public static string RefusedTable => Table.Get("RefusedTable");
     public static string RefusedCannotMove => Table.Get("RefusedCannotMove");
     public static string RefusedSheetName => Table.Get("RefusedSheetName");
+    public static string SheetNameEmpty => Table.Get("SheetNameEmpty");
+    public static string SheetNameTooLong => Table.Get("SheetNameTooLong");
+    public static string SheetNameCharacter => Table.Get("SheetNameCharacter");
+    public static string SheetNameApostrophe => Table.Get("SheetNameApostrophe");
+    public static string SheetNameTaken => Table.Get("SheetNameTaken");
+    public static string SheetNameInFormula => Table.Get("SheetNameInFormula");
     public static string RefusedLastSheet => Table.Get("RefusedLastSheet");
     public static string RefusedStructureProtected => Table.Get("RefusedStructureProtected");
     public static string RefusedSharedWorkbook => Table.Get("RefusedSharedWorkbook");

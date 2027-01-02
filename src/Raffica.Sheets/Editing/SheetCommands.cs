@@ -1,4 +1,5 @@
 using System.Globalization;
+using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
@@ -14,8 +15,52 @@ internal static class SheetCommands
     // Formulas can hold the names of sheets that are not there, and each that is tried costs a look at all of them.
     private const int MostTries = 100;
 
-    /// <summary>Why the sheets cannot be changed now, or null. Whether a certain change is possible is another question.</summary>
-    public static string? ReasonOf(SheetsTab tab) => EditCommands.ReasonOfAllSheets(tab);
+    /// <summary>Whether a command changes the sheets.</summary>
+    public static bool ChangesSheets(string id) => id is SheetsCommandIds.AddSheet or SheetsCommandIds.RenameSheet or SheetsCommandIds.DeleteSheet
+        or SheetsCommandIds.MoveSheetLeft or SheetsCommandIds.MoveSheetRight;
+
+    /// <summary>Why the sheets cannot be changed now, or null. Whether a certain change is possible is what <see cref="ReasonOf(SheetsTab, string, SheetId)"/> says.</summary>
+    public static string? ReasonOf(SheetsTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+
+        // First what does not pass.
+        return tab.Outline.SheetsLock is var locked and not EditRefusal.None ? RefusalText.Of(locked)
+            : tab.IsReading ? SheetsStrings.ReasonSheetsLoading
+            : EditCommands.ReasonOfAllSheets(tab);
+    }
+
+    /// <summary>Why a command cannot change this sheet now, or null. It goes by the sheets on screen.</summary>
+    /// <param name="sheet">The sheet; for a new one it is the one that it comes in front of, which need not be there.</param>
+    public static string? ReasonOf(SheetsTab tab, string id, SheetId sheet)
+    {
+        if (ReasonOf(tab) is { } reason)
+        {
+            return reason;
+        }
+
+        var outline = tab.Outline;
+        return id == SheetsCommandIds.AddSheet ? null
+            : !outline.TrySheet(sheet, out var entry) ? SheetsStrings.NoSheetOfCells
+            : id switch
+            {
+                SheetsCommandIds.DeleteSheet => IsLast(outline, entry) ? RefusalText.Of(EditRefusal.LastSheet) : null,
+                SheetsCommandIds.MoveSheetLeft => outline.NeighborOf(sheet, -1) == SheetId.None ? SheetsStrings.ReasonFirstSheet : null,
+                SheetsCommandIds.MoveSheetRight => outline.NeighborOf(sheet, 1) == SheetId.None ? SheetsStrings.ReasonLastSheet : null,
+                _ => null,
+            };
+    }
+
+    /// <summary>What a command does with a sheet; null for one that needs more than the sheet, which is the name of it, or that is none of these.</summary>
+    /// <param name="sheet">The sheet; a new one comes in front of it.</param>
+    public static CellCommand? Of(SheetsTab tab, string id, SheetId sheet) => id switch
+    {
+        SheetsCommandIds.AddSheet => Add(tab, sheet, isBehind: false),
+        SheetsCommandIds.DeleteSheet => Delete(tab, sheet),
+        SheetsCommandIds.MoveSheetLeft => Step(tab, sheet, -1),
+        SheetsCommandIds.MoveSheetRight => Step(tab, sheet, 1),
+        _ => null,
+    };
 
     /// <summary>
     /// Adds an empty sheet directly beside the one on screen. Its name is the word for a sheet with the lowest number that no sheet has, a hidden one included, and that no
@@ -25,7 +70,13 @@ internal static class SheetCommands
     public static CellCommand Add(SheetsTab tab, bool isBehind)
     {
         ArgumentNullException.ThrowIfNull(tab);
-        var (session, beside, pattern) = (tab.Session, tab.ActiveSheet, SheetsStrings.DefaultSheetName);
+        return Add(tab, tab.ActiveSheet, isBehind);
+    }
+
+    private static CellCommand Add(SheetsTab tab, SheetId beside, bool isBehind)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        var (session, pattern) = (tab.Session, SheetsStrings.DefaultSheetName);
         return Of(editor => Add(editor, session.Outline, beside, isBehind, pattern));
     }
 
@@ -76,6 +127,11 @@ internal static class SheetCommands
             }
         }
     }
+
+    // As the editor decides it: a chart sheet goes as long as any other sheet is shown, one of cells only when another one of cells is.
+    private static bool IsLast(WorkbookOutline outline, SheetEntry sheet) =>
+        sheet.Visibility == SheetVisibility.Visible
+        && !outline.Sheets.Any(other => other.Id != sheet.Id && other.Visibility == SheetVisibility.Visible && (sheet.Kind != SheetKind.Cells || other.Kind == SheetKind.Cells));
 
     // Half of a character that takes two is in no file.
     private static bool IsText(string name)

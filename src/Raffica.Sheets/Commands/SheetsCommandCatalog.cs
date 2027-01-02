@@ -197,6 +197,14 @@ internal static class SheetsCommandCatalog
                 new(SheetsCommandIds.HideColumns, "CmdHideColumns", "FoldHorizontal", "45"),
                 new(SheetsCommandIds.ShowColumns, "CmdShowColumns", "UnfoldHorizontal", "46", DescriptionKey: "DescShowColumns"),
             ], IconsOnly: true),
+            new("GroupSheet", "6",
+            [
+                new(SheetsCommandIds.AddSheet, "CmdAddSheet", "Plus", "61", new(Key.F11, "F11", ShortcutBase.None, Shift: true), DescriptionKey: "DescAddSheet"),
+                new(SheetsCommandIds.RenameSheet, "CmdRenameSheet", "TextCursorInput", "62", DescriptionKey: "DescRenameSheet"),
+                new(SheetsCommandIds.DeleteSheet, "CmdDeleteSheet", "Trash2", "63", DescriptionKey: "DescDeleteSheet"),
+                new(SheetsCommandIds.MoveSheetLeft, "CmdMoveSheetLeft", "MoveLeft", "64"),
+                new(SheetsCommandIds.MoveSheetRight, "CmdMoveSheetRight", "MoveRight", "65"),
+            ], IconsOnly: true),
         ]),
         new("TabData", DataLetter,
         [
