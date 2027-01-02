@@ -811,19 +811,18 @@ internal static partial class LookupFunctions
     // Only the English letters are read. A text that may be a reference in the letters of another language gets no value.
     private static FormulaValue R1C1(EvaluationContext context, string text)
     {
-        var (sheet, rest) = (context.SheetIndex, text);
+        var (sheet, rest) = (context.Sheet, text);
         var mark = text.LastIndexOf('!');
         if (mark >= 0)
         {
             var name = text[..mark];
             name = name.Length > 1 && name[0] == '\'' && name[^1] == '\'' ? name[1..^1].Replace("''", "'", StringComparison.Ordinal) : name;
-            var sheets = context.Workbook.Sheets;
-            sheet = Enumerable.Range(0, sheets.Count).FirstOrDefault(i => string.Equals(sheets[i].Name, name, StringComparison.OrdinalIgnoreCase), -1);
-            if (sheet < 0)
+            if (context.Workbook.Sheets.FirstOrDefault(each => string.Equals(each.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } named)
             {
                 return FormulaValue.Error(CellError.Ref);
             }
 
+            sheet = named.Id;
             rest = text[(mark + 1)..];
         }
 

@@ -1,0 +1,216 @@
+delete	Data		refs,table,local,text,file	
+rename	Data	My data	refs,table,local,self,selflocal,text,file	
+rename	Data	Jack's	refs,table,local,self,selflocal,file	
+rename	Data	DATA	refs,table,local,self,selflocal,text,file	
+rename	Data	A1	quote	
+rename	Data	XFD1048576	quote	
+rename	Data	XFE1	quote	
+rename	Data	R1C1	quote	
+rename	Data	r	quote	
+rename	Data	RC	quote	
+rename	Data	C7	quote	
+rename	Data	Z1S1	quote	
+rename	Data	ZS	quote	
+rename	Data	2024	quote	
+rename	Data	1a	quote	
+rename	Data	a1b	quote	
+rename	Data	TRUE	quote	
+rename	Data	WAHR	quote	
+rename	Data	SUM	quote	
+rename	Data	_x	quote	
+rename	Data	x.y	quote	
+rename	Data	a-b	quote	
+rename	Data	a b	quote	
+rename	Data	a,b	quote	
+rename	Data	a;b	quote	
+rename	Data	a!b	quote	
+rename	Data	a"b	quote	
+rename	Data	a&b	quote	
+rename	Data	a=b	quote	
+rename	Data	a$b	quote	
+rename	Data	a@b	quote	
+rename	Data	a(b	quote	
+rename	Data	a{b	quote	
+rename	Data	a#b	quote	
+rename	Data	#REF!	quote	
+rename	Data	a~b	quote	
+rename	Data	a^b	quote	
+rename	Data	a%b	quote	
+rename	Data	.x	quote	
+rename	Data	Über	quote	
+rename	Data	日本	quote	
+rename	Data	½	quote	
+rename	Data	Ünï_1	quote	
+rename	Data	😀	quote	
+rename	Data	Straße	quote	
+rename	Data	 lead	quote	
+rename	Data	trail 	quote	
+rename	Data	a''b	quote	
+rename	Data	~	quote	
+rename	Data	-	quote	
+rename	Data	+1	quote	
+rename	Data	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	quote	
+rename	My Sheet	Plain	quoted	
+rename	O'Brien	Plain	quoted	
+rename	1999	Plain	quoted	
+delete	My Sheet		quoted	
+delete	O'Brien		quoted	
+rename	A	New one	span	
+rename	B	New one	span	
+rename	C	New one	span	
+delete	A		span	
+delete	B		span	
+delete	C		span	
+delete	Last		span	
+delete	My Sheet		span	
+move	A	after Last	span	
+move	A	after B	span	
+move	A	after C	span	
+move	B	before Data	span	
+move	B	after Last	span	
+move	C	before A	span	
+move	C	before B	span	
+move	C	after Last	span	
+move	A	before Data	span	
+move	Last	after A	span	
+move	Last	before A	span	
+move	Data	after B	span	
+add		before B	span	
+add		after C	span	
+move	Data	after Last	refs,table,local,text,file	
+add		before Home	file	
+add		after Last	file	
+add		again	file	
+delete	Home		file	
+delete	Hidden		file	
+delete	Last		file	
+move	Last	before Data	file	
+move	Home	before Data	file	
+rename	Data	History	names	*Data/Last/Über/Straße
+rename	Data	Verlauf	names	*Data/Last/Über/Straße
+rename	Data	HISTORY	names	*Data/Last/Über/Straße
+rename	Data	history	names	*Data/Last/Über/Straße
+rename	Data	Historique	names	*Data/Last/Über/Straße
+rename	Data		names	*Data/Last/Über/Straße
+rename	Data	a:b	names	*Data/Last/Über/Straße
+rename	Data	a\b	names	*Data/Last/Über/Straße
+rename	Data	a/b	names	*Data/Last/Über/Straße
+rename	Data	a?b	names	*Data/Last/Über/Straße
+rename	Data	a*b	names	*Data/Last/Über/Straße
+rename	Data	a[b	names	*Data/Last/Über/Straße
+rename	Data	a]b	names	*Data/Last/Über/Straße
+rename	Data	'a	names	*Data/Last/Über/Straße
+rename	Data	a'	names	*Data/Last/Über/Straße
+rename	Data	'	names	*Data/Last/Über/Straße
+rename	Data	a'b	names	*Data/Last/Über/Straße
+rename	Data	 	names	*Data/Last/Über/Straße
+rename	Data	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	names	*Data/Last/Über/Straße
+rename	Data	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	names	*Data/Last/Über/Straße
+rename	Data	😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀x	names	*Data/Last/Über/Straße
+rename	Data	😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀	names	*Data/Last/Über/Straße
+rename	Data	data	names	*Data/Last/Über/Straße
+rename	Data	DATA	names	*Data/Last/Über/Straße
+rename	Data	LAST	names	*Data/Last/Über/Straße
+rename	Data	last	names	*Data/Last/Über/Straße
+rename	Data	ÜBER	names	*Data/Last/Über/Straße
+rename	Data	über	names	*Data/Last/Über/Straße
+rename	Data	STRASSE	names	*Data/Last/Über/Straße
+rename	Data	strasse	names	*Data/Last/Über/Straße
+rename	Data	Last 	names	*Data/Last/Über/Straße
+rename	Data	<U+FF2C>ast	names	*Data/Last/Über/Straße
+rename	Data	a<U+0001>b	names	*Data/Last/Über/Straße
+rename	Data	a<U+0009>b	names	*Data/Last/Über/Straße
+rename	Data	a<U+000A>b	names	*Data/Last/Über/Straße
+rename	Data	a<U+0007>b	names	*Data/Last/Über/Straße
+rename	Data	a<U+00A0>b	names	*Data/Last/Über/Straße
+rename	Data	<U+FEFF>a	names	*Data/Last/Über/Straße
+rename	Data	a<U+FFFF>b	names	*Data/Last/Über/Straße
+rename	Data	a<U+D800>b	names	*Data/Last/Über/Straße
+rename	Data	=1	names	*Data/Last/Über/Straße
+rename	Data	a_x0041_b	names	*Data/Last/Über/Straße
+rename	Data	Data	names	*Data/Last/Über/Straße
+add			order	A/*B/(H)/C
+add		before A	order	A/*B/(H)/C
+add		after A	order	A/*B/(H)/C
+add		after B	order	A/*B/(H)/C
+add		before C	order	A/*B/(H)/C
+add		after C	order	A/*B/(H)/C
+add		again	order	A/*B/(H)/C
+add		twice	order	A/*B/(H)/C
+add		after H	order	A/*B/(H)/C
+add			order	*{K}/A
+add		twice	order	*Tabelle1
+add		twice	order	Tabelle1/*Tabelle2
+add		twice	order	*Tabelle1/Tabelle3
+add		twice	order	*Tabelle2/Tabelle3
+add		twice	order	*Tabelle7
+add		twice	order	*Data
+add		twice	order	*Data/Last/More
+add		twice	order	*Tabelle1/Tabelle2/Data
+add		twice	order	*Data/tabelle2
+add		twice	order	*Tabelle01/Tabelle2
+add		twice	order	*Data/Tabelle4
+add		twice	order	*Data/{Tabelle2}
+add		twice	order	*Data/{Diagramm1}
+add		twice	order	*Sheet1
+add		twice	order	*Data/(Tabelle2)
+add		again	order	*Data/Last
+delete	B		order	A/*B/C
+delete	A		order	*A/B/C
+delete	C		order	A/B/*C
+delete	B		order	A/*B/(H)/C
+delete	B		order	A/(H)/*B
+delete	C		order	A/(H)/*C
+delete	A		order	A/*B/C
+delete	H		order	A/*B/(H)/C
+delete	H		order	(H)/*A
+delete	B		order	(H)/*B/(I)/C
+delete	A		order	*A
+delete	A		order	*A/(H)
+delete	A		order	*A/{K}
+delete	K		order	A/*{K}
+delete	K		order	*A/{K}
+delete	K		order	*{K}
+delete	K		order	*{K}/(H)
+delete	B		order	A/*B/{K}
+move	A	after B	order	*A/B/C
+move	A	after C	order	*A/B/C
+move	C	before A	order	*A/B/C
+move	B	before A	order	*A/B/C
+move	A	after B	order	*A/B/(H)/C
+move	A	before C	order	*A/B/(H)/C
+move	A	after H	order	*A/B/(H)/C
+move	C	before H	order	A/B/(H)/*C
+move	C	after B	order	A/B/(H)/*C
+move	C	before B	order	A/(H)/B/*C
+move	C	after A	order	A/(H)/B/*C
+move	B	before A	order	(H)/A/*B
+move	A	after B	order	*A/B/(H)
+move	A	after B	order	*A/B/(H)/(I)/C
+move	H	before A	order	*A/B/(H)/C
+move	H	after C	order	*A/B/(H)/C
+move	K	before A	order	*A/B/{K}
+move	A	after K	order	*A/B/{K}
+move	A	before A	order	*A/B
+rename	H	Hidden one	order	*A/(H)
+rename	K	Chart one	order	*A/{K}
+rename	B	Renamed	order	*A/B
+add			protected	A/*B/C
+rename	B	New	protected	A/*B/C
+delete	B		protected	A/*B/C
+move	B	before A	protected	A/*B/C
+add			shared	A/*B/C
+rename	B	New	shared	A/*B/C
+rename	B	History	shared	A/*B/C
+rename	B	Verlauf	shared	A/*B/C
+delete	B		shared	A/*B/C
+move	B	before A	shared	A/*B/C
+delete	SheetB		macros	
+rename	SheetB	New	macros	
+add			macros	
+move	SheetB	before SheetA	macros	
+delete	B		views	A/*B/C
+delete	A		views	A/*B/C
+rename	B	New	views	A/*B/C
+add		before A	views	A/*B/C
+move	B	after C	views	A/*B/C

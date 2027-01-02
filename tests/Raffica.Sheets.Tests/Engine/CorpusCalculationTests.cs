@@ -131,7 +131,7 @@ public sealed class CorpusCalculationTests
                 {
                     Assert.True(calculator.RunEntered(() => false, (edit.Sheet, new CellRange(edit.At, edit.At))));
                     Assert.Equal(0, calculator.Failures);
-                    if (edit.Formula is not null && workbook.Sheets[edit.Sheet].Cells.Get(edit.At.Row, edit.At.Col).Kind != CellKind.Empty)
+                    if (edit.Formula is not null && workbook.Sheet(edit.Sheet).Cells.Get(edit.At.Row, edit.At.Col).Kind != CellKind.Empty)
                     {
                         file.Entered++;
                     }

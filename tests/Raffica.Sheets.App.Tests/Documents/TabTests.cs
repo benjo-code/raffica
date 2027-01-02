@@ -53,7 +53,7 @@ public sealed class TabTests
         Assert.False(tab.View.Cells.IsKeyboardFocusWithin);
         Press(window, PhysicalKey.F6, RawInputModifiers.Shift);
         Assert.Contains(":focus-visible", tab.View.Cells.Classes);
-        Assert.Same(tab.Session.Scene(0), tab.View.Cells.Scene);
+        Assert.Same(tab.Session.Scene(Nth(0)), tab.View.Cells.Scene);
         Assert.NotNull(tab.View.Cells.LastFrame);
 
         window.ShowStart();
@@ -216,7 +216,7 @@ public sealed class TabTests
         }
 
         File.Delete(file);
-        tab.ShowSheet(0);
+        tab.ShowSheet(Nth(0));
         await tab.ReopenCsvAsync(new CsvOptions());
         Assert.Equal(0, raised);
     }
@@ -243,7 +243,7 @@ public sealed class TabTests
         using var rest = new ManualResetEventSlim();
         using var others = new ManualResetEventSlim();
         using var fixture = new WindowFixture();
-        fixture.HoldBack(step => step.Sheet > 0 ? others : step.StopRow > ReadSteps.First ? rest : null);
+        fixture.HoldBack(step => step.Sheet != Nth(0) ? others : step.StopRow > ReadSteps.First ? rest : null);
         var window = await fixture.ShowWithAsync(fixture.NewFile("wages.xlsx", SampleFiles.BrokenBehind(1_000, -300, 500)));
         var tab = window.Workspace.Active!;
         var failures = 0;
@@ -264,10 +264,10 @@ public sealed class TabTests
         var changes = 0;
         tab.Session.Changed += () => Interlocked.Increment(ref changes);
         others.Set();
-        await WaitAsync(() => tab.Session.Scene(1)?.Sheet.IsComplete == true && tab.Session.FailureOf(2) is not null && Volatile.Read(ref changes) >= 4);
+        await WaitAsync(() => tab.Session.Scene(Nth(1))?.Sheet.IsComplete == true && tab.Session.FailureOf(Nth(2)) is not null && Volatile.Read(ref changes) >= 4);
         Assert.Equal(1, failures);
-        tab.ShowSheet(1);
-        tab.ShowSheet(0);
+        tab.ShowSheet(Nth(1));
+        tab.ShowSheet(Nth(0));
         window.ShowStart();
         window.HideStart();
         Pump();
@@ -318,7 +318,7 @@ public sealed class TabTests
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(3_000, 3_000, 0)));
         var tab = window.Workspace.Active!;
         await WaitAsync(() => tab.Session.Outline.IsComplete && tab.View.Cells.Scene!.Sheet.IsComplete);
-        Assert.Equal(0, tab.ActiveSheet);
+        Assert.Equal(Nth(0), tab.ActiveSheet);
         var changes = 0;
         tab.Changed += () => changes++;
 
@@ -326,21 +326,21 @@ public sealed class TabTests
         tab.View.Cells.ZoomTo(150);
         var first = tab.View.Cells.Position;
         Assert.True(first.ScrollY > 1_000);
-        tab.ShowSheet(1);
-        Assert.Equal((1, 1), (tab.ActiveSheet, changes));
-        Assert.Same(tab.Session.Scene(1), tab.View.Cells.Scene);
+        tab.ShowSheet(Nth(1));
+        Assert.Equal((Nth(1), 1), (tab.ActiveSheet, changes));
+        Assert.Same(tab.Session.Scene(Nth(1)), tab.View.Cells.Scene);
         Assert.Equal((0.0, 100), (tab.View.Cells.Position.ScrollY, tab.View.Cells.Position.Zoom));
         tab.View.Cells.ScrollBy(0, 500);
 
-        tab.ShowSheet(0);
+        tab.ShowSheet(Nth(0));
         Assert.Equal((first.Selection, first.ScrollY, 150), (tab.View.Cells.Position.Selection, tab.View.Cells.Position.ScrollY, tab.View.Cells.Position.Zoom));
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.Equal(500, tab.View.Cells.Position.ScrollY);
         var before = changes;
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.Equal(before, changes);
-        Assert.Throws<ArgumentOutOfRangeException>(() => tab.ShowSheet(3));
-        Assert.Throws<ArgumentOutOfRangeException>(() => tab.ShowSheet(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tab.ShowSheet(Nth(3)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tab.ShowSheet(SheetId.None));
     }
 
     [AvaloniaFact]
@@ -352,7 +352,7 @@ public sealed class TabTests
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(1_000, 10, 1_000)));
         var tab = window.Workspace.Active!;
         tab.View.Cells.ScrollBy(0, 100);
-        tab.ShowSheet(2);
+        tab.ShowSheet(Nth(2));
         Assert.Equal((null, null), (tab.View.Cells.Scene, tab.View.Statement));
         Layout(window);
         Assert.True(tab.View.Cells.IsKeyboardFocusWithin);
@@ -361,10 +361,10 @@ public sealed class TabTests
         rest.Set();
         await WaitAsync(() => tab.View.Cells.Scene is not null);
         Assert.Null(tab.View.Statement);
-        Assert.Same(tab.Session.Scene(2), tab.View.Cells.Scene);
+        Assert.Same(tab.Session.Scene(Nth(2)), tab.View.Cells.Scene);
         Assert.Equal(0, tab.View.Cells.Position.ScrollY);
 
-        tab.ShowSheet(0);
+        tab.ShowSheet(Nth(0));
         Assert.Equal(100, tab.View.Cells.Position.ScrollY);
     }
 
@@ -375,7 +375,7 @@ public sealed class TabTests
         using var rest = new ManualResetEventSlim();
         using var fixture = new WindowFixture();
         var waiting = new List<(Action Run, TimeSpan After, bool IsStopped)>();
-        fixture.HoldBack(step => step.Sheet > 0 ? rest : null);
+        fixture.HoldBack(step => step.Sheet != Nth(0) ? rest : null);
         fixture.BeforeShow += window => window.RunLater = (run, after) =>
         {
             var index = waiting.Count;
@@ -387,25 +387,25 @@ public sealed class TabTests
         Assert.Empty(waiting);
 
         // Back before the moment is over.
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.Equal((null, TimeSpan.FromMilliseconds(200), false), (tab.View.Statement, waiting[0].After, waiting[0].IsStopped));
-        tab.ShowSheet(0);
+        tab.ShowSheet(Nth(0));
         Assert.True(waiting[0].IsStopped);
 
         // From one that is loading to the next the moment goes on, and once it was said it stays.
-        tab.ShowSheet(1);
-        tab.ShowSheet(2);
+        tab.ShowSheet(Nth(1));
+        tab.ShowSheet(Nth(2));
         Assert.Equal((2, false, null), (waiting.Count, waiting[1].IsStopped, tab.View.Statement));
         waiting[1].Run();
         Assert.Equal(SheetsStrings.SheetLoading, tab.View.Statement);
-        tab.ShowSheet(3);
+        tab.ShowSheet(Nth(3));
         Assert.Equal((2, SheetsStrings.SheetLoading), (waiting.Count, tab.View.Statement));
 
         rest.Set();
         await WaitAsync(() => tab.View.Cells.Scene is not null);
         Assert.Null(tab.View.Statement);
         await WaitAsync(() => tab.Session.Outline.IsComplete);
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.Equal((2, null), (waiting.Count, tab.View.Statement));
     }
 
@@ -424,16 +424,16 @@ public sealed class TabTests
         };
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(3, 3)));
         var tab = window.Workspace.Active!;
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Pump();
         var told = new List<SheetScene?>();
         tab.Changed += () => told.Add(tab.View.Cells.Scene);
 
         rest.Set();
-        Assert.True(SpinWait.SpinUntil(() => tab.Session.Scene(1) is not null && tab.Session.Outline.IsComplete, TimeSpan.FromSeconds(30)));
+        Assert.True(SpinWait.SpinUntil(() => tab.Session.Scene(Nth(1)) is not null && tab.Session.Outline.IsComplete, TimeSpan.FromSeconds(30)));
         Assert.Empty(told);
         Assert.Single(waiting)();
-        Assert.Same(tab.Session.Scene(1), Assert.Single(told));
+        Assert.Same(tab.Session.Scene(Nth(1)), Assert.Single(told));
         Assert.Null(tab.View.Statement);
         Pump();
         Assert.Single(told);
@@ -448,7 +448,7 @@ public sealed class TabTests
         var stopped = 0;
         fixture.BeforeShow += window => window.RunLater = (_, _) => new Stop(() => stopped++);
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.Workbook(3, 3)));
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         window.Workspace.Close(window.Workspace.Active);
         Assert.Equal(1, stopped);
     }
@@ -461,16 +461,16 @@ public sealed class TabTests
         var tab = window.Workspace.Active!;
         foreach (var sheet in new[] { 1, 2 })
         {
-            tab.ShowSheet(sheet);
+            tab.ShowSheet(Nth(sheet));
             await WaitAsync(() => tab.View.Statement == "This sheet could not be read.");
             Assert.Null(tab.View.Cells.Scene);
         }
 
         // Also when it is chosen afterwards, at once.
-        tab.ShowSheet(3);
+        tab.ShowSheet(Nth(3));
         await WaitAsync(() => tab.View.Cells.Scene is not null);
         Assert.Null(tab.View.Statement);
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.Equal(SheetsStrings.SheetNotRead, tab.View.Statement);
     }
 
@@ -480,21 +480,21 @@ public sealed class TabTests
         using var fixture = new WindowFixture();
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.WithChartSheet("hidden")), fixture.NewFile("b.xlsx", SampleFiles.WithChartSheet("visible")));
         var (none, chart) = (window.Workspace.Tabs[0], window.Workspace.Tabs[1]);
-        Assert.Equal((-1, "This workbook has no sheet of cells to show."), (none.ActiveSheet, none.View.Statement));
+        Assert.Equal((SheetId.None, "This workbook has no sheet of cells to show."), (none.ActiveSheet, none.View.Statement));
         Assert.Null(none.View.Cells.Scene);
 
-        Assert.Equal((0, null), (chart.ActiveSheet, chart.View.Statement));
-        chart.ShowSheet(1);
-        Assert.Equal((1, "Charts are not shown yet."), (chart.ActiveSheet, chart.View.Statement));
+        Assert.Equal((Nth(0), null), (chart.ActiveSheet, chart.View.Statement));
+        chart.ShowSheet(Nth(1));
+        Assert.Equal((Nth(1), "Charts are not shown yet."), (chart.ActiveSheet, chart.View.Statement));
         Layout(window);
 
         // The keys that go to the next sheet need someone who has the keyboard.
         Assert.True(chart.View.Cells.IsKeyboardFocusWithin);
         Assert.Null(chart.View.Cells.Scene);
         Assert.Equal(chart.View.Statement, ControlAutomationPeer.CreatePeerForElement(chart.View.Cells).GetHelpText());
-        chart.ShowSheet(0);
+        chart.ShowSheet(Nth(0));
         Assert.Null(chart.View.Statement);
-        Assert.Same(chart.Session.Scene(0), chart.View.Cells.Scene);
+        Assert.Same(chart.Session.Scene(Nth(0)), chart.View.Cells.Scene);
     }
 
     // ---- a text file read again ----
@@ -673,20 +673,20 @@ public sealed class TabTests
         await WaitAsync(() => tab.Session.Status.HasReadAll);
 
         // A formula that reads itself is a mark, and with one something is said of the cells in view alone.
-        var reply = await tab.Session.EditAsync(0, editor => editor.SetFormula(0, new CellRef(0, 2), "C1+1"));
+        var reply = await tab.Session.EditAsync(Nth(0), editor => editor.SetFormula(Nth(0), new CellRef(0, 2), "C1+1"));
         Assert.True(reply.Outcome.IsDone);
-        await WaitAsync(() => tab.Session.Scene(0)!.Facts.Marks.Count > 0);
-        await WaitAsync(() => ReferenceEquals(tab.Session.Scene(0), tab.View.Cells.Scene));
+        await WaitAsync(() => tab.Session.Scene(Nth(0))!.Facts.Marks.Count > 0);
+        await WaitAsync(() => ReferenceEquals(tab.Session.Scene(Nth(0)), tab.View.Cells.Scene));
         var facts = tab.View.Cells.Scene!.Facts;
         Assert.True(facts.Area.Contains(new CellRef(5, 1)) && !facts.Area.Contains(new CellRef(1_990, 1)));
 
         // After a scroll of those that are in view then, and on another sheet of its cells.
         Layout(window);
         tab.View.Cells.GoTo(new CellRange(new CellRef(1_990, 1), new CellRef(1_990, 1)));
-        await WaitAsync(() => tab.Session.Scene(0)!.Facts.Area.Contains(new CellRef(1_990, 1)));
-        Assert.False(tab.Session.Scene(1)!.Facts.Area.Contains(new CellRef(5, 1)));
-        tab.ShowSheet(1);
-        await WaitAsync(() => tab.Session.Scene(1)!.Facts.Area.Contains(new CellRef(5, 1)));
+        await WaitAsync(() => tab.Session.Scene(Nth(0))!.Facts.Area.Contains(new CellRef(1_990, 1)));
+        Assert.False(tab.Session.Scene(Nth(1))!.Facts.Area.Contains(new CellRef(5, 1)));
+        tab.ShowSheet(Nth(1));
+        await WaitAsync(() => tab.Session.Scene(Nth(1))!.Facts.Area.Contains(new CellRef(5, 1)));
     }
 
     private sealed class Stop(Action stop) : IDisposable

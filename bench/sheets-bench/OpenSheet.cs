@@ -49,7 +49,7 @@ internal sealed class OpenSheet : IDisposable
 
         var book = XlsxFile.Open(file);
         book.ReadAll();
-        return new OpenSheet(book, book.Workbook, book.Workbook.Sheets[number ?? book.Workbook.ActiveSheet]);
+        return new OpenSheet(book, book.Workbook, number is { } position ? book.Workbook.Sheets[position] : book.Workbook.Sheet(book.Workbook.ActiveSheet));
     }
 
     public void Draw(SKCanvas canvas, double x, double y, CellRef selected, float scale) =>

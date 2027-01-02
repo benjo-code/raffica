@@ -145,7 +145,7 @@ internal sealed class EditedSheet(SheetsWindow window, SheetsTab tab)
     }
 
     /// <summary>The worker does nothing until the gate is open.</summary>
-    public Task<EditReply> HoldWorker(ManualResetEventSlim gate) => Tab.Session.EditAsync(0, _ =>
+    public Task<EditReply> HoldWorker(ManualResetEventSlim gate) => Tab.Session.EditAsync(Nth(0), _ =>
     {
         gate.Wait(TimeSpan.FromSeconds(60));
         return new EditOutcome(EditRefusal.Nothing, []);

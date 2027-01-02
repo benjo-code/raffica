@@ -27,7 +27,7 @@ internal sealed class Parser
     private readonly Session _session;
     private readonly string _text;
     private readonly List<Token> _tokens;
-    private readonly int _sheet;
+    private readonly SheetId _sheet;
     private readonly CellRef _at;
     private readonly bool _inName;
     private readonly bool _wraps;
@@ -37,7 +37,7 @@ internal sealed class Parser
     private int _functions;
     private int _implicits;
 
-    private Parser(Session session, string text, List<Token> tokens, int sheet, CellRef at, bool inName, bool wraps = false)
+    private Parser(Session session, string text, List<Token> tokens, SheetId sheet, CellRef at, bool inName, bool wraps = false)
     {
         (_session, _text, _tokens) = (session, text, tokens);
         (_sheet, _at, _inName, _wraps) = (sheet, at, inName, inName || wraps);
@@ -49,7 +49,7 @@ internal sealed class Parser
     /// The tree of a formula of the cell <paramref name="at"/> of <paramref name="sheet"/>, whose references come in at the other side of the sheet when they leave it if
     /// it <paramref name="wraps"/>. Throws <see cref="FormulaException"/>.
     /// </summary>
-    public static FormulaTree Tree(Workbook workbook, ILookup<string, DefinedName> names, string text, List<Token> tokens, int sheet, CellRef at, bool wraps = false)
+    public static FormulaTree Tree(Workbook workbook, ILookup<string, DefinedName> names, string text, List<Token> tokens, SheetId sheet, CellRef at, bool wraps = false)
     {
         var session = new Session(workbook, names, sheet);
         var root = new Parser(session, text, tokens, sheet, at, inName: false, wraps).Whole();
@@ -73,8 +73,8 @@ internal sealed class Parser
     /// </summary>
     public static (List<TextEdit> Edits, string? UnknownFunction) Check(string text, List<Token> tokens, bool isTyped)
     {
-        var session = new Session(null, null, 0) { IsTyped = isTyped };
-        new Parser(session, text, tokens, 0, default, inName: false).Whole();
+        var session = new Session(null, null, SheetId.None) { IsTyped = isTyped };
+        new Parser(session, text, tokens, SheetId.None, default, inName: false).Whole();
         return (session.Edits, session.UnknownFunction);
     }
 
@@ -285,6 +285,8 @@ internal sealed class Parser
         var operands = new List<Node> { node };
         while (IsNext(":"))
         {
+            // Each of them can have two sheets around it: "A1:Data:'Last'!A1".
+            RefuseSpan();
             var colon = Take();
             CheckNotConstant(node, colon);
             var start = Next;
@@ -296,6 +298,19 @@ internal sealed class Parser
         var range = Made(new OperatorNode(operands, [.. Enumerable.Repeat(Operator.Range, operands.Count - 1)]), _tokens[_next - 1]);
         _session.IsVolatile |= !_session.Areas.TryAddRange(range, _session.References);
         return range;
+    }
+
+    // "Data:'Last'!A1" is a name and a cell here, and could be two sheets for Excel (see ReferenceRewrite.EndsOf). With a sheet of that name nobody knows.
+    private void RefuseSpan()
+    {
+        if (_session.Workbook is { } workbook && ReferenceRewrite.EndsOf(_text, _tokens, _next - 1) is [var front, ..])
+        {
+            _session.Asked.Add(WorkbookNames.OfSheet(front));
+            if (workbook.Sheets.Any(sheet => string.Equals(sheet.Name, front, StringComparison.OrdinalIgnoreCase)))
+            {
+                _session.Refuse(NotSupported.SheetSpan);
+            }
+        }
     }
 
     private Node Spilled()
@@ -343,6 +358,9 @@ internal sealed class Parser
                 return Call(token);
             case TokenKind.Unsupported:
                 _session.Refuse(token.Unsupported);
+
+                // "[0]Data!A1" is a cell of this workbook, and not in the references.
+                _session.IsVolatile |= token.Unsupported == NotSupported.ExternalReference && ReferenceRewrite.OwnSheets(ReferenceRewrite.SheetsOf(_text, token)).Length > 0;
                 return (Made(new ConstantNode(CellValue.Err(CellError.Ref)), token), true);
             case TokenKind.Open:
                 Enter(token);
@@ -394,24 +412,24 @@ internal sealed class Parser
         return Made(new ConstantNode(CellValue.Err(token.Error)), token);
     }
 
-    // -1 for the sheet of the cell, -2 for a sheet the workbook does not have. Without a workbook every name is taken.
-    private int SheetOf(string? name)
+    // None for the sheet of the cell, null for a sheet the workbook does not have. Without a workbook every name is taken.
+    private SheetId? SheetOf(string? name)
     {
         if (name is null || _session.Workbook is not { } workbook)
         {
-            return -1;
+            return SheetId.None;
         }
 
         _session.Asked.Add(WorkbookNames.OfSheet(name));
-        for (var i = 0; i < workbook.Sheets.Count; i++)
+        foreach (var sheet in workbook.Sheets)
         {
-            if (string.Equals(workbook.Sheets[i].Name, name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(sheet.Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                return i;
+                return sheet.Id;
             }
         }
 
-        return -2;
+        return null;
     }
 
     private Node ReferenceOf(in Token token)
@@ -421,8 +439,7 @@ internal sealed class Parser
             Edit(token.TargetStart, token.End - token.TargetStart, Canonical(_text.AsSpan(token.TargetStart, token.End - token.TargetStart)));
         }
 
-        var sheet = SheetOf(token.Sheet);
-        if (sheet == -2)
+        if (SheetOf(token.Sheet) is not { } sheet)
         {
             return Made(new ConstantNode(CellValue.Err(CellError.Ref)), token);
         }
@@ -519,17 +536,16 @@ internal sealed class Parser
         }
 
         _session.Asked.Add(token.Text);
-        var qualified = SheetOf(token.Sheet);
-        if (qualified == -2)
+        if (SheetOf(token.Sheet) is not { } qualified)
         {
             return Made(new ConstantNode(CellValue.Err(CellError.Ref)), token);
         }
 
-        var scope = qualified < 0 ? _sheet : qualified;
+        var scope = qualified == SheetId.None ? _sheet : qualified;
         DefinedName? found = null;
         foreach (var name in _session.Defined![token.Text])
         {
-            if (name.SheetIndex == scope || (name.SheetIndex is null && found is null))
+            if (name.Sheet == scope || (name.Sheet is null && found is null))
             {
                 found = name;
             }
@@ -537,7 +553,7 @@ internal sealed class Parser
 
         if (found is not null)
         {
-            return Expand(found, found.SheetIndex ?? _sheet, token);
+            return Expand(found, found.Sheet ?? _sheet, token);
         }
 
         var word = token.Text;
@@ -550,7 +566,7 @@ internal sealed class Parser
     }
 
     /// <summary>The tree of a name in the place of the word, parsed once for each sheet it is seen from.</summary>
-    private Node Expand(DefinedName name, int sheet, in Token token)
+    private Node Expand(DefinedName name, SheetId sheet, in Token token)
     {
         if (_session.Names.TryGetValue((name, sheet), out var known))
         {
@@ -663,6 +679,11 @@ internal sealed class Parser
 
         // A name with a LAMBDA is called like a function and may read any cell.
         _session.Asked.Add(name);
+        if (name is "SHEET" or "SHEETS")
+        {
+            _session.Asked.Add(WorkbookNames.SheetList);
+        }
+
         _session.IsVolatile |= _session.Defined?.Contains(name) == true || (s_readMore.Contains(name) && (name != "AVERAGEIF" || arguments.Count > 2));
         _session.UnknownFunction ??= name;
         _session.Refuse(NotSupported.UnknownFunction);
@@ -796,7 +817,7 @@ internal sealed class Parser
     }
 
     /// <summary>What a formula and the names it uses share while they are parsed.</summary>
-    private sealed class Session(Workbook? workbook, ILookup<string, DefinedName>? names, int sheet)
+    private sealed class Session(Workbook? workbook, ILookup<string, DefinedName>? names, SheetId sheet)
     {
         /// <summary>Null when a typed formula is checked.</summary>
         public Workbook? Workbook { get; } = workbook;
@@ -813,7 +834,7 @@ internal sealed class Parser
 
         public List<TextEdit> Edits { get; } = [];
 
-        public Dictionary<(DefinedName Name, int Sheet), (Node Node, int Nodes)> Names { get; } = [];
+        public Dictionary<(DefinedName Name, SheetId Sheet), (Node Node, int Nodes)> Names { get; } = [];
 
         public List<DefinedName> Open { get; } = [];
 

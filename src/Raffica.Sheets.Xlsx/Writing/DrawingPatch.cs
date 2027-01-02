@@ -151,8 +151,12 @@ internal static class DrawingPatch
     public static MovingItem Begin(PlacedItem item)
     {
         var isAnchor = item.Kind is TwoCells or OneCell;
-        var formulas = item.Places.Where(IsFormula).Select(place => place.Text).ToArray();
-        return new Drawn(item, isAnchor && TryAnchor(item, out var anchor) ? anchor : null, isAnchor) { Formulas = formulas };
+        var formulas = item.Places.Where(IsFormula).ToArray();
+        return new Drawn(item, isAnchor && TryAnchor(item, out var anchor) ? anchor : null, isAnchor)
+        {
+            Formulas = Array.ConvertAll(formulas, place => place.Text),
+            AreLinks = Array.ConvertAll(formulas, place => place.Name == TextLink),
+        };
     }
 
     private static bool IsFormula(Place place) => place.Name is TextLink or CameraRange;
@@ -210,6 +214,9 @@ internal static class DrawingPatch
         /// <summary>What it reads, in the order of its places.</summary>
         public required string[] Formulas { get; init; }
 
+        /// <summary>Which of them are links of a shape to the text of a cell. Excel keeps the shape with its text when the sheet of the cell goes.</summary>
+        public required bool[] AreLinks { get; init; }
+
         public override PlacedItem Now
         {
             get
@@ -238,12 +245,12 @@ internal static class DrawingPatch
             }
         }
 
-        public override MovingItem? Follow(CellStep step, int? sheet, int? home)
+        public override MovingItem? Follow(CellStep step, SheetId? sheet, SheetId? home)
         {
             var now = this;
-            if (sheet is { } index && IsAnchor)
+            if (sheet is { } own && IsAnchor)
             {
-                if (At is not { } anchor || !step.TryFollow(index, ref anchor))
+                if (At is not { } anchor || !step.TryFollow(own, ref anchor))
                 {
                     return null;
                 }
@@ -253,7 +260,8 @@ internal static class DrawingPatch
 
             for (var i = 0; i < Formulas.Length; i++)
             {
-                if (step.Follow(Formulas[i], home) is not { } formula)
+                // What becomes of a picture of cells then was not asked.
+                if (step.Follow(Formulas[i], home, step.IsRemoval && AreLinks[i], out var isLost) is not { } formula || (isLost && !AreLinks[i]))
                 {
                     return null;
                 }

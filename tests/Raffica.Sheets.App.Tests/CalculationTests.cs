@@ -111,7 +111,7 @@ public sealed class CalculationTests
     {
         using var fixture = new WindowFixture();
         var isBroken = false;
-        var seams = new SessionSeams { BeforeScene = _ => _ = isBroken ? throw new InvalidOperationException("a broken scene") : 0 };
+        var seams = new SessionSeams { BeforeScene = _ => _ = isBroken ? throw new InvalidOperationException("a broken scene") : default };
         fixture.BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) => WorkbookSession.OpenAsync(
             path, isCsv, csv, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), null, null, token, seams: seams);
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", Chain()));
@@ -173,7 +173,7 @@ public sealed class CalculationTests
         var changes = 0;
         sheet.Tab.Changed += () => changes++;
 
-        var edit = sheet.Tab.Session.EditAsync(0, editor => editor.SetValues(0, default, new[,] { { CellValue.Num(5) } }));
+        var edit = sheet.Tab.Session.EditAsync(Nth(0), editor => editor.SetValues(Nth(0), default, new[,] { { CellValue.Num(5) } }));
         await WaitAsync(() => sheet.Value("A1") == "5");
         Pump();
         Assert.Equal((1, 1), (timers.Count, changes));
@@ -209,7 +209,7 @@ public sealed class CalculationTests
         LookElsewhere();
         Assert.Equal((BoxMark.None, BoxMark.None), (MarkOf(sheet, "B5000"), MarkOf(sheet, "C5000")));
         await sheet.SettleAsync();
-        sheet.Tab.GoTo(0, SheetKit.Range("A1"));
+        sheet.Tab.GoTo(Nth(0), SheetKit.Range("A1"));
         Enter(sheet, "A1", "5");
         await WaitAsync(() => Shown(sheet.Window) == "Calculate");
         await sheet.SettleAsync();
@@ -225,7 +225,7 @@ public sealed class CalculationTests
 
         void LookElsewhere()
         {
-            sheet.Tab.GoTo(way == "sheet" ? 1 : 0, SheetKit.Range("B5000"));
+            sheet.Tab.GoTo(Nth(way == "sheet" ? 1 : 0), SheetKit.Range("B5000"));
             Pump();
         }
     }
@@ -287,7 +287,7 @@ public sealed class CalculationTests
         await sheet.SettleAsync();
         Items(sheet.Window).Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await WaitAsync(() => sheet.Window.Status.Message is not null);
-        Assert.Equal(("These cells are on sheets that are hidden or could not be read.", 0), (sheet.Window.Status.Message, sheet.Tab.ActiveSheet));
+        Assert.Equal(("These cells are on sheets that are hidden or could not be read.", Nth(0)), (sheet.Window.Status.Message, sheet.Tab.ActiveSheet));
     }
 
     // A sheet that cannot be read can hold formulas of which nobody knows.

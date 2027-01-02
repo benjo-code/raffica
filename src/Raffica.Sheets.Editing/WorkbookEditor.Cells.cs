@@ -17,10 +17,10 @@ public sealed partial class WorkbookEditor
     /// Puts values into cells, from <paramref name="at"/> on; an empty one empties its cell. Formulas there go, styles stay. Cells under a merged one are left out.
     /// One text for one cell in the header of a table gives the column another name, in the table and in every formula.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="at">The first cell.</param>
     /// <param name="values">Rows and columns.</param>
-    public EditOutcome SetValues(int sheet, CellRef at, CellValue[,] values)
+    public EditOutcome SetValues(SheetId sheet, CellRef at, CellValue[,] values)
     {
         ArgumentNullException.ThrowIfNull(values);
         var worksheet = SheetAt(sheet, new CellRange(at, at));
@@ -58,10 +58,10 @@ public sealed partial class WorkbookEditor
     }
 
     /// <summary>Gives a cell a formula. The style stays.</summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="at">The cell.</param>
     /// <param name="text">The formula in the form of the file, without "=": see <see cref="FormulaText.Read"/>.</param>
-    public EditOutcome SetFormula(int sheet, CellRef at, string text)
+    public EditOutcome SetFormula(SheetId sheet, CellRef at, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         var range = new CellRange(at, at);
@@ -95,7 +95,7 @@ public sealed partial class WorkbookEditor
     /// <see cref="EditRefusal.CannotMove"/>. Rows of the range that a filter hides stay as they are, unless there are no others; for formats in more than 1,000 pieces or in
     /// whole columns this is refused with <see cref="EditRefusal.HiddenByFilter"/>.
     /// </summary>
-    public EditOutcome Clear(int sheet, CellRange range, ClearWhat what)
+    public EditOutcome Clear(SheetId sheet, CellRange range, ClearWhat what)
     {
         if (what is not (ClearWhat.Contents or ClearWhat.Formats or ClearWhat.All))
         {
@@ -156,7 +156,7 @@ public sealed partial class WorkbookEditor
     /// Gives a range a style: 0 (the default) or an index of <see cref="StyleTable.CellFormats"/>. Whole columns and rows keep it themselves. The styles that an edit has
     /// added to the table stay there after an undo. For rows that a filter hides see <see cref="Clear"/>.
     /// </summary>
-    public EditOutcome SetStyle(int sheet, CellRange range, int style)
+    public EditOutcome SetStyle(SheetId sheet, CellRange range, int style)
     {
         var worksheet = SheetAt(sheet, range);
         if (style < 0 || (style > 0 && style >= workbook.Styles.CellFormats.Count))
@@ -192,18 +192,18 @@ public sealed partial class WorkbookEditor
         return parts.Count > MostParts || range.Rows == CellRef.MaxRows ? null : parts;
     }
 
-    /// <summary>The sheet at a place; what is not on a sheet is an error of the caller and no refusal.</summary>
-    private Worksheet SheetAt(int sheet, CellRange range) => SheetAt(workbook, sheet, range);
+    /// <summary>The sheet that an edit is for; what is not on a sheet is an error of the caller and no refusal.</summary>
+    private Worksheet SheetAt(SheetId sheet, CellRange range) => SheetAt(workbook, sheet, range);
 
-    internal static Worksheet SheetAt(Workbook workbook, int sheet, CellRange range)
+    internal static Worksheet SheetAt(Workbook workbook, SheetId sheet, CellRange range)
     {
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)sheet, (uint)workbook.Sheets.Count, nameof(sheet));
+        var worksheet = workbook.Sheet(sheet);
         if (!s_wholeSheet.Contains(range) || range.First.Row > range.Last.Row || range.First.Col > range.Last.Col)
         {
             throw new ArgumentOutOfRangeException(nameof(range), "The range is not on a sheet.");
         }
 
-        return workbook.Sheets[sheet];
+        return worksheet;
     }
 
     /// <summary>Throws for what is no value of a cell, and gives whether a text is too long for one.</summary>

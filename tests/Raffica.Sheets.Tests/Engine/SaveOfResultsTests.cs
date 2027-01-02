@@ -35,7 +35,7 @@ public sealed class SaveOfResultsTests
         var calculator = Calculated(file);
 
         HideRow(file.Workbook.Sheets[0], 1);
-        calculator.CellsChanged(0, new CellRange(new CellRef(1, 0), new CellRef(1, CellRef.MaxColumns - 1)));
+        calculator.CellsChanged(Nth(0), new CellRange(new CellRef(1, 0), new CellRef(1, CellRef.MaxColumns - 1)));
         CalculationOracle.Run(calculator);
 
         Assert.Equal(CellState.Stale, State(calculator, "B3"));
@@ -131,7 +131,7 @@ public sealed class SaveOfResultsTests
         var sheet = file.Workbook.Sheets[0];
         var calculator = Calculated(file);
         sheet.SetValue(new CellRef(0, 0), CellValue.Num(2));
-        calculator.CellsChanged(0, new CellRange(new CellRef(0, 0), new CellRef(0, 0)));
+        calculator.CellsChanged(Nth(0), new CellRange(new CellRef(0, 0), new CellRef(0, 0)));
         CalculationOracle.Run(calculator);
         Assert.False((await file.SaveAsync(path, Options(calculator), Token)).FullCalcOnLoad);
 
@@ -142,7 +142,7 @@ public sealed class SaveOfResultsTests
 
         calculator.MarkAll();
         sheet.SetFormula(new CellRef(0, 2), "MEDIAN(A1)");
-        calculator.CellsChanged(0, new CellRange(new CellRef(0, 2), new CellRef(0, 2)));
+        calculator.CellsChanged(Nth(0), new CellRange(new CellRef(0, 2), new CellRef(0, 2)));
         CalculationOracle.Run(calculator);
         Assert.False(calculator.CachedValuesAreCurrent);
         Assert.True((await file.SaveAsync(path, Options(calculator), Token)).FullCalcOnLoad);
@@ -206,7 +206,7 @@ public sealed class SaveOfResultsTests
         return calculator;
     }
 
-    private static CellState State(Calculator calculator, string cell) => calculator.StateOf(0, CalcBook.At(cell));
+    private static CellState State(Calculator calculator, string cell) => calculator.StateOf(Nth(0), CalcBook.At(cell));
 
     private static void HideRow(Worksheet sheet, int row) => sheet.SetRow(row, new RowInfo(null, false, true, null, 0, false, []));
 

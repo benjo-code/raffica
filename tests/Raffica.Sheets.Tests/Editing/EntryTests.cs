@@ -51,9 +51,9 @@ public sealed class EntryTests
     private static TypedEntry Parse(string typed, string code = "General", CultureInfo? culture = null, bool date1904 = false) =>
         EntryParser.Parse(typed, culture ?? s_german, NumberFormat.Parse(code), date1904);
 
-    private static EditOutcome Enter(EditBook book, string cell, string typed) => book.Editor.Enter(0, At(cell), typed, s_german);
+    private static EditOutcome Enter(EditBook book, string cell, string typed) => book.Editor.Enter(Nth(0), At(cell), typed, s_german);
 
-    private static EditOutcome Convert(EditBook book, string cell, string typed) => book.Editor.EnterNumber(0, At(cell), typed, s_german);
+    private static EditOutcome Convert(EditBook book, string cell, string typed) => book.Editor.EnterNumber(Nth(0), At(cell), typed, s_german);
 
     private static string? CodeOf(EditBook book, string cell)
     {
@@ -630,7 +630,7 @@ public sealed class EntryTests
     public void ConvertReadsTheNumberInTheLanguageItWasTypedIn()
     {
         var book = Sample();
-        Done(book.Editor.EnterNumber(0, At("J1"), "1.50", s_american));
+        Done(book.Editor.EnterNumber(Nth(0), At("J1"), "1.50", s_american));
         Assert.Equal(CellValue.Num(1.5), book["J1"]);
     }
 
@@ -659,9 +659,9 @@ public sealed class EntryTests
     {
         var book = Sample();
         book.Workbook.AddSheet("Unread").IsLoaded = false;
-        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.EnterNumber(book.Workbook.Sheets.Count - 1, At("A1"), "0443", s_german).Refusal);
-        Assert.Throws<ArgumentNullException>(() => book.Editor.EnterNumber(0, At("A1"), null!, s_german));
-        Assert.Throws<ArgumentNullException>(() => book.Editor.EnterNumber(0, At("A1"), "1", null!));
+        Assert.Equal(EditRefusal.SheetNotLoaded, book.Editor.EnterNumber(book.Workbook.Sheets[^1].Id, At("A1"), "0443", s_german).Refusal);
+        Assert.Throws<ArgumentNullException>(() => book.Editor.EnterNumber(Nth(0), At("A1"), null!, s_german));
+        Assert.Throws<ArgumentNullException>(() => book.Editor.EnterNumber(Nth(0), At("A1"), "1", null!));
     }
 
     [Fact]
@@ -709,7 +709,7 @@ public sealed class EntryTests
         var book = new EditBook(file.Workbook);
         for (var row = 0; row < entries.Length; row++)
         {
-            Done(book.Editor.Enter(0, new CellRef(40 + row, 3), entries[row], s_german));
+            Done(book.Editor.Enter(Nth(0), new CellRef(40 + row, 3), entries[row], s_german));
         }
 
         var path = Path.Combine(folder.Path, "entries.xlsx");
@@ -720,7 +720,7 @@ public sealed class EntryTests
 
         // The same format after a save is still the same one.
         var count = file.Workbook.Styles.CellFormats.Count;
-        Done(book.Editor.Enter(0, new CellRef(60, 3), "6%", s_german));
+        Done(book.Editor.Enter(Nth(0), new CellRef(60, 3), "6%", s_german));
         Assert.Equal(count, file.Workbook.Styles.CellFormats.Count);
         Assert.All(file.Workbook.Styles.CellFormats.Skip(3), format => Assert.Contains("applyNumberFormat=\"1\"", format.Xml, StringComparison.Ordinal));
     }

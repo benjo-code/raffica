@@ -4,6 +4,7 @@ using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Editing;
 using Raffica.Sheets.Grid;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Shell.Frame;
 
@@ -114,7 +115,7 @@ internal sealed partial class SheetsWindow
     // The worker knows where they are, on whatever sheet.
     private async Task GoToNotCurrentAsync()
     {
-        if (Workspace.Active is not { ActiveSheet: >= 0 } tab)
+        if (Workspace.Active is not { } tab || tab.ActiveSheet == SheetId.None)
         {
             return;
         }
@@ -162,7 +163,7 @@ internal sealed partial class SheetsWindow
 
     /// <summary>Why a file is not calculated, or not now; null when it is.</summary>
     private static string? ReasonOfCalculation(SheetsTab tab, string id) =>
-        tab.ActiveSheet < 0 ? SheetsStrings.NoSheetOfCells
+        tab.ActiveSheet == SheetId.None ? SheetsStrings.NoSheetOfCells
         : tab.Session.Csv is { RowsNotLoaded: > 0 } ? SheetsStrings.ReasonPartNotCalculated
         : id == SheetsCommandIds.CalculateManually ? null
         : tab.EntriesIfMade?.Edit is not null ? SheetsStrings.ReasonEntryOpen

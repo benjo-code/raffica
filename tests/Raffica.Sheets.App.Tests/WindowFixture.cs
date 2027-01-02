@@ -114,7 +114,7 @@ internal sealed class WindowFixture : IDisposable
     }
 
     /// <summary>The next windows read no more than the first screens of the sheets as long as the event is not set, and nothing at all of <paramref name="heldSheet"/>.</summary>
-    public void HoldBack(ManualResetEventSlim rest, int heldSheet = -1) => HoldBack(step => step.StopRow > ReadSteps.First || step.Sheet == heldSheet ? rest : null);
+    public void HoldBack(ManualResetEventSlim rest, int heldSheet = -1) => HoldBack(step => step.StopRow > ReadSteps.First || NumberOf(step.Sheet) == heldSheet ? rest : null);
 
     /// <summary>The next windows wait in front of each step for the event it has.</summary>
     public void HoldBack(Func<ReadStep, ManualResetEventSlim?> eventOf) => BeforeShow += window => window.Flow.Opener = (path, isCsv, csv, token) =>

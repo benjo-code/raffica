@@ -144,16 +144,16 @@ public sealed class XlsxSaveException : Exception
     internal XlsxSaveException(XlsxSaveProblem problem)
         : base("The workbook cannot be saved as it is: " + problem + ".") => (Problem, PartName) = (problem, string.Empty);
 
-    internal XlsxSaveException(XlsxSaveProblem problem, int sheetIndex, CellRef cell)
-        : base("The workbook cannot be saved as it is: " + problem + ".") => (Problem, PartName, SheetIndex, Cell) = (problem, string.Empty, sheetIndex, cell);
+    internal XlsxSaveException(XlsxSaveProblem problem, SheetId sheet, CellRef cell)
+        : base("The workbook cannot be saved as it is: " + problem + ".") => (Problem, PartName, Sheet, Cell) = (problem, string.Empty, sheet, cell);
 
     public XlsxSaveProblem Problem { get; }
 
     /// <summary>The entry of the package the check failed on (as <see cref="XlsxLimitException.PartName"/>); empty for the whole package and for a problem of a cell.</summary>
     public string PartName { get; }
 
-    /// <summary>The zero-based index of the sheet of <see cref="Cell"/>, null for a problem of a part.</summary>
-    public int? SheetIndex { get; }
+    /// <summary>The sheet of <see cref="Cell"/>, null for a problem of a part.</summary>
+    public SheetId? Sheet { get; }
 
     public CellRef? Cell { get; }
 }

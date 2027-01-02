@@ -44,10 +44,10 @@ public sealed partial class WorkbookEditor
 
         _released = _history.DroppedFormulas;
         Releasing?.Invoke();
-        var used = new bool[workbook.Sheets.Count][];
+        var used = new Dictionary<SheetId, bool[]>();
         foreach (var sheet in workbook.Sheets)
         {
-            var chunks = used[sheet.Index] = new bool[(sheet.Formulas.Count >> FormulaTable.Shift) + 1];
+            var chunks = used[sheet.Id] = new bool[(sheet.Formulas.Count >> FormulaTable.Shift) + 1];
             for (var top = 0; top < sheet.Cells.RowCount; top += CellBlock.Rows)
             {
                 for (var col = 0; col < sheet.Cells.ColumnCount; col++)
@@ -74,7 +74,12 @@ public sealed partial class WorkbookEditor
 
         foreach (var state in _history.All.SelectMany(step => step.States))
         {
-            var chunks = used[state.Sheet];
+            // A sheet that a later step has removed keeps all its formulas: nothing of it is let go of below.
+            if (!used.TryGetValue(state.Sheet, out var chunks))
+            {
+                continue;
+            }
+
             foreach (var patch in state.Cells)
             {
                 for (var i = 0; i < patch.Formulas?.Count; i++)
@@ -92,7 +97,8 @@ public sealed partial class WorkbookEditor
         // The reader of a sheet that is not read to its end knows formulas whose cells are still to come.
         foreach (var sheet in workbook.Sheets.Where(sheet => sheet.IsLoaded))
         {
-            ReleasedFormulas += sheet.Formulas.Release(id => used[sheet.Index][id >> FormulaTable.Shift]);
+            var chunks = used[sheet.Id];
+            ReleasedFormulas += sheet.Formulas.Release(id => chunks[id >> FormulaTable.Shift]);
         }
 
         static void Use(bool[] chunks, int id)

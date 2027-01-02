@@ -27,8 +27,8 @@ public sealed class FreezeTests
 
         AssertSame(workbook, frozen);
         Assert.Equal(Marks(workbook), Marks(frozen));
-        Assert.Equal(workbook.Shifts, frozen.Shifts);
-        Assert.True(workbook.IsDirty && workbook.ChangedCells && workbook.ChangedInputs && workbook.Shifts.Count == 1);
+        Assert.Equal(workbook.Changes, frozen.Changes);
+        Assert.True(workbook.IsDirty && workbook.ChangedCells && workbook.ChangedInputs && workbook.Changes.Count == 1);
         Assert.Null(frozen.ObstacleTo);
 
         static string Marks(Workbook each) => string.Join(
@@ -51,7 +51,7 @@ public sealed class FreezeTests
             ChangeEverything(changed, round);
             AssertSame(twin.Workbook, kept);
             Assert.Equal(twin.Workbook.Styles.Mark(), kept.Styles.Mark());
-            Assert.Equal(twin.Workbook.Shifts.Count, kept.Shifts.Count);
+            Assert.Equal(twin.Workbook.Changes.Count, kept.Changes.Count);
             Assert.Equal(twin.Workbook.Names, kept.Names);
         }
 
@@ -198,7 +198,7 @@ public sealed class FreezeTests
         var later = formulas.Snapshot();
         Done(book.Editor.Undo());
         Done(book.Editor.Undo());
-        Done(book.Editor.Insert(0, Range("A1:A1"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A1:A1"), ShiftKind.InsertRows));
         Done(book.Formula("K9", "A3"));
 
         Assert.Equal((count, "A1+1", null), (snapshot.Count, snapshot.TextAt(id, At("K1")), snapshot.TextAt(count, At("K2"))));
@@ -248,7 +248,7 @@ public sealed class FreezeTests
         book.Workbook.Names.Add(new DefinedName("One", null, "Sheet1!$A$1", false, []));
         book.Sheet.Extras[At("A2")] = new CellExtra(null, null, true, null, null, null);
         Done(book.Set("K1", "text", 2));
-        Done(book.Editor.Insert(0, Range("A12:A13"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A12:A13"), ShiftKind.InsertRows));
         book.Sheet.Unknown.Elements.Add(new UnknownElement("pageMargins", "<pageMargins/>"));
         Done(book.Formula("L4", "A1+1"));
         book.Run();
@@ -270,8 +270,8 @@ public sealed class FreezeTests
         workbook.Names.Add(new DefinedName($"Name{round}", null, "1", false, []));
         workbook.Unknown.RootAttributes.Add(new RawAttr(string.Empty, "n" + round, string.Empty, string.Empty));
         workbook.Calc = workbook.Calc with { FullCalcOnLoad = !workbook.Calc.FullCalcOnLoad };
-        workbook.ActiveSheet = 1 - workbook.ActiveSheet;
-        workbook.AddShift(new RecordedShift(new Shift(0, ShiftKind.InsertRows, Range("A1:A1")), (text, _, _) => text, new object()));
+        workbook.ActiveSheet = workbook.Sheets[1 - workbook.Sheet(workbook.ActiveSheet).Index].Id;
+        workbook.AddChange(new RecordedShift(new Shift(Nth(0), ShiftKind.InsertRows, Range("A1:A1")), (text, _) => text, new object()));
         for (var row = 0; row < 12; row++)
         {
             sheet.SetValue(new CellRef(row, 0), CellValue.Num(100 + round + row));

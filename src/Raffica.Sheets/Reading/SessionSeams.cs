@@ -1,3 +1,5 @@
+using Raffica.Sheets.Model;
+
 namespace Raffica.Sheets.Reading;
 
 /// <summary>For tests: what they put in place of the clocks of a <see cref="WorkbookSession"/>, and where they can hold its worker behind an edit.</summary>
@@ -13,10 +15,10 @@ internal sealed record SessionSeams
     public Func<DateTime>? Now { get; init; }
 
     /// <summary>Called by the worker while it makes a scene of a sheet, or a new one of what is known of its cells, and can throw as that could.</summary>
-    public Action<int>? BeforeScene { get; init; }
+    public Action<SheetId>? BeforeScene { get; init; }
 
     /// <summary>Called by the worker before it prepares the colour rules of a sheet, and can throw as that could.</summary>
-    public Action<int>? BeforeRules { get; init; }
+    public Action<SheetId>? BeforeRules { get; init; }
 
     /// <summary>Called on the thread that writes a recovery copy, before it begins. The token ends with the copy.</summary>
     public Action<CancellationToken>? BeforeCopy { get; init; }

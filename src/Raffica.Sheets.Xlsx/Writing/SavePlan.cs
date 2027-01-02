@@ -1,17 +1,11 @@
 using System.Globalization;
+using System.IO.Packaging;
 using System.Text;
 using System.Xml;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Xlsx.Reading;
 
 namespace Raffica.Sheets.Xlsx.Writing;
-
-/// <summary>The file a save starts from: its bytes, its parts and the names of their entries.</summary>
-internal sealed record SaveSource(FileImage Image, PackageIndex Package, XlsxLimits Limits)
-{
-    /// <summary>All of the file; waits until it was read.</summary>
-    public ReadOnlyMemory<byte> Bytes => Image.All();
-}
 
 /// <summary>The part of a sheet that is copied with nothing changed but whether the sheet is selected.</summary>
 internal sealed record SelectedCopy(Uri Part, SheetHead Head, bool IsSelected);
@@ -39,23 +33,40 @@ internal sealed class SavePlan
     /// <param name="options">What the caller wants.</param>
     /// <param name="keepCalcChain">See <see cref="XlsxFile.KeepCalcChain"/>.</param>
     /// <param name="token">Asked while a sheet is written.</param>
-    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<int, bool> selection, MovingParts moving, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
+    public SavePlan(SaveSource source, Workbook workbook, Func<Worksheet, IReadOnlyList<TablePart>> tableParts, StyleCounts knownStyles, Dictionary<SheetId, bool> selection, MovingParts moving, ShiftedParts shifted, XlsxSaveOptions options, bool keepCalcChain, CancellationToken token)
     {
         (_source, _workbook, _token) = (source, workbook, token);
-        _names = new EntryNames(source.Bytes);
+        _names = source.ReadNames();
         var package = source.Package;
-        if (workbook.Sheets.Count != package.Sheets.Count)
-        {
-            throw new NotSupportedException("A sheet cannot be added to a file yet.");
-        }
-
-        Moved = moving.Plan(source, _names, workbook, shifted, out shifted, token).ToDictionary(part => part.Name, StringComparer.Ordinal);
+        List = new SheetListing(source, workbook, _names);
+        Moved = moving.Plan(source, _names, IsInNewFile, workbook, shifted, out shifted, token).ToDictionary(part => part.Name, StringComparer.Ordinal);
         Shifted = shifted;
-        var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || s.ResultsChanged || options.RewriteAll)).ToList();
+        var sheets = workbook.Sheets.Where(s => s.IsLoaded && (s.IsDirty || s.ResultsChanged || options.RewriteAll || source.Find(s.Id) is null)).ToList();
         Sheets = sheets;
         var tables = sheets.ConvertAll(sheet => MatchTables(sheet, tableParts(sheet)));
 
         sheets.ForEach(CheckTableHeaders);
+        Texts = new SharedStringsWriter(source, workbook, List, sheets, token);
+        if (Texts.IsWritten)
+        {
+            SharedStrings = _names.Of(package.SharedStrings!);
+            Replace[SharedStrings] = Texts.Write;
+        }
+
+        foreach (var sheet in List.New)
+        {
+            NewWorkbook.FillSheet(sheet, List.Of(sheet.Id).Part.OriginalString, source.Limits);
+        }
+
+        foreach (var (name, part) in List.Restored)
+        {
+            Replace[name] = stream =>
+            {
+                using var content = part.Content.Open();
+                content.CopyTo(stream);
+            };
+        }
+
         foreach (var part in Moved.Values)
         {
             Replace[part.Name] = part.Write;
@@ -64,8 +75,8 @@ internal sealed class SavePlan
         SelectSheets(sheets, selection);
 
         // Before the sheets are brought into form, which can give a cell a formula of its own that means the same. A formula the reader lost is gone from the file with
-        // the sheet that is written, and Excel refuses a chain that names its cell.
-        var chain = !keepCalcChain && (workbook.Sheets.Any(s => s.FormulasChanged) || sheets.Exists(s => s.HasLostFormulas)) ? package.CalcChain : null;
+        // the sheet that is written, and Excel refuses a chain that names its cell. The chain says a sheet by its number.
+        var chain = !keepCalcChain && (List.IsChanged || workbook.Sheets.Any(s => s.FormulasChanged) || sheets.Exists(s => s.HasLostFormulas)) ? package.CalcChain : null;
 
         // An error that is written as another one is calculated by whoever opens the file.
         FullCalcOnLoad = workbook.Calc.FullCalcOnLoad || MayHoldOldResults(workbook, options.CachedValues) || sheets.Exists(s => s.Cells.HasErrorsWithoutName());
@@ -90,16 +101,35 @@ internal sealed class SavePlan
             Replace[FirstStyles] = new StylesWriter(workbook.Styles, knownStyles, FirstStyles, source.Limits).Write;
         }
 
-        if (workbook.IsDirty || options.RewriteAll)
+        if (workbook.IsDirty || options.RewriteAll || List.IsChanged)
         {
-            Replace[_names.Of(package.Workbook)] = new WorkbookWriter(workbook, package.Workbook.OriginalString, source.Limits).Write;
+            Replace[_names.Of(package.Workbook)] = new WorkbookWriter(workbook, List.Sheets, package.Workbook.OriginalString, source.Limits).Write;
         }
 
-        if (chain is not null || FirstStyles is not null)
+        if (List.IsChanged && AppProperties.Of(source, List.Sheets, workbook) is { } properties)
+        {
+            Properties = (_names.Of(package.AppProperties!), properties);
+            Replace[Properties.Value.Entry] = properties.Write;
+        }
+
+        Remove.UnionWith(List.Removed);
+        if (chain is not null || FirstStyles is not null || List.AddedSheets.Count > 0 || Remove.Count > 0)
         {
             ReplaceLists(chain);
         }
     }
+
+    /// <summary>The sheets of the new file, with what the changes of them do to its parts.</summary>
+    public SheetListing List { get; }
+
+    /// <summary>The properties that name the sheets, with their entry; null when they are not written.</summary>
+    public (string Entry, AppProperties Lists)? Properties { get; }
+
+    /// <summary>The relationships that the workbook part gets.</summary>
+    public IReadOnlyList<NewRelationship> AddedRelationships { get; private set; } = [];
+
+    /// <summary>The types of the parts that are added, by the names of their entries, for those whose names do not say it.</summary>
+    public Dictionary<string, string> AddedTypes { get; } = new(StringComparer.Ordinal);
 
     /// <summary>What writes an entry, by its name.</summary>
     public Dictionary<string, Action<Stream>> Replace { get; } = new(StringComparer.Ordinal);
@@ -110,6 +140,12 @@ internal sealed class SavePlan
 
     /// <summary>The entry of the styles, for a file that had none.</summary>
     public string? FirstStyles { get; }
+
+    /// <summary>The shared strings of the new file.</summary>
+    public SharedStringsWriter Texts { get; }
+
+    /// <summary>Their entry, null when it is copied as it is.</summary>
+    public string? SharedStrings { get; }
 
     /// <summary>The sheets whose parts are written from the model.</summary>
     public IReadOnlyList<Worksheet> Sheets { get; }
@@ -127,7 +163,7 @@ internal sealed class SavePlan
     public ShiftedParts Shifted { get; }
 
     /// <summary>Whether each sheet is selected in the new file, for the sheets this save was about; the others are as they were.</summary>
-    public Dictionary<int, bool> Selection { get; } = [];
+    public Dictionary<SheetId, bool> Selection { get; } = [];
 
     // A result counts as a change of its own: a calculation that stopped, or that could not give every formula one, has written some and left others.
     private static bool MayHoldOldResults(Workbook workbook, CachedValues values) => values switch
@@ -151,45 +187,66 @@ internal sealed class SavePlan
                 var cell = first with { Col = first.Col + i };
                 if (sheet.Cells.Get(cell.Row, cell.Col) is not { Kind: CellKind.Text } header || !string.Equals(header.Text, table.Columns[i], StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new XlsxSaveException(XlsxSaveProblem.TableHeader, sheet.Index, cell);
+                    throw new XlsxSaveException(XlsxSaveProblem.TableHeader, sheet.Id, cell);
                 }
             }
         }
     }
 
+    /// <summary>The entry of a sheet in the new file.</summary>
+    public string EntryOf(SheetId sheet) => _names.Of(List.Of(sheet).Part);
+
+    /// <summary>The entry for the relationships of a sheet in the new file.</summary>
+    public string RelationshipsOf(SheetId sheet) => _names.RelationshipsOf(List.Of(sheet).Part).Name;
+
+    // For the entry of a part that the file has or had.
+    private bool IsInNewFile(string entry) => List.Restored.ContainsKey(entry) || (!List.Removed.Contains(entry) && _source.Former.Find(entry) is null);
+
     /// <summary>
     /// With another active sheet that one becomes the only selected one, in the views of the model and, by a copy that differs in this alone, in the parts that are not
-    /// written anew. Without one nothing changes, and a view an earlier save to another place had changed goes back to what the file says.
+    /// written anew. Without one nothing changes but for the sheets that the file does not have, and a view an earlier save to another place had changed goes back to what the
+    /// file says.
     /// </summary>
-    private void SelectSheets(List<Worksheet> written, Dictionary<int, bool> selection)
+    private void SelectSheets(List<Worksheet> written, Dictionary<SheetId, bool> selection)
     {
-        var parts = _source.Package.Sheets;
-        if (_workbook.ActiveSheet == _source.Package.ActiveTab)
+        var isAnother = _workbook.ActiveSheet != _source.ActiveSheet;
+        if (!isAnother)
         {
-            foreach (var (index, isSelected) in selection)
+            foreach (var (id, isSelected) in selection)
             {
-                Select(index, isSelected);
+                if (_source.Find(id) is not null && _workbook.TrySheet(id, out var sheet))
+                {
+                    Select(sheet, isSelected);
+                }
             }
-
-            return;
         }
 
-        for (var i = 0; i < parts.Count; i++)
+        var all = written.ToHashSet();
+        foreach (var sheet in _workbook.Sheets)
         {
-            var part = parts[i].Part;
-            var isActive = i == _workbook.ActiveSheet;
-            var isWritten = written.Contains(_workbook.Sheets[i]);
-            var head = SheetHead.Read(_source.Package, part, _source.Limits);
+            var (id, isInFile, isWritten) = (sheet.Id, _source.Find(sheet.Id) is not null, all.Contains(sheet));
+            if (isInFile && !isAnother)
+            {
+                continue;
+            }
+
+            var part = List.Of(id).Part;
+            var isActive = id == _workbook.ActiveSheet;
+            var head = _source.Exists(part) ? SheetHead.Read(_source.OpenPart(part), part.OriginalString, _source.Limits) : null;
             if (head is not null)
             {
-                selection[i] = head.IsSelected;
-                Selection[i] = isActive;
+                if (isInFile)
+                {
+                    selection[id] = head.IsSelected;
+                }
+
+                Selection[id] = isActive;
                 if (!isWritten && head.IsSelected != isActive)
                 {
                     Selected[_names.Of(part)] = new SelectedCopy(part, head, isActive);
                     Replace[_names.Of(part)] = stream =>
                     {
-                        using var content = _source.Package.OpenPart(part);
+                        using var content = _source.OpenPart(part);
                         head.Write(stream, content, isActive, _token);
                     };
                 }
@@ -197,16 +254,15 @@ internal sealed class SavePlan
 
             if (head is not null || isWritten)
             {
-                Select(i, isActive);
+                Select(sheet, isActive);
             }
         }
 
-        void Select(int index, bool isSelected)
+        void Select(Worksheet sheet, bool isSelected)
         {
-            var sheet = _workbook.Sheets[index];
             if (sheet.IsLoaded)
             {
-                sheet.FillView(SelectedSheet.Apply(sheet.View, isSelected, parts[index].Part.OriginalString, _source.Limits));
+                sheet.FillView(SelectedSheet.Apply(sheet.View, isSelected, List.Of(sheet.Id).Part.OriginalString, _source.Limits));
             }
         }
     }
@@ -228,12 +284,12 @@ internal sealed class SavePlan
 
     private void AddSheet(Worksheet sheet, List<TablePart> tables)
     {
-        var part = _source.Package.Sheets[sheet.Index].Part;
+        var part = List.Of(sheet.Id).Part;
         var tidy = sheet.Tables.Select((table, i) => TablePatch.Apply(table, tables[i].Part.OriginalString, _source.Limits)).ToList();
         for (var i = 0; i < tidy.Count; i++)
         {
             var (xml, uri) = (tidy[i].Xml, tables[i].Part);
-            using var reader = _source.Package.CreateReader(uri, new NameTable());
+            using var reader = _source.CreateReader(uri, new NameTable());
             if (TableReader.Read(reader, uri.OriginalString, _source.Limits, new ReadTotals(_source.Limits)).Xml != xml)
             {
                 Tables.Add(_names.Of(uri));
@@ -260,7 +316,7 @@ internal sealed class SavePlan
             return [];
         }
 
-        var known = _source.Package.Relationships(part);
+        var known = _source.Relationships(part);
         var used = known.Keys.Concat(sheet.Hyperlinks.SelectMany(h => h.OtherAttributes).Select(a => a.Value)).ToHashSet(StringComparer.Ordinal);
         var byTarget = known.Where(r => r.Value.IsExternal && r.Value.Type == Names.HyperlinkType)
             .GroupBy(r => r.Value.Target, r => r.Key, StringComparer.Ordinal)
@@ -307,11 +363,12 @@ internal sealed class SavePlan
         return name;
     }
 
-    /// <summary>Takes the calculation chain out of what the package lists, and puts the first styles in.</summary>
+    /// <summary>Takes the calculation chain and the removed sheets out of what the package lists, and puts the first styles and the added sheets in.</summary>
     private void ReplaceLists(Uri? chain)
     {
         var workbook = _source.Package.Workbook;
-        List<NewRelationship> added = [];
+        var added = List.AddedSheets
+            .Select(sheet => new NewRelationship(sheet.RelationshipId, sheet.RelationshipType, PackUriHelper.GetRelativeUri(workbook, sheet.Part).OriginalString, IsExternal: false)).ToList();
         if (chain is not null)
         {
             Remove.Add(_names.Of(chain));
@@ -319,9 +376,10 @@ internal sealed class SavePlan
 
         if (FirstStyles is not null)
         {
-            var known = _source.Package.Relationships(workbook);
+            var known = SheetListing.UsedRelationshipIds(_source);
+            known.UnionWith(added.Select(relationship => relationship.Id));
             var number = 1;
-            while (known.ContainsKey(Id()))
+            while (known.Contains(Id()))
             {
                 number++;
             }
@@ -330,17 +388,44 @@ internal sealed class SavePlan
             string Id() => string.Create(CultureInfo.InvariantCulture, $"rId{number}");
         }
 
-        ReplaceRelationships(workbook, relationship => chain is not null && _source.Package.IsChain(relationship, chain), added);
+        AddedRelationships = added;
+        ReplaceRelationships(workbook, relationship => (chain is not null && _source.Package.IsChain(relationship, chain)) || List.IsOfRemoved(relationship), added);
         if (_names.Find(EntryNames.ContentTypes) is { } types)
         {
-            var styles = FirstStyles is null ? null : "/" + FirstStyles;
-            string[] removed = [.. new[] { chain?.OriginalString, styles }.OfType<string>()];
+            using (var zip = PackageWriter.OpenRead(_source.Bytes))
+            {
+                AddTypes(new ContentTypeMap(zip, _source.Limits));
+            }
+
+            // What an old list says of a part that was not there is no longer true of the new one.
+            string[] removed = [.. Remove, .. AddedTypes.Keys];
             Replace[types] = stream =>
             {
                 using var zip = PackageWriter.OpenRead(_source.Bytes);
                 using var reader = LimitedReader.CreateReader(zip.GetEntry(types)!.Open(), types, new NameTable(), _source.Limits, keepsComments: true);
-                PackageXml.WriteContentTypes(stream, reader, removed, styles);
+                PackageXml.WriteContentTypes(stream, reader, removed, AddedTypes);
             };
+        }
+    }
+
+    private void AddTypes(ContentTypeMap known)
+    {
+        foreach (var sheet in List.New)
+        {
+            AddedTypes.Add(EntryOf(sheet.Id), Names.WorksheetContentType);
+        }
+
+        if (FirstStyles is not null)
+        {
+            AddedTypes.Add(FirstStyles, Names.StylesContentType);
+        }
+
+        foreach (var (name, part) in List.Restored)
+        {
+            if (!string.Equals(known.DefaultOf(name), part.ContentType, StringComparison.OrdinalIgnoreCase))
+            {
+                AddedTypes.Add(name, part.ContentType);
+            }
         }
     }
 
@@ -349,7 +434,7 @@ internal sealed class SavePlan
         var (name, exists) = _names.RelationshipsOf(part);
         Replace[name] = stream =>
         {
-            using var reader = exists ? _source.Package.CreateRelationshipReader(part) : null;
+            using var reader = exists ? _source.CreateRelationshipReader(part) : null;
             PackageXml.WriteRelationships(stream, reader, isRemoved, added);
         };
     }

@@ -16,11 +16,11 @@ public sealed partial class WorkbookEditor
     /// Enters what a user typed into a cell: a value, with the number format that shows it as it was typed when the cell has the General one, or a formula. See
     /// <see cref="EntryParser.Parse"/>. An empty text empties the cell. A formula whose result Excel would spill gives one value here.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="at">The cell.</param>
     /// <param name="typed">What was typed.</param>
     /// <param name="culture">How numbers and dates are written.</param>
-    public EditOutcome Enter(int sheet, CellRef at, string typed, CultureInfo culture)
+    public EditOutcome Enter(SheetId sheet, CellRef at, string typed, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(typed);
         ArgumentNullException.ThrowIfNull(culture);
@@ -50,12 +50,12 @@ public sealed partial class WorkbookEditor
     /// Enters one typed text into every cell of some ranges as one step (Ctrl+Enter). Each cell reads it with the format it has, and a formula follows from
     /// <paramref name="at"/>. Cells under a merged one and rows that a filter hides are left out. More than 2,000,000 cells are refused.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="ranges">The ranges; they may overlap.</param>
     /// <param name="at">The cell the text was typed in.</param>
     /// <param name="typed">What was typed.</param>
     /// <param name="culture">How numbers and dates are written.</param>
-    public EditOutcome Enter(int sheet, IReadOnlyList<CellRange> ranges, CellRef at, string typed, CultureInfo culture)
+    public EditOutcome Enter(SheetId sheet, IReadOnlyList<CellRange> ranges, CellRef at, string typed, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(ranges);
         ArgumentNullException.ThrowIfNull(typed);
@@ -133,11 +133,11 @@ public sealed partial class WorkbookEditor
     /// keeps its number format, so it shows the number in another way than it was typed. <see cref="EditRefusal.Nothing"/> when the text is not written as a number: a word, a
     /// date or a time, a number with more digits than Excel keeps; and in a cell with the format for texts.
     /// </summary>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="at">The cell.</param>
     /// <param name="typed">What was typed.</param>
     /// <param name="culture">How numbers are written.</param>
-    public EditOutcome EnterNumber(int sheet, CellRef at, string typed, CultureInfo culture)
+    public EditOutcome EnterNumber(SheetId sheet, CellRef at, string typed, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(typed);
         ArgumentNullException.ThrowIfNull(culture);
@@ -153,7 +153,7 @@ public sealed partial class WorkbookEditor
             : EditOutcome.Refused(EditRefusal.Nothing);
     }
 
-    private EditOutcome SetTyped(int sheet, CellRef at, CellValue value, int style, string? code)
+    private EditOutcome SetTyped(SheetId sheet, CellRef at, CellValue value, int style, string? code)
     {
         // Without room for one more format a number goes in with the mark of a quoted text, which says nothing there.
         var losesQuote = value.Kind is not (CellKind.Text or CellKind.Empty) && EntryStyles.IsQuoted(workbook.Styles, style)
@@ -162,9 +162,9 @@ public sealed partial class WorkbookEditor
     }
 
     /// <summary>Puts a value that is no text into a cell and gives it the style for that and a number format, as one step. When that is refused, the formats are as they were too.</summary>
-    private EditOutcome SetWithFormat(int sheet, CellRef at, CellValue value, int style, string? code)
+    private EditOutcome SetWithFormat(SheetId sheet, CellRef at, CellValue value, int style, string? code)
     {
-        var (worksheet, range, styles) = (workbook.Sheets[sheet], new CellRange(at, at), workbook.Styles);
+        var (worksheet, range, styles) = (workbook.Sheet(sheet), new CellRange(at, at), workbook.Styles);
         var found = EntryStyles.Find(styles, style, code);
 
         // A table without an entry gets the default one too.

@@ -10,11 +10,14 @@ namespace Raffica.TestSupport;
 /// </summary>
 internal static class RecoverySteps
 {
+    /// <summary>The one sheet of the workbook.</summary>
+    public static SheetId Sheet { get; } = new(1);
+
     public static EditOutcome Do(WorkbookEditor editor, int step) => (step % 4) switch
     {
-        0 => editor.Insert(0, new CellRange(new CellRef(2, 0), new CellRef(2, 0)), ShiftKind.InsertRows),
-        1 => editor.SetValues(0, new CellRef(0, 3), new[,] { { CellValue.Num(step) } }),
-        2 => editor.SetValues(0, new CellRef(step, 1), new[,] { { CellValue.Str(string.Create(CultureInfo.InvariantCulture, $"step {step}")) } }),
-        _ => editor.SetFormula(0, new CellRef(step, 4), string.Create(CultureInfo.InvariantCulture, $"SUM(D1:D{step})+{step}")),
+        0 => editor.Insert(Sheet, new CellRange(new CellRef(2, 0), new CellRef(2, 0)), ShiftKind.InsertRows),
+        1 => editor.SetValues(Sheet, new CellRef(0, 3), new[,] { { CellValue.Num(step) } }),
+        2 => editor.SetValues(Sheet, new CellRef(step, 1), new[,] { { CellValue.Str(string.Create(CultureInfo.InvariantCulture, $"step {step}")) } }),
+        _ => editor.SetFormula(Sheet, new CellRef(step, 4), string.Create(CultureInfo.InvariantCulture, $"SUM(D1:D{step})+{step}")),
     };
 }

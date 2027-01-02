@@ -13,16 +13,17 @@ internal sealed class CellBits
     private const int Rows = CellBlock.Rows;
     private const int Words = Rows / 64;
 
+    // By the value of the id of the sheet.
     private readonly List<BitColumn?[]> _sheets = [];
 
     public long Count { get; private set; }
 
-    public bool Contains(int sheet, CellRef cell) =>
+    public bool Contains(SheetId sheet, CellRef cell) =>
         Count > 0 && ColumnAt(sheet, cell.Col)?.BlockAt(cell.Row >> Shift) is { } block && (block.Bits[(cell.Row & CellBlock.Mask) >> 6] >> (cell.Row & 63) & 1) != 0;
 
-    public void Add(int sheet, CellRef cell) => AddRows(new FormulaCells(sheet, cell.Col, cell.Row, cell.Row), null);
+    public void Add(SheetId sheet, CellRef cell) => AddRows(new FormulaCells(sheet, cell.Col, cell.Row, cell.Row), null);
 
-    public void Remove(int sheet, CellRef cell)
+    public void Remove(SheetId sheet, CellRef cell)
     {
         if (Contains(sheet, cell))
         {
@@ -85,16 +86,17 @@ internal sealed class CellBits
         }
     }
 
-    public void RemoveRange(int sheet, CellRange range)
+    public void RemoveRange(SheetId sheet, CellRange range)
     {
-        if (Count == 0 || sheet >= _sheets.Count)
+        if (Count == 0 || sheet.Value >= _sheets.Count)
         {
             return;
         }
 
-        for (var col = range.First.Col; col <= Math.Min(range.Last.Col, _sheets[sheet].Length - 1); col++)
+        var columns = _sheets[sheet.Value];
+        for (var col = range.First.Col; col <= Math.Min(range.Last.Col, columns.Length - 1); col++)
         {
-            if (_sheets[sheet][col] is not { Count: > 0 } column)
+            if (columns[col] is not { Count: > 0 } column)
             {
                 continue;
             }
@@ -117,20 +119,20 @@ internal sealed class CellBits
         }
     }
 
-    public bool Any(int sheet, CellRange range) => TryFirst(sheet, range, range.First, null, out _);
+    public bool Any(SheetId sheet, CellRange range) => TryFirst(sheet, range, range.First, null, out _);
 
     /// <summary>
     /// The first cell of the set in a range, from the cell <paramref name="from"/> of it on. The cells of <paramref name="except"/>, a part of this set, do not count.
     /// </summary>
-    public bool TryFirst(int sheet, CellRange range, CellRef from, CellBits? except, out CellRef cell)
+    public bool TryFirst(SheetId sheet, CellRange range, CellRef from, CellBits? except, out CellRef cell)
     {
         cell = default;
-        if (Count == 0 || sheet >= _sheets.Count)
+        if (Count == 0 || sheet.Value >= _sheets.Count)
         {
             return false;
         }
 
-        var columns = _sheets[sheet];
+        var columns = _sheets[sheet.Value];
         var lastColumn = Math.Min(range.Last.Col, columns.Length - 1);
         for (var col = from.Col; col <= lastColumn; col++)
         {
@@ -172,7 +174,7 @@ internal sealed class CellBits
     }
 
     /// <summary>The cells of the set in a range one by one. A cell that is taken out meanwhile does not come any more.</summary>
-    public IEnumerable<CellRef> In(int sheet, CellRange range)
+    public IEnumerable<CellRef> In(SheetId sheet, CellRange range)
     {
         var from = range.First;
         while (TryFirst(sheet, range, from, null, out var cell))
@@ -202,7 +204,7 @@ internal sealed class CellBits
             {
                 if (_sheets[sheet][col] is { Count: > 0 } column)
                 {
-                    AddPieces(sheet, col, column, pieces);
+                    AddPieces(new SheetId(sheet), col, column, pieces);
                 }
             }
         }
@@ -227,7 +229,7 @@ internal sealed class CellBits
         Count = 0;
     }
 
-    private static void AddPieces(int sheet, int col, BitColumn column, List<FormulaCells> pieces)
+    private static void AddPieces(SheetId sheet, int col, BitColumn column, List<FormulaCells> pieces)
     {
         var (start, end) = (-1, -1);
         for (var i = 0; i < column.Blocks.Length; i++)
@@ -276,20 +278,20 @@ internal sealed class CellBits
         Count += count;
     }
 
-    private BitColumn? ColumnAt(int sheet, int col) => sheet < _sheets.Count && col < _sheets[sheet].Length ? _sheets[sheet][col] : null;
+    private BitColumn? ColumnAt(SheetId sheet, int col) => sheet.Value < _sheets.Count && col < _sheets[sheet.Value].Length ? _sheets[sheet.Value][col] : null;
 
-    private BitColumn ColumnOf(int sheet, int col)
+    private BitColumn ColumnOf(SheetId sheet, int col)
     {
-        while (_sheets.Count <= sheet)
+        while (_sheets.Count <= sheet.Value)
         {
             _sheets.Add([]);
         }
 
-        var columns = _sheets[sheet];
+        var columns = _sheets[sheet.Value];
         if (col >= columns.Length)
         {
             Array.Resize(ref columns, Math.Min(CellRef.MaxColumns, Math.Max(col + 1, 2 * columns.Length)));
-            _sheets[sheet] = columns;
+            _sheets[sheet.Value] = columns;
         }
 
         return columns[col] ??= new BitColumn();

@@ -18,9 +18,9 @@ using Raffica.Shell.Controls;
 namespace Raffica.Sheets.Bars;
 
 /// <summary>What a tab shows.</summary>
-/// <param name="Sheet">The index of the sheet in the workbook.</param>
+/// <param name="Sheet">The sheet it is the tab of.</param>
 /// <param name="Name">In one line and never longer than a tooltip can take.</param>
-internal sealed record SheetTabModel(int Sheet, string Name);
+internal sealed record SheetTabModel(SheetId Sheet, string Name);
 
 /// <summary>
 /// The tabs of the visible sheets under the cells, in the order of the file. Only those in view exist, so a workbook can have thousands. When they do not fit two buttons at the left scroll them.
@@ -52,8 +52,8 @@ internal sealed class SheetTabStrip : UserControl
         Content = frame;
     }
 
-    /// <summary>The user chose the sheet with this index, also when it is the one on screen.</summary>
-    public event Action<int>? SheetChosen;
+    /// <summary>The user chose this sheet, also when it is the one on screen.</summary>
+    public event Action<SheetId>? SheetChosen;
 
     internal SheetTabList List { get; }
 
@@ -66,8 +66,8 @@ internal sealed class SheetTabStrip : UserControl
 
     /// <summary>Shows the sheets that have a tab. The same ones again change nothing; another active one is brought into view.</summary>
     /// <param name="sheets">All sheets of the workbook.</param>
-    /// <param name="active">The index of the sheet on screen, -1 for none.</param>
-    public void Show(IReadOnlyList<SheetEntry> sheets, int active)
+    /// <param name="active">The sheet on screen, <see cref="SheetId.None"/> for none.</param>
+    public void Show(IReadOnlyList<SheetEntry> sheets, SheetId active)
     {
         ArgumentNullException.ThrowIfNull(sheets);
         _isShowing = true;
@@ -76,7 +76,7 @@ internal sealed class SheetTabStrip : UserControl
             if (!ReferenceEquals(sheets, _sheets))
             {
                 _sheets = sheets;
-                List<SheetTabModel> tabs = [.. sheets.Where(s => s.Visibility == SheetVisibility.Visible).Select(s => new SheetTabModel(s.Index, SheetWording.NameOf(s)))];
+                List<SheetTabModel> tabs = [.. sheets.Where(s => s.Visibility == SheetVisibility.Visible).Select(s => new SheetTabModel(s.Id, SheetWording.NameOf(s)))];
                 if (!tabs.SequenceEqual(_tabs))
                 {
                     _tabs = tabs;

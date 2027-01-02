@@ -2,10 +2,10 @@ using System.Xml;
 
 namespace Raffica.Sheets.Xlsx.Writing;
 
-/// <summary>A relationship a save adds: to an address outside the package or, for the first styles, to a part.</summary>
+/// <summary>A relationship a save adds: to an address outside the package or to a part, for the first styles and for a sheet.</summary>
 internal readonly record struct NewRelationship(string Id, string Type, string Target, bool IsExternal = true);
 
-/// <summary>Copies the two kinds of parts that hold the package together, with single children left out or added and everything else as it was.</summary>
+/// <summary>Copies a part that is a list, such as the two kinds that hold the package together, with single children left out, replaced or added and everything else as it was.</summary>
 internal static class PackageXml
 {
     public static void WriteRelationships(Stream part, XmlReader? old, Func<PartRelationship, bool> isRemoved, IReadOnlyList<NewRelationship> added)
@@ -40,23 +40,33 @@ internal static class PackageXml
         }
     }
 
-    /// <summary>Copies the content types without those given to the parts of <paramref name="removed"/>, and with that of the styles for <paramref name="styles"/>.</summary>
-    public static void WriteContentTypes(Stream part, XmlReader old, IReadOnlyList<string> removed, string? styles)
+    /// <summary>Copies the content types without those given to the parts of <paramref name="removed"/>, and with those of <paramref name="added"/>.</summary>
+    /// <param name="part">The new part.</param>
+    /// <param name="old">The one of the file.</param>
+    /// <param name="removed">Entries of parts.</param>
+    /// <param name="added">Entries of parts with their types.</param>
+    public static void WriteContentTypes(Stream part, XmlReader old, IEnumerable<string> removed, IEnumerable<KeyValuePair<string, string>> added)
     {
+        var gone = removed.Select(Uri.UnescapeDataString).ToHashSet(StringComparer.OrdinalIgnoreCase);
         using var writer = XmlWriter.Create(part, PartWriter.Settings);
-        Copy(old, writer, reader => reader.LocalName == "Override" && reader.GetAttribute("PartName") is { } name && removed.Any(each => EntryNames.AreSame(name, each)), () =>
+        Copy(old, writer, reader => reader.LocalName == "Override" && reader.GetAttribute("PartName") is { } name && gone.Contains(Uri.UnescapeDataString(name).TrimStart('/')), () =>
         {
-            if (styles is not null)
+            foreach (var (name, type) in added)
             {
                 writer.WriteStartElement("Override", Names.ContentTypes);
-                writer.WriteAttributeString("PartName", styles);
-                writer.WriteAttributeString("ContentType", Names.StylesContentType);
+                writer.WriteAttributeString("PartName", "/" + name);
+                writer.WriteAttributeString("ContentType", type);
                 writer.WriteEndElement();
             }
         });
     }
 
-    private static void Copy(XmlReader reader, XmlWriter writer, Func<XmlReader, bool> isLeftOut, Action append)
+    /// <summary>Copies what <paramref name="reader"/> gives.</summary>
+    /// <param name="reader">Stands before the root element.</param>
+    /// <param name="writer">Takes the copy.</param>
+    /// <param name="isLeftOut">Asked once on every child of the root, in their order. Before it says yes it can write something else in the place of the child.</param>
+    /// <param name="append">Writes what comes behind the last child.</param>
+    public static void Copy(XmlReader reader, XmlWriter writer, Func<XmlReader, bool> isLeftOut, Action append)
     {
         writer.WriteStartDocument(standalone: true);
         reader.Read();

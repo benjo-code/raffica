@@ -61,7 +61,7 @@ internal sealed partial class Measurement
         }
     }
 
-    private void Enter(SheetsTab tab, int sheet, CellRef cell, string text, Action? press, Action then)
+    private void Enter(SheetsTab tab, SheetId sheet, CellRef cell, string text, Action? press, Action then)
     {
         tab.GoTo(sheet, new CellRange(cell, cell));
         AfterTwoFrames(() =>
@@ -77,7 +77,7 @@ internal sealed partial class Measurement
     }
 
     // At the top of the rules, which the formulas of two sheets read.
-    private void Insert(SheetsTab tab, int rules)
+    private void Insert(SheetsTab tab, SheetId rules)
     {
         tab.GoTo(rules, new CellRange(default, default));
         AfterTwoFrames(() =>

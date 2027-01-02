@@ -12,14 +12,14 @@ internal sealed class TreeCache(Workbook workbook)
 {
     private readonly Dictionary<string, FormulaTree> _trees = new(StringComparer.Ordinal);
     private readonly Dictionary<(Worksheet Sheet, int Formula), FormulaTree> _shared = [];
-    private readonly Dictionary<(int Sheet, CellRef Anchor, string Text), FormulaTree> _moving = [];
+    private readonly Dictionary<(SheetId Sheet, CellRef Anchor, string Text), FormulaTree> _moving = [];
     private readonly StringBuilder _key = new();
     private ILookup<string, DefinedName>? _names;
 
     private ILookup<string, DefinedName> Names => _names ??= workbook.Names.ToLookup(name => name.Name, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The tree of a formula text as the cell <paramref name="at"/> of <paramref name="sheet"/> reads it.</summary>
-    public FormulaTree Of(int sheet, CellRef at, string text)
+    public FormulaTree Of(SheetId sheet, CellRef at, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length > FormulaLimits.Length && FormulaText.Shown(text).Length > FormulaLimits.Length)
@@ -60,7 +60,7 @@ internal sealed class TreeCache(Workbook workbook)
     /// The tree of a formula that is written for the cell <paramref name="anchor"/> and moves with every cell it is asked for, as that of a colour rule: a reference that
     /// leaves the sheet on the way comes in at its other side.
     /// </summary>
-    public FormulaTree OfMoving(int sheet, CellRef anchor, string text)
+    public FormulaTree OfMoving(SheetId sheet, CellRef anchor, string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (!_moving.TryGetValue((sheet, anchor, text), out var tree))
@@ -87,7 +87,7 @@ internal sealed class TreeCache(Workbook workbook)
     }
 
     /// <summary>The tree of a text that a formula made, which is not kept.</summary>
-    public FormulaTree Parse(int sheet, CellRef at, string text, List<Token> tokens)
+    public FormulaTree Parse(SheetId sheet, CellRef at, string text, List<Token> tokens)
     {
         try
         {
@@ -100,9 +100,9 @@ internal sealed class TreeCache(Workbook workbook)
     }
 
     /// <summary>The tree of a formula of the table of a sheet. A shared formula is read once, as its first cell has it.</summary>
-    public FormulaTree OfFormula(int sheet, int formulaId)
+    public FormulaTree OfFormula(SheetId sheet, int formulaId)
     {
-        var worksheet = workbook.Sheets[sheet];
+        var worksheet = workbook.Sheet(sheet);
         if (_shared.TryGetValue((worksheet, formulaId), out var known))
         {
             return known;
@@ -124,13 +124,14 @@ internal sealed class TreeCache(Workbook workbook)
     }
 
     // Equal for two formulas that differ only in where they stand: a relative row or column is its offset from the cell.
-    private string Key(int sheet, CellRef at, string text, List<Token> tokens)
+    private string Key(SheetId sheet, CellRef at, string text, List<Token> tokens)
     {
         var key = _key.Clear();
-        key.Append(CultureInfo.InvariantCulture, $"{sheet}");
+        key.Append(CultureInfo.InvariantCulture, $"{sheet.Value}");
 
-        foreach (var token in tokens)
+        for (var i = 0; i < tokens.Count; i++)
         {
+            var token = tokens[i];
             key.Append('\u0001').Append((char)('A' + (int)token.Kind)).Append(token.SpaceBefore ? ' ' : '.');
             switch (token.Kind)
             {
@@ -138,6 +139,13 @@ internal sealed class TreeCache(Workbook workbook)
                     AppendSheet(key, token.Sheet);
                     AppendPart(key, token.First, at);
                     AppendPart(key, token.Last, at);
+
+                    // The word "Q1" of "Q1:'Last'!A1" may be a sheet, and that of the next row another one or none.
+                    foreach (var end in ReferenceRewrite.EndsOf(text, tokens, i))
+                    {
+                        AppendSheet(key, end);
+                    }
+
                     break;
                 case TokenKind.Name or TokenKind.Function:
                     AppendSheet(key, token.Sheet);

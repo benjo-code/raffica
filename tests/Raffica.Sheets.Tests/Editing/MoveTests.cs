@@ -50,7 +50,7 @@ public sealed class MoveTests
         ["a file that cannot be read"] = (EditRefusal.FileNotReadable, () => With(book => book.Workbook.ObstacleTo = _ => throw new IOException()), book => Move(book, "A2", "K2")),
         ["an extension"] = (MoveObstacle.NewerRules, () => With(book => book.Sheet.Unknown.Elements.Add(new UnknownElement("extLst", Extension))), book => Move(book, "A2", "K2")),
         ["an extension on the other sheet"] = (MoveObstacle.NewerRules, () => With(book => book.Workbook.Sheets[1].Unknown.Elements.Add(new UnknownElement("extLst", Extension))), book => Move(book, "A2", "K2", 1)),
-        ["a print area to another sheet"] = (MoveObstacle.Name, () => With(book => book.Workbook.Names.Add(new DefinedName("_xlnm.Print_Area", 0, "Sheet1!$A$1:$B$8", false, []))), book => Move(book, "A1:B8", "K1", 1)),
+        ["a print area to another sheet"] = (MoveObstacle.Name, () => With(book => book.Workbook.Names.Add(new DefinedName("_xlnm.Print_Area", Nth(0), "Sheet1!$A$1:$B$8", false, []))), book => Move(book, "A1:B8", "K1", 1)),
         ["a rule that reads another sheet"] = (MoveObstacle.Rule, () => With(book => book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Sheet2!$A$1>1", null, []))), book => Move(book, "K5", "K5", 1)),
         ["a rule of a pivot table to another sheet"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K1")], []) { OtherAttributes = [new RawAttr(string.Empty, "pivot", string.Empty, "1")] })),
             book => Move(book, "K1", "K2", 1)),
@@ -63,7 +63,7 @@ public sealed class MoveTests
         ["one on another sheet"] = (MoveObstacle.Formula, () => With(book => book.Workbook.Sheets[1].SetFormula(At("A3"), "Sheet1!K5:K9*2")), book => Move(book, "K5:K9", "M5")),
         ["a name that the other sheet has too"] = (MoveObstacle.Formula, () => With(book => { WithOwn(book); Done(book.Formula("K5", "Own*2")); }), book => Move(book, "K5", "A1", 1)),
         ["a rule with a name that the other sheet has too"] = (MoveObstacle.Rule, () => With(book => { WithOwn(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Own>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
-        ["a rule with a name of its sheet"] = (MoveObstacle.Rule, () => With(book => { book.Workbook.Names.Add(new DefinedName("Rate", 0, "10", false, [])); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Rate>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
+        ["a rule with a name of its sheet"] = (MoveObstacle.Rule, () => With(book => { book.Workbook.Names.Add(new DefinedName("Rate", Nth(0), "10", false, [])); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "custom", null, "Rate>1", null, [])); }), book => Move(book, "K5", "K5", 1)),
         ["a name with half of its dollar signs"] = (MoveObstacle.Name, () => With(book => book.Workbook.Names.Add(new DefinedName("Half", null, "Sheet1!$K$5:K6", false, []))), book => Move(book, "K5:K6", "M5", 1)),
     };
 
@@ -76,7 +76,7 @@ public sealed class MoveTests
         book.Workbook.Names.Add(new DefinedName("Five", null, "Sheet1!$A$5", false, []));
         book.Calculator.Reset();
         Done(book.Formula("K1", "A5+$A$6+SUM(A5:A6)+Five+A7"));
-        Done(book.Editor.SetFormula(1, At("A2"), "Sheet1!A5*2"));
+        Done(book.Editor.SetFormula(Nth(1), At("A2"), "Sheet1!A5*2"));
         Done(book.Formula("L5", "A5+L6+$A$1"));
         book.Run();
         var before = book["K1"];
@@ -108,7 +108,7 @@ public sealed class MoveTests
     {
         var book = Sample();
         WithOwn(book);
-        book.Workbook.Names.Add(new DefinedName("Own", 0, "10", false, []));
+        book.Workbook.Names.Add(new DefinedName("Own", Nth(0), "10", false, []));
         book.Calculator.Reset();
         Done(book.Formula("K5", "Own*2"));
         Done(Move(book, "K5", "A1", 1));
@@ -154,18 +154,18 @@ public sealed class MoveTests
         Assert.NotEmpty(WorkbookComparer.Differences(original.Workbook, moved.Workbook));
 
         Done(Move(book, cells, to, toSheet));
-        Assert.Equal((ShiftKind.Move, 1), (Assert.Single(book.Workbook.Shifts).Shift.Kind, book.Editor.HistorySteps));
+        Assert.Equal((ShiftKind.Move, 1), (Assert.IsType<RecordedShift>(Assert.Single(book.Workbook.Changes)).Shift.Kind, book.Editor.HistorySteps));
         for (var i = 0; i < 2; i++)
         {
             Done(book.Editor.Undo());
-            Assert.Empty(book.Workbook.Shifts);
+            Assert.Empty(book.Workbook.Changes);
             book.Run();
             AssertSame(original.Workbook, book.Workbook);
             HistoryTests.AssertCalculated(book);
 
             Done(book.Editor.Redo());
             book.Run();
-            Assert.Single(book.Workbook.Shifts);
+            Assert.Single(book.Workbook.Changes);
             AssertSame(moved.Workbook, book.Workbook);
             HistoryTests.AssertCalculated(book);
         }
@@ -184,7 +184,7 @@ public sealed class MoveTests
     // The editor never says that a file is cut short. Nothing is pushed off by a move, no formula is typed and no value is taken for right.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.WouldPushCellsOff]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.WouldPushCellsOff, .. OfSheets]).Order(),
         s_refused.Values.Select(each => each.Reason.Refusal).Distinct().Order());
 
     // The rules and validations that stay, when C5:E9 moves to J12 (probed; what is no cell there reads as Excel writes it).
@@ -260,7 +260,7 @@ public sealed class MoveTests
             {
                 foreach (var at in sheet.Cells.CellsInRowOrder())
                 {
-                    var state = book.Calculator.StateOf(sheet.Index, at);
+                    var state = book.Calculator.StateOf(sheet.Id, at);
                     var isOld = old.Contains(sheet.Index == 0 ? at.ToString() : $"2!{at}");
                     Assert.True(state == CellState.Waiting || state == (isOld ? CellState.Stale : CellState.Current), $"{sheet.Index + 1}!{at} is {state}");
                 }
@@ -278,16 +278,16 @@ public sealed class MoveTests
 
         Done(Move(book, "B5", "C3", 1));
         book.Run();
-        Assert.Equal((CellState.Cycle, CellState.Cycle), (book.Calculator.StateOf(0, At("A5")), book.Calculator.StateOf(1, At("C3"))));
+        Assert.Equal((CellState.Cycle, CellState.Cycle), (book.Calculator.StateOf(Nth(0), At("A5")), book.Calculator.StateOf(Nth(1), At("C3"))));
 
         // Without one of the two there is no circle: something else is moved onto it.
         Done(Move(book, "K1", "A5"));
         book.Run();
-        Assert.Equal((CellValue.Err(CellError.Ref), CellState.Current), (book.Workbook.Sheets[1].Cells.Get(2, 2), book.Calculator.StateOf(1, At("C3"))));
+        Assert.Equal((CellValue.Err(CellError.Ref), CellState.Current), (book.Workbook.Sheets[1].Cells.Get(2, 2), book.Calculator.StateOf(Nth(1), At("C3"))));
         Done(book.Editor.Undo());
         Done(book.Editor.Undo());
         book.Run();
-        Assert.Equal((CellState.Cycle, CellState.Cycle), (book.Calculator.StateOf(0, At("A5")), book.Calculator.StateOf(0, At("B5"))));
+        Assert.Equal((CellState.Cycle, CellState.Cycle), (book.Calculator.StateOf(Nth(0), At("A5")), book.Calculator.StateOf(Nth(0), At("B5"))));
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class MoveTests
         var book = Sample();
         Done(book.Set("A8", 80));
         Done(Move(book, "B8", "K2", 1));
-        Assert.Equal(CellState.Waiting, book.Calculator.StateOf(1, At("K2")));
+        Assert.Equal(CellState.Waiting, book.Calculator.StateOf(Nth(1), At("K2")));
 
         book.Run();
         Assert.Equal((CellValue.Num(160), "Sheet1!A8*2"), (book.Workbook.Sheets[1].Cells.Get(1, 10), book.Workbook.Sheets[1].FormulaText(At("K2"))));
@@ -328,7 +328,7 @@ public sealed class MoveTests
         Assert.Equal((CellValue.Num(1), CellValue.Num(4), default), (book["K1"], book["K4"], book["C1"]));
         Done(Move(book, "K1:K4", "A1", 1));
         book.Run();
-        Assert.Equal((CellValue.Num(4), "A1:A4"), (book.Workbook.Sheets[1].Cells.Get(3, 0), book.Calculator.SpillOf(1, At("A1"))?.ToString()));
+        Assert.Equal((CellValue.Num(4), "A1:A4"), (book.Workbook.Sheets[1].Cells.Get(3, 0), book.Calculator.SpillOf(Nth(1), At("A1"))?.ToString()));
         HistoryTests.AssertCalculated(book);
         while (book.Editor.CanUndo)
         {
@@ -382,9 +382,9 @@ public sealed class MoveTests
         Done(Move(book, "D1", "D9"));
         book.Run();
         Assert.Equal((Range("F2:G5"), "SUM(Table1[two])", CellValue.Num(60)), (file.Workbook.Sheets[0].Tables[0].Range, book.FormulaOf("D9"), book["D9"]));
-        Assert.Equal([ShiftKind.Move, ShiftKind.Move], file.Workbook.Shifts.Select(each => each.Shift.Kind));
+        Assert.Equal([ShiftKind.Move, ShiftKind.Move], file.Workbook.Changes.OfType<RecordedShift>().Select(each => each.Shift.Kind));
         await SaveAndCompare(file);
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
         Done(Move(book, "D9", "D9", 1));
         book.Run();
         await SaveAndCompare(file);
@@ -396,11 +396,11 @@ public sealed class MoveTests
         AssertRestored(original.Workbook, file.Workbook);
 
         // Now it is the way back that a next save has to follow.
-        Assert.Equal([(1, 0), (0, 0), (0, 0)], file.Workbook.Shifts.Select(each => (each.Shift.Sheet, each.Shift.ToSheet)));
+        Assert.Equal([(Nth(1), Nth(0)), (Nth(0), Nth(0)), (Nth(0), Nth(0))], file.Workbook.Changes.OfType<RecordedShift>().Select(each => (each.Shift.Sheet, each.Shift.ToSheet)));
         await SaveAndCompare(file);
         Done(book.Editor.Redo());
         Done(book.Editor.Undo());
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
     }
 
     // Notes of the sheet that cells leave, and of the one they come to. Those of a third one do not matter.
@@ -429,8 +429,8 @@ public sealed class MoveTests
         var book = new EditBook(file.Workbook);
 
         var marks = book.Marks();
-        Assert.Equal(isRefused ? EditRefusal.CannotMove : EditRefusal.None, book.Editor.Move(sheet, Range("A1"), toSheet, At("C3")).Refusal);
-        Assert.Equal((isRefused, isRefused ? 0 : 1), (marks == book.Marks(), file.Workbook.Shifts.Count));
+        Assert.Equal(isRefused ? EditRefusal.CannotMove : EditRefusal.None, book.Editor.Move(Nth(sheet), Range("A1"), Nth(toSheet), At("C3")).Refusal);
+        Assert.Equal((isRefused, isRefused ? 0 : 1), (marks == book.Marks(), file.Workbook.Changes.Count));
         Done(book.Set("A1", 2));
 
         await file.SaveAsync(path, new XlsxSaveOptions(), TestContext.Current.CancellationToken);
@@ -476,10 +476,10 @@ public sealed class MoveTests
     }
 
     private static EditOutcome Move(EditBook book, string cells, string to, int toSheet = 0) => book.Editor.Move(
-        0,
+        Nth(0),
         cells.Contains(':', StringComparison.Ordinal) && !cells.Any(char.IsAsciiDigit) ? Columns(cells.Replace(":", "1:", StringComparison.Ordinal) + "1")
             : cells.Any(char.IsAsciiLetter) ? Range(cells) : Rows("A" + cells.Replace(":", ":A", StringComparison.Ordinal)),
-        toSheet,
+        Nth(toSheet),
         At(to));
 
     // The formula is in J5.
@@ -489,7 +489,7 @@ public sealed class MoveTests
     private static void WithOwn(EditBook book)
     {
         book.Workbook.Names.Add(new DefinedName("Own", null, "1", false, []));
-        book.Workbook.Names.Add(new DefinedName("Own", 1, "2", false, []));
+        book.Workbook.Names.Add(new DefinedName("Own", Nth(1), "2", false, []));
         book.Calculator.Reset();
     }
 

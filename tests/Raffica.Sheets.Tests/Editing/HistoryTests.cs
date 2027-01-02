@@ -18,7 +18,7 @@ public sealed class HistoryTests
 {
     private static readonly Dictionary<string, Func<EditBook, EditOutcome>> s_edits = new(StringComparer.Ordinal)
     {
-        ["values"] = book => book.Editor.SetValues(0, At("A2"), new[,] { { CellValue.Num(20), CellValue.Str("new") }, { default, CellValue.Bool(true) } }),
+        ["values"] = book => book.Editor.SetValues(Nth(0), At("A2"), new[,] { { CellValue.Num(20), CellValue.Str("new") }, { default, CellValue.Bool(true) } }),
         ["first cell of a shared formula"] = book => book.Set("B1", 1),
         ["first cell of a spill"] = book => book.Set("C1", 1),
         ["cell of a styled column"] = book => book.Set("F3", 1),
@@ -28,35 +28,35 @@ public sealed class HistoryTests
         ["formula over a formula"] = book => book.Formula("B1", "A1+1"),
         ["contents"] = book => book.Clear("A1:I9"),
         ["contents of an array"] = book => book.Clear("D1:D3"),
-        ["contents of columns"] = book => book.Editor.Clear(0, Columns("A1:C1"), ClearWhat.Contents),
+        ["contents of columns"] = book => book.Editor.Clear(Nth(0), Columns("A1:C1"), ClearWhat.Contents),
         ["formats"] = book => book.Clear("A3:H8", ClearWhat.Formats),
-        ["formats of rows"] = book => book.Editor.Clear(0, Rows("A7"), ClearWhat.Formats),
+        ["formats of rows"] = book => book.Editor.Clear(Nth(0), Rows("A7"), ClearWhat.Formats),
         ["all"] = book => book.Clear("A1:I9", ClearWhat.All),
         ["style"] = book => book.Style("A1:K9", Red),
-        ["style of columns"] = book => book.Editor.SetStyle(0, Columns("E1:K1"), Bold),
-        ["style of rows"] = book => book.Editor.SetStyle(0, Rows("A2:A9"), Red),
-        ["style of the sheet"] = book => book.Editor.SetStyle(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), Red),
-        ["inserted rows"] = book => book.Editor.Insert(0, Range("A5:B6"), ShiftKind.InsertRows),
-        ["inserted rows below a styled one"] = book => book.Editor.Insert(0, Range("A8"), ShiftKind.InsertRows),
-        ["inserted columns"] = book => book.Editor.Insert(0, Range("A1:B1"), ShiftKind.InsertColumns),
-        ["inserted columns beside a styled one"] = book => book.Editor.Insert(0, Range("G1"), ShiftKind.InsertColumns),
-        ["inserted cells down"] = book => book.Editor.Insert(0, Range("A3:B4"), ShiftKind.InsertCellsDown),
-        ["inserted cells to the right"] = book => book.Editor.Insert(0, Range("A5:B6"), ShiftKind.InsertCellsRight),
-        ["deleted rows"] = book => book.Editor.Delete(0, Range("A5:B7"), ShiftKind.DeleteRows),
-        ["deleted rows of an array"] = book => book.Editor.Delete(0, Range("A1:A4"), ShiftKind.DeleteRows),
-        ["deleted column that formulas read"] = book => book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteColumns),
-        ["deleted columns with arrays"] = book => book.Editor.Delete(0, Range("B1:D1"), ShiftKind.DeleteColumns),
-        ["deleted cells up"] = book => book.Editor.Delete(0, Range("A2:B3"), ShiftKind.DeleteCellsUp),
-        ["deleted cells to the left"] = book => book.Editor.Delete(0, Range("A5:A6"), ShiftKind.DeleteCellsLeft),
-        ["shift of a sheet that others read"] = book => book.Editor.Insert(1, Range("A1"), ShiftKind.InsertColumns),
-        ["hidden rows"] = book => book.Editor.SetHidden(0, 2, 3, rows: true, hidden: true),
-        ["hidden columns"] = book => book.Editor.SetHidden(0, 4, 3, rows: false, hidden: true),
+        ["style of columns"] = book => book.Editor.SetStyle(Nth(0), Columns("E1:K1"), Bold),
+        ["style of rows"] = book => book.Editor.SetStyle(Nth(0), Rows("A2:A9"), Red),
+        ["style of the sheet"] = book => book.Editor.SetStyle(Nth(0), new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)), Red),
+        ["inserted rows"] = book => book.Editor.Insert(Nth(0), Range("A5:B6"), ShiftKind.InsertRows),
+        ["inserted rows below a styled one"] = book => book.Editor.Insert(Nth(0), Range("A8"), ShiftKind.InsertRows),
+        ["inserted columns"] = book => book.Editor.Insert(Nth(0), Range("A1:B1"), ShiftKind.InsertColumns),
+        ["inserted columns beside a styled one"] = book => book.Editor.Insert(Nth(0), Range("G1"), ShiftKind.InsertColumns),
+        ["inserted cells down"] = book => book.Editor.Insert(Nth(0), Range("A3:B4"), ShiftKind.InsertCellsDown),
+        ["inserted cells to the right"] = book => book.Editor.Insert(Nth(0), Range("A5:B6"), ShiftKind.InsertCellsRight),
+        ["deleted rows"] = book => book.Editor.Delete(Nth(0), Range("A5:B7"), ShiftKind.DeleteRows),
+        ["deleted rows of an array"] = book => book.Editor.Delete(Nth(0), Range("A1:A4"), ShiftKind.DeleteRows),
+        ["deleted column that formulas read"] = book => book.Editor.Delete(Nth(0), Range("A1"), ShiftKind.DeleteColumns),
+        ["deleted columns with arrays"] = book => book.Editor.Delete(Nth(0), Range("B1:D1"), ShiftKind.DeleteColumns),
+        ["deleted cells up"] = book => book.Editor.Delete(Nth(0), Range("A2:B3"), ShiftKind.DeleteCellsUp),
+        ["deleted cells to the left"] = book => book.Editor.Delete(Nth(0), Range("A5:A6"), ShiftKind.DeleteCellsLeft),
+        ["shift of a sheet that others read"] = book => book.Editor.Insert(Nth(1), Range("A1"), ShiftKind.InsertColumns),
+        ["hidden rows"] = book => book.Editor.SetHidden(Nth(0), 2, 3, rows: true, hidden: true),
+        ["hidden columns"] = book => book.Editor.SetHidden(Nth(0), 4, 3, rows: false, hidden: true),
     };
 
     private static readonly Dictionary<EditRefusal, Func<EditBook, EditOutcome>> s_refused = new()
     {
         [EditRefusal.PartOfArray] = book => book.Clear("C2:C3"),
-        [EditRefusal.SheetNotLoaded] = book => book.Editor.SetValues(1, default, Row(1)),
+        [EditRefusal.SheetNotLoaded] = book => book.Editor.SetValues(Nth(1), default, Row(1)),
         [EditRefusal.DoesNotFitHistory] = book => book.Clear("A1:I9", ClearWhat.All),
         [EditRefusal.SplitsMerge] = book => book.Clear("G1", ClearWhat.Formats),
         [EditRefusal.TooLarge] = book => book.Set("A1", new string('x', 40_000)),
@@ -169,7 +169,7 @@ public sealed class HistoryTests
         Assert.Equal(CellValue.Num(CellRef.MaxRows), book["B1"]);
 
         var watch = Stopwatch.StartNew();
-        Done(book.Editor.Clear(0, Columns("A1"), ClearWhat.Contents));
+        Done(book.Editor.Clear(Nth(0), Columns("A1"), ClearWhat.Contents));
         var clearing = watch.Elapsed;
 
         // The blocks go too, but for that of the formula.
@@ -214,7 +214,7 @@ public sealed class HistoryTests
         var seen = new List<long> { book.Editor.State };
         for (var i = 1; i <= 4; i++)
         {
-            Done(i == 3 ? book.Editor.Insert(0, Range("A1:A1"), ShiftKind.InsertRows) : book.Set("K1", i));
+            Done(i == 3 ? book.Editor.Insert(Nth(0), Range("A1:A1"), ShiftKind.InsertRows) : book.Set("K1", i));
             seen.Add(book.Editor.State);
         }
 
@@ -325,7 +325,7 @@ public sealed class HistoryTests
         var book = Sample(new EditOptions(MaxBytes: 20_000));
         for (var i = 0; i < 20; i++)
         {
-            Done(book.Editor.SetValues(0, At("K1"), Column(i * 1_000, 500)));
+            Done(book.Editor.SetValues(Nth(0), At("K1"), Column(i * 1_000, 500)));
         }
 
         Assert.InRange(book.Editor.HistorySteps, 2, 5);
@@ -445,7 +445,7 @@ public sealed class HistoryTests
         Done(book.Editor.Undo());
         Done(book.Editor.Redo());
         book.Sheet.SetValue(At("A8"), CellValue.Num(0));
-        book.Calculator.CellsChanged(0, Range("A8"));
+        book.Calculator.CellsChanged(Nth(0), Range("A8"));
         book.Run();
         var sum = book["E2"];
         Assert.Equal(CellValue.Num(28), sum);
@@ -454,7 +454,7 @@ public sealed class HistoryTests
         Done(book.Editor.Undo());
 
         Assert.Equal((sum, 0), (book["E2"], book.StyleOf("E2")));
-        Assert.Equal(CellState.Current, book.Calculator.StateOf(0, At("E2")));
+        Assert.Equal(CellState.Current, book.Calculator.StateOf(Nth(0), At("E2")));
     }
 
     // The cells below the first one of a shared formula get formulas of their own with the edit: their results are newer than the edit.
@@ -469,7 +469,7 @@ public sealed class HistoryTests
 
         Done(book.Editor.Undo());
 
-        Assert.Equal((CellValue.Num(40), CellState.Current), (book["B2"], book.Calculator.StateOf(0, At("B2"))));
+        Assert.Equal((CellValue.Num(40), CellState.Current), (book["B2"], book.Calculator.StateOf(Nth(0), At("B2"))));
         book.Run();
         AssertCalculated(book);
     }
@@ -489,7 +489,7 @@ public sealed class HistoryTests
         book.Run();
         Assert.Equal(CellValue.Num(3), book["E5"]);
         Done(book.Editor.Undo());
-        Assert.Equal((default, CellState.Waiting), (book["E5"], book.Calculator.StateOf(0, At("E5"))));
+        Assert.Equal((default, CellState.Waiting), (book["E5"], book.Calculator.StateOf(Nth(0), At("E5"))));
     }
 
     // Edits, undo, redo and calculations in any order, over cells that spill, share a formula, are merged or styled. Every calculated state that comes back is the same.
@@ -559,7 +559,7 @@ public sealed class HistoryTests
             book.Sheet.Cells.SetFormula(row, 12, shared);
         }
 
-        book.Calculator.CellsChanged(0, Range("M1:M" + rows));
+        book.Calculator.CellsChanged(Nth(0), Range("M1:M" + rows));
         book.Run();
         var (count, ranged) = (formulas.Count, formulas.Ranged.ToList());
         book.Editor.Options = new EditOptions(MaxBytes: 1_000);
@@ -587,7 +587,7 @@ public sealed class HistoryTests
     {
         var (book, told) = (Sample(), 0);
         book.Sheet.SetFormula(At("K1"), "NOSUCHFUNCTION(A2)");
-        book.Calculator.CellsChanged(0, Range("K1"));
+        book.Calculator.CellsChanged(Nth(0), Range("K1"));
         book.Run();
         if (isUndo)
         {
@@ -610,7 +610,7 @@ public sealed class HistoryTests
         Assert.Equal((CellValue.Num(isUndo ? 36 : 54), CellValue.Num(isUndo ? 4 : 40)), (book["E2"], book["B2"]));
 
         // What cannot be calculated reads a value that has changed.
-        Assert.Equal(CellState.Stale, book.Calculator.StateOf(0, At("K1")));
+        Assert.Equal(CellState.Stale, book.Calculator.StateOf(Nth(0), At("K1")));
     }
 
     // Seeded edits of every kind over every workbook of the corpus. The whole oracle with Excel's answers comes with the other operations.
@@ -672,16 +672,16 @@ public sealed class HistoryTests
         // The spill of C1 ends above the styled row: a cell that a result has made there keeps its style when the result goes, which is no difference that is seen.
         return random.Next(12) switch
         {
-            < 4 => book.Editor.SetValues(0, at, Row(random.Next(7), random.Next(4) == 0 ? null : random.Next(7))),
-            4 => book.Editor.SetValues(0, new CellRef(3, 0), Row(random.Next(1, 7))),
-            5 => book.Editor.SetValues(1, default, Row(random.Next(100))),
+            < 4 => book.Editor.SetValues(Nth(0), at, Row(random.Next(7), random.Next(4) == 0 ? null : random.Next(7))),
+            4 => book.Editor.SetValues(Nth(0), new CellRef(3, 0), Row(random.Next(1, 7))),
+            5 => book.Editor.SetValues(Nth(1), default, Row(random.Next(100))),
 
             // Nothing that reads itself.
-            6 or 7 => book.Editor.SetFormula(0, at.Col is 0 or 1 or 3 ? at with { Col = 4 + random.Next(6) } : at, at.Col == 2 ? "A1+A2" : "SUM(A1:D" + random.Next(1, 9) + ")"),
-            8 => book.Editor.Clear(0, range, ClearWhat.Contents),
-            9 => book.Editor.Clear(0, random.Next(3) == 0 ? new CellRange(range.First with { Row = 0 }, range.Last with { Row = CellRef.MaxRows - 1 }) : range, ClearWhat.All),
-            10 => book.Editor.Clear(0, range, ClearWhat.Formats),
-            _ => book.Editor.SetStyle(0, range, random.Next(3)),
+            6 or 7 => book.Editor.SetFormula(Nth(0), at.Col is 0 or 1 or 3 ? at with { Col = 4 + random.Next(6) } : at, at.Col == 2 ? "A1+A2" : "SUM(A1:D" + random.Next(1, 9) + ")"),
+            8 => book.Editor.Clear(Nth(0), range, ClearWhat.Contents),
+            9 => book.Editor.Clear(Nth(0), random.Next(3) == 0 ? new CellRange(range.First with { Row = 0 }, range.Last with { Row = CellRef.MaxRows - 1 }) : range, ClearWhat.All),
+            10 => book.Editor.Clear(Nth(0), range, ClearWhat.Formats),
+            _ => book.Editor.SetStyle(Nth(0), range, random.Next(3)),
         };
     }
 
@@ -693,14 +693,14 @@ public sealed class HistoryTests
         var rows = new CellRange(new CellRef(range.First.Row, 0), new CellRef(range.Last.Row, CellRef.MaxColumns - 1));
         return kind switch
         {
-            0 => editor.SetValues(sheet.Index, at, Row(random.Next(100), "text " + random.Next(100))),
-            1 => editor.SetFormula(sheet.Index, at, "SUM(A1:B" + random.Next(1, 9) + ")*" + random.Next(9)),
-            2 => editor.Clear(sheet.Index, range, ClearWhat.Contents),
-            3 => editor.Clear(sheet.Index, range, ClearWhat.Formats),
-            4 => editor.Clear(sheet.Index, random.Next(4) == 0 ? columns : range, ClearWhat.All),
-            5 => editor.SetStyle(sheet.Index, range, random.Next(styles)),
-            6 => editor.SetStyle(sheet.Index, columns, random.Next(styles)),
-            _ => editor.SetStyle(sheet.Index, rows, random.Next(styles)),
+            0 => editor.SetValues(sheet.Id, at, Row(random.Next(100), "text " + random.Next(100))),
+            1 => editor.SetFormula(sheet.Id, at, "SUM(A1:B" + random.Next(1, 9) + ")*" + random.Next(9)),
+            2 => editor.Clear(sheet.Id, range, ClearWhat.Contents),
+            3 => editor.Clear(sheet.Id, range, ClearWhat.Formats),
+            4 => editor.Clear(sheet.Id, random.Next(4) == 0 ? columns : range, ClearWhat.All),
+            5 => editor.SetStyle(sheet.Id, range, random.Next(styles)),
+            6 => editor.SetStyle(sheet.Id, columns, random.Next(styles)),
+            _ => editor.SetStyle(sheet.Id, rows, random.Next(styles)),
         };
     }
 
@@ -733,7 +733,7 @@ public sealed class HistoryTests
         [.. workbook.Sheets.SelectMany(s => s.Cells.CellsInRowOrder().Select(at => (s.Index, at, s.Cells.Get(at.Row, at.Col))))];
 
     private static List<CellState> StatesOf(Workbook workbook, Calculator calculator) =>
-        [.. workbook.Sheets.SelectMany(s => s.Cells.CellsInRowOrder().Select(at => calculator.StateOf(s.Index, at)))];
+        [.. workbook.Sheets.SelectMany(s => s.Cells.CellsInRowOrder().Select(at => calculator.StateOf(s.Id, at)))];
 
     // A row of a million has eight cells, and a column behind them none. A walk over all cells takes 40 ms and more, the edit alone less than 3 ms on the same machine.
     [Theory]
@@ -763,7 +763,7 @@ public sealed class HistoryTests
         var best = (Edit: double.MaxValue, Undo: double.MaxValue, Redo: double.MaxValue);
         for (var i = 0; i < 8; i++)
         {
-            best.Edit = Math.Min(best.Edit, Milliseconds(() => book.Editor.SetStyle(0, range, Red)));
+            best.Edit = Math.Min(best.Edit, Milliseconds(() => book.Editor.SetStyle(Nth(0), range, Red)));
             best.Undo = Math.Min(best.Undo, Milliseconds(() => book.Editor.Undo()));
             best.Redo = Math.Min(best.Redo, Milliseconds(() => book.Editor.Redo()));
             Done(book.Editor.Undo());

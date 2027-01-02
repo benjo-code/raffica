@@ -43,10 +43,12 @@ internal readonly record struct Token
     /// <summary>The word of a name or function, the content of a text constant, or the operator.</summary>
     public string Text { get; init; }
 
-    /// <summary>The sheet in front of a reference or name, without quotes.</summary>
+    /// <summary>The sheet in front of a reference or name, without quotes. What stands in front of anything else is only in the text.</summary>
     public string? Sheet { get; init; }
 
-    /// <summary>The place behind the sheet in front of a reference or name.</summary>
+    /// <summary>
+    /// The place behind the sheet, the sheets or the workbook in front of a reference, a name, "#REF!" or what is not supported; <see cref="Start"/> when none stands there.
+    /// </summary>
     public int TargetStart { get; init; }
 
     public double Number { get; init; }

@@ -65,7 +65,7 @@ internal static class Program
             for (var step = 1; step <= steps; step++)
             {
                 var number = step;
-                var reply = await session.EditAsync(0, editor => RecoverySteps.Do(editor, number));
+                var reply = await session.EditAsync(RecoverySteps.Sheet, editor => RecoverySteps.Do(editor, number));
                 if (reply.Outcome.Refusal != EditRefusal.None)
                 {
                     Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"step {step}: {reply.Outcome.Refusal}"));

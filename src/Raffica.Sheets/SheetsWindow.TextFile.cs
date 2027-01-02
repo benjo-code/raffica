@@ -129,7 +129,7 @@ internal sealed partial class SheetsWindow
             // The fix bar says itself that the rest of a text file cannot be read.
             var notes = tab.View.Cells.Scene is { } scene
                 ? SheetNotes.Of(
-                    tab.Session.Outline.Sheets[tab.ActiveSheet],
+                    tab.Session.Outline.Sheet(tab.ActiveSheet),
                     scene,
                     tab.View.Cells.IsDrawnInPart,
                     tab.Session.Csv is null && tab.Session.FailureOf(tab.ActiveSheet) is not null)

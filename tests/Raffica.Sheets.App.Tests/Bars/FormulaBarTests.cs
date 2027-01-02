@@ -136,7 +136,7 @@ public sealed class FormulaBarTests
         Press(window, PhysicalKey.F5);
         Type(window, "rate");
         Press(window, PhysicalKey.Enter);
-        await WaitAsync(() => cells.Scene is not null && window.Workspace.Active!.ActiveSheet == 1);
+        await WaitAsync(() => cells.Scene is not null && window.Workspace.Active!.ActiveSheet == Nth(1));
         Assert.Equal((SheetKit.Cell("C90"), "C90", true), (cells.Position.Selection.Input, bar.NameBox.Text, cells.IsFocused));
 
         // Nothing typed is no question.
@@ -227,7 +227,7 @@ public sealed class FormulaBarTests
             Assert.Equal((true, typed, typed), (bar.NameBox.IsFocused, bar.NameBox.Text, bar.NameBox.SelectedText));
         }
 
-        Assert.Equal((0, SheetKit.Cell("A1")), (window.Workspace.Active!.ActiveSheet, cells.Position.Selection.Input));
+        Assert.Equal((Nth(0), SheetKit.Cell("A1")), (window.Workspace.Active!.ActiveSheet, cells.Position.Selection.Input));
         Type(window, "A1");
         Press(window, PhysicalKey.Enter);
         Assert.Equal((null, true), (window.Status.Message, cells.IsFocused));
@@ -293,10 +293,10 @@ public sealed class FormulaBarTests
 
         // The keys that go from sheet to sheet are those of the window, in the boxes too. They end the entry, so the keyboard is in the cells then.
         Press(window, PhysicalKey.PageDown, RawInputModifiers.Control);
-        Assert.Equal((1, true), (window.Workspace.Active!.ActiveSheet, cells.IsFocused));
+        Assert.Equal((Nth(1), true), (window.Workspace.Active!.ActiveSheet, cells.IsFocused));
         bar.NameBox.Focus();
         Press(window, PhysicalKey.PageUp, RawInputModifiers.Control);
-        Assert.Equal((0, SheetKit.Range("A3")), (window.Workspace.Active.ActiveSheet, cells.Position.Selection.Primary));
+        Assert.Equal((Nth(0), SheetKit.Range("A3")), (window.Workspace.Active.ActiveSheet, cells.Position.Selection.Primary));
         Assert.True(bar.NameBox.IsFocused);
 
         // Tab goes from one box to the other and then to the next cell.
@@ -414,18 +414,18 @@ public sealed class FormulaBarTests
     {
         using var fixture = new WindowFixture();
         using var second = new ManualResetEventSlim();
-        fixture.HoldBack(step => step.Sheet == 1 && step.StopRow > ReadSteps.First ? second : null);
+        fixture.HoldBack(step => step.Sheet == Nth(1) && step.StopRow > ReadSteps.First ? second : null);
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.BrokenBehind(300, 300)));
         await WaitAsync(() => window.Host.IsOpen);
         window.Host.Close();
         var tab = window.Workspace.Active!;
         var (cells, bar) = (tab.View.Cells, (FormulaBar)tab.View.FormulaBar!);
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         await WaitAsync(() => cells.Scene is not null);
         GoTo(cells, "A400:A500");
         Assert.Equal((Loading, "The selected rows are still being read."), (AutomationProperties.GetHelpText(bar.ContentBox), window.Status.Context));
         second.Set();
-        await WaitAsync(() => tab.Session.FailureOf(1) is not null);
+        await WaitAsync(() => tab.Session.FailureOf(Nth(1)) is not null);
         await WaitAsync(() => AutomationProperties.GetHelpText(bar.ContentBox) != Loading);
         Assert.Equal(
             ("The content of this cell could not be read.", "Some of the selected rows could not be read."),
@@ -440,7 +440,7 @@ public sealed class FormulaBarTests
         using var rest = new ManualResetEventSlim();
         fixture.HoldBack(rest, heldSheet: 1);
         var (window, cells, bar) = await OpenAsync(fixture, SampleFiles.Workbook(30, 30), isRead: false);
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         Pump();
         Assert.Null(cells.Scene);
         Press(window, PhysicalKey.F5);
@@ -561,7 +561,7 @@ public sealed class FormulaBarTests
     {
         using var fixture = new WindowFixture();
         var (window, cells, bar) = await OpenAsync(fixture, SampleFiles.WithChartSheet("visible"));
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         Pump();
         Assert.Equal((string.Empty, string.Empty), Shown(bar));
         Press(window, PhysicalKey.F5);

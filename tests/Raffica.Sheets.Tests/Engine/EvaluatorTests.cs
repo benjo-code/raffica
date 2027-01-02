@@ -42,14 +42,14 @@ public sealed class EvaluatorTests
         var book = CalcBook.With(("A1", 1), ("Z1", 5));
         var watcher = new Watcher();
 
-        var outcome = book.Evaluator.Calculate(Tree(book, "IF(A1=1,2,Z1)"), 0, default, isArray: false, watcher, out var result);
+        var outcome = book.Evaluator.Calculate(Tree(book, "IF(A1=1,2,Z1)"), Nth(0), default, isArray: false, watcher, out var result);
 
         Assert.Equal(Outcome.Calculated, outcome);
         Assert.Equal(Num(2), result![0, 0]);
         Assert.Equal(["0!A1"], watcher.Read);
 
         watcher.Read.Clear();
-        book.Evaluator.Calculate(Tree(book, "IFERROR(A1,Z1)"), 0, default, isArray: false, watcher, out _);
+        book.Evaluator.Calculate(Tree(book, "IFERROR(A1,Z1)"), Nth(0), default, isArray: false, watcher, out _);
         Assert.Equal(["0!A1"], watcher.Read);
     }
 
@@ -59,7 +59,7 @@ public sealed class EvaluatorTests
         var book = CalcBook.With(("A1", 1));
         var watcher = new Watcher { IsInterrupted = true };
 
-        var outcome = book.Evaluator.Calculate(Tree(book, "IFERROR(SUM(A:A),1)"), 0, default, isArray: false, watcher, out var result);
+        var outcome = book.Evaluator.Calculate(Tree(book, "IFERROR(SUM(A:A),1)"), Nth(0), default, isArray: false, watcher, out var result);
 
         Assert.Equal(Outcome.Interrupted, outcome);
         Assert.Null(result);
@@ -72,7 +72,7 @@ public sealed class EvaluatorTests
 
         foreach (var formula in new[] { "MEDIAN(A1)", "IFERROR(MEDIAN(A1),1)", "IFERROR(SUM(OFFSET(A1,{0,1},0)),1)", "IFERROR(_xlfn.XMATCH(1,A1:A2,3),1)", "IFERROR((A1,A1),1)" })
         {
-            var outcome = book.Evaluator.Calculate(Tree(book, formula), 0, default, isArray: false, null, out var result);
+            var outcome = book.Evaluator.Calculate(Tree(book, formula), Nth(0), default, isArray: false, null, out var result);
 
             Assert.True(outcome == Outcome.Refused && result is null, formula);
             Assert.Equal(Err(CellError.Name), book.One(formula));
@@ -94,7 +94,7 @@ public sealed class EvaluatorTests
         var book = new CalcBook(sheets: ["A", "B"]);
         book.Workbook.Sheets[1].IsLoaded = false;
 
-        Assert.Equal(Outcome.Refused, book.Evaluator.Calculate(Tree(book, "B!A1"), 0, default, isArray: false, null, out _));
+        Assert.Equal(Outcome.Refused, book.Evaluator.Calculate(Tree(book, "B!A1"), Nth(0), default, isArray: false, null, out _));
     }
 
     [Fact]
@@ -220,8 +220,8 @@ public sealed class EvaluatorTests
         var evaluator = new FormulaEvaluator(book.Workbook, options);
 
         // 400 cells read and 400 results; then more than 1,000 together.
-        Assert.Equal(Num(1), evaluator.Evaluate(0, default, "SUM(A1:J40*1)", isArray: true)[0, 0]);
-        Assert.Equal(Err(CellError.Name), evaluator.Evaluate(0, default, "SUM(A1:J40*1)+SUM(A1:J20*1)", isArray: true)[0, 0]);
+        Assert.Equal(Num(1), evaluator.Evaluate(Nth(0), default, "SUM(A1:J40*1)", isArray: true)[0, 0]);
+        Assert.Equal(Err(CellError.Name), evaluator.Evaluate(Nth(0), default, "SUM(A1:J40*1)+SUM(A1:J20*1)", isArray: true)[0, 0]);
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class EvaluatorTests
         Assert.Equal(32_767, book.One("A1&A1").TextLength);
     }
 
-    private static FormulaTree Tree(CalcBook book, string formula) => new TreeCache(book.Workbook).Of(0, default, formula);
+    private static FormulaTree Tree(CalcBook book, string formula) => new TreeCache(book.Workbook).Of(Nth(0), default, formula);
 
     private static CellValue OnASmallStack(Func<CellValue> calculate)
     {
@@ -261,7 +261,7 @@ public sealed class EvaluatorTests
 
         public bool IsInterrupted { get; set; }
 
-        public void Reads(int sheet, CellRange range) => Read.Add($"{sheet}!{range}");
+        public void Reads(SheetId sheet, CellRange range) => Read.Add($"{NumberOf(sheet)}!{range}");
     }
 
     [Theory]
@@ -279,7 +279,7 @@ public sealed class EvaluatorTests
         var book = CalcBook.With(("A1", "\U0001F600"));
         book.Workbook.CompatibilityVersion = 2;
 
-        var outcome = book.Evaluator.Calculate(Tree(book, formula), 0, default, isArray: false, null, out var result);
+        var outcome = book.Evaluator.Calculate(Tree(book, formula), Nth(0), default, isArray: false, null, out var result);
 
         Assert.True(outcome == Outcome.Refused && result is null, formula);
     }
@@ -332,7 +332,7 @@ public sealed class EvaluatorTests
         foreach (var formula in new[] { "A1+0", "YEAR(A1)", "-A1", "IFERROR(MONTH(A1),0)" })
         {
             var tree = Tree(book, formula);
-            var outcome = evaluator.Calculate(tree, 0, default, isArray: false, null, out var result);
+            var outcome = evaluator.Calculate(tree, Nth(0), default, isArray: false, null, out var result);
 
             Assert.True(outcome == Outcome.Refused && result is null, formula);
         }
@@ -353,6 +353,6 @@ public sealed class EvaluatorTests
         var book = CalcBook.With(("A1", text));
         var evaluator = new FormulaEvaluator(book.Workbook, new CalcOptions(CultureInfo.GetCultureInfo(culture), () => default));
 
-        Assert.Equal(Err(CellError.Value), evaluator.Evaluate(0, default, "A1+0", isArray: false)[0, 0]);
+        Assert.Equal(Err(CellError.Value), evaluator.Evaluate(Nth(0), default, "A1+0", isArray: false)[0, 0]);
     }
 }

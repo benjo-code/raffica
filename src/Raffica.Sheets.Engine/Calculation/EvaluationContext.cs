@@ -11,7 +11,7 @@ namespace Raffica.Sheets.Engine.Calculation;
 internal delegate CellValue ScalarBody(EvaluationContext context, ReadOnlySpan<CellValue> values);
 
 /// <summary>The calculation of one formula: its cell, and what the nodes of its tree give there.</summary>
-internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions options, int sheet, CellRef at, bool isArray, CellRange? fills, IReadWatcher? watcher, TreeCache trees)
+internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions options, SheetId sheet, CellRef at, bool isArray, CellRange? fills, IReadWatcher? watcher, TreeCache trees)
 {
     /// <summary>A sum or difference this many binary places below its first operand is what is left of numbers that cancel.</summary>
     private const int CancelledPlaces = 50;
@@ -434,7 +434,7 @@ internal sealed partial class EvaluationContext(Workbook workbook, CalcOptions o
 
         var cell = range.First;
         _ = Read(target, cell); // Only to wait for it: the range is known when it has been calculated.
-        var worksheet = workbook.Sheets[target];
+        var worksheet = workbook.Sheet(target);
         var id = worksheet.Cells.Formula(cell.Row, cell.Col);
         if (id < 0)
         {

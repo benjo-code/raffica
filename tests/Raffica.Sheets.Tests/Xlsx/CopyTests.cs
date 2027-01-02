@@ -121,7 +121,7 @@ public sealed class CopyTests : IDisposable
         Assert.True(copies > 30 && during > 1_000 && inserts > 15, $"{copies} copies, {during} edits, {inserts} inserts: too little was done.");
 
         static bool Insert(params EditBook[] books) =>
-            Array.ConvertAll(books, each => each.Editor.Insert(0, new CellRange(new CellRef(1, 0), new CellRef(1, 0)), ShiftKind.InsertRows).IsDone).All(isDone => isDone);
+            Array.ConvertAll(books, each => each.Editor.Insert(each.Workbook.Sheets.First(sheet => sheet.Kind == SheetKind.Cells).Id, new CellRange(new CellRef(1, 0), new CellRef(1, 0)), ShiftKind.InsertRows).IsDone).All(isDone => isDone);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class CopyTests : IDisposable
         using var file = XlsxFile.Open(BookPath);
         file.ReadAll(Token);
         var book = new EditBook(file.Workbook);
-        EditBook.Done(book.Editor.Insert(0, EditBook.Range("A1:A1"), ShiftKind.InsertRows));
+        EditBook.Done(book.Editor.Insert(Nth(0), EditBook.Range("A1:A1"), ShiftKind.InsertRows));
         var (stamp, marks, reads) = (file.Stamp, book.Marks(), file.MovingPartsRead);
 
         for (var i = 0; i < 2; i++)
@@ -157,7 +157,7 @@ public sealed class CopyTests : IDisposable
             await XlsxFile.WriteCopyAsync(file.Freeze(), CopyPath, Token);
         }
 
-        Assert.Equal((BookPath, stamp, marks, 1, reads), (file.Path, file.Stamp, book.Marks(), file.Workbook.Shifts.Count, file.MovingPartsRead));
+        Assert.Equal((BookPath, stamp, marks, 1, reads), (file.Path, file.Stamp, book.Marks(), file.Workbook.Changes.Count, file.MovingPartsRead));
 
         // The save has everything to do still, the notes and pictures that go with the cells included.
         var expected = await SavedPackage.SaveAsync(file);
@@ -167,7 +167,7 @@ public sealed class CopyTests : IDisposable
         Assert.Equal(expected[ObjectBook.Drawing], copy[ObjectBook.Drawing]);
         Assert.Equal(expected[ObjectBook.Chart], copy[ObjectBook.Chart]);
         await file.SaveAsync(BookPath, token: Token);
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
     }
 
     // A copy follows every shift since the file was opened, also those that a save has brought into the file since.
@@ -200,9 +200,9 @@ public sealed class CopyTests : IDisposable
             {
                 "undo" => book.Editor.Undo(),
                 "cell" => book.Set("A1", 7),
-                "other sheet" => book.Editor.Insert(1, EditBook.Range("A1:A1"), ShiftKind.InsertRows),
-                _ when step.StartsWith("insert", StringComparison.Ordinal) => book.Editor.Insert(0, EditBook.Range($"A{row}:A{row}"), ShiftKind.InsertRows),
-                _ => book.Editor.Delete(0, EditBook.Range($"A{row}:A{row}"), ShiftKind.DeleteRows),
+                "other sheet" => book.Editor.Insert(Nth(1), EditBook.Range("A1:A1"), ShiftKind.InsertRows),
+                _ when step.StartsWith("insert", StringComparison.Ordinal) => book.Editor.Insert(Nth(0), EditBook.Range($"A{row}:A{row}"), ShiftKind.InsertRows),
+                _ => book.Editor.Delete(Nth(0), EditBook.Range($"A{row}:A{row}"), ShiftKind.DeleteRows),
             });
         }
 
@@ -359,7 +359,7 @@ public sealed class CopyTests : IDisposable
         file.Workbook.Sheets[0].SetValue(default, CellValue.Num(5));
         var expected = WithFullCalc(file.Workbook);
         var frozen = file.Freeze();
-        file.Workbook.ActiveSheet = 1;
+        file.Workbook.ActiveSheet = Nth(1);
         await file.SaveAsync(BookPath, token: Token);
 
         await XlsxFile.WriteCopyAsync(frozen, CopyPath, Token);

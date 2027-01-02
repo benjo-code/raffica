@@ -30,7 +30,7 @@ internal sealed class SavedPackage
 
     public List<string> Names { get; } = [];
 
-    public XlsxSaveReport? Report { get; private init; }
+    public XlsxSaveReport? Report { get; init; }
 
     public byte[] this[string name] => _entries[name];
 

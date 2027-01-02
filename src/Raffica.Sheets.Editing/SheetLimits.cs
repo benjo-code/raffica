@@ -14,4 +14,7 @@ internal static class SheetLimits
 
     /// <summary>The most formats of cells.</summary>
     public const int MaxCellFormats = 65_490;
+
+    /// <summary>The most sheets. Each is an entry of the file, which has others too: drawings, notes, tables. The reader takes 10,000 entries.</summary>
+    public const int MaxSheets = 5_000;
 }

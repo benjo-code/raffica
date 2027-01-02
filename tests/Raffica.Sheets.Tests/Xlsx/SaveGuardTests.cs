@@ -227,7 +227,7 @@ public sealed class SaveGuardTests : IDisposable
         const string View = "<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews>";
         var bytes = new XlsxBuilder().Sheet(before: View.Replace("<sheetView ", "<sheetView tabSelected=\"1\" ", StringComparison.Ordinal)).Sheet(before: View).Sheet("<row r=\"1\"><c r=\"A1\"><v>3</v></c></row>", before: View).Build();
         using var file = OpenBook(bytes);
-        file.Workbook.ActiveSheet = 2;
+        file.Workbook.ActiveSheet = Nth(2);
         Damage(file, Third, text => text.Replace(old, replacement, StringComparison.Ordinal));
 
         await AssertStopped(file, XlsxSaveProblem.PartsChanged, Third);

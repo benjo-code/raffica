@@ -2,8 +2,8 @@ namespace Raffica.Sheets.Model;
 
 // Two records of this file with equal lists are not equal by ==, because a list is compared by reference: WorkbookComparer compares them by content.
 
-/// <summary>A defined name. <paramref name="SheetIndex"/> is the zero-based sheet it is limited to, null for the whole workbook.</summary>
-public sealed record DefinedName(string Name, int? SheetIndex, string Formula, bool Hidden, IReadOnlyList<RawAttr> OtherAttributes);
+/// <summary>A defined name. <paramref name="Sheet"/> is the sheet it is limited to, null for the whole workbook.</summary>
+public sealed record DefinedName(string Name, SheetId? Sheet, string Formula, bool Hidden, IReadOnlyList<RawAttr> OtherAttributes);
 
 /// <summary>How the workbook is calculated.</summary>
 public sealed record CalcSettings(bool Manual, bool FullCalcOnLoad, IReadOnlyList<RawAttr> OtherAttributes)

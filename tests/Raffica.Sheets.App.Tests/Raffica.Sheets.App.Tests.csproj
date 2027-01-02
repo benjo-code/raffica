@@ -17,6 +17,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\TestData.cs" Link="Shared\TestData.cs" />
+    <Compile Include="..\Shared\SheetIds.cs" Link="Shared\SheetIds.cs" />
+    <Using Include="Raffica.TestSupport.SheetIds" Static="true" />
     <Compile Include="..\Shared\ManualRecoveryClock.cs" Link="Shared\ManualRecoveryClock.cs" />
     <Compile Include="..\Shared\RecoverySteps.cs" Link="Shared\RecoverySteps.cs" />
     <!-- The key-tip and label fit checks of the shell tests (internal types), reused for the ribbon of Sheets. -->

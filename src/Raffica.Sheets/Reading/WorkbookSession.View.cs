@@ -19,7 +19,7 @@ internal sealed partial class WorkbookSession
     /// <summary>
     /// Says which cells of a sheet are on screen, without the frozen ones. The same ones again cost nothing, so whoever draws can say it with each frame.
     /// </summary>
-    public void ShowView(int sheet, CellRange view)
+    public void ShowView(SheetId sheet, CellRange view)
     {
         CheckSheet(sheet);
         var shown = new Shown(sheet, ViewFacts.OnSheet(view));
@@ -43,7 +43,7 @@ internal sealed partial class WorkbookSession
 
     // Until the formulas were read nobody knows of one that has no value yet, or that the file wants to have calculated: so the view itself is asked.
     private bool HasViewToLookAt() =>
-        _shown.Sheet >= 0 && !_isRestDue && HasFormulasToRead && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && _looked != (_shown, scene);
+        _shown.Sheet != SheetId.None && !_isRestDue && HasFormulasToRead && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && _looked != (_shown, scene);
 
     private void LookAtView()
     {
@@ -68,7 +68,7 @@ internal sealed partial class WorkbookSession
     }
 
     private bool HasViewToTell() =>
-        _shown.Sheet >= 0 && _shown != _untold && HasMarks && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && !scene.Facts.Area.Contains(_shown.View);
+        _shown.Sheet != SheetId.None && _shown != _untold && HasMarks && Scene(_shown.Sheet) is { Sheet.IsComplete: true } scene && !scene.Facts.Area.Contains(_shown.View);
 
     private void TellAboutView()
     {
@@ -95,22 +95,22 @@ internal sealed partial class WorkbookSession
     /// What is known of a sheet. While something waits nothing is asked of one that is not in view, and nothing is said: the next <see cref="ShowView"/> asks. While sheets
     /// are still to be read nobody knows what an edit reaches through their formulas, so every formula waits, as the calculator has it with formulas it has not read yet.
     /// </summary>
-    private ViewFacts FactsOf(int sheet, GridSheet captured, ConditionalRules rules)
+    private ViewFacts FactsOf(SheetId sheet, GridSheet captured, ConditionalRules rules)
     {
         _seams.BeforeScene?.Invoke(sheet);
         var facts = MarksOf(sheet, captured);
         return captured.IsComplete && AnswersToShow(sheet, rules.Formulas) is { } answers ? facts with { Answers = answers } : facts;
     }
 
-    private ViewFacts MarksOf(int sheet, GridSheet captured) =>
+    private ViewFacts MarksOf(SheetId sheet, GridSheet captured) =>
         !captured.IsComplete ? ViewFacts.None
         : !HasMarks ? ViewFacts.AllCurrent
         : _calculator is null || _isSheetNew || sheet != _shown.Sheet ? ViewFacts.None
         : ViewFacts.Of(_calculator, sheet, _shown.View, (captured.FrozenFrom, captured.FrozenTo), AllWait);
 
-    /// <summary>The cells of a sheet that are on screen; -1 stands for no sheet.</summary>
-    private readonly record struct Shown(int Sheet, CellRange View)
+    /// <summary>The cells of a sheet that are on screen; <see cref="SheetId.None"/> stands for no sheet.</summary>
+    private readonly record struct Shown(SheetId Sheet, CellRange View)
     {
-        public static Shown Nothing { get; } = new(-1, default);
+        public static Shown Nothing { get; } = new(SheetId.None, default);
     }
 }

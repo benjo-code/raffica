@@ -14,19 +14,19 @@ public sealed class SessionSurvivalTests : SessionFixture
     public async Task AnEditWhoseSceneCannotBeMadeCountsAndTheNextOneIsShown()
     {
         var session = await ReadAsync(Workbook(Numbers(3), Numbers(3)));
-        var before = session.Scene(0)!;
+        var before = session.Scene(Nth(0))!;
         BeforeScene = BreakFirst;
-        var reply = await DoneAsync(session.EditAsync(0, Type(0, "A2", 10)));
+        var reply = await DoneAsync(session.EditAsync(Nth(0), Type(0, "A2", 10)));
         await UntilIdleAsync(session);
 
         Assert.True(reply.Outcome.IsDone);
         Assert.Equal((reply.State, true, true), (session.Status.State, session.Status.CanUndo, session.Status.HasUnshown));
-        Assert.Same(before, session.Scene(0));
+        Assert.Same(before, session.Scene(Nth(0)));
         Assert.False(session.Stopped.IsCompleted);
 
         // It is tried again with the next change, and everything is there.
         BeforeScene = null;
-        await DoneAsync(session.EditAsync(0, Type(0, "A3", 20)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A3", 20)));
         Assert.Equal((CellValue.Num(10), CellValue.Num(20)), (ValueOf(session, 0, "A2"), ValueOf(session, 0, "A3")));
         Assert.False(session.Status.HasUnshown);
         ExpectedFaults = 1;
@@ -36,19 +36,19 @@ public sealed class SessionSurvivalTests : SessionFixture
     public async Task AViewOfWhoseCellsNothingCanBeSaidIsNotAskedForEver()
     {
         var session = await ReadAsync(Workbook(Rows(3, i => Formula($"B{i}", $"B{i}", 0))));
-        session.ShowView(0, Range("A1:C3"));
-        await DoneAsync(session.EditAsync(0, TypeFormula(0, "C1", "C1+1")));
+        session.ShowView(Nth(0), Range("A1:C3"));
+        await DoneAsync(session.EditAsync(Nth(0), TypeFormula(0, "C1", "C1+1")));
         await UntilIdleAsync(session);
         Assert.Equal(CellMark.Circular, MarkOf(session, 0, "C1"));
 
         BeforeScene = BreakFirst;
-        session.ShowView(0, Range("A500:C600"));
+        session.ShowView(Nth(0), Range("A500:C600"));
         await UntilIdleAsync(session);
         Assert.False(session.Stopped.IsCompleted);
         BeforeScene = null;
-        session.ShowView(0, Range("A1000:C1100"));
+        session.ShowView(Nth(0), Range("A1000:C1100"));
         await UntilIdleAsync(session);
-        Assert.True(session.Scene(0)!.Facts.Area.Contains(At("A1050")));
+        Assert.True(session.Scene(Nth(0))!.Facts.Area.Contains(At("A1050")));
         ExpectedFaults = 1;
     }
 
@@ -64,7 +64,7 @@ public sealed class SessionSurvivalTests : SessionFixture
     public async Task AnUndoWhoseSceneCannotBeMadeCounts()
     {
         var session = await ReadAsync(Workbook(Numbers(3)));
-        await DoneAsync(session.EditAsync(0, Type(0, "A2", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A2", 10)));
         BeforeScene = BreakFirst;
         Assert.True((await DoneAsync(session.EditAsync(editor => editor.Undo()))).Outcome.IsDone);
         await UntilIdleAsync(session);
@@ -86,18 +86,18 @@ public sealed class SessionSurvivalTests : SessionFixture
         var session = await ReadAsync(Write(new XlsxBuilder().Sheet(Numbers(300), after: TopRule).Build()));
         Assert.Null(session.Failure);
         Break();
-        var reply = await DoneAsync(session.EditAsync(0, Type(0, "A2", 1000)));
+        var reply = await DoneAsync(session.EditAsync(Nth(0), Type(0, "A2", 1000)));
         await UntilIdleAsync(session);
 
         // Better no colour than a former one, and it is said that there is one less.
-        var scene = session.Scene(0)!;
+        var scene = session.Scene(Nth(0))!;
         Assert.Equal((reply.State, CellValue.Num(1000), 1), (scene.State, ValueOf(session, 0, "A2"), scene.SkippedRules));
         Assert.Equal((CalcPhase.Idle, false), (session.Status.Calculation.Phase, session.Status.HasUnshown));
 
         BeforeRules = null;
-        await DoneAsync(session.EditAsync(0, Type(0, "A3", 2000)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A3", 2000)));
         await UntilIdleAsync(session);
-        Assert.Equal(0, session.Scene(0)!.SkippedRules);
+        Assert.Equal(0, session.Scene(Nth(0))!.SkippedRules);
         ExpectedFaults = isWhileReading ? 2 : 1;
     }
 }

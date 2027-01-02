@@ -822,6 +822,27 @@
   <data name="RefusedCannotMove" xml:space="preserve">
     <value>Etwas auf diesem Blatt kann den Zellen nicht folgen.</value>
   </data>
+  <data name="RefusedSheetName" xml:space="preserve">
+    <value>Ein Blatt kann diesen Namen nicht haben.</value>
+  </data>
+  <data name="RefusedLastSheet" xml:space="preserve">
+    <value>Eine Arbeitsmappe braucht mindestens ein sichtbares Blatt mit Zellen.</value>
+  </data>
+  <data name="RefusedStructureProtected" xml:space="preserve">
+    <value>Die Struktur dieser Arbeitsmappe ist geschützt, deshalb lassen sich ihre Blätter nicht ändern.</value>
+  </data>
+  <data name="RefusedSharedWorkbook" xml:space="preserve">
+    <value>Diese Arbeitsmappe ist für mehrere Personen freigegeben, deshalb lassen sich ihre Blätter nicht ändern.</value>
+  </data>
+  <data name="RefusedSheetSpan" xml:space="preserve">
+    <value>Eine Formel liest mehrere Blätter von diesem bis zu einem anderen und würde danach andere lesen.</value>
+  </data>
+  <data name="RefusedCannotChangeSheet" xml:space="preserve">
+    <value>Etwas in dieser Arbeitsmappe nennt das Blatt und kann der Änderung nicht folgen.</value>
+  </data>
+  <data name="RefusedNameTaken" xml:space="preserve">
+    <value>Ein Name, der zu diesem Blatt gehört, wird auf einem anderen Blatt verwendet, und die Arbeitsmappe hat bereits einen gleichen Namen.</value>
+  </data>
   <data name="CannotUndoTitle" xml:space="preserve">
     <value>Das lässt sich nicht rückgängig machen</value>
   </data>

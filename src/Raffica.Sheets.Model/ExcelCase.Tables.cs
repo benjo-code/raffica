@@ -1,4 +1,4 @@
-namespace Raffica.Sheets.Engine.Values;
+namespace Raffica.Sheets.Model;
 
 // The case of every character from U+0080, as Excel 16.0 build 20625 has it (2026-12-27). The tables are complete, so that a result does not depend on the
 // ICU of the system (macOS knows other letters than Windows and Linux). One run is four characters: first, last, step and the distance to the other case,

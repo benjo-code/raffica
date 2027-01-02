@@ -190,6 +190,7 @@ internal sealed class Lexer
 
     private void Error(int start, CellError error, int length)
     {
+        var target = _at;
         _at += length;
 
         // What Excel leaves of a reference to a deleted sheet: "#REF!A1".
@@ -203,7 +204,7 @@ internal sealed class Lexer
             }
         }
 
-        Add(new Token { Kind = TokenKind.Error, Start = start, Length = 0, Error = error, IsFileOnly = isFileOnly, Text = "" });
+        Add(new Token { Kind = TokenKind.Error, Start = start, Length = 0, TargetStart = target, Error = error, IsFileOnly = isFileOnly, Text = "" });
     }
 
     // Excel reads a constant below the smallest normal number as 0.
@@ -284,9 +285,12 @@ internal sealed class Lexer
         }
         else
         {
-            Add(new Token { Kind = TokenKind.Unsupported, Start = start, Length = 0, Unsupported = NotSupported.StructuredReference, Text = "" });
+            StructuredReference(start, start);
         }
     }
+
+    private void StructuredReference(int start, int target) =>
+        Add(new Token { Kind = TokenKind.Unsupported, Start = start, Length = 0, TargetStart = target, Unsupported = NotSupported.StructuredReference, Text = "" });
 
     /// <summary>Brackets nest, and in a column name an apostrophe escapes the next character.</summary>
     private int BracketEnd(int start)
@@ -313,9 +317,18 @@ internal sealed class Lexer
     /// <summary>Takes what stands behind the "!" of a part that is not supported into its one token.</summary>
     private void Unsupported(int start, NotSupported why)
     {
-        var space = _space;
+        var (space, target) = (_space, _at);
         Target(start, "");
-        _tokens[^1] = new Token { Kind = TokenKind.Unsupported, Start = start, Length = _at - start, SpaceBefore = space, Unsupported = why, Text = "" };
+        _tokens[^1] = new Token
+        {
+            Kind = TokenKind.Unsupported,
+            Start = start,
+            Length = _at - start,
+            TargetStart = target,
+            SpaceBefore = space,
+            Unsupported = why,
+            Text = "",
+        };
     }
 
     /// <summary>What may stand behind a sheet: a reference, a name or #REF!.</summary>
@@ -347,7 +360,7 @@ internal sealed class Lexer
             if (CharAt(end) == '[')
             {
                 _at = BracketEnd(end);
-                Add(new Token { Kind = TokenKind.Unsupported, Start = start, Length = 0, Unsupported = NotSupported.StructuredReference, Text = "" });
+                StructuredReference(start, target);
             }
             else if (!TryReference(start, sheet, target))
             {
@@ -452,7 +465,7 @@ internal sealed class Lexer
                 return;
             case '[':
                 _at = BracketEnd(end);
-                Add(new Token { Kind = TokenKind.Unsupported, Start = start, Length = 0, Unsupported = NotSupported.StructuredReference, Text = "" });
+                StructuredReference(start, start);
                 return;
             case ':' when !hasDollar && IsSheetSpan(start, end, out var mark):
                 _at = mark + 1;

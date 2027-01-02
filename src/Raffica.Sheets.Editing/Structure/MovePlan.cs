@@ -25,7 +25,7 @@ internal sealed class MovePlan
     public MovePlan(Workbook workbook, Shift shift)
     {
         (_workbook, _places) = (workbook, new MovePlaces(shift));
-        (_from, _to) = (workbook.Sheets[_places.FromSheet], workbook.Sheets[_places.ToSheet]);
+        (_from, _to) = (workbook.Sheet(_places.FromSheet), workbook.Sheet(_places.ToSheet));
         _tiling = new Tiling(_places.Source, _places.Target);
         _follower = new FormulaFollower(workbook, shift);
     }
@@ -34,13 +34,13 @@ internal sealed class MovePlan
     public CellRange Target => _places.Target;
 
     /// <summary>The sheets that are changed.</summary>
-    public IReadOnlyList<int> Sheets => [.. _sheets.Select(plan => plan.Sheet.Index)];
+    public IReadOnlyList<SheetId> Sheets => [.. _sheets.Select(plan => plan.Sheet.Id)];
 
     /// <summary>
     /// The ranges that the calculator has to know of besides the moved cells and those they replace. They are the same before and after the move, so they serve its undo
     /// too.
     /// </summary>
-    public IReadOnlyList<(int Sheet, CellRange Range)> Told => [.. _sheets.SelectMany(plan => plan.Formulas.Told.Select(range => (plan.Sheet.Index, range)))];
+    public IReadOnlyList<(SheetId Sheet, CellRange Range)> Told => [.. _sheets.SelectMany(plan => plan.Formulas.Told.Select(range => (plan.Sheet.Id, range)))];
 
     /// <summary>Finds out what is to be done, or why it cannot be done.</summary>
     public Reason Make()
@@ -95,7 +95,7 @@ internal sealed class MovePlan
         }
 
         // First of all formulas, so that an array formula that would be cut is what is said.
-        var formulas = sheets.ConvertAll(sheet => new FormulaPlan(_workbook, sheet, _follower, sheet == _from || sheet == _to ? _places.On(sheet.Index) : null, changedNames));
+        var formulas = sheets.ConvertAll(sheet => new FormulaPlan(_workbook, sheet, _follower, sheet == _from || sheet == _to ? _places.On(sheet.Id) : null, changedNames));
         _carried = _places.LeavesSheet ? new FormulaPlan(_workbook, _from, _follower, _places.Arrivals(), changedNames, _to) : formulas[sheets.IndexOf(_from)];
         foreach (var plan in _places.LeavesSheet ? formulas.Append(_carried) : formulas)
         {
@@ -114,7 +114,7 @@ internal sealed class MovePlan
                 return MoveObstacle.Table;
             }
 
-            if (!RuleLists.TryFollow(sheet, new MoveRules(_follower, _places, sheet.Index), out var formats, out var validations))
+            if (!RuleLists.TryFollow(sheet, new MoveRules(_follower, _places, sheet.Id), out var formats, out var validations))
             {
                 return MoveObstacle.Rule;
             }
@@ -229,12 +229,12 @@ internal sealed class MovePlan
         return tables.Exists(table => merges.Exists(table.Range.Overlaps) || arrays.Exists(array => array.Overlaps(table.Range)));
     }
 
-    private List<int> FiltersThatStay(MoveElements elements, MoveElements others)
+    private List<SheetId> FiltersThatStay(MoveElements elements, MoveElements others)
     {
-        List<int> sheets = _places.LeavesSheet || elements.KeepsFilter ? [_from.Index] : [];
+        List<SheetId> sheets = _places.LeavesSheet || elements.KeepsFilter ? [_from.Id] : [];
         if (_places.LeavesSheet || others.KeepsFilter)
         {
-            sheets.Add(_to.Index);
+            sheets.Add(_to.Id);
         }
 
         return sheets;

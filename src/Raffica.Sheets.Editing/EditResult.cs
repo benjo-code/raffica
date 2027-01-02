@@ -9,7 +9,7 @@ namespace Raffica.Sheets.Editing;
 public sealed record EditOptions(int MaxSteps = 1000, long MaxBytes = 16L << 20, bool AllowUnrecorded = false);
 
 /// <summary>What became of an edit. <paramref name="Changed"/> are the ranges the user edited, none for a refusal; the results of formulas elsewhere may follow from them.</summary>
-public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(int Sheet, CellRange Range)> Changed)
+public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(SheetId Sheet, CellRange Range)> Changed)
 {
     /// <summary>Whether the edit was made.</summary>
     public bool IsDone => Refusal == EditRefusal.None;
@@ -24,12 +24,21 @@ public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(in
     public LeftOut LeftOut { get; init; }
 
     /// <summary>
-    /// What stands in the way when the refusal is <see cref="EditRefusal.CannotMove"/>, and <see cref="MoveObstacle.None"/> with every other one. When there are several
-    /// things, it is the first that was found.
+    /// What stands in the way when the refusal is <see cref="EditRefusal.CannotMove"/> or <see cref="EditRefusal.CannotChangeSheet"/>, and <see cref="MoveObstacle.None"/>
+    /// with every other one. When there are several things, it is the first that was found.
     /// </summary>
     public MoveObstacle Obstacle { get; init; }
 
-    internal static EditOutcome Refused(Reason reason) => new(reason.Refusal, []) { Obstacle = reason.Obstacle };
+    /// <summary>What is wrong with the name of a sheet when the refusal is <see cref="EditRefusal.SheetName"/>, and <see cref="SheetNameProblem.None"/> with every other one.</summary>
+    public SheetNameProblem NameProblem { get; init; }
+
+    /// <summary>
+    /// The sheet to show after a sheet was added, renamed, deleted or moved: the active one, and after an undo or redo the sheet that it was about, as long as it is there
+    /// and can be shown. Null after an edit of cells.
+    /// </summary>
+    public SheetId? Sheet { get; init; }
+
+    internal static EditOutcome Refused(Reason reason) => new(reason.Refusal, []) { Obstacle = reason.Obstacle, NameProblem = reason.NameProblem };
 }
 
 /// <summary>What <see cref="WorkbookEditor.Copy"/> takes along and a paste of a <see cref="Clipboard.CellFragment"/> cannot.</summary>

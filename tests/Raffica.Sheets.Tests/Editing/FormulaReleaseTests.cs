@@ -52,7 +52,7 @@ public sealed class FormulaReleaseTests
         Assert.Equal(0, book.Editor.Failures);
         GC.KeepAlive(book);
 
-        static void Insert(EditBook book) => Done(book.Editor.Insert(0, Rows("A1"), ShiftKind.InsertRows));
+        static void Insert(EditBook book) => Done(book.Editor.Insert(Nth(0), Rows("A1"), ShiftKind.InsertRows));
 
         static long Heap()
         {
@@ -116,13 +116,13 @@ public sealed class FormulaReleaseTests
         {
             // One that is among nothing else: "J4" says how far it spills.
             Done(each.Set("J4", 4));
-            Done(each.Editor.Copy(0, Range("C1"), 0, Range("L1"), PasteWhat.All));
+            Done(each.Editor.Copy(Nth(0), Range("C1"), Nth(0), Range("L1"), PasteWhat.All));
             Done(each.Formula("N1", "L3*2"));
             each.Run();
             Assert.Equal(CellValue.Num(6), each["N1"]);
 
             // No formula has moved to another cell, but the calculator reads all of them again.
-            Done(each.Editor.Insert(0, Rows("A15"), ShiftKind.InsertRows));
+            Done(each.Editor.Insert(Nth(0), Rows("A15"), ShiftKind.InsertRows));
             Assert.False(each.Calculator.IsPrepared);
             Done(each.Clear("L1"));
             Done(each.Set("K1", 1));
@@ -181,17 +181,17 @@ public sealed class FormulaReleaseTests
         table.SkipTo(FormulaTable.MaxCount - left);
         var marks = book.Marks();
 
-        var outcome = book.Editor.Insert(0, Rows("A1"), ShiftKind.InsertRows);
+        var outcome = book.Editor.Insert(Nth(0), Rows("A1"), ShiftKind.InsertRows);
 
         Assert.Equal((EditRefusal.TooLarge, MoveObstacle.None, marks), (outcome.Refusal, outcome.Obstacle, book.Marks()));
-        Assert.Equal((FormulaTable.MaxCount - left, 0), (table.Count, book.Workbook.Shifts.Count));
+        Assert.Equal((FormulaTable.MaxCount - left, 0), (table.Count, book.Workbook.Changes.Count));
         AssertSame(twin.Workbook, book.Workbook);
 
         // Whatever needs fewer goes on as before, also a shift.
         foreach (var each in (EditBook[])[book, twin])
         {
             Done(each.Set("B7", 5));
-            Done(each.Editor.Insert(0, Rows("A3500"), ShiftKind.InsertRows));
+            Done(each.Editor.Insert(Nth(0), Rows("A3500"), ShiftKind.InsertRows));
             each.Run();
             Done(each.Editor.Undo());
             each.Run();
@@ -206,10 +206,10 @@ public sealed class FormulaReleaseTests
     {
         var book = WithFormulasOnTwoSheets();
         book.Workbook.Sheets[1].Formulas.SkipTo(FormulaTable.MaxCount - 3_000);
-        Done(book.Editor.Insert(0, Rows("A1"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Rows("A1"), ShiftKind.InsertRows));
         Assert.Equal(FormulaTable.MaxCount, book.Workbook.Sheets[1].Formulas.Count);
         Assert.Equal("Sheet1!A3001*2", book.Workbook.Sheets[1].FormulaText(new CellRef(2_999, 2)));
-        Assert.Equal(EditRefusal.TooLarge, book.Editor.SetFormula(1, At("K1"), "1").Refusal);
+        Assert.Equal(EditRefusal.TooLarge, book.Editor.SetFormula(Nth(1), At("K1"), "1").Refusal);
         Done(book.Editor.Undo());
         Assert.Equal("Sheet1!A3000*2", book.Workbook.Sheets[1].FormulaText(new CellRef(2_999, 2)));
     }

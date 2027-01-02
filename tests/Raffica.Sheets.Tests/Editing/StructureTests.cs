@@ -21,27 +21,27 @@ public sealed class StructureTests
 
     private static readonly Dictionary<string, (Reason Reason, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
     {
-        ["part of an array"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows)),
-        ["part of an array in a deletion"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.Delete(0, Range("D3"), ShiftKind.DeleteCellsUp)),
-        ["sheet not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Sheet.IsLoaded = false), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
-        ["other sheet not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Workbook.Sheets[1].IsLoaded = false), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
-        ["hidden rows of a sheet not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Sheet.IsLoaded = false), book => book.Editor.SetHidden(0, 1, 1, rows: true, hidden: true)),
-        ["lost formulas"] = (EditRefusal.LostFormulas, () => With(book => book.Workbook.Sheets[1].HasLostFormulas = true), book => book.Editor.Delete(0, Range("A9"), ShiftKind.DeleteRows)),
-        ["history"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => book.Editor.Delete(0, Range("A5"), ShiftKind.DeleteRows)),
-        ["cells pushed off"] = (EditRefusal.WouldPushCellsOff, () => With(book => Done(book.Set("A1048575", 1))), book => book.Editor.Insert(0, Range("A9:A10"), ShiftKind.InsertRows)),
-        ["cells pushed off to the right"] = (EditRefusal.WouldPushCellsOff, () => With(book => Done(book.Set("XFD5", 1))), book => book.Editor.Insert(0, Range("C5"), ShiftKind.InsertCellsRight)),
-        ["merge pushed off"] = (EditRefusal.WouldPushCellsOff, () => With(book => book.Sheet.Merges.Add(Range("A1048575:B1048576"))), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
-        ["split merge"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.Insert(0, Range("H1"), ShiftKind.InsertCellsDown)),
-        ["split table"] = (EditRefusal.SplitsTable, WithTable, book => book.Editor.Insert(0, Range("A2"), ShiftKind.InsertCellsDown)),
-        ["header row of a table"] = (EditRefusal.TableHeader, WithTable, book => book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteRows)),
-        ["fixed parts"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.FixedParts = MoveObstacle.PivotTable), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
-        ["a file that cannot be read"] = (EditRefusal.FileNotReadable, () => With(book => book.Workbook.ObstacleTo = _ => throw new IOException()), book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
+        ["part of an array"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows)),
+        ["part of an array in a deletion"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.Delete(Nth(0), Range("D3"), ShiftKind.DeleteCellsUp)),
+        ["sheet not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Sheet.IsLoaded = false), book => book.Editor.Insert(Nth(0), Range("A9"), ShiftKind.InsertRows)),
+        ["other sheet not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Workbook.Sheets[1].IsLoaded = false), book => book.Editor.Insert(Nth(0), Range("A9"), ShiftKind.InsertRows)),
+        ["hidden rows of a sheet not loaded"] = (EditRefusal.SheetNotLoaded, () => With(book => book.Sheet.IsLoaded = false), book => book.Editor.SetHidden(Nth(0), 1, 1, rows: true, hidden: true)),
+        ["lost formulas"] = (EditRefusal.LostFormulas, () => With(book => book.Workbook.Sheets[1].HasLostFormulas = true), book => book.Editor.Delete(Nth(0), Range("A9"), ShiftKind.DeleteRows)),
+        ["history"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => book.Editor.Delete(Nth(0), Range("A5"), ShiftKind.DeleteRows)),
+        ["cells pushed off"] = (EditRefusal.WouldPushCellsOff, () => With(book => Done(book.Set("A1048575", 1))), book => book.Editor.Insert(Nth(0), Range("A9:A10"), ShiftKind.InsertRows)),
+        ["cells pushed off to the right"] = (EditRefusal.WouldPushCellsOff, () => With(book => Done(book.Set("XFD5", 1))), book => book.Editor.Insert(Nth(0), Range("C5"), ShiftKind.InsertCellsRight)),
+        ["merge pushed off"] = (EditRefusal.WouldPushCellsOff, () => With(book => book.Sheet.Merges.Add(Range("A1048575:B1048576"))), book => book.Editor.Insert(Nth(0), Range("A9"), ShiftKind.InsertRows)),
+        ["split merge"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.Insert(Nth(0), Range("H1"), ShiftKind.InsertCellsDown)),
+        ["split table"] = (EditRefusal.SplitsTable, WithTable, book => book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertCellsDown)),
+        ["header row of a table"] = (EditRefusal.TableHeader, WithTable, book => book.Editor.Delete(Nth(0), Range("A1"), ShiftKind.DeleteRows)),
+        ["fixed parts"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.FixedParts = MoveObstacle.PivotTable), book => book.Editor.Insert(Nth(0), Range("A9"), ShiftKind.InsertRows)),
+        ["a file that cannot be read"] = (EditRefusal.FileNotReadable, () => With(book => book.Workbook.ObstacleTo = _ => throw new IOException()), book => book.Editor.Insert(Nth(0), Range("A9"), ShiftKind.InsertRows)),
         ["rules of an extension"] = (MoveObstacle.NewerRules, () => With(book => book.Sheet.Unknown.Elements.Add(new UnknownElement("extLst", $"<extLst xmlns=\"{XlsxBuilder.Main}\"><ext uri=\"{{A}}\"/></extLst>"))),
-            book => book.Editor.Insert(0, Range("A9"), ShiftKind.InsertRows)),
-        ["a table that a formula names"] = (MoveObstacle.Formula, () => WithTableNamedBy("SUM(Table1)"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
-        ["a table that a name stands for"] = (MoveObstacle.Name, () => WithTableNamedBy(null, "Table1"), book => book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns)),
-        ["too many cells"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.Insert(0, Range("C8:CV1000000"), ShiftKind.InsertCellsDown)),
-        ["nothing hidden"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.SetHidden(0, 1, 3, rows: false, hidden: false)),
+            book => book.Editor.Insert(Nth(0), Range("A9"), ShiftKind.InsertRows)),
+        ["a table that a formula names"] = (MoveObstacle.Formula, () => WithTableNamedBy("SUM(Table1)"), book => book.Editor.Delete(Nth(0), Range("A1:B1"), ShiftKind.DeleteColumns)),
+        ["a table that a name stands for"] = (MoveObstacle.Name, () => WithTableNamedBy(null, "Table1"), book => book.Editor.Delete(Nth(0), Range("A1:B1"), ShiftKind.DeleteColumns)),
+        ["too many cells"] = (EditRefusal.TooLarge, () => Sample(), book => book.Editor.Insert(Nth(0), Range("C8:CV1000000"), ShiftKind.InsertCellsDown)),
+        ["nothing hidden"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.SetHidden(Nth(0), 1, 3, rows: false, hidden: false)),
     };
 
     public static TheoryData<string> Refusals() => [.. s_refused.Keys];
@@ -53,14 +53,14 @@ public sealed class StructureTests
         foreach (var each in (EditBook[])[original, book])
         {
             Done(each.Formula("J9", "A5*2"));
-            Done(each.Editor.SetFormula(1, At("A2"), "Sheet1!A5+1"));
+            Done(each.Editor.SetFormula(Nth(1), At("A2"), "Sheet1!A5+1"));
             each.Workbook.Names.Add(new DefinedName("Five", null, "Sheet1!$A$5", false, []));
             each.Calculator.Reset();
             Done(each.Formula("J10", "Five"));
             each.Run();
         }
 
-        Done(book.Editor.Delete(0, Range("A5"), ShiftKind.DeleteRows));
+        Done(book.Editor.Delete(Nth(0), Range("A5"), ShiftKind.DeleteRows));
         book.Run();
 
         Assert.Equal(("#REF!*2", "Five", "Sheet1!#REF!+1", "Sheet1!#REF!"), (book.FormulaOf("J8"), book.FormulaOf("J9"), book.Workbook.Sheets[1].FormulaText(At("A2")), book.Workbook.Names[0].Formula));
@@ -87,7 +87,7 @@ public sealed class StructureTests
     // The editor never says that a file is cut short. Only a formula that is typed can be a bad one, only a copy of values asks whether they are calculated, and no other cell gets into the totals of a table.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.TableTotals]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.NotCalculated, EditRefusal.HiddenByFilter, EditRefusal.TableTotals, .. OfSheets]).Order(),
         s_refused.Values.Select(each => each.Reason.Refusal).Distinct().Order());
 
     /// <summary>
@@ -140,7 +140,7 @@ public sealed class StructureTests
     /// <summary>Shifts of every kind near the start of each sheet, large deletions, and cells that go elsewhere on their sheet and to the next one.</summary>
     private static IEnumerable<Func<WorkbookEditor, EditOutcome>> EveryWay(Workbook workbook)
     {
-        var sheets = workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).Select(sheet => sheet.Index).Take(6).ToList();
+        var sheets = workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).Select(sheet => sheet.Id).Take(6).ToList();
         foreach (var sheet in sheets)
         {
             foreach (var area in (CellRange[])[Range("A1"), Range("B2:C4"), Range("A1:H40")])
@@ -166,12 +166,12 @@ public sealed class StructureTests
     {
         var book = Sample();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Insert(0, Range("A1"), ShiftKind.DeleteRows));
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Delete(0, Range("A1"), ShiftKind.InsertRows));
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Insert(0, Range("A1"), ShiftKind.Move));
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.SetHidden(0, 0, 0, rows: true, hidden: true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.SetHidden(0, CellRef.MaxColumns - 1, 2, rows: false, hidden: true));
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.SetHidden(0, -1, 2, rows: true, hidden: true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.DeleteRows));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Delete(Nth(0), Range("A1"), ShiftKind.InsertRows));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.Move));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.SetHidden(Nth(0), 0, 0, rows: true, hidden: true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.SetHidden(Nth(0), CellRef.MaxColumns - 1, 2, rows: false, hidden: true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.SetHidden(Nth(0), -1, 2, rows: true, hidden: true));
     }
 
     [Fact]
@@ -181,14 +181,14 @@ public sealed class StructureTests
         Done(book.Style("B7", Red));
 
         // Row 7 is bold with one red cell, column F is red.
-        Done(book.Editor.Insert(0, Range("A8:A9"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A8:A9"), ShiftKind.InsertRows));
         Assert.Equal((Bold, Red, Bold, 0), (book.StyleOf("C9"), book.StyleOf("B8"), book.StyleOf("Z8"), book.StyleOf("Z10")));
-        Done(book.Editor.Insert(0, Range("G1"), ShiftKind.InsertColumns));
+        Done(book.Editor.Insert(Nth(0), Range("G1"), ShiftKind.InsertColumns));
         Assert.Equal((Red, Red, 0), (book.StyleOf("F4"), book.StyleOf("G4"), book.StyleOf("H4")));
         Assert.Equal((12d, true), (book.Sheet.Columns[0].Width!.Value, book.Sheet.Columns[0].Max == 6));
 
         // The first row has none above it.
-        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows));
         Assert.Equal((0, Red), (book.StyleOf("A1"), book.StyleOf("F1")));
     }
 
@@ -198,9 +198,9 @@ public sealed class StructureTests
     {
         var book = Sample();
 
-        Done(book.Editor.Delete(0, Range("E4:E5"), ShiftKind.DeleteCellsLeft));
+        Done(book.Editor.Delete(Nth(0), Range("E4:E5"), ShiftKind.DeleteCellsLeft));
         Assert.Equal((Red, 0, Red), (book.StyleOf("E4"), book.StyleOf("F4"), book.StyleOf("F3")));
-        Done(book.Editor.Insert(0, Range("K7"), ShiftKind.InsertCellsDown));
+        Done(book.Editor.Insert(Nth(0), Range("K7"), ShiftKind.InsertCellsDown));
         Assert.Equal((0, Bold, Bold), (book.StyleOf("K7"), book.StyleOf("K8"), book.StyleOf("L7")));
 
         Done(book.Editor.Undo());
@@ -214,7 +214,7 @@ public sealed class StructureTests
     {
         var book = Sample();
 
-        Done(book.Editor.Insert(0, Range("C1:C4"), ShiftKind.InsertCellsDown));
+        Done(book.Editor.Insert(Nth(0), Range("C1:C4"), ShiftKind.InsertCellsDown));
         Assert.Equal((CellValue.Num(3), 0), (book["C7"], book.StyleOf("C7")));
         Done(book.Editor.Undo());
 
@@ -231,19 +231,19 @@ public sealed class StructureTests
     {
         var (original, book) = (Sample(), Sample());
 
-        Done(book.Editor.SetHidden(0, 1, 2, rows: true, hidden: true));
+        Done(book.Editor.SetHidden(Nth(0), 1, 2, rows: true, hidden: true));
         book.Run();
         Assert.Equal(CellValue.Num(31), book["E2"]);
         Assert.True(book.Sheet.RowInfos[1].Hidden && book.Sheet.RowInfos[2].Hidden && !book.Sheet.RowInfos.ContainsKey(3));
-        Assert.Equal(EditRefusal.Nothing, book.Editor.SetHidden(0, 2, 1, rows: true, hidden: true).Refusal);
+        Assert.Equal(EditRefusal.Nothing, book.Editor.SetHidden(Nth(0), 2, 1, rows: true, hidden: true).Refusal);
 
-        Done(book.Editor.SetHidden(0, 0, 3, rows: true, hidden: false));
+        Done(book.Editor.SetHidden(Nth(0), 0, 3, rows: true, hidden: false));
         book.Run();
         AssertSame(original.Workbook, book.Workbook);
         Done(book.Editor.Undo());
         book.Run();
         Assert.Equal(CellValue.Num(31), book["E2"]);
-        Assert.Empty(book.Workbook.Shifts);
+        Assert.Empty(book.Workbook.Changes);
     }
 
     [Fact]
@@ -251,14 +251,14 @@ public sealed class StructureTests
     {
         var (original, book) = (Sample(), Sample());
 
-        Done(book.Editor.SetHidden(0, 4, 3, rows: false, hidden: true));
+        Done(book.Editor.SetHidden(Nth(0), 4, 3, rows: false, hidden: true));
 
         Assert.All(Enumerable.Range(4, 3), column => Assert.True(book.Sheet.Columns.Single(each => each.Min <= column && column <= each.Max).Hidden));
         Assert.Equal((0, Red, 0, 12d), (book.StyleOf("E1"), book.StyleOf("F1"), book.StyleOf("G9"), book.Sheet.Columns.Single(each => each.Min <= 5 && 5 <= each.Max).Width));
         Done(book.Editor.Undo());
         AssertSame(original.Workbook, book.Workbook);
         Done(book.Editor.Redo());
-        Done(book.Editor.SetHidden(0, 0, 20, rows: false, hidden: false));
+        Done(book.Editor.SetHidden(Nth(0), 0, 20, rows: false, hidden: false));
         Assert.DoesNotContain(book.Sheet.Columns, column => column.Hidden);
     }
 
@@ -278,8 +278,8 @@ public sealed class StructureTests
         book.Calculator.MarkAll();
         book.Run();
 
-        Done(book.Editor.Insert(0, Range("A2"), ShiftKind.InsertCellsDown));
-        Done(book.Editor.Delete(0, Range("B2"), ShiftKind.DeleteCellsUp));
+        Done(book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertCellsDown));
+        Done(book.Editor.Delete(Nth(0), Range("B2"), ShiftKind.DeleteCellsUp));
         AssertAnchors("A1 $C$1+1, B2 $C$1+1, A3 $C$1+1");
         Done(book.Editor.Undo());
         AssertAnchors("A1 $C$1+1, B3 $C$1+1, B2 $C$1+2, A3 $C$1+1");
@@ -313,30 +313,30 @@ public sealed class StructureTests
         book.Run();
         AssertRestored(original.Workbook, file.Workbook);
 
-        Done(book.Editor.Insert(0, Range("A3:A4"), ShiftKind.InsertRows));
-        Done(book.Editor.Insert(0, Range("A1"), ShiftKind.InsertColumns));
+        Done(book.Editor.Insert(Nth(0), Range("A3:A4"), ShiftKind.InsertRows));
+        Done(book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertColumns));
         book.Run();
-        Assert.Equal([ShiftKind.InsertRows, ShiftKind.InsertColumns], file.Workbook.Shifts.Select(each => each.Shift.Kind));
+        Assert.Equal([ShiftKind.InsertRows, ShiftKind.InsertColumns], file.Workbook.Changes.OfType<RecordedShift>().Select(each => each.Shift.Kind));
         Assert.Equal((Range("B1:C6"), "SUM(Table1[two])", CellValue.Num(60)), (file.Workbook.Sheets[0].Tables[0].Range, book.FormulaOf("E1"), book["E1"]));
         await SaveAndCompare(file);
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
 
         // Now it is the way back that a next save has to follow.
         Done(book.Editor.Undo());
         Done(book.Editor.Undo());
         book.Run();
         AssertRestored(original.Workbook, file.Workbook);
-        Assert.Equal([ShiftKind.DeleteColumns, ShiftKind.DeleteRows], file.Workbook.Shifts.Select(each => each.Shift.Kind));
+        Assert.Equal([ShiftKind.DeleteColumns, ShiftKind.DeleteRows], file.Workbook.Changes.OfType<RecordedShift>().Select(each => each.Shift.Kind));
         await SaveAndCompare(file);
 
         Done(book.Editor.Redo());
         Done(book.Editor.Undo());
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
 
         // A formula that names the table would lose it.
-        Assert.Equal(EditRefusal.CannotMove, book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns).Refusal);
+        Assert.Equal(EditRefusal.CannotMove, book.Editor.Delete(Nth(0), Range("A1:B1"), ShiftKind.DeleteColumns).Refusal);
         Done(book.Clear("D1"));
-        Done(book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns));
+        Done(book.Editor.Delete(Nth(0), Range("A1:B1"), ShiftKind.DeleteColumns));
         Assert.Empty(file.Workbook.Sheets[0].Tables);
         await SaveAndCompare(file);
         Done(book.Editor.Undo());
@@ -360,9 +360,9 @@ public sealed class StructureTests
         var book = new EditBook(file.Workbook);
 
         var marks = book.Marks();
-        var outcome = book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows);
+        var outcome = book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows);
         Assert.Equal((EditRefusal.CannotMove, obstacle), (outcome.Refusal, outcome.Obstacle));
-        Assert.Equal((marks, 0), (book.Marks(), file.Workbook.Shifts.Count));
+        Assert.Equal((marks, 0), (book.Marks(), file.Workbook.Changes.Count));
 
         // With any other edit it can be saved.
         Done(book.Set("A1", 2));
@@ -384,10 +384,10 @@ public sealed class StructureTests
         file.ReadAll(TestContext.Current.CancellationToken);
         var book = new EditBook(file.Workbook);
 
-        Done(book.Editor.Insert(0, Range("A1:A2"), ShiftKind.InsertRows));
-        Done(book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteCellsUp));
-        Done(book.Editor.Move(0, Range("A2"), 0, At("C5")));
-        Done(book.Editor.Insert(1, Range("A1"), ShiftKind.InsertColumns));
+        Done(book.Editor.Insert(Nth(0), Range("A1:A2"), ShiftKind.InsertRows));
+        Done(book.Editor.Delete(Nth(0), Range("A1"), ShiftKind.DeleteCellsUp));
+        Done(book.Editor.Move(Nth(0), Range("A2"), Nth(0), At("C5")));
+        Done(book.Editor.Insert(Nth(1), Range("A1"), ShiftKind.InsertColumns));
 
         Assert.Equal(CellValue.Num(1), book["C5"]);
         Assert.Contains("PLV", Assert.Single(file.Workbook.Sheets[0].Unknown.Elements, element => element.LocalName == "extLst").Xml, StringComparison.Ordinal);
@@ -418,7 +418,7 @@ public sealed class StructureTests
         using var file = Open(WithExtensions(extension));
         var book = new EditBook(file.Workbook);
 
-        foreach (var outcome in (EditOutcome[])[book.Editor.Insert(0, Range("A1"), ShiftKind.InsertRows), book.Editor.Move(0, Range("A1"), 0, At("C5"))])
+        foreach (var outcome in (EditOutcome[])[book.Editor.Insert(Nth(0), Range("A1"), ShiftKind.InsertRows), book.Editor.Move(Nth(0), Range("A1"), Nth(0), At("C5"))])
         {
             Assert.Equal((EditRefusal.CannotMove, MoveObstacle.NewerRules), (outcome.Refusal, outcome.Obstacle));
         }
@@ -461,11 +461,11 @@ public sealed class StructureTests
             // One of its columns can go: the name stands for the others then.
             if (!formula.EndsWith('x'))
             {
-                Done(book.Editor.Delete(0, Range("A1"), ShiftKind.DeleteColumns));
+                Done(book.Editor.Delete(Nth(0), Range("A1"), ShiftKind.DeleteColumns));
                 Done(book.Editor.Undo());
             }
 
-            var outcome = book.Editor.Delete(0, Range("A1:B1"), ShiftKind.DeleteColumns);
+            var outcome = book.Editor.Delete(Nth(0), Range("A1:B1"), ShiftKind.DeleteColumns);
 
             Assert.Equal((isNamed ? EditRefusal.CannotMove : EditRefusal.None, isNamed ? 1 : 0), (outcome.Refusal, book.Sheet.Tables.Count));
         }
@@ -498,24 +498,24 @@ public sealed class StructureTests
         var sum = book["D1"];
 
         // One column of them fits the history.
-        AssertInTime("insert a column", () => Done(book.Editor.Insert(0, Range("C1"), ShiftKind.InsertColumns)));
+        AssertInTime("insert a column", () => Done(book.Editor.Insert(Nth(0), Range("C1"), ShiftKind.InsertColumns)));
         book.Run();
         Assert.Equal((sum, CellValue.Num(1), "A1+1"), (book["E1"], book["D1"], book.FormulaOf("D1")));
         AssertInTime("undo", () => Done(book.Editor.Undo()));
         book.Run();
 
         var marks = book.Marks();
-        AssertInTime("refuse a row", () => Assert.Equal(EditRefusal.DoesNotFitHistory, book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows).Refusal));
+        AssertInTime("refuse a row", () => Assert.Equal(EditRefusal.DoesNotFitHistory, book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows).Refusal));
         Assert.Equal(marks, book.Marks());
         book.Editor.Options = new EditOptions(AllowUnrecorded: true);
-        AssertInTime("insert a row", () => Done(book.Editor.Insert(0, Range("A2"), ShiftKind.InsertRows)));
+        AssertInTime("insert a row", () => Done(book.Editor.Insert(Nth(0), Range("A2"), ShiftKind.InsertRows)));
         Assert.False(book.Editor.CanUndo);
-        AssertInTime("delete a row", () => Done(book.Editor.Delete(0, Range("A2"), ShiftKind.DeleteRows)));
+        AssertInTime("delete a row", () => Done(book.Editor.Delete(Nth(0), Range("A2"), ShiftKind.DeleteRows)));
         book.Run();
         Assert.Equal((sum, CellValue.Num(Rows), CellValue.Str("t1"), $"A{Rows}+1"), (book["D1"], book["C" + Rows], book["B2"], book.FormulaOf("C" + Rows)));
 
-        AssertInTime("hide all rows", () => Done(book.Editor.SetHidden(0, 0, CellRef.MaxRows, rows: true, hidden: true)));
-        AssertInTime("show them again", () => Done(book.Editor.SetHidden(0, 0, CellRef.MaxRows, rows: true, hidden: false)));
+        AssertInTime("hide all rows", () => Done(book.Editor.SetHidden(Nth(0), 0, CellRef.MaxRows, rows: true, hidden: true)));
+        AssertInTime("show them again", () => Done(book.Editor.SetHidden(Nth(0), 0, CellRef.MaxRows, rows: true, hidden: false)));
         Assert.Empty(sheet.RowInfos);
 
         static void AssertInTime(string what, Action action)
@@ -547,7 +547,7 @@ public sealed class StructureTests
 
         Assert.Equal((refusal.Refusal, refusal.Obstacle, 0), (outcome.Refusal, outcome.Obstacle, outcome.Changed.Count));
         Assert.Equal(marks, book.Marks());
-        Assert.Empty(book.Workbook.Shifts);
+        Assert.Empty(book.Workbook.Changes);
         AssertUntouched(expected.Workbook, book.Workbook);
         Assert.Equal(0, book.Editor.Failures);
         while (book.Editor.CanUndo)

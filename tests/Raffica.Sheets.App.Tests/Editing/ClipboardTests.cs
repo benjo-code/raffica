@@ -91,12 +91,12 @@ public sealed class ClipboardTests
 
     private static string? FormulaAt(EditedSheet sheet, string cell, int index = 0)
     {
-        var (scene, at) = (sheet.Tab.Session.Scene(index)!, SheetKit.Cell(cell));
+        var (scene, at) = (sheet.Tab.Session.Scene(Nth(index))!, SheetKit.Cell(cell));
         return scene.Formulas.TextAt(scene.Sheet.Cells.Formula(at.Row, at.Col), at);
     }
 
     private static double Number(EditedSheet sheet, string cell, int index = 0) =>
-        sheet.Tab.Session.Scene(index)!.Sheet.Cells.Get(SheetKit.Cell(cell).Row, SheetKit.Cell(cell).Col).Number;
+        sheet.Tab.Session.Scene(Nth(index))!.Sheet.Cells.Get(SheetKit.Cell(cell).Row, SheetKit.Cell(cell).Col).Number;
 
     [AvaloniaFact]
     public async Task ACopyIsPastedWithItsFormulas()
@@ -187,7 +187,7 @@ public sealed class ClipboardTests
         var (sheet, _) = await OpenAsync(fixture);
 
         Cut(sheet, "A1:A3");
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         Paste(sheet, "B2");
         await CopiedAsync(sheet);
 
@@ -414,7 +414,7 @@ public sealed class ClipboardTests
         sheet.GoTo("H1");
         sheet.Press(PhysicalKey.V, sheet.Command);
         sheet.GoTo("K5");
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         sheet.Window.Workspace.Select(other.Tab);
         Layout(sheet.Window);
         Assert.Equal((0, 0), (clipboard.Writes, clipboard.Reads));
@@ -422,14 +422,14 @@ public sealed class ClipboardTests
         await CopiedAsync(sheet);
 
         Assert.Equal((1, 3, 7), (Number(sheet, "H1"), Number(sheet, "H3"), Number(sheet, "A1", 1)));
-        Assert.Equal((SheetKit.Range("K5"), 1), (sheet.Tab.Session.Scene(0) is null ? default : PositionOf(sheet, 0), sheet.Tab.ActiveSheet));
+        Assert.Equal((SheetKit.Range("K5"), Nth(1)), (sheet.Tab.Session.Scene(Nth(0)) is null ? default : PositionOf(sheet, 0), sheet.Tab.ActiveSheet));
         Assert.False(other.Tab.Session.Status.CanUndo);
 
         static CellRange PositionOf(EditedSheet sheet, int index)
         {
-            sheet.Tab.ShowSheet(index);
+            sheet.Tab.ShowSheet(Nth(index));
             var range = sheet.Cells.Position.Selection.Primary;
-            sheet.Tab.ShowSheet(1);
+            sheet.Tab.ShowSheet(Nth(1));
             return range;
         }
     }
@@ -515,9 +515,9 @@ public sealed class ClipboardTests
         Assert.Equal(SheetKit.Range("A1:B2"), sheet.Cells.Copied);
         await CopiedAsync(sheet);
         sheet.Press(PhysicalKey.ArrowDown);
-        sheet.Tab.ShowSheet(1);
+        sheet.Tab.ShowSheet(Nth(1));
         Assert.Null(sheet.Cells.Copied);
-        sheet.Tab.ShowSheet(0);
+        sheet.Tab.ShowSheet(Nth(0));
         Assert.Equal(SheetKit.Range("A1:B2"), sheet.Cells.Copied);
         sheet.Press(PhysicalKey.Escape);
         Assert.Null(sheet.Cells.Copied);
@@ -714,7 +714,7 @@ public sealed class ClipboardTests
         Assert.Equal(("2", StyleAt("H1"), null), (sheet.Value("A2"), StyleAt("A2"), Message(sheet)));
         Assert.NotEqual(StyleAt("A1"), StyleAt("A2"));
 
-        int StyleAt(string cell) => sheet.Tab.Session.Scene(0)!.Sheet.Cells.Style(SheetKit.Cell(cell).Row, SheetKit.Cell(cell).Col);
+        int StyleAt(string cell) => sheet.Tab.Session.Scene(Nth(0))!.Sheet.Cells.Style(SheetKit.Cell(cell).Row, SheetKit.Cell(cell).Col);
     }
 
     [AvaloniaFact]

@@ -49,7 +49,7 @@ internal sealed class CalcBook
         if (value is string formula && formula.StartsWith('='))
         {
             target.SetFormula(at, formula[1..]);
-            target.SetResult(at, Result(sheet, at, formula[1..], isArray: false)[0, 0]);
+            target.SetResult(at, Result(Nth(sheet), at, formula[1..], isArray: false)[0, 0]);
             return;
         }
 
@@ -65,7 +65,7 @@ internal sealed class CalcBook
     // A dynamic array formula as a file has it: its range on the anchor, cell metadata, and the results in the range. #SPILL! when a cell of the range is taken.
     private void Spill(Worksheet target, int sheet, CellRef at, string formula)
     {
-        var result = Result(sheet, at, formula, isArray: true);
+        var result = Result(Nth(sheet), at, formula, isArray: true);
         var range = new CellRange(at, new CellRef(at.Row + result.GetLength(0) - 1, at.Col + result.GetLength(1) - 1));
         var isBlocked = false;
         for (var row = range.First.Row; row <= range.Last.Row; row++)
@@ -96,9 +96,9 @@ internal sealed class CalcBook
 
     /// <summary>What a formula gives in the cell <paramref name="at"/> of the first sheet.</summary>
     public CellValue[,] Evaluate(string formula, string at = "A1", bool isArray = true) =>
-        Result(0, At(at), formula.StartsWith('=') ? formula[1..] : formula, isArray);
+        Result(Nth(0), At(at), formula.StartsWith('=') ? formula[1..] : formula, isArray);
 
-    private CellValue[,] Result(int sheet, CellRef at, string formula, bool isArray)
+    private CellValue[,] Result(SheetId sheet, CellRef at, string formula, bool isArray)
     {
         var evaluator = Evaluator;
         var result = evaluator.Evaluate(sheet, at, formula, isArray);

@@ -5,24 +5,24 @@ using Raffica.Sheets.Model;
 namespace Raffica.Sheets.Xlsx.Writing;
 
 /// <summary>
-/// What earlier saves made of the parts that belong to cells. The next one begins with the parts as they were before any cell moved, and follows every shift since then:
+/// What earlier saves made of the parts that belong to cells. The next one begins with the parts as they were before any of it, and follows every change since then:
 /// the note of a deleted row is there again when the deletion is taken back, and nothing is moved twice.
 /// </summary>
-/// <param name="Shifts">Every shift since the file was opened that is in the file now.</param>
+/// <param name="Changes">Every shift, new name of a sheet and removed sheet since the file was opened that is in the file now.</param>
 /// <param name="Parts">The parts that differ for that reason, by the names of their entries.</param>
-internal sealed record ShiftedParts(IReadOnlyList<RecordedShift> Shifts, IReadOnlyDictionary<string, ShiftedPart> Parts)
+internal sealed record ShiftedParts(IReadOnlyList<RecordedChange> Changes, IReadOnlyDictionary<string, ShiftedPart> Parts)
 {
     public static ShiftedParts None { get; } = new([], new Dictionary<string, ShiftedPart>());
 }
 
-/// <summary>A part that is another one in the file now, because cells moved.</summary>
-/// <param name="Original">What it was before any of them did.</param>
+/// <summary>A part that is another one in the file now, because cells moved or a sheet has another name or is gone.</summary>
+/// <param name="Original">What it was before any of that.</param>
 /// <param name="Items">What it has now, null for what is gone.</param>
 internal sealed record ShiftedPart(KeptPart Original, IReadOnlyList<PlacedItem?> Items);
 
-/// <summary>A part that a save writes because cells moved.</summary>
+/// <summary>A part that a save writes for such a reason.</summary>
 /// <param name="Name">Its entry.</param>
-/// <param name="Original">What it was before any of them did.</param>
+/// <param name="Original">What it was before any of that.</param>
 /// <param name="Places">Knows its places. Null when the part becomes the original again.</param>
 /// <param name="Items">What the original has with the places it gets now, null for one that goes.</param>
 internal sealed record MovedPart(string Name, KeptPart Original, PartPlaces? Places, IReadOnlyList<PlacedItem?> Items)
@@ -41,13 +41,14 @@ internal sealed record MovedPart(string Name, KeptPart Original, PartPlaces? Pla
 }
 
 /// <summary>
-/// The parts of a file that belong to cells, or read them, and what they are after the shifts: the notes and pictures of the sheets whose cells move, and the charts
-/// and shapes of every sheet, which can read any of them. The elements of a sheet itself follow in the model. Nothing is changed here. An edit asks
-/// <see cref="ObstacleTo"/> before it moves cells, and a save writes what that found out, so that no edit is made that could not be saved.
+/// The parts of a file that belong to cells, or read them, and what they are after the changes: the notes and pictures of the sheets whose cells move, and the charts
+/// and shapes of every sheet, which can read any of them and say the names of their sheets. The elements of a sheet itself follow in the model. Nothing is changed here. An
+/// edit asks <see cref="ObstacleTo"/> before it moves cells, renames a sheet or deletes one, and a save writes what that found out, so that no edit is made that could not be
+/// saved.
 /// </summary>
 /// <remarks>
-/// The parts are read once, when cells move for the first time, and kept for as long as the file is open. Where everything is by now is kept for the last two states, so an
-/// edit follows its own shift alone, after an undo too. After several undos everything is followed again from the start, but nothing is read again.
+/// The parts are read once, at the first such edit, and kept for as long as the file is open. Where everything is by now is kept for the last two states, so an edit follows
+/// its own change alone, after an undo too. After several undos everything is followed again from the start, but nothing is read again.
 /// </remarks>
 internal sealed class MovingParts
 {
@@ -56,14 +57,14 @@ internal sealed class MovingParts
 
     private static readonly State s_none = new([], 0, new Dictionary<Part, IReadOnlyList<MovingItem>>());
 
-    // Null before cells move for the first time.
+    // Null before the first change.
     private List<Part>? _parts;
 
-    // What cannot follow any shift, whatever it is.
+    // What cannot follow any change, whatever it is.
     private MoveObstacle _fixed;
 
     // The relationships of a sheet to pictures of its headers and footers.
-    private readonly Dictionary<int, HashSet<string>> _ofPages = [];
+    private readonly Dictionary<SheetId, HashSet<string>> _ofPages = [];
 
     private State _former = s_none;
     private State _last = s_none;
@@ -81,33 +82,46 @@ internal sealed class MovingParts
     /// <summary>For tests: how many parts were read.</summary>
     public int Reads { get; private set; }
 
-    /// <summary>What would keep a save from writing the file after one more shift, <see cref="MoveObstacle.None"/> when nothing does.</summary>
+    /// <summary>One that has read no part yet, for another thread. It knows what the workbook says no more.</summary>
+    public MovingParts ForCopy()
+    {
+        var copy = new MovingParts();
+        foreach (var (sheet, ids) in _ofPages)
+        {
+            copy._ofPages.Add(sheet, ids);
+        }
+
+        return copy;
+    }
+
+    /// <summary>What would keep a save from writing the file after one more change, <see cref="MoveObstacle.None"/> when nothing does.</summary>
     /// <param name="source">The file as it is.</param>
-    /// <param name="workbook">The workbook, with the shifts since the last save.</param>
+    /// <param name="workbook">The workbook, with the changes since the last save.</param>
     /// <param name="before">What that save left.</param>
-    /// <param name="shift">The shift, which is not made yet.</param>
+    /// <param name="change">The change, which is not made yet.</param>
     /// <exception cref="IOException">The file cannot be read.</exception>
-    public MoveObstacle ObstacleTo(SaveSource source, Workbook workbook, ShiftedParts before, RecordedShift shift) =>
-        Follow(source, workbook, before, Joined(before.Shifts, [.. workbook.Shifts, shift]), CancellationToken.None, out _);
+    public MoveObstacle ObstacleTo(SaveSource source, Workbook workbook, ShiftedParts before, RecordedChange change) =>
+        Follow(source, workbook, before, Joined(before.Changes, [.. workbook.Changes, change]), CancellationToken.None, out _);
 
     /// <param name="source">The file as it is.</param>
     /// <param name="names">Its entries.</param>
-    /// <param name="workbook">The workbook, with the shifts since the last save.</param>
+    /// <param name="isInNewFile">Whether an entry is in the file after the save. Nothing is written of one that went with its sheet; it is kept as it was last.</param>
+    /// <param name="workbook">The workbook, with the changes since the last save.</param>
     /// <param name="before">What that save left.</param>
     /// <param name="after">What this one leaves when it is done.</param>
     /// <param name="token">Asked while the parts are read.</param>
     /// <returns>The parts that are written.</returns>
-    /// <exception cref="XlsxSaveException">Something cannot follow. An edit has asked before, so this is only for shifts that came in another way.</exception>
-    public IReadOnlyList<MovedPart> Plan(SaveSource source, EntryNames names, Workbook workbook, ShiftedParts before, out ShiftedParts after, CancellationToken token)
+    /// <exception cref="XlsxSaveException">Something cannot follow. An edit has asked before, so this is only for changes that came in another way.</exception>
+    public IReadOnlyList<MovedPart> Plan(SaveSource source, EntryNames names, Func<string, bool> isInNewFile, Workbook workbook, ShiftedParts before, out ShiftedParts after, CancellationToken token)
     {
         after = before;
-        if (workbook.Shifts.Count == 0)
+        if (workbook.Changes.Count == 0)
         {
             return [];
         }
 
-        var shifts = Joined(before.Shifts, workbook.Shifts);
-        if (Follow(source, workbook, before, shifts, token, out var state) != MoveObstacle.None)
+        var changes = Joined(before.Changes, workbook.Changes);
+        if (Follow(source, workbook, before, changes, token, out var state) != MoveObstacle.None)
         {
             throw new XlsxSaveException(XlsxSaveProblem.CellsMoved);
         }
@@ -118,6 +132,16 @@ internal sealed class MovingParts
         {
             token.ThrowIfCancellationRequested();
             var former = before.Parts.GetValueOrDefault(part.Name);
+            if (!isInNewFile(part.Name))
+            {
+                if (former is not null)
+                {
+                    shifted.Add(part.Name, former);
+                }
+
+                continue;
+            }
+
             if (!state.Moved.TryGetValue(part, out var items) || AreSame(part.Items!, items))
             {
                 if (former is not null)
@@ -140,23 +164,23 @@ internal sealed class MovingParts
             moved.Add(new MovedPart(part.Name, original, new PartPlaces(MapOf(part.Kind), names.Of(part.Uri), source.Limits, token), now));
         }
 
-        after = new ShiftedParts(shifts, shifted);
+        after = new ShiftedParts(changes, shifted);
         return moved;
     }
 
-    /// <summary>All shifts since the file was opened, without those that were made and taken back, with a save between perhaps.</summary>
-    private static List<RecordedShift> Joined(IReadOnlyList<RecordedShift> saved, IReadOnlyList<RecordedShift> since)
+    /// <summary>All changes since the file was opened, without those that were made and taken back, with a save between perhaps.</summary>
+    private static List<RecordedChange> Joined(IReadOnlyList<RecordedChange> saved, IReadOnlyList<RecordedChange> since)
     {
-        var all = new List<RecordedShift>(saved.Count + since.Count);
-        foreach (var shift in saved.Concat(since))
+        var all = new List<RecordedChange>(saved.Count + since.Count);
+        foreach (var change in saved.Concat(since))
         {
-            if (all.Count > 0 && ReferenceEquals(all[^1].Edit, shift.Edit))
+            if (all.Count > 0 && ReferenceEquals(all[^1].Edit, change.Edit))
             {
                 all.RemoveAt(all.Count - 1);
             }
             else
             {
-                all.Add(shift);
+                all.Add(change);
             }
         }
 
@@ -188,15 +212,15 @@ internal sealed class MovingParts
         _ => MoveObstacle.Notes,
     };
 
-    /// <summary>Finds where everything is after the shifts, or what cannot follow them.</summary>
-    private MoveObstacle Follow(SaveSource source, Workbook workbook, ShiftedParts before, List<RecordedShift> shifts, CancellationToken token, out State state)
+    /// <summary>Finds where everything is after the changes, or what cannot follow them.</summary>
+    private MoveObstacle Follow(SaveSource source, Workbook workbook, ShiftedParts before, List<RecordedChange> changes, CancellationToken token, out State state)
     {
         try
         {
             if (_parts is null)
             {
                 // With one of these nothing else has to be looked at.
-                _fixed = source.Package.Parts().Any(part => s_refused.Any(word => part.ContentType.Contains(word, StringComparison.OrdinalIgnoreCase))) ? MoveObstacle.Controls : MoveObstacle.None;
+                _fixed = source.Parts().Any(part => s_refused.Any(word => part.ContentType.Contains(word, StringComparison.OrdinalIgnoreCase))) ? MoveObstacle.Controls : MoveObstacle.None;
                 _parts = _fixed == MoveObstacle.None ? Find(source) : [];
             }
         }
@@ -205,15 +229,15 @@ internal sealed class MovingParts
             (_parts, _fixed) = ([], MoveObstacle.Other);
         }
 
-        state = _last.IsPartOf(shifts) ? _last : _former.IsPartOf(shifts) ? _former : s_none;
-        if (_fixed != MoveObstacle.None && shifts.Count > 0)
+        state = _last.IsPartOf(changes) ? _last : _former.IsPartOf(changes) ? _former : s_none;
+        if (_fixed != MoveObstacle.None && changes.Count > 0)
         {
             return _fixed;
         }
 
-        while (state.Count < shifts.Count)
+        while (state.Count < changes.Count)
         {
-            if (Follow(source, workbook, before, state, shifts, token, out var next) is var obstacle and not MoveObstacle.None)
+            if (Follow(source, workbook, before, state, changes, token, out var next) is var obstacle and not MoveObstacle.None)
             {
                 return obstacle;
             }
@@ -226,18 +250,28 @@ internal sealed class MovingParts
     }
 
     /// <summary>
-    /// One more of the shifts. The sheets are asked for their names and for the pictures of their headers and footers, which no edit changes, so a shift gives the same
-    /// whenever it is followed.
+    /// One more of the changes. It gives the same whenever it is followed: it has the names its sheets had, and the pictures of headers and footers are changed by no edit. So
+    /// one of a sheet that was removed since is followed like any other. What stands on that sheet follows no more from its removal on: it is not in the file, and when the
+    /// sheet comes back all later changes were taken back.
     /// </summary>
-    private MoveObstacle Follow(SaveSource source, Workbook workbook, ShiftedParts before, State state, List<RecordedShift> shifts, CancellationToken token, out State next)
+    private MoveObstacle Follow(SaveSource source, Workbook workbook, ShiftedParts before, State state, List<RecordedChange> changes, CancellationToken token, out State next)
     {
         next = state;
-        var step = new CellStep(shifts[state.Count], workbook);
+        var step = new CellStep(changes[state.Count]);
+        HashSet<SheetId> removed = [.. changes.Take(state.Count + 1).OfType<RecordedRemoval>().Select(removal => removal.Sheet)];
         var moved = new Dictionary<Part, IReadOnlyList<MovingItem>>(state.Moved);
         foreach (var part in _parts!)
         {
             token.ThrowIfCancellationRequested();
-            if (!TryOwner(part, step, index => OfPages(workbook.Sheets[index], source.Limits), out var sheet))
+            var isGone = part.ShownOn is { } shownOn && shownOn.IsSubsetOf(removed);
+
+            // A control is in the way wherever it is, so the boxes have to be known.
+            if (isGone && part.Kind != PartKind.Boxes)
+            {
+                continue;
+            }
+
+            if (!TryOwner(part, step, id => OfPages(workbook, id, source.Limits), out var sheet))
             {
                 return ObstacleOf(part.Kind);
             }
@@ -253,6 +287,11 @@ internal sealed class MovingParts
                 return unreadable;
             }
 
+            if (isGone)
+            {
+                continue;
+            }
+
             if (!TryFollow(moved.GetValueOrDefault(part, part.Items!), step, sheet, part.Home, out var items, out var held))
             {
                 return part.Kind == PartKind.Boxes ? NotesPatch.ObstacleOf(held.Original) : ObstacleOf(part.Kind);
@@ -264,11 +303,11 @@ internal sealed class MovingParts
             }
         }
 
-        next = new State(shifts, state.Count + 1, moved);
+        next = new State(changes, state.Count + 1, moved);
         return MoveObstacle.None;
     }
 
-    private static bool TryFollow(IReadOnlyList<MovingItem> items, CellStep step, int? sheet, int? home, out IReadOnlyList<MovingItem> after, [NotNullWhen(false)] out MovingItem? held)
+    private static bool TryFollow(IReadOnlyList<MovingItem> items, CellStep step, SheetId? sheet, SheetId? home, out IReadOnlyList<MovingItem> after, [NotNullWhen(false)] out MovingItem? held)
     {
         (after, held) = (items, null);
         MovingItem[]? changed = null;
@@ -292,17 +331,17 @@ internal sealed class MovingParts
     }
 
     /// <summary>The sheet with cells that move and that the part stands on, null when there is none. False when the part stands on another one too.</summary>
-    private static bool TryOwner(Part part, CellStep step, Func<int, HashSet<string>> ofPages, out int? sheet)
+    private static bool TryOwner(Part part, CellStep step, Func<SheetId, HashSet<string>> ofPages, out SheetId? sheet)
     {
         sheet = null;
-        foreach (var index in step.Sheets)
+        foreach (var moving in step.Sheets)
         {
             foreach (var (owner, id) in part.Owners)
             {
                 // The pictures of headers and footers stand on no cell.
-                if (owner == index && !(part.Kind == PartKind.Boxes && ofPages(index).Contains(id)))
+                if (owner == moving && !(part.Kind == PartKind.Boxes && ofPages(moving).Contains(id)))
                 {
-                    sheet = index;
+                    sheet = moving;
                     break;
                 }
             }
@@ -311,22 +350,31 @@ internal sealed class MovingParts
         return sheet is null || part.Home is not null;
     }
 
-    /// <summary>The relationships of a sheet to the pictures of its headers and footers. It is loaded when its cells move.</summary>
-    private HashSet<string> OfPages(Worksheet sheet, XlsxLimits limits)
+    /// <summary>
+    /// The relationships of a sheet to the pictures of its headers and footers. The sheet is loaded when its cells move, and an edit asks before it moves them, so they are
+    /// known of a sheet that is removed later. A copy, which has no such sheet, begins with what is known (<see cref="ForCopy"/>).
+    /// </summary>
+    private HashSet<string> OfPages(Workbook workbook, SheetId id, XlsxLimits limits)
     {
-        if (_ofPages.TryGetValue(sheet.Index, out var ids))
+        if (_ofPages.TryGetValue(id, out var ids))
         {
             return ids;
         }
 
-        _ofPages[sheet.Index] = ids = new HashSet<string>(StringComparer.Ordinal);
+        ids = new HashSet<string>(StringComparer.Ordinal);
+        if (!workbook.TrySheet(id, out var sheet))
+        {
+            return ids;
+        }
+
+        _ofPages[id] = ids;
         try
         {
             foreach (var element in sheet.Unknown.Elements.Where(element => element.LocalName == "legacyDrawingHF"))
             {
-                if (Fragment.Parse(element.Xml, string.Empty, limits).Attribute(System.Xml.Linq.XName.Get("id", Names.Relationships)) is { } id)
+                if (Fragment.Parse(element.Xml, string.Empty, limits).Attribute(System.Xml.Linq.XName.Get("id", Names.Relationships)) is { } relationship)
                 {
-                    ids.Add(id.Value);
+                    ids.Add(relationship.Value);
                 }
             }
         }
@@ -339,11 +387,11 @@ internal sealed class MovingParts
     }
 
     /// <summary>
-    /// A part as it was before any cell moved. In the file it is another one once a save has moved something of it: every shift is followed from the start, so what is
+    /// A part as it was before the first change. In the file it is another one once a save has moved something of it: every change is followed from the start, so what is
     /// read there would be moved twice. A part no save has moved is in the file as it was.
     /// </summary>
     private static Stream OpenOriginal(Part part, SaveSource source, ShiftedParts before) =>
-        before.Parts.TryGetValue(part.Name, out var shifted) ? shifted.Original.Open() : source.Package.OpenPart(part.Uri);
+        before.Parts.TryGetValue(part.Name, out var shifted) ? shifted.Original.Open() : source.OpenPart(part.Uri);
 
     /// <summary>
     /// Reads the items of a part that was not looked at yet. That can be after a save: a copy begins with nothing read, whatever was saved before it. Says what it is
@@ -382,9 +430,9 @@ internal sealed class MovingParts
     /// <summary>The parts to look at, each once.</summary>
     private static List<Part> Find(SaveSource source)
     {
-        var (package, names) = (source.Package, new EntryNames(source.Bytes));
+        var names = source.ReadNames();
         var found = new Dictionary<string, Part>(StringComparer.Ordinal);
-        foreach (var (uri, type) in package.Parts())
+        foreach (var (uri, type) in source.Parts())
         {
             PartKind? kind = type.EndsWith("officedocument.drawing+xml", StringComparison.OrdinalIgnoreCase) ? PartKind.Drawing
                 : type.EndsWith(".chartshapes+xml", StringComparison.OrdinalIgnoreCase) ? PartKind.ChartShapes
@@ -398,10 +446,10 @@ internal sealed class MovingParts
             }
         }
 
-        for (var i = 0; i < package.Sheets.Count; i++)
+        foreach (var sheet in source.KnownSheets)
         {
-            var own = package.Sheets[i].Part;
-            foreach (var (id, relationship) in package.Relationships(own))
+            var own = source.Describe(sheet)!.Part;
+            foreach (var (id, relationship) in source.Relationships(own))
             {
                 PartKind? kind = FixedParts.KindOf(relationship) switch
                 {
@@ -416,7 +464,7 @@ internal sealed class MovingParts
                     continue;
                 }
 
-                var uri = package.TargetOf(own, relationship);
+                var uri = source.TargetOf(own, relationship);
                 var name = names.Of(uri);
                 if (!found.TryGetValue(name, out var part))
                 {
@@ -427,66 +475,75 @@ internal sealed class MovingParts
                     throw new XlsxFormatException();
                 }
 
-                part.Home = part.Owners.Count == 0 || part.Home == i ? i : null;
-                part.Owners.Add((i, id));
+                part.Home = part.Owners.Count == 0 || part.Home == sheet ? sheet : null;
+                part.Owners.Add((sheet, id));
             }
         }
 
-        FindHomesOfChartShapes(source, names, found);
+        foreach (var part in found.Values.Where(part => part.Owners.Count > 0))
+        {
+            part.ShownOn = [.. part.Owners.Select(owner => owner.Sheet)];
+        }
+
+        FindSheetsOfCharts(source, names, found);
         return [.. found.Values];
     }
 
     /// <summary>
-    /// The shapes in a chart belong to the sheet with the drawing that shows the chart. When that is not to be found out, nothing is lost but what a reference without a
-    /// sheet means there.
+    /// A chart stands on the sheets with the drawings that show it, and the shapes in it with the chart. When one of these parts does not say what it shows, every chart could
+    /// be there too. Then a chart is followed as long as the file is open, and a reference without a sheet means nothing in its shapes.
     /// </summary>
-    private static void FindHomesOfChartShapes(SaveSource source, EntryNames names, Dictionary<string, Part> found)
+    private static void FindSheetsOfCharts(SaveSource source, EntryNames names, Dictionary<string, Part> found)
     {
-        if (!found.Values.Any(part => part.Kind == PartKind.ChartShapes))
+        var charts = found.Values.Where(part => part.Kind == PartKind.Chart).ToList();
+        if (charts.Count > 0
+            && TryHandOn(found.Values.Where(part => part.Kind == PartKind.Drawing), PartKind.Chart, "chart", "chartEx")
+            && found.Values.Any(part => part.Kind == PartKind.ChartShapes)
+            && TryHandOn(charts, PartKind.ChartShapes, "chartUserShapes"))
         {
-            return;
-        }
-
-        var charts = new Dictionary<string, (Uri Part, int? Sheet)>(StringComparer.Ordinal);
-        foreach (var drawing in found.Values.Where(part => part.Kind == PartKind.Drawing))
-        {
-            foreach (var (name, chart) in TargetsOf(drawing.Uri, "chart"))
+            foreach (var shapes in found.Values.Where(part => part is { Kind: PartKind.ChartShapes, ShownOn.Count: 1 }))
             {
-                charts[name] = (chart, charts.TryGetValue(name, out var other) && other.Sheet != drawing.Home ? null : drawing.Home);
+                shapes.Home = shapes.ShownOn!.Single();
             }
         }
 
-        var homes = new Dictionary<string, int?>(StringComparer.Ordinal);
-        foreach (var (chart, sheet) in charts.Values)
+        // False when one of the parts cannot say it. One that nobody knows the sheets of makes them unknown for what it shows.
+        bool TryHandOn(IEnumerable<Part> from, PartKind to, params ReadOnlySpan<string> kinds)
         {
-            foreach (var (name, _) in TargetsOf(chart, "chartUserShapes"))
+            var shown = new Dictionary<Part, HashSet<SheetId>?>();
+            foreach (var part in from)
             {
-                homes[name] = homes.TryGetValue(name, out var other) && other != sheet ? null : sheet;
-            }
-        }
+                try
+                {
+                    foreach (var relationship in source.Relationships(part.Uri).Values)
+                    {
+                        if (relationship.IsExternal || !kinds.Contains(FixedParts.KindOf(relationship))
+                            || !found.TryGetValue(names.Of(source.TargetOf(part.Uri, relationship)), out var target) || target.Kind != to)
+                        {
+                            continue;
+                        }
 
-        foreach (var (name, sheet) in homes)
-        {
-            if (found.TryGetValue(name, out var shapes) && shapes.Kind == PartKind.ChartShapes)
-            {
-                shapes.Home = sheet;
-            }
-        }
+                        shown.TryAdd(target, []);
+                        if (part.ShownOn is null)
+                        {
+                            shown[target] = null;
+                        }
 
-        List<(string Name, Uri Part)> TargetsOf(Uri part, string kind)
-        {
-            try
-            {
-                return
-                [
-                    .. source.Package.Relationships(part).Values.Where(relationship => !relationship.IsExternal && FixedParts.KindOf(relationship) == kind)
-                        .Select(relationship => source.Package.TargetOf(part, relationship)).Select(target => (names.Of(target), target)),
-                ];
+                        shown[target]?.UnionWith(part.ShownOn!);
+                    }
+                }
+                catch (Exception ex) when (IsUnreadable(ex))
+                {
+                    return false;
+                }
             }
-            catch (Exception ex) when (IsUnreadable(ex))
+
+            foreach (var (part, sheets) in shown)
             {
-                return [];
+                part.ShownOn = sheets;
             }
+
+            return true;
         }
     }
 
@@ -499,29 +556,32 @@ internal sealed class MovingParts
         public PartKind Kind => kind;
 
         /// <summary>The sheets it belongs to, with the relationship of each.</summary>
-        public List<(int Sheet, string Id)> Owners { get; } = [];
+        public List<(SheetId Sheet, string Id)> Owners { get; } = [];
 
         /// <summary>The only sheet it belongs to, by itself or with its chart: null when there are several or none.</summary>
-        public int? Home { get; set; }
+        public SheetId? Home { get; set; }
 
-        /// <summary>What was in it before any cell moved, null when it was not looked at yet.</summary>
+        /// <summary>All sheets it stands on, by itself or with its chart: null when that is not to be found out.</summary>
+        public HashSet<SheetId>? ShownOn { get; set; }
+
+        /// <summary>What was in it before the first change, null when it was not looked at yet.</summary>
         public IReadOnlyList<MovingItem>? Items { get; set; }
 
         /// <summary>What it is when it cannot follow anything, because nobody can say what is in it or it has a control.</summary>
         public MoveObstacle Obstacle { get; set; }
     }
 
-    /// <summary>Where everything is after the first of some shifts.</summary>
-    /// <param name="Shifts">The shifts, of which there can be more.</param>
+    /// <summary>Where everything is after the first of some changes.</summary>
+    /// <param name="Changes">The changes, of which there can be more.</param>
     /// <param name="Count">How many of them.</param>
     /// <param name="Moved">The parts in which something was moved.</param>
-    private sealed record State(IReadOnlyList<RecordedShift> Shifts, int Count, IReadOnlyDictionary<Part, IReadOnlyList<MovingItem>> Moved)
+    private sealed record State(IReadOnlyList<RecordedChange> Changes, int Count, IReadOnlyDictionary<Part, IReadOnlyList<MovingItem>> Moved)
     {
-        public bool IsPartOf(List<RecordedShift> shifts)
+        public bool IsPartOf(List<RecordedChange> changes)
         {
             for (var i = 0; i < Count; i++)
             {
-                if (i == shifts.Count || !ReferenceEquals(Shifts[i], shifts[i]))
+                if (i == changes.Count || !ReferenceEquals(Changes[i], changes[i]))
                 {
                     return false;
                 }

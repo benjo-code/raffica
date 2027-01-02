@@ -11,14 +11,16 @@ internal static class SheetPrefix
     /// The name with its "!", in quotes when it needs them. Excel leaves them out for a few more names ("½", "😀", "R0", "XFE1") and reads all of them with quotes.
     /// Null for a name that no formula can hold; Excel makes none of them.
     /// </summary>
-    public static string? Of(string name)
+    /// <param name="name">The name.</param>
+    /// <param name="isQuoted">Whether it has quotes in any case, as Excel writes it behind a ":", where it could be the second of two sheets.</param>
+    public static string? Of(string name, bool isQuoted = false)
     {
         if (name.Length == 0 || name.AsSpan().ContainsAny(s_forbidden))
         {
             return null;
         }
 
-        return NeedsQuotes(name) ? $"'{name.Replace("'", "''", StringComparison.Ordinal)}'!" : name + "!";
+        return isQuoted || NeedsQuotes(name) ? $"'{name.Replace("'", "''", StringComparison.Ordinal)}'!" : name + "!";
     }
 
     private static bool NeedsQuotes(string name)

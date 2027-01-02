@@ -28,9 +28,9 @@ public sealed class FormulaGraphTests
     private FormulaTree Fill(string range, string formula, int sheet = 0)
     {
         var cells = Range(range);
-        var tree = _trees.Of(sheet, cells.First, formula);
+        var tree = _trees.Of(Nth(sheet), cells.First, formula);
         Assert.Equal(NotSupported.None, tree.NotSupported);
-        _graph.Add(new FormulaCells(sheet, cells.First.Col, cells.First.Row, cells.Last.Row), tree);
+        _graph.Add(new FormulaCells(Nth(sheet), cells.First.Col, cells.First.Row, cells.Last.Row), tree);
         return tree;
     }
 
@@ -43,27 +43,27 @@ public sealed class FormulaGraphTests
     private string[] Dependents(string changed, int sheet = 0)
     {
         var found = new List<FormulaCells>();
-        _graph.Dependents(sheet, Range(changed), found);
+        _graph.Dependents(Nth(sheet), Range(changed), found);
         return Texts(found);
     }
 
     private string[] FormulasIn(string range, int sheet = 0)
     {
         var found = new List<FormulaCells>();
-        _graph.FormulasIn(sheet, Range(range), found);
+        _graph.FormulasIn(Nth(sheet), Range(range), found);
         return Texts(found);
     }
 
     private static string[] Texts(List<FormulaCells> cells) =>
-        [.. cells.Select(c => $"{c.Sheet}!{new CellRange(new CellRef(c.FirstRow, c.Col), new CellRef(c.LastRow, c.Col))}").Order(StringComparer.Ordinal)];
+        [.. cells.Select(c => $"{NumberOf(c.Sheet)}!{new CellRange(new CellRef(c.FirstRow, c.Col), new CellRef(c.LastRow, c.Col))}").Order(StringComparer.Ordinal)];
 
     [Fact]
     public void AFilledColumnIsOneRun()
     {
-        var tree = _trees.Of(0, new CellRef(0, 2), "A1*2");
+        var tree = _trees.Of(Nth(0), new CellRef(0, 2), "A1*2");
         for (var row = 0; row < 1_000_000; row++)
         {
-            _graph.Add(new FormulaCells(0, 2, row, row), tree);
+            _graph.Add(new FormulaCells(Nth(0), 2, row, row), tree);
         }
 
         Assert.Equal(1, _graph.RunCount);
@@ -74,10 +74,10 @@ public sealed class FormulaGraphTests
     [Fact]
     public void AColumnFilledFromTheBottomIsOneRunToo()
     {
-        var tree = _trees.Of(0, new CellRef(0, 2), "SUM(A$1:A1)");
+        var tree = _trees.Of(Nth(0), new CellRef(0, 2), "SUM(A$1:A1)");
         for (var row = 99_999; row >= 0; row--)
         {
-            _graph.Add(new FormulaCells(0, 2, row, row), tree);
+            _graph.Add(new FormulaCells(Nth(0), 2, row, row), tree);
         }
 
         Assert.Equal(1, _graph.RunCount);
@@ -114,20 +114,20 @@ public sealed class FormulaGraphTests
     {
         var tree = Fill("B1:B10", "A1+1");
 
-        _graph.Remove(0, Range("B5"));
+        _graph.Remove(Nth(0), Range("B5"));
 
         Assert.Equal(2, _graph.RunCount);
         Assert.Equal(["0!B1:B4", "0!B6:B10"], FormulasIn("B1:B10"));
         Assert.Equal(["0!B4", "0!B6"], Dependents("A4:A6"));
-        Assert.Null(_graph.TreeAt(0, new CellRef(4, 1)));
-        Assert.Same(tree, _graph.TreeAt(0, new CellRef(5, 1)));
+        Assert.Null(_graph.TreeAt(Nth(0), new CellRef(4, 1)));
+        Assert.Same(tree, _graph.TreeAt(Nth(0), new CellRef(5, 1)));
     }
 
     [Fact]
     public void AddingItBackJoinsIt()
     {
         Fill("B1:B10", "A1+1");
-        _graph.Remove(0, Range("B5"));
+        _graph.Remove(Nth(0), Range("B5"));
 
         Fill("B5", "A5+1");
 
@@ -147,11 +147,11 @@ public sealed class FormulaGraphTests
         Assert.Equal(["0!B1", "0!C1", "0!D1", "0!E1"], Dependents("A1"));
         Assert.Equal(["0!B3", "0!E3"], Dependents("A3"));
 
-        _graph.Remove(0, Range("B1:B3"));
+        _graph.Remove(Nth(0), Range("B1:B3"));
         Assert.Equal(["0!C1", "0!D1", "0!E1"], Dependents("A1"));
         Assert.Equal(["0!E2"], Dependents("A2"));
 
-        _graph.Remove(0, Range("C1:E1"));
+        _graph.Remove(Nth(0), Range("C1:E1"));
         Assert.Empty(Dependents("A1"));
         Assert.Equal(["0!E2:E3"], Dependents("A1:A9"));
         Fill("E1", "SUM($A1)*4");
@@ -166,7 +166,7 @@ public sealed class FormulaGraphTests
         var other = Fill("B4:B6", "$D$1");
 
         Assert.Equal(3, _graph.RunCount);
-        Assert.Same(other, _graph.TreeAt(0, new CellRef(4, 1)));
+        Assert.Same(other, _graph.TreeAt(Nth(0), new CellRef(4, 1)));
         Assert.Equal(["0!B4:B6"], Dependents("D1"));
         Assert.Equal(["0!B3", "0!B7"], Dependents("A3:A7"));
     }
@@ -200,9 +200,9 @@ public sealed class FormulaGraphTests
     public void AReferenceThatLeavesTheSheetReadsNothing()
     {
         Fill("B5", "A2");
-        var tree = _trees.Of(0, new CellRef(4, 1), "A2");
+        var tree = _trees.Of(Nth(0), new CellRef(4, 1), "A2");
 
-        _graph.Add(new FormulaCells(0, 1, 0, 9), tree);
+        _graph.Add(new FormulaCells(Nth(0), 1, 0, 9), tree);
 
         // B1:B3 have #REF! in the place of the cell.
         Assert.Equal(["0!B4:B10"], Dependents("A1:A100"));
@@ -229,21 +229,21 @@ public sealed class FormulaGraphTests
         for (var i = 0; i < Count; i++)
         {
             trees[i] = Tree(
-                new Reference(-1, new RefEnd(1, 4, true, true), new RefEnd(1, 4, true, true)),
-                new Reference(-1, new RefEnd(1, 5, true, true), new RefEnd(50_000, 60, true, true)));
+                new Reference(SheetId.None, new RefEnd(1, 4, true, true), new RefEnd(1, 4, true, true)),
+                new Reference(SheetId.None, new RefEnd(1, 5, true, true), new RefEnd(50_000, 60, true, true)));
         }
 
         // From the bottom, and taken out one by one: neither the runs of a column nor the readers of one cell may be walked for each.
         var watch = Stopwatch.StartNew();
         for (var i = Count - 1; i >= 0; i--)
         {
-            _graph.Add(new FormulaCells(0, 0, i, i), trees[i]);
+            _graph.Add(new FormulaCells(Nth(0), 0, i, i), trees[i]);
         }
 
         Assert.Equal(Count, _graph.RunCount);
         for (var i = 0; i < Count; i++)
         {
-            _graph.Remove(0, new CellRange(new CellRef(i, 0), new CellRef(i, 0)));
+            _graph.Remove(Nth(0), new CellRange(new CellRef(i, 0), new CellRef(i, 0)));
         }
 
         watch.Stop();
@@ -259,12 +259,12 @@ public sealed class FormulaGraphTests
         var trees = new FormulaTree[2];
         for (var i = 0; i < 2; i++)
         {
-            trees[i] = _trees.Of(0, new CellRef(1, 0), $"SUM($D$1:$F$60000,$H$3:$M$50,$P$100:$P$110)+{i}");
+            trees[i] = _trees.Of(Nth(0), new CellRef(1, 0), $"SUM($D$1:$F$60000,$H$3:$M$50,$P$100:$P$110)+{i}");
         }
 
         for (var row = 1; row < 500_000; row++)
         {
-            _graph.Add(new FormulaCells(0, 0, row, row), trees[row % 2]);
+            _graph.Add(new FormulaCells(Nth(0), 0, row, row), trees[row % 2]);
         }
 
         Assert.Equal(500_000, _graph.RunCount);
@@ -293,7 +293,7 @@ public sealed class FormulaGraphTests
         for (var row = 1; row < Rows; row++)
         {
             var at = new CellRef(row, 2);
-            _graph.Add(new FormulaCells(0, 2, row, row), _trees.Of(0, at, $"C{row}+SUM({Filled(table, row)}){(row % 2 == 0 ? "" : "*2")}"));
+            _graph.Add(new FormulaCells(Nth(0), 2, row, row), _trees.Of(Nth(0), at, $"C{row}+SUM({Filled(table, row)}){(row % 2 == 0 ? "" : "*2")}"));
         }
 
         Assert.Equal(Rows - 1, _graph.RunCount);
@@ -301,8 +301,8 @@ public sealed class FormulaGraphTests
         for (var row = 0; row < Rows - 1; row++)
         {
             found.Clear();
-            _graph.Dependents(0, new CellRange(new CellRef(row, 2), new CellRef(row, 2)), found);
-            Assert.True(found.Count == 1 && found[0] == new FormulaCells(0, 2, row + 1, row + 1), $"after row {row}: {string.Join(' ', found)}");
+            _graph.Dependents(Nth(0), new CellRange(new CellRef(row, 2), new CellRef(row, 2)), found);
+            Assert.True(found.Count == 1 && found[0] == new FormulaCells(Nth(0), 2, row + 1, row + 1), $"after row {row}: {string.Join(' ', found)}");
         }
 
         // The 64 cells of a tile and a few more.
@@ -421,8 +421,8 @@ public sealed class FormulaGraphTests
         {
             var tree = Tree(RandomReference());
             var (from, to) = (random.Next(2) == 0 ? 0 : random.Next(CellRef.MaxRows), random.Next(2) == 0 ? MaxRow : random.Next(CellRef.MaxRows));
-            var run = new FormulaCells(0, Column(), Math.Min(from, to), Math.Max(from, to));
-            _graph.Remove(0, new CellRange(default, new CellRef(MaxRow, MaxColumn)));
+            var run = new FormulaCells(Nth(0), Column(), Math.Min(from, to), Math.Max(from, to));
+            _graph.Remove(Nth(0), new CellRange(default, new CellRef(MaxRow, MaxColumn)));
             _graph.Add(run, tree);
             for (var i = 0; i < 10; i++)
             {
@@ -433,16 +433,16 @@ public sealed class FormulaGraphTests
                 for (var sheet = 0; sheet < Sheets; sheet++)
                 {
                     found.Clear();
-                    _graph.Dependents(sheet, changed, found);
+                    _graph.Dependents(Nth(sheet), changed, found);
                     var rows = found.SelectMany(f => (int[])[f.FirstRow - 1, f.FirstRow, f.LastRow, f.LastRow + 1])
                         .Concat(Enumerable.Range(0, 20).Select(_ => random.Next(run.FirstRow, run.LastRow + 1)))
                         .Append(run.FirstRow)
                         .Append(run.LastRow);
                     foreach (var at in rows.Where(r => r >= run.FirstRow && r <= run.LastRow))
                     {
-                        var reads = tree.References[0].TryResolve(0, new CellRef(at, run.Col), out var target, out var read)
-                            && target == sheet && read.First.Row <= last && read.Last.Row >= row && read.Last.Col >= changed.First.Col;
-                        var times = found.Count(f => f.Sheet == 0 && f.Col == run.Col && f.FirstRow <= at && f.LastRow >= at);
+                        var reads = tree.References[0].TryResolve(Nth(0), new CellRef(at, run.Col), out var target, out var read)
+                            && target == Nth(sheet) && read.First.Row <= last && read.Last.Row >= row && read.Last.Col >= changed.First.Col;
+                        var times = found.Count(f => f.Sheet == Nth(0) && f.Col == run.Col && f.FirstRow <= at && f.LastRow >= at);
                         Assert.True(times == (reads ? 1 : 0), $"{tree.References[0]} of {run} for {sheet}!{changed}: row {at} {times} times");
                         seen.LongFound += times;
                     }
@@ -471,7 +471,7 @@ public sealed class FormulaGraphTests
 
         private Reference RandomReference()
         {
-            var sheet = random.Next(3) == 0 ? random.Next(Sheets) : -1;
+            var sheet = random.Next(3) == 0 ? Nth(random.Next(Sheets)) : SheetId.None;
             var first = End();
             var last = random.Next(3) == 0 ? first : End();
             switch (random.Next(10))
@@ -501,7 +501,7 @@ public sealed class FormulaGraphTests
 
             var count = random.Next(20) == 0 && _long-- > 0 ? 2_500 : random.Next(1, 8);
             var last = Math.Min(MaxRow, row + count - 1);
-            _graph.Add(new FormulaCells(sheet, col, row, last), tree);
+            _graph.Add(new FormulaCells(Nth(sheet), col, row, last), tree);
             for (; row <= last; row++)
             {
                 _cells[(sheet, col, row)] = tree;
@@ -519,7 +519,7 @@ public sealed class FormulaGraphTests
                 range = new CellRange(new CellRef(row, col), new CellRef(row, col));
             }
 
-            _graph.Remove(sheet, range);
+            _graph.Remove(Nth(sheet), range);
             foreach (var cell in _cells.Keys.Where(c => c.Sheet == sheet && range.Contains(new CellRef(c.Row, c.Col))).ToList())
             {
                 _cells.Remove(cell);
@@ -556,7 +556,7 @@ public sealed class FormulaGraphTests
                 var (sheet, range) = (random.Next(Sheets), RandomRange(i > 8));
 
                 into.Clear();
-                _graph.Dependents(sheet, range, into);
+                _graph.Dependents(Nth(sheet), range, into);
                 var expected = new Dictionary<(int, int, int), int>();
                 foreach (var (cell, target, read) in reads)
                 {
@@ -572,12 +572,12 @@ public sealed class FormulaGraphTests
                 seen.Empty += expected.Count == 0 ? 1 : 0;
 
                 into.Clear();
-                _graph.FormulasIn(sheet, range, into);
+                _graph.FormulasIn(Nth(sheet), range, into);
                 AssertSame(
                     _cells.Keys.Where(c => c.Sheet == sheet && range.Contains(new CellRef(c.Row, c.Col))).ToDictionary(c => c, _ => 1),
                     into,
                     $"formulas in {sheet}!{range}");
-                Assert.Same(_cells.GetValueOrDefault((sheet, range.First.Col, range.First.Row)), _graph.TreeAt(sheet, range.First));
+                Assert.Same(_cells.GetValueOrDefault((sheet, range.First.Col, range.First.Row)), _graph.TreeAt(Nth(sheet), range.First));
             }
         }
 
@@ -589,14 +589,14 @@ public sealed class FormulaGraphTests
             {
                 foreach (var reference in tree.References)
                 {
-                    if (!reference.TryResolve(cell.Sheet, new CellRef(cell.Row, cell.Col), out var target, out var range))
+                    if (!reference.TryResolve(Nth(cell.Sheet), new CellRef(cell.Row, cell.Col), out var target, out var range))
                     {
                         seen.LeftTheSheet++;
                         continue;
                     }
 
-                    reads.Add((cell, target, range));
-                    seen.OtherSheet += target != cell.Sheet ? 1 : 0;
+                    reads.Add((cell, NumberOf(target), range));
+                    seen.OtherSheet += target != Nth(cell.Sheet) ? 1 : 0;
                     seen.ManyRows += range.Last.Row - range.First.Row >= 64 * 1_024 ? 1 : 0;
                     seen.ManyColumns += range.Last.Col - range.First.Col >= 64 ? 1 : 0;
                     seen.Reversed += Row(reference.First, cell.Row) > Row(reference.Last, cell.Row) ? 1 : 0;
@@ -617,7 +617,7 @@ public sealed class FormulaGraphTests
                 Assert.True(cells.FirstRow <= cells.LastRow, what);
                 for (var row = cells.FirstRow; row <= cells.LastRow; row++)
                 {
-                    actual[(cells.Sheet, cells.Col, row)] = actual.GetValueOrDefault((cells.Sheet, cells.Col, row)) + 1;
+                    actual[(NumberOf(cells.Sheet), cells.Col, row)] = actual.GetValueOrDefault((NumberOf(cells.Sheet), cells.Col, row)) + 1;
                 }
             }
 

@@ -1,3 +1,5 @@
+using Raffica.Sheets.Model;
+
 namespace Raffica.Sheets.Xlsx.Writing;
 
 /// <summary>
@@ -12,5 +14,5 @@ internal abstract record MovingItem(PlacedItem Original)
     /// <param name="step">The shift.</param>
     /// <param name="sheet">The sheet whose cells it stands on, when the shift moves any there.</param>
     /// <param name="home">The sheet that a reference without one means, null when that is not known.</param>
-    public abstract MovingItem? Follow(CellStep step, int? sheet, int? home);
+    public abstract MovingItem? Follow(CellStep step, SheetId? sheet, SheetId? home);
 }

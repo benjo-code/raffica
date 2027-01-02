@@ -15,7 +15,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
 
     private readonly TreeCache _trees = new(workbook);
     private readonly List<Worksheet> _sheets = [.. workbook.Sheets.Where(sheet => sheet.IsLoaded)];
-    private readonly List<(int Sheet, CellRef At)> _edited = [];
+    private readonly List<(SheetId Sheet, CellRef At)> _edited = [];
 
     public bool HasFormulas => Formulas().Count > 0;
 
@@ -25,14 +25,14 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         while (true)
         {
             var (sheet, at) = Target();
-            var cells = workbook.Sheets[sheet].Cells;
+            var cells = workbook.Sheet(sheet).Cells;
             var edit = random.Next(10) switch
             {
                 < 5 => new Edit(sheet, at, Value(sheet)),
                 < 8 => new Edit(sheet, at, default, Formula(sheet, at)),
                 _ => new Edit(sheet, at, default),
             };
-            if (edit.Kind == EditKind.Formula ? workbook.Sheets[sheet].FormulaText(at) != edit.Formula : cells.Formula(at.Row, at.Col) >= 0 || cells.Get(at.Row, at.Col) != edit.Value)
+            if (edit.Kind == EditKind.Formula ? workbook.Sheet(sheet).FormulaText(at) != edit.Formula : cells.Formula(at.Row, at.Col) >= 0 || cells.Get(at.Row, at.Col) != edit.Value)
             {
                 _edited.Add((sheet, at));
                 return edit;
@@ -47,7 +47,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
     public Edit NextSpill()
     {
         var (sheet, at) = Target();
-        var spills = Formulas().Where(cell => workbook.Sheets[cell.Sheet].IsDynamicArray(cell.At)).ToList();
+        var spills = Formulas().Where(cell => workbook.Sheet(cell.Sheet).IsDynamicArray(cell.At)).ToList();
         if (spills.Count > 0 && random.Next(2) == 0)
         {
             (sheet, at) = One(spills);
@@ -66,10 +66,10 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
 
     private T One<T>(IReadOnlyList<T> of) => of[random.Next(of.Count)];
 
-    private List<(int Sheet, CellRef At)> Formulas() =>
-        [.. _sheets.SelectMany(sheet => sheet.Cells.CellsInRowOrder().Where(at => sheet.Cells.Formula(at.Row, at.Col) >= 0).Select(at => (sheet.Index, at)))];
+    private List<(SheetId Sheet, CellRef At)> Formulas() =>
+        [.. _sheets.SelectMany(sheet => sheet.Cells.CellsInRowOrder().Where(at => sheet.Cells.Formula(at.Row, at.Col) >= 0).Select(at => (sheet.Id, at)))];
 
-    private (int Sheet, CellRef At) Target()
+    private (SheetId Sheet, CellRef At) Target()
     {
         if (random.Next(4) == 0 && InTheWay() is { } array)
         {
@@ -104,7 +104,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
     }
 
     // The spill that is next to one without room, so that an edit of it or of what it reads may give the other one room.
-    private (int Sheet, CellRef At)? InTheWay()
+    private (SheetId Sheet, CellRef At)? InTheWay()
     {
         var blocked = CalculationOracle.BlockedSpills(workbook, calculator);
         if (blocked.Count == 0)
@@ -113,7 +113,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         }
 
         var (sheet, at) = One(blocked);
-        var formulas = workbook.Sheets[sheet].Formulas;
+        var formulas = workbook.Sheet(sheet).Formulas;
         var next = formulas.Ranged.Select(id => calculator.SpillOf(sheet, formulas[id].Anchor)).OfType<CellRange>().Where(range => range.First != range.Last)
             .OrderBy(range => Math.Max(Math.Max(range.First.Row - at.Row, at.Row - range.Last.Row), Math.Max(range.First.Col - at.Col, at.Col - range.Last.Col)))
             .Select(range => (CellRef?)range.First).FirstOrDefault();
@@ -121,22 +121,22 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
     }
 
     // A cell of the used part of a sheet, or just outside of it.
-    private (int Sheet, CellRef At) Anywhere()
+    private (SheetId Sheet, CellRef At) Anywhere()
     {
         var sheet = One(_sheets);
-        return (sheet.Index, Inside(new CellRange(default, new CellRef(Math.Max(1, sheet.Cells.RowCount), Math.Max(1, sheet.Cells.ColumnCount))), 1));
+        return (sheet.Id, Inside(new CellRange(default, new CellRef(Math.Max(1, sheet.Cells.RowCount), Math.Max(1, sheet.Cells.ColumnCount))), 1));
     }
 
     // A cell that a formula reads, in the part of the sheet that has cells.
-    private (int Sheet, CellRef At)? Read(int sheet, CellRef at)
+    private (SheetId Sheet, CellRef At)? Read(SheetId sheet, CellRef at)
     {
-        var references = _trees.OfFormula(sheet, workbook.Sheets[sheet].Cells.Formula(at.Row, at.Col)).References;
-        if (references.Count == 0 || !One(references).TryResolve(sheet, at, out var target, out var range) || !workbook.Sheets[target].IsLoaded)
+        var references = _trees.OfFormula(sheet, workbook.Sheet(sheet).Cells.Formula(at.Row, at.Col)).References;
+        if (references.Count == 0 || !One(references).TryResolve(sheet, at, out var target, out var range) || !workbook.Sheet(target).IsLoaded)
         {
             return null;
         }
 
-        var cells = workbook.Sheets[target].Cells;
+        var cells = workbook.Sheet(target).Cells;
         var last = new CellRef(
             Math.Min(range.Last.Row, Math.Max(range.First.Row, cells.RowCount)), Math.Min(range.Last.Col, Math.Max(range.First.Col, cells.ColumnCount)));
         return (target, Inside(range with { Last = last }, 0));
@@ -146,7 +146,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         Math.Min(CellRef.MaxRows - 1, random.Next(range.First.Row, range.Last.Row + 1 + more)),
         Math.Min(CellRef.MaxColumns - 1, random.Next(range.First.Col, range.Last.Col + 1 + more)));
 
-    private CellValue Value(int sheet)
+    private CellValue Value(SheetId sheet)
     {
         switch (random.Next(8))
         {
@@ -161,7 +161,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
             default:
                 // What another cell has, which a lookup or a criterion may be after.
                 var at = Near(sheet);
-                var value = workbook.Sheets[sheet].Cells.Get(at.Row, at.Col);
+                var value = workbook.Sheet(sheet).Cells.Get(at.Row, at.Col);
                 return value.Kind switch
                 {
                     CellKind.Number => CellValue.Num(value.Number),
@@ -171,13 +171,13 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         }
     }
 
-    private CellRef Near(int sheet)
+    private CellRef Near(SheetId sheet)
     {
-        var cells = workbook.Sheets[sheet].Cells;
+        var cells = workbook.Sheet(sheet).Cells;
         return Inside(new CellRange(default, new CellRef(Math.Max(1, cells.RowCount), Math.Max(1, cells.ColumnCount))), 0);
     }
 
-    private string Range(int sheet)
+    private string Range(SheetId sheet)
     {
         var (a, b) = (Near(sheet), Near(sheet));
         var last = new CellRef(Math.Min(Math.Max(a.Row, b.Row), Math.Min(a.Row, b.Row) + 50), Math.Max(a.Col, b.Col));
@@ -186,7 +186,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
             : range.ToString();
     }
 
-    private string Spill(int sheet)
+    private string Spill(SheetId sheet)
     {
         var (a, b) = (Near(sheet), Near(sheet));
         var range = new CellRange(a, new CellRef(Math.Min(CellRef.MaxRows - 1, a.Row + random.Next(1, 5)), Math.Min(CellRef.MaxColumns - 1, a.Col + random.Next(3))));
@@ -202,7 +202,7 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
         };
     }
 
-    private string Formula(int sheet, CellRef at)
+    private string Formula(SheetId sheet, CellRef at)
     {
         var (a, b, range) = (Near(sheet), Near(sheet), Range(sheet));
         switch (random.Next(18))
@@ -220,16 +220,16 @@ internal sealed class EditMaker(Workbook workbook, Calculator calculator, Random
             case 10: return random.Next(2) == 0 ? "NOW()" : $"MEDIAN({range})";
             case 11:
                 var other = One(_sheets);
-                return $"'{other.Name.Replace("'", "''", StringComparison.Ordinal)}'!{Near(other.Index)}&\"\"";
+                return $"'{other.Name.Replace("'", "''", StringComparison.Ordinal)}'!{Near(other.Id)}&\"\"";
             case 12: return $"ISBLANK({a})";
             case 13:
-                var arrays = Formulas().Where(cell => cell.Sheet == sheet && workbook.Sheets[sheet].IsDynamicArray(cell.At)).ToList();
+                var arrays = Formulas().Where(cell => cell.Sheet == sheet && workbook.Sheet(sheet).IsDynamicArray(cell.At)).ToList();
                 return arrays.Count == 0 ? $"MAX({range})" : string.Create(CultureInfo.InvariantCulture, $"SUM(_xlfn.ANCHORARRAY({One(arrays).At}))");
             default:
                 // What another cell of the sheet has, as it would be pasted.
                 var formulas = Formulas().Where(cell => cell.Sheet == sheet).ToList();
-                return formulas.Count > 0 && One(formulas) is var source && workbook.Sheets[sheet].Formulas[workbook.Sheets[sheet].Cells.Formula(source.At.Row, source.At.Col)].Text.Length > 0
-                    ? workbook.Sheets[sheet].Formulas.TextAt(workbook.Sheets[sheet].Cells.Formula(source.At.Row, source.At.Col), at)
+                return formulas.Count > 0 && One(formulas) is var source && workbook.Sheet(sheet).Formulas[workbook.Sheet(sheet).Cells.Formula(source.At.Row, source.At.Col)].Text.Length > 0
+                    ? workbook.Sheet(sheet).Formulas.TextAt(workbook.Sheet(sheet).Cells.Formula(source.At.Row, source.At.Col), at)
                     : $"{a}*2";
         }
     }

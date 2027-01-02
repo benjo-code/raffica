@@ -19,9 +19,9 @@ internal readonly struct FormulaValue
     private readonly CellValue _scalar;
     private readonly ValueArray? _array;
     private readonly CellRange _range;
-    private readonly int _sheet;
+    private readonly SheetId _sheet;
 
-    private FormulaValue(FormulaValueKind kind, CellValue scalar = default, ValueArray? array = null, int sheet = 0, CellRange range = default)
+    private FormulaValue(FormulaValueKind kind, CellValue scalar = default, ValueArray? array = null, SheetId sheet = default, CellRange range = default)
     {
         Kind = kind;
         (_scalar, _array, _sheet, _range) = (scalar, array, sheet, range);
@@ -41,8 +41,8 @@ internal readonly struct FormulaValue
 
     public ValueArray Array => Kind == FormulaValueKind.Array ? _array! : throw WrongKind();
 
-    /// <summary>The index of the sheet of a reference in <see cref="Workbook.Sheets"/>.</summary>
-    public int Sheet => Kind == FormulaValueKind.Reference ? _sheet : throw WrongKind();
+    /// <summary>The sheet of a reference.</summary>
+    public SheetId Sheet => Kind == FormulaValueKind.Reference ? _sheet : throw WrongKind();
 
     public CellRange Range => Kind == FormulaValueKind.Reference ? _range : throw WrongKind();
 
@@ -54,7 +54,7 @@ internal readonly struct FormulaValue
         return new(FormulaValueKind.Array, array: array);
     }
 
-    public static FormulaValue OfReference(int sheet, CellRange range) => new(FormulaValueKind.Reference, sheet: sheet, range: range);
+    public static FormulaValue OfReference(SheetId sheet, CellRange range) => new(FormulaValueKind.Reference, sheet: sheet, range: range);
 
     public static FormulaValue Error(CellError error) => Of(CellValue.Err(error));
 

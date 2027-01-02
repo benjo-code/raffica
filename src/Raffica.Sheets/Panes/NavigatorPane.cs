@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Shell.Frame;
 
@@ -106,8 +107,8 @@ internal sealed class NavigatorPane : UserControl, IPaneSheet
     /// <summary>
     /// Selects the row of a sheet and brings it into view: another way than this pane led there. It is not chosen. A keyboard that is in the list goes with it.
     /// </summary>
-    /// <param name="sheet">The index of the sheet on screen, -1 for none.</param>
-    public void MarkSheet(int sheet)
+    /// <param name="sheet">The sheet on screen, <see cref="SheetId.None"/> for none.</param>
+    public void MarkSheet(SheetId sheet)
     {
         // The rows of the sheets come first, behind their heading.
         var row = _rows.FindIndex(r => r.Group == NavigatorGroup.Sheets && r.Target?.Sheet == sheet);

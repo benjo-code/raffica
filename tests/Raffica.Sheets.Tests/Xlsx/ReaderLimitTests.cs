@@ -196,14 +196,13 @@ public sealed class ReaderLimitTests
     [InlineData("sheet", "<cols><col min=\"1\" max=\"1\"/><col min=\"2\" max=\"2\"/><col min=\"3\" max=\"3\"/></cols>")]
     public void TooManyItemsOutsideTheCellsAreRefused(string part, string xml)
     {
-        // The sheets element is kept too, so it is the first one of a workbook.
         var builder = part switch
         {
             "styles" => new XlsxBuilder().Styles($"<styleSheet xmlns=\"{Main}\">{xml}</styleSheet>"),
             "workbook" => new XlsxBuilder().Workbook(after: xml),
             _ => new XlsxBuilder().Sheet(before: xml),
         };
-        var items = part == "workbook" ? 3 : 4;
+        var items = part == "workbook" ? 2 : 3;
 
         Read(builder, XlsxLimits.Default with { MaxItems = items });
         Assert.Equal(XlsxLimitKind.Items, Limit(builder, XlsxLimits.Default with { MaxItems = items - 1 }));

@@ -1,6 +1,7 @@
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Csv;
+using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Documents;
 
@@ -19,7 +20,7 @@ internal sealed partial class SheetsTab
     {
         get
         {
-            var isBroken = ActiveSheet >= 0 && Session.FailureOf(ActiveSheet) is not null;
+            var isBroken = ActiveSheet != SheetId.None && Session.FailureOf(ActiveSheet) is not null;
             var column = View.Cells.Position.Selection.Input.Col;
             ColumnType? type = _pendingTypes.TryGetValue(column, out var chosen) ? chosen.Type : null;
             return Session.Csv is { } csv ? new CsvChoices(csv, column, isBroken, _pending, type, IsEdited, IsSaving) : null;

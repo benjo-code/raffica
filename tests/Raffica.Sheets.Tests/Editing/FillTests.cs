@@ -21,9 +21,9 @@ public sealed class FillTests
     private static readonly Dictionary<string, (Reason Reason, Func<EditBook> Make, Func<EditBook, EditOutcome> Edit)> s_refused = new(StringComparer.Ordinal)
     {
         ["onto itself"] = (EditRefusal.Nothing, () => Sample(), book => Copy(book, "A2:B3", "A2")),
-        ["nothing beside it to be filled"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.Fill(0, Range("A2:B3"), Range("A2:B3"), s_english)),
-        ["no row above"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.FillDown(0, Range("A1:B1"))),
-        ["no column on the left"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.FillRight(0, Range("A1:A3"))),
+        ["nothing beside it to be filled"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.Fill(Nth(0), Range("A2:B3"), Range("A2:B3"), s_english)),
+        ["no row above"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.FillDown(Nth(0), Range("A1:B1"))),
+        ["no column on the left"] = (EditRefusal.Nothing, () => Sample(), book => book.Editor.FillRight(Nth(0), Range("A1:A3"))),
         ["what is there already"] = (EditRefusal.Nothing, () => Sample(), book => Copy(book, "K1:K2", "L1")),
         ["past the last row"] = (EditRefusal.TooLarge, () => Sample(), book => Copy(book, "A2:B3", "A1048576")),
         ["past the last column when it is turned"] = (EditRefusal.TooLarge, () => Sample(), book => Copy(book, "A2:A5", "XFC1", PasteWhat.Transposed)),
@@ -34,19 +34,19 @@ public sealed class FillTests
         ["values where formulas were lost"] = (EditRefusal.LostFormulas, () => With(book => book.Sheet.HasLostFormulas = true), book => Copy(book, "A2", "K2", PasteWhat.Values)),
         ["history"] = (EditRefusal.DoesNotFitHistory, () => Sample(new EditOptions(MaxBytes: 1_000)), book => Copy(book, "A2:A8", "K2")),
         ["onto a part of an array formula"] = (EditRefusal.PartOfArray, () => Sample(), book => Copy(book, "A2", "D2")),
-        ["filled over a part of a spill"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.FillDown(0, Range("C1:C3"))),
+        ["filled over a part of a spill"] = (EditRefusal.PartOfArray, () => Sample(), book => book.Editor.FillDown(Nth(0), Range("C1:C3"))),
         ["onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A5:B6", "F2")),
         ["formulas onto a part of merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A5:B6", "F2", PasteWhat.Formulas)),
         ["a value into merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A2", "G1", PasteWhat.Values)),
-        ["filled over merged cells"] = (EditRefusal.SplitsMerge, () => With(book => book.Sheet.Merges.Add(Range("K3:K4"))), book => book.Editor.FillDown(0, Range("K1:L5"))),
-        ["the handle over merged cells"] = (EditRefusal.SplitsMerge, () => With(book => book.Sheet.Merges.Add(Range("K3:K4"))), book => book.Editor.Fill(0, Range("K1:L1"), Range("K1:L5"), s_english)),
+        ["filled over merged cells"] = (EditRefusal.SplitsMerge, () => With(book => book.Sheet.Merges.Add(Range("K3:K4"))), book => book.Editor.FillDown(Nth(0), Range("K1:L5"))),
+        ["the handle over merged cells"] = (EditRefusal.SplitsMerge, () => With(book => book.Sheet.Merges.Add(Range("K3:K4"))), book => book.Editor.Fill(Nth(0), Range("K1:L1"), Range("K1:L5"), s_english)),
         ["a value that waits into merged cells"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A8", 80))), book => Copy(book, "B8", "G1")),
-        ["a series of merged cells that does not fit"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.Fill(0, Range("G1:H2"), Range("G1:H5"), s_english)),
+        ["a series of merged cells that does not fit"] = (EditRefusal.SplitsMerge, () => Sample(), book => book.Editor.Fill(Nth(0), Range("G1:H2"), Range("G1:H5"), s_english)),
         ["values into merged cells"] = (EditRefusal.SplitsMerge, () => Sample(), book => Copy(book, "A1:B2", "G1", PasteWhat.Values)),
         ["a number onto the totals of a table"] = (EditRefusal.TableTotals, () => new EditBook(TotalsRowTests.Open().Workbook), book => Copy(book, "B2", "A5")),
         ["onto the header of a table"] = (EditRefusal.TableHeader, WithTable, book => Copy(book, "B6", "B1")),
         ["a whole table"] = (MoveObstacle.Table, WithTable, book => Copy(book, "A1:B4", "F1")),
-        ["columns of a table to the side"] = (MoveObstacle.Table, WithTable, book => book.Editor.Fill(0, Range("D1"), Range("D1:F1"), s_english)),
+        ["columns of a table to the side"] = (MoveObstacle.Table, WithTable, book => book.Editor.Fill(Nth(0), Range("D1"), Range("D1:F1"), s_english)),
         ["merged cells into a table"] = (MoveObstacle.Table, () => WithTableAnd(book => book.Sheet.Merges.Add(Range("G2:G3"))), book => Copy(book, "G2:G3", "A2")),
         ["a rule of a pivot table"] = (MoveObstacle.PivotTable, () => With(book => book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K1")], []) { OtherAttributes = [new RawAttr(string.Empty, "pivot", string.Empty, "1")] })),
             book => Copy(book, "K1", "K2")),
@@ -59,12 +59,12 @@ public sealed class FillTests
         ["a colour rule with a name of its sheet"] = (MoveObstacle.Rule, () => WithRule("Alone>5"), book => Copy(book, "K5", "A1", PasteWhat.Formats, 1)),
         ["a limit of a colour scale with a name of its sheet"] = (MoveObstacle.Rule, () => WithScale("Alone"), book => Copy(book, "K5", "A1", toSheet: 1)),
         ["a validation with a name of its sheet"] = (MoveObstacle.Rule, () => With(book => { WithRate(book); book.Sheet.Validations.Add(new DataValidation([Range("K5")], "list", null, "Alone", null, [])); }), book => Copy(book, "K5", "A1", toSheet: 1)),
-        ["filled over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.FillDown(0, Range("K2:K5"))),
-        ["the handle over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.Fill(0, Range("K2"), Range("K2:K5"), s_english)),
+        ["filled over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.FillDown(Nth(0), Range("K2:K5"))),
+        ["the handle over rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => book.Editor.Fill(Nth(0), Range("K2"), Range("K2:K5"), s_english)),
         ["copied from rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "K1:K6", "A1", PasteWhat.Values, 1)),
         ["formats several times onto rows that a filter hides"] = (EditRefusal.HiddenByFilter, () => Filtered(), book => Copy(book, "A8", "K3:K4", PasteWhat.Formats)),
         ["rows that the filter of a table hides"] = (EditRefusal.HiddenByFilter, () => FilteredTable(), book => Copy(book, "B6", "B2:B3")),
-        ["rows that a filter with criteria elsewhere hides"] = (EditRefusal.HiddenByFilter, () => Filtered("<sheetPr filterMode=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>"), book => book.Editor.FillDown(0, Range("K2:K5"))),
+        ["rows that a filter with criteria elsewhere hides"] = (EditRefusal.HiddenByFilter, () => Filtered("<sheetPr filterMode=\"1\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>"), book => book.Editor.FillDown(Nth(0), Range("K2:K5"))),
         ["a value that waits"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A8", 80))), book => Copy(book, "B8", "K2", PasteWhat.Values)),
         ["a value that cannot be calculated"] = (EditRefusal.NotCalculated, Stale, book => Copy(book, "C6", "K2", PasteWhat.Values)),
         ["a value that such a formula fills in"] = (EditRefusal.NotCalculated, () => With(book => Done(book.Set("A4", 3))), book => Copy(book, "C2", "K2", PasteWhat.Values)),
@@ -79,18 +79,18 @@ public sealed class FillTests
         Done(book.Formula("J2", "A2+$A$2+A$2+$A2+SUM($A$1:A1)"));
         Done(book.Formula("K2", "Sheet2!B2&\"A2\""));
 
-        Done(book.Editor.FillDown(0, Range("J2:K4")));
+        Done(book.Editor.FillDown(Nth(0), Range("J2:K4")));
         Assert.Equal(("A4+$A$2+A$2+$A4+SUM($A$1:A3)", "Sheet2!B4&\"A2\""), (book.FormulaOf("J4"), book.FormulaOf("K4")));
         book.Run();
         Assert.Equal(CellValue.Num(4 + 2 + 2 + 4 + 6), book["J4"]);
         HistoryTests.AssertCalculated(book);
 
         // One row takes what is above it, one column what is on its left.
-        Done(book.Editor.FillDown(0, Range("J5:K5")));
+        Done(book.Editor.FillDown(Nth(0), Range("J5:K5")));
         Assert.Equal("A5+$A$2+A$2+$A5+SUM($A$1:A4)", book.FormulaOf("J5"));
-        Done(book.Editor.FillRight(0, Range("L5")));
+        Done(book.Editor.FillRight(Nth(0), Range("L5")));
         Assert.Equal("Sheet2!C5&\"A2\"", book.FormulaOf("L5"));
-        Done(book.Editor.FillRight(0, Range("J5:K5")));
+        Done(book.Editor.FillRight(Nth(0), Range("J5:K5")));
         Assert.Equal("B5+$A$2+B$2+$A5+SUM($A$1:B4)", book.FormulaOf("K5"));
 
         // What leaves the sheet is no reference any more.
@@ -98,7 +98,7 @@ public sealed class FillTests
         Assert.Equal("A1+$A$2+A$2+$A1+SUM(#REF!)", book.FormulaOf("J1"));
 
         // Down is not on: only the handle continues a series.
-        Done(book.Editor.FillDown(0, Range("A2:A4")));
+        Done(book.Editor.FillDown(Nth(0), Range("A2:A4")));
         Assert.Equal((CellValue.Num(2), CellValue.Num(2)), (book["A3"], book["A4"]));
         book.Run();
         HistoryTests.AssertCalculated(book);
@@ -114,7 +114,7 @@ public sealed class FillTests
         Done(book.Formula("P2", "A2"));
         Done(book.Style("K1:P1", Red));
 
-        Done(book.Editor.Fill(0, Range("K1:P2"), Range("K1:P5"), s_english));
+        Done(book.Editor.Fill(Nth(0), Range("K1:P2"), Range("K1:P5"), s_english));
         Assert.Equal((CellValue.Num(10), CellValue.Str("Fri"), CellValue.Str("Item 12"), CellValue.Str("text"), CellValue.Bool(true), "A5"), (book["K5"], book["L5"], book["M5"], book["N5"], book["O5"], book.FormulaOf("P5")));
         Assert.Equal((Red, 0, Red), (book.StyleOf("K3"), book.StyleOf("K4"), book.StyleOf("P5")));
         Done(book.Editor.Undo());
@@ -122,10 +122,10 @@ public sealed class FillTests
 
         // Up it goes back, and to the side each row is on its own.
         Done(book.Set("K7", 10, 20));
-        Done(book.Editor.Fill(0, Range("K7:L7"), Range("G7:L7"), s_english));
+        Done(book.Editor.Fill(Nth(0), Range("K7:L7"), Range("G7:L7"), s_english));
         Assert.Equal((CellValue.Num(-30), CellValue.Num(0)), (book["G7"], book["J7"]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Fill(0, Range("K1:K2"), Range("K1:L5"), s_english));
-        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Fill(0, Range("K1:K2"), Range("K2:K5"), s_english));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Fill(Nth(0), Range("K1:K2"), Range("K1:L5"), s_english));
+        Assert.Throws<ArgumentOutOfRangeException>(() => book.Editor.Fill(Nth(0), Range("K1:K2"), Range("K2:K5"), s_english));
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class FillTests
         Done(Copy(book, "C1:C4", "K1", PasteWhat.Values));
         Done(Copy(book, "C1:C4", "L1"));
         book.Run();
-        Assert.Equal((CellValue.Num(4), null, null), (book["K4"], book.FormulaOf("K1"), book.Calculator.SpillOf(0, At("K1"))));
+        Assert.Equal((CellValue.Num(4), null, null), (book["K4"], book.FormulaOf("K1"), book.Calculator.SpillOf(Nth(0), At("K1"))));
         Assert.Equal("SEQUENCE(J4)", book.FormulaOf("L1"));
         HistoryTests.AssertCalculated(book);
     }
@@ -228,7 +228,7 @@ public sealed class FillTests
         Assert.Equal(["A1:A4", "K1:K4"], book.Sheet.ConditionalFormats.Select(format => string.Join(' ', format.Ranges)));
         Assert.Equal([1, 2], book.Sheet.ConditionalFormats.Select(format => format.Rules[0].Priority));
         Done(book.Editor.Undo());
-        Done(book.Editor.Fill(0, Range("A1:A4"), Range("A1:A8"), s_english));
+        Done(book.Editor.Fill(Nth(0), Range("A1:A4"), Range("A1:A8"), s_english));
         Assert.Equal(["A1:A8"], book.Sheet.ConditionalFormats.Select(format => string.Join(' ', format.Ranges)));
     }
 
@@ -245,7 +245,7 @@ public sealed class FillTests
         Assert.NotEmpty(WorkbookComparer.Differences(original.Workbook, edited.Workbook));
 
         Done(Edit(book));
-        Assert.Equal((1, 0), (book.Editor.HistorySteps, book.Workbook.Shifts.Count));
+        Assert.Equal((1, 0), (book.Editor.HistorySteps, book.Workbook.Changes.Count));
         for (var i = 0; i < 2; i++)
         {
             Done(book.Editor.Undo());
@@ -260,10 +260,10 @@ public sealed class FillTests
 
         EditOutcome Edit(EditBook each) => name switch
         {
-            "down" => each.Editor.FillDown(0, Range("A5:B8")),
-            "right" => each.Editor.FillRight(0, Range("A6:B8")),
-            "series" => each.Editor.Fill(0, Range("A5:B8"), Range("A5:B15"), s_english),
-            "columns" => each.Editor.Fill(0, Columns("A1:B1"), Columns("A1:F1"), s_english),
+            "down" => each.Editor.FillDown(Nth(0), Range("A5:B8")),
+            "right" => each.Editor.FillRight(Nth(0), Range("A6:B8")),
+            "series" => each.Editor.Fill(Nth(0), Range("A5:B8"), Range("A5:B15"), s_english),
+            "columns" => each.Editor.Fill(Nth(0), Columns("A1:B1"), Columns("A1:F1"), s_english),
             "copy" => Copy(each, "A1:D8", "J5"),
             "sheet" => Copy(each, "A1:H8", "B3", toSheet: 1),
             "values" => Copy(each, "A1:D8", "J5", PasteWhat.Values),
@@ -272,7 +272,7 @@ public sealed class FillTests
             "transposed" => Copy(each, "A1:B8", "J5", PasteWhat.Transposed),
             "multiple" => Copy(each, "A1:B2", "J1:O8"),
             "overlap" => Copy(each, "A3:B6", "A4"),
-            _ => each.Editor.Copy(0, Rows("A6:A7"), 0, Rows("A10:A13"), PasteWhat.All),
+            _ => each.Editor.Copy(Nth(0), Rows("A6:A7"), Nth(0), Rows("A10:A13"), PasteWhat.All),
         };
     }
 
@@ -287,7 +287,7 @@ public sealed class FillTests
     // The editor never says that a file is cut short. Nothing is pushed off by a copy, no formula is typed, tables are not moved, and the file is not asked.
     [Fact]
     public void EveryRefusalThatAppliesIsTested() => Assert.Equal(
-        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff, EditRefusal.FileNotReadable]).Order(),
+        Enum.GetValues<EditRefusal>().Except([EditRefusal.None, EditRefusal.Truncated, EditRefusal.BadFormula, EditRefusal.SplitsTable, EditRefusal.WouldPushCellsOff, EditRefusal.FileNotReadable, .. OfSheets]).Order(),
         s_refused.Values.Select(each => each.Reason.Refusal).Distinct().Order());
 
     // Asked of Excel 16.0 build 20625 on 2026-12-29: a merged range stands for its cells, formulas are pasted under it, and everything else takes it apart.
@@ -316,7 +316,7 @@ public sealed class FillTests
             Done(book.Style("G1:H2", Bold));
 
             var from = Range(source);
-            Done(isPasted ? book.Editor.Paste(0, Range(target), ClipboardTests.Fragment(book, from), what) : Copy(book, source, target, what));
+            Done(isPasted ? book.Editor.Paste(Nth(0), Range(target), ClipboardTests.Fragment(book, from), what) : Copy(book, source, target, what));
             book.Run();
 
             var shown = ((string[])["G1", "H1", "G2", "H2"]).Select(at => (book.FormulaOf(at) is null ? string.Empty : "=") + (book[at].Kind switch
@@ -336,7 +336,7 @@ public sealed class FillTests
     public void OnlyRowsThatAFilterHidesAreInTheWay()
     {
         var book = Filtered();
-        Done(book.Editor.FillDown(0, Range("K1:K2")));
+        Done(book.Editor.FillDown(Nth(0), Range("K1:K2")));
         Done(Copy(book, "K5", "K8"));
 
         // What is pasted once goes into the rows as they follow each other, the hidden ones too.
@@ -345,13 +345,13 @@ public sealed class FillTests
 
         var plain = Sample();
         Done(plain.Set("K1", 1));
-        Done(plain.Editor.SetHidden(0, 2, 2, rows: true, hidden: true));
-        Done(plain.Editor.FillDown(0, Range("K1:K5")));
+        Done(plain.Editor.SetHidden(Nth(0), 2, 2, rows: true, hidden: true));
+        Done(plain.Editor.FillDown(Nth(0), Range("K1:K5")));
         Assert.Equal(CellValue.Num(1), plain["K3"]);
 
         // The arrows alone hide nothing.
         plain.Sheet.Unknown.Elements.Add(new UnknownElement("autoFilter", FilterOf("<filterColumn colId=\"0\" hiddenButton=\"1\"/>")));
-        Done(plain.Editor.FillDown(0, Range("K1:K6")));
+        Done(plain.Editor.FillDown(Nth(0), Range("K1:K6")));
     }
 
     // Asked of Excel 16.0 build 20625 on 2026-12-28 with the numbers of the cells' addresses: one row or column of a target stands for as many as are copied.
@@ -381,7 +381,7 @@ public sealed class FillTests
         {
             for (var col = 0; col < 3; col++)
             {
-                Done(book.Editor.SetValues(0, new CellRef(row, col), EditBook.Row((row * 10) + col + 1)));
+                Done(book.Editor.SetValues(Nth(0), new CellRef(row, col), EditBook.Row((row * 10) + col + 1)));
             }
         }
 
@@ -428,7 +428,7 @@ public sealed class FillTests
     {
         var book = Many(formula, 10);
 
-        var (outcome, milliseconds, bytes) = Measured(() => columns is null ? book.Editor.FillDown(0, new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)))
+        var (outcome, milliseconds, bytes) = Measured(() => columns is null ? book.Editor.FillDown(Nth(0), new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1)))
             : Copy(book, "B1", columns.Replace(":", "1:", StringComparison.Ordinal) + CellRef.MaxRows.ToString(CultureInfo.InvariantCulture)));
 
         Assert.Equal((EditRefusal.TooLarge, 0), (outcome.Refusal, book.Editor.HistorySteps));
@@ -468,7 +468,7 @@ public sealed class FillTests
         workbook.MarkClean();
         var book = new EditBook(workbook, new EditOptions(AllowUnrecorded: true));
 
-        var (outcome, milliseconds, bytes) = Measured(() => book.Editor.Fill(0, Range("A1:A" + Rows), Range("A1:A" + (Rows + 10)), s_english));
+        var (outcome, milliseconds, bytes) = Measured(() => book.Editor.Fill(Nth(0), Range("A1:A" + Rows), Range("A1:A" + (Rows + 10)), s_english));
 
         Done(outcome);
         Assert.Equal(CellValue.Str(text == "text" ? text : text + (Rows + 10)), book["A" + (Rows + 10)]);
@@ -528,7 +528,7 @@ public sealed class FillTests
             book.Sheet.Cells.SetFormula(0, 10, book.Sheet.Formulas.Add(new CellFormula(isArray ? FormulaKind.Array : FormulaKind.Normal, text, At("K1"), isArray ? Range("K1") : null, [])));
             book.Calculator.Reset();
             var editor = new WorkbookEditor(book.Workbook, book.Calculator, new EditOptions(AllowUnrecorded: true));
-            return isFill ? editor.Fill(0, Range("K1"), Range("K1:K" + rows), s_english) : editor.Copy(0, Range("K1"), 0, Range("K2:K" + rows), PasteWhat.All);
+            return isFill ? editor.Fill(Nth(0), Range("K1"), Range("K1:K" + rows), s_english) : editor.Copy(Nth(0), Range("K1"), Nth(0), Range("K2:K" + rows), PasteWhat.All);
         }
 
         Assert.Equal(EditRefusal.TooLarge, Edit(most + 100).Refusal);
@@ -547,7 +547,7 @@ public sealed class FillTests
         book.Calculator.MarkAll();
         book.Run();
 
-        Done(book.Editor.Fill(0, Range("B2:B4"), Range("B2:B12"), s_english));
+        Done(book.Editor.Fill(Nth(0), Range("B2:B4"), Range("B2:B12"), s_english));
         Done(Copy(book, "B6", "H6:H9"));
         Done(Copy(book, "B2:B4", "J1", PasteWhat.Transposed));
         book.Run();
@@ -562,7 +562,7 @@ public sealed class FillTests
         await SaveAndCompare(file);
     }
 
-    private static EditOutcome Copy(EditBook book, string cells, string to, PasteWhat what = PasteWhat.All, int toSheet = 0) => book.Editor.Copy(0, Range(cells), toSheet, Range(to), what);
+    private static EditOutcome Copy(EditBook book, string cells, string to, PasteWhat what = PasteWhat.All, int toSheet = 0) => book.Editor.Copy(Nth(0), Range(cells), Nth(toSheet), Range(to), what);
 
     private static EditBook WithTableAnd(Action<EditBook> change)
     {
@@ -576,7 +576,7 @@ public sealed class FillTests
     {
         foreach (var (name, sheet, value) in ((string, int?, string)[])[("Rate", 0, "10"), ("Rate", null, "99"), ("Own", null, "1"), ("Own", 1, "2"), ("Everywhere", null, "7"), ("Alone", 0, "3")])
         {
-            book.Workbook.Names.Add(new DefinedName(name, sheet, value, false, []));
+            book.Workbook.Names.Add(new DefinedName(name, sheet is { } own ? Nth(own) : null, value, false, []));
         }
 
         book.Calculator.Reset();
@@ -596,7 +596,7 @@ public sealed class FillTests
         Done(book.Formula("J5", formula));
         if (isShared)
         {
-            Done(book.Editor.FillDown(0, Range("J5:J8")));
+            Done(book.Editor.FillDown(Nth(0), Range("J5:J8")));
         }
 
         book.Run();
@@ -625,8 +625,8 @@ public sealed class FillTests
             Done(book.Set("K" + row, row));
         }
 
-        Done(book.Editor.SetHidden(0, 2, 2, rows: true, hidden: true));
-        Done(book.Editor.SetHidden(0, 5, 1, rows: true, hidden: true));
+        Done(book.Editor.SetHidden(Nth(0), 2, 2, rows: true, hidden: true));
+        Done(book.Editor.SetHidden(Nth(0), 5, 1, rows: true, hidden: true));
         book.Sheet.Unknown.Elements.Add(element is null
             ? new UnknownElement("autoFilter", FilterOf("<filterColumn colId=\"0\"><filters><filter val=\"2\"/><filter val=\"5\"/></filters></filterColumn>"))
             : new UnknownElement("sheetPr", element));
@@ -635,7 +635,7 @@ public sealed class FillTests
 
     private static EditBook FilteredTable() => WithTableAnd(book =>
     {
-        Done(book.Editor.SetHidden(0, 2, 1, rows: true, hidden: true));
+        Done(book.Editor.SetHidden(Nth(0), 2, 1, rows: true, hidden: true));
         var table = book.Sheet.Tables[0];
         const string Filter = "<filterColumn colId=\"0\"><filters><filter val=\"1\"/></filters></filterColumn>";
         var root = System.Xml.Linq.XElement.Parse(table.Xml);

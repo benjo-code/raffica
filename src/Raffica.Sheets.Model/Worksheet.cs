@@ -29,14 +29,15 @@ public sealed partial class Worksheet : IChangeOwner
     private long _cleanRevision;
     private long _cleanFormulaRevision;
 
-    internal Worksheet(Workbook workbook, int index, string name)
-        : this(workbook, index, name, new CellStore(workbook.Strings), new FormulaTable())
+    internal Worksheet(Workbook workbook, SheetId id, int index, string name)
+        : this(workbook, id, index, name, new CellStore(workbook.Strings), new FormulaTable())
     {
     }
 
-    private Worksheet(Workbook workbook, int index, string name, CellStore cells, FormulaTable formulas)
+    private Worksheet(Workbook workbook, SheetId id, int index, string name, CellStore cells, FormulaTable formulas)
     {
         _workbook = workbook;
+        Id = id;
         Index = index;
         Name = name;
         Cells = cells;
@@ -51,10 +52,17 @@ public sealed partial class Worksheet : IChangeOwner
         _extras = new CellExtras(this);
     }
 
-    /// <summary>The zero-based place of the sheet in the workbook.</summary>
-    public int Index { get; }
+    /// <summary>What the sheet is known by, see <see cref="SheetId"/>.</summary>
+    public SheetId Id { get; }
 
-    public string Name { get; }
+    /// <summary>
+    /// The zero-based place of the sheet in the workbook, for its order and for files. Whatever keeps a sheet for later keeps <see cref="Id"/>.
+    /// Only the workbook changes it. -1 for a sheet that was removed from it.
+    /// </summary>
+    public int Index { get; internal set; }
+
+    /// <summary>The name, which <see cref="Workbook.RenameSheet"/> changes.</summary>
+    public string Name { get; internal set; }
 
     /// <summary>What the sheet holds. Belongs to the file.</summary>
     public SheetKind Kind { get; internal set; }
@@ -277,6 +285,9 @@ public sealed partial class Worksheet : IChangeOwner
         return 0;
     }
 
+    /// <summary>Whether this is a sheet of a workbook, or was one.</summary>
+    internal bool IsOf(Workbook workbook) => _workbook == workbook;
+
     internal void FillView(SheetView view) => _view = view;
 
     internal void FillExtra(CellRef at, CellExtra? extra) => _extras.Fill(at, extra);
@@ -302,6 +313,9 @@ public sealed partial class Worksheet : IChangeOwner
         _cleanFormulaRevision = Cells.FormulaRevision;
         ResultsChanged = false;
     }
+
+    /// <summary>Makes the sheet a changed one until the next <see cref="MarkClean"/>, whatever is done on it or taken back.</summary>
+    internal void MarkUnsaved() => _cleanRevision = -1;
 
     /// <summary>
     /// Keeps a cell that has nothing any more as a blank one when its row or column has a style: without the cell that style would show, in a file too.

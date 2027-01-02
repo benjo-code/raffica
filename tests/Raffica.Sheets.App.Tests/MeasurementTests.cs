@@ -132,14 +132,14 @@ public sealed class MeasurementTests
     {
         using var rig = new Rig("--measure-startup");
         using var rest = new ManualResetEventSlim();
-        rig.Fixture.HoldBack(step => step.Sheet == 1 ? rest : null);
+        rig.Fixture.HoldBack(step => step.Sheet == Nth(1) ? rest : null);
         var window = rig.Fixture.Show(rig.Fixture.NewFile("a.xlsx", SampleFiles.Workbook(0, 3)));
         await WaitAsync(() => window.Workspace.Active?.View.Cells.LastFrame is not null);
         await PassAsync();
         Assert.True(window.Workspace.Active!.View.Cells.FrameBuilds > 0);
         Assert.Empty(rig.Lines);
 
-        window.Workspace.Active.ShowSheet(1);
+        window.Workspace.Active.ShowSheet(Nth(1));
         await PassAsync();
         Assert.Empty(rig.Lines);
 
@@ -294,9 +294,9 @@ public sealed class MeasurementTests
         using var rest = new ManualResetEventSlim();
 
         // The sheet that is shown is there to its end; the one behind it is not.
-        rig.Fixture.HoldBack(step => step.Sheet == 1 && step.StopRow > ReadSteps.First ? rest : null);
+        rig.Fixture.HoldBack(step => step.Sheet == Nth(1) && step.StopRow > ReadSteps.First ? rest : null);
         var window = rig.Fixture.Show(files.NewFile("a.xlsx", SampleFiles.Workbook(500, 3000)));
-        await WaitAsync(() => window.Workspace.Active?.Session.Scene(1) is not null && rig.Lines.Length == 1);
+        await WaitAsync(() => window.Workspace.Active?.Session.Scene(Nth(1)) is not null && rig.Lines.Length == 1);
 
         // Longer than the time a memory run gives the app to settle.
         await Task.Delay(2500, TestContext.Current.CancellationToken);
@@ -352,7 +352,7 @@ public sealed class MeasurementTests
                     states.Add(state);
                 }
 
-                if (tab.Session.Scene(0) is { Sheet: { IsComplete: true, Cells: var cells } })
+                if (tab.Session.Scene(Nth(0)) is { Sheet: { IsComplete: true, Cells: var cells } })
                 {
                     seen.Add((cells.Get(1, 1).Number, cells.Get(0, 1).Number));
                 }
@@ -477,8 +477,8 @@ public sealed class MeasurementTests
         Assert.All(rig.Lines[1..], line => Assert.InRange(Figure(line, "shown-ms"), 0.01, Figure(line, "ms")));
 
         var session = window.Workspace.Active!.Session;
-        Assert.Equal("none", session.Scene(1)!.Sheet.Cells.Get(1, 4).Text);
-        var rules = session.Scene(0)!.Sheet.Cells;
+        Assert.Equal("none", session.Scene(Nth(1))!.Sheet.Cells.Get(1, 4).Text);
+        var rules = session.Scene(Nth(0))!.Sheet.Cells;
         Assert.Equal((CellKind.Empty, "none"), (rules.KindOf(0, 0), rules.Get(1, 0).Text));
     }
 

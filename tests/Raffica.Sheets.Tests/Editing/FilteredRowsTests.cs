@@ -26,7 +26,7 @@ public sealed class FilteredRowsTests
         book.Sheet.Hyperlinks.Add(new Hyperlink(Range("L4"), "https://example.com/", null, null, null));
         book.Sheet.Hyperlinks.Add(new Hyperlink(Range("L5"), "https://example.com/", null, null, null));
 
-        Done(book.Editor.Clear(0, Range("K1:L6"), ClearWhat.Contents));
+        Done(book.Editor.Clear(Nth(0), Range("K1:L6"), ClearWhat.Contents));
 
         Assert.Equal([0, 0, 3, 4, 0, 6], Numbers(book));
         Assert.Equal((CellValue.Str("a"), "K4", null), (book["L3"], book.FormulaOf("L4"), book.FormulaOf("L5")));
@@ -42,16 +42,16 @@ public sealed class FilteredRowsTests
     public void FormatsAreThoseOfTheRowsThatAreSeen()
     {
         var book = Filtered();
-        Done(book.Editor.SetStyle(0, Range("K1:K7"), Red));
+        Done(book.Editor.SetStyle(Nth(0), Range("K1:K7"), Red));
         Assert.Equal([Red, Red, 0, 0, Red, 0, Red], Styles(book));
 
         // Whole rows too.
-        Done(book.Editor.SetStyle(0, Rows("A2:A5"), Bold));
+        Done(book.Editor.SetStyle(Nth(0), Rows("A2:A5"), Bold));
         Assert.Equal([Red, Bold, 0, 0, Bold, 0, Red], Styles(book));
 
         book.Sheet.ConditionalFormats.Add(new ConditionalFormat([Range("K1:K7")], [new ConditionalRule("expression", 9, null, false, null, ["K1>1"], [], null)]));
         book.Sheet.Validations.Add(new DataValidation([Range("K1:K7")], "custom", null, "K1<9", null, []));
-        Done(book.Editor.Clear(0, Range("K1:K7"), ClearWhat.All));
+        Done(book.Editor.Clear(Nth(0), Range("K1:K7"), ClearWhat.All));
 
         Assert.Equal([0, 0, 0, 0, 0, 0, 0], Styles(book));
         Assert.Equal([0, 0, 3, 4, 0, 6], Numbers(book));
@@ -64,15 +64,15 @@ public sealed class FilteredRowsTests
     public void HiddenRowsAloneAreMeant()
     {
         var book = Filtered();
-        Done(book.Editor.SetStyle(0, Range("K3:K4"), Red));
-        Done(book.Editor.Clear(0, Range("K3"), ClearWhat.Contents));
+        Done(book.Editor.SetStyle(Nth(0), Range("K3:K4"), Red));
+        Done(book.Editor.Clear(Nth(0), Range("K3"), ClearWhat.Contents));
 
         Assert.Equal([0, 0, Red, Red, 0, 0, Bold], Styles(book));
         Assert.Equal([1, 2, 0, 4, 5, 6], Numbers(book));
 
         // Without a filter a user has hidden them, and Excel takes them like all others.
         book.Sheet.Unknown.Elements.Clear();
-        Done(book.Editor.Clear(0, Range("K1:K6"), ClearWhat.All));
+        Done(book.Editor.Clear(Nth(0), Range("K1:K6"), ClearWhat.All));
         Assert.Equal([0, 0, 0, 0, 0, 0], Numbers(book));
     }
 
@@ -93,7 +93,7 @@ public sealed class FilteredRowsTests
         book.Calculator.Reset();
         book.Run();
 
-        Assert.Equal(refusal, book.Editor.Clear(0, Range(cells), what).Refusal);
+        Assert.Equal(refusal, book.Editor.Clear(Nth(0), Range(cells), what).Refusal);
     }
 
     [Theory]
@@ -106,8 +106,8 @@ public sealed class FilteredRowsTests
     {
         var book = Filtered();
 
-        Assert.Equal(refusal, book.Editor.Delete(0, Range(cells), kind).Refusal);
-        Assert.Equal(refusal == EditRefusal.None ? 1 : 0, book.Workbook.Shifts.Count);
+        Assert.Equal(refusal, book.Editor.Delete(Nth(0), Range(cells), kind).Refusal);
+        Assert.Equal(refusal == EditRefusal.None ? 1 : 0, book.Workbook.Changes.Count);
     }
 
     [Fact]
@@ -116,13 +116,13 @@ public sealed class FilteredRowsTests
         var book = Filtered();
         for (var row = 10; row < 2_100; row += 2)
         {
-            Done(book.Editor.SetHidden(0, row, 1, rows: true, hidden: true));
+            Done(book.Editor.SetHidden(Nth(0), row, 1, rows: true, hidden: true));
         }
 
-        Assert.Equal(EditRefusal.HiddenByFilter, book.Editor.SetStyle(0, Range("K1:K2100"), Red).Refusal);
-        Done(book.Editor.SetStyle(0, Range("K1:K1900"), Red));
+        Assert.Equal(EditRefusal.HiddenByFilter, book.Editor.SetStyle(Nth(0), Range("K1:K2100"), Red).Refusal);
+        Done(book.Editor.SetStyle(Nth(0), Range("K1:K1900"), Red));
         Assert.Equal((Red, 0, Red), (book.StyleOf("K1890"), book.StyleOf("K1891"), book.StyleOf("K1892")));
-        Done(book.Editor.Clear(0, Range("K1:K2100"), ClearWhat.Contents));
+        Done(book.Editor.Clear(Nth(0), Range("K1:K2100"), ClearWhat.Contents));
         Assert.Equal([0, 0, 3, 4, 0, 6], Numbers(book));
     }
 
@@ -138,10 +138,10 @@ public sealed class FilteredRowsTests
             apart.Sheet.Unknown.Elements.Clear();
             foreach (var edit in (Func<EditBook, CellRange, EditOutcome>[])
             [
-                (book, cells) => book.Editor.SetStyle(0, cells, Red),
-                (book, cells) => book.Editor.Clear(0, cells, ClearWhat.Formats),
-                (book, cells) => book.Editor.SetStyle(0, cells, Bold),
-                (book, cells) => book.Editor.Clear(0, cells, ClearWhat.All),
+                (book, cells) => book.Editor.SetStyle(Nth(0), cells, Red),
+                (book, cells) => book.Editor.Clear(Nth(0), cells, ClearWhat.Formats),
+                (book, cells) => book.Editor.SetStyle(Nth(0), cells, Bold),
+                (book, cells) => book.Editor.Clear(Nth(0), cells, ClearWhat.All),
             ])
             {
                 _ = edit(together, range);
@@ -183,8 +183,8 @@ public sealed class FilteredRowsTests
             sheet.ConditionalFormats.Add(new ConditionalFormat([new CellRange(new CellRef(100 + i, 0), new CellRef(range.Last.Row, 0))], [new ConditionalRule("expression", 100 + i, null, false, null, ["A1>1"], [], null)]));
         }
 
-        AssertInTime("style", () => Done(book.Editor.SetStyle(0, range, Red)));
-        AssertInTime("clear", () => Done(book.Editor.Clear(0, range, ClearWhat.All)));
+        AssertInTime("style", () => Done(book.Editor.SetStyle(Nth(0), range, Red)));
+        AssertInTime("clear", () => Done(book.Editor.Clear(Nth(0), range, ClearWhat.All)));
 
         static void AssertInTime(string what, Action action)
         {
@@ -199,7 +199,7 @@ public sealed class FilteredRowsTests
     public void ATextGoesIntoRowsThatFollowEachOther()
     {
         var book = Filtered();
-        Done(book.Editor.PasteText(0, At("K2"), "20\n30\n40\n50", CultureInfo.GetCultureInfo("en-US")));
+        Done(book.Editor.PasteText(Nth(0), At("K2"), "20\n30\n40\n50", CultureInfo.GetCultureInfo("en-US")));
 
         Assert.Equal([1, 20, 30, 40, 50, 6], Numbers(book));
     }

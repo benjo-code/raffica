@@ -40,7 +40,7 @@ internal static class CorpusBooks
     {
         EditBook[] all = [book, .. twins];
         var steps = new EditSteps(book, random);
-        var kinds = Enum.GetValues<StepKind>();
+        StepKind[] kinds = Enum.GetValues<StepKind>();
         random.Shuffle(kinds);
         var made = new List<StepKind>();
         foreach (var kind in kinds.Take(count))

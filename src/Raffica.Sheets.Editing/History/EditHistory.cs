@@ -1,3 +1,5 @@
+using Raffica.Sheets.Model;
+
 namespace Raffica.Sheets.Editing.History;
 
 /// <summary>The steps that can be undone and those that can be redone, within <see cref="EditOptions.MaxSteps"/> and <see cref="EditOptions.MaxBytes"/>.</summary>
@@ -32,6 +34,37 @@ internal sealed class EditHistory
         _redo.Clear();
         Add(_undo, step);
         DropFirst(_undo, options);
+    }
+
+    /// <summary>
+    /// Lets go of the oldest steps for as long as the removed sheets that the steps hold have more cells together than there may be. They do not count as memory of a
+    /// step, because they took it before, but a user who adds and deletes large sheets would fill it without an end. The newest step stays: its undo needs no more than
+    /// there was.
+    /// </summary>
+    public void DropRemoved((long Cells, long Blocks) most)
+    {
+        var sizes = new Dictionary<Worksheet, (long Cells, long Blocks)>(ReferenceEqualityComparer.Instance);
+        while (_undo.Count > 1 && Exceeds())
+        {
+            DropFirst(_undo);
+        }
+
+        bool Exceeds()
+        {
+            var (cells, blocks) = (0L, 0L);
+            foreach (var sheet in All.SelectMany(step => step.Names?.HeldSheets ?? []).Where(sheet => sheet.Index < 0).Distinct(ReferenceEqualityComparer.Instance).Cast<Worksheet>())
+            {
+                if (!sizes.TryGetValue(sheet, out var size))
+                {
+                    var used = sheet.Cells.CountUsed();
+                    sizes[sheet] = size = (used.Cells + sheet.RowInfos.Count, used.Blocks);
+                }
+
+                (cells, blocks) = (cells + size.Cells, blocks + size.Blocks);
+            }
+
+            return cells > most.Cells || blocks > most.Blocks;
+        }
     }
 
     /// <summary>
@@ -78,8 +111,13 @@ internal sealed class EditHistory
     {
         while (steps.Count > 0 && (Steps > options.MaxSteps || Bytes > options.MaxBytes))
         {
-            DroppedFormulas += steps[0].Formulas;
-            Remove(steps, 0);
+            DropFirst(steps);
         }
+    }
+
+    private void DropFirst(List<EditStep> steps)
+    {
+        DroppedFormulas += steps[0].Formulas;
+        Remove(steps, 0);
     }
 }

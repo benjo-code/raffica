@@ -17,7 +17,7 @@ public sealed class NameBoxTargetTests
         [
             new NameEntry("Rate", null, "Sheet2!$B$4", false),
             new NameEntry("Block", null, "'It''s'!$A$1:$C$9", false),
-            new NameEntry("Local", 1, "Sheet2!$D$1", false),
+            new NameEntry("Local", Nth(1), "Sheet2!$D$1", false),
             new NameEntry("Local", null, "Sheet1!$E$1", false),
             new NameEntry("Sum", null, "SUM(Sheet1!$A$1:$A$5)", false),
             new NameEntry("Two", null, "Sheet1!$A$1,Sheet1!$C$1", false),
@@ -26,7 +26,7 @@ public sealed class NameBoxTargetTests
             new NameEntry("Chain", null, "Rate", false),
             new NameEntry("Here", null, "$C$3", false),
         ],
-        [new TableEntry(2, "Orders", Range("B2:D20"))],
+        [new TableEntry(Nth(2), "Orders", Range("B2:D20"))],
         [],
         0,
         true);
@@ -52,7 +52,7 @@ public sealed class NameBoxTargetTests
     [InlineData("Here", 0, "C3")]
     [InlineData("ORDERS", 2, "B2:D20")]
     public void WhatNamesAPlaceIsFound(string text, int sheet, string range) =>
-        Assert.Equal(new GoToTarget(sheet, Range(range)), NameBoxTarget.Parse(text, s_outline, activeSheet: 0));
+        Assert.Equal(new GoToTarget(Nth(sheet), Range(range)), NameBoxTarget.Parse(text, s_outline, activeSheet: Nth(0)));
 
     [Theory]
     [InlineData("")]
@@ -87,22 +87,22 @@ public sealed class NameBoxTargetTests
     [InlineData("Gone")]
     [InlineData("Chain")]
     [InlineData("Nothing")]
-    public void WhatNamesNoPlaceIsNone(string text) => Assert.Null(NameBoxTarget.Parse(text, s_outline, activeSheet: 0));
+    public void WhatNamesNoPlaceIsNone(string text) => Assert.Null(NameBoxTarget.Parse(text, s_outline, activeSheet: Nth(0)));
 
     [Fact]
     public void TheSheetInViewComesFirst()
     {
-        Assert.Equal(new GoToTarget(1, Range("D1")), NameBoxTarget.Parse("Local", s_outline, activeSheet: 1));
-        Assert.Equal(new GoToTarget(1, Range("B12")), NameBoxTarget.Parse("B12", s_outline, activeSheet: 1));
+        Assert.Equal(new GoToTarget(Nth(1), Range("D1")), NameBoxTarget.Parse("Local", s_outline, activeSheet: Nth(1)));
+        Assert.Equal(new GoToTarget(Nth(1), Range("B12")), NameBoxTarget.Parse("B12", s_outline, activeSheet: Nth(1)));
 
         // A workbook without a sheet of cells shows none.
-        Assert.Null(NameBoxTarget.Parse("B12", s_outline, activeSheet: -1));
-        Assert.Equal(new GoToTarget(1, Range("B12")), NameBoxTarget.Parse("Sheet2!B12", s_outline, activeSheet: -1));
-        Assert.Null(NameBoxTarget.Parse(new string('\'', 100_000), s_outline, activeSheet: 0));
-        Assert.Null(NameBoxTarget.Parse(new string('A', 100_000), s_outline, activeSheet: 0));
+        Assert.Null(NameBoxTarget.Parse("B12", s_outline, activeSheet: SheetId.None));
+        Assert.Equal(new GoToTarget(Nth(1), Range("B12")), NameBoxTarget.Parse("Sheet2!B12", s_outline, activeSheet: SheetId.None));
+        Assert.Null(NameBoxTarget.Parse(new string('\'', 100_000), s_outline, activeSheet: Nth(0)));
+        Assert.Null(NameBoxTarget.Parse(new string('A', 100_000), s_outline, activeSheet: Nth(0)));
     }
 
-    private static SheetEntry Sheet(int index, string name) => new(index, name, SheetKind.Cells, SheetVisibility.Visible, false);
+    private static SheetEntry Sheet(int index, string name) => new(Nth(index), index, name, SheetKind.Cells, SheetVisibility.Visible, false);
 
     private static CellRange Range(string text) => CellRange.TryParse(text, out var range) ? range : throw new ArgumentException("Not a range.", nameof(text));
 }

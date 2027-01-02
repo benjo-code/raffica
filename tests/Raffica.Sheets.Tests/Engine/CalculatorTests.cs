@@ -106,7 +106,7 @@ public sealed class CalculatorTests
                     Assert.Equal(CellValue.Num(length), sheet.Cells.Get(length - 1 - start.Row, 0));
 
                     sheet.SetValue(start, CellValue.Num(11));
-                    calculator.CellsChanged(0, new CellRange(start, start));
+                    calculator.CellsChanged(Nth(0), new CellRange(start, start));
                     // What is volatile begins to wait with the run.
                     Assert.Equal(isIndirect ? 0 : length - 1, calculator.WaitingCells);
                     Assert.True(calculator.Run(() => false));
@@ -154,7 +154,7 @@ public sealed class CalculatorTests
     {
         var book = new CalculatedBook().Fill("A1", 1).Fill("A2", 2).Fill("B1", "=A1+1", 2).Fill("C1", "=MEDIAN(B1)", 2).Open();
         Assert.Equal(CellState.NotSupported, book.State("C1"));
-        Assert.Equal(NotSupported.UnknownFunction, book.Calculator.ReasonOf(0, CalcBook.At("C1")));
+        Assert.Equal(NotSupported.UnknownFunction, book.Calculator.ReasonOf(Nth(0), CalcBook.At("C1")));
 
         book.EditAndRun("A2", 3);
         Assert.Equal("C1=2 NotSupported", book.Show("C1"));
@@ -162,7 +162,7 @@ public sealed class CalculatorTests
 
         book.EditAndRun("A1", 5);
         Assert.Equal("B1=6 Current, C1=2 Stale", book.Show("B1", "C1"));
-        Assert.Equal(NotSupported.UnknownFunction, book.Calculator.ReasonOf(0, CalcBook.At("C1")));
+        Assert.Equal(NotSupported.UnknownFunction, book.Calculator.ReasonOf(Nth(0), CalcBook.At("C1")));
         Assert.Equal(1, book.Calculator.NotCurrentCells);
         Assert.False(book.Calculator.CachedValuesAreCurrent);
     }
@@ -235,7 +235,7 @@ public sealed class CalculatorTests
         var sheet = book.Workbook.Sheets[0];
         sheet.Cells.SetFormula(1, 1, sheet.Formulas.Add(new CellFormula(FormulaKind.DataTable, "", new CellRef(1, 1), new CellRange(new(1, 1), new(1_048_575, 1)), [])));
         book.Open();
-        Assert.Equal(NotSupported.DataTable, book.Calculator.ReasonOf(0, new CellRef(1, 1)));
+        Assert.Equal(NotSupported.DataTable, book.Calculator.ReasonOf(Nth(0), new CellRef(1, 1)));
 
         book.Changed("Z9");
         book.Run();
@@ -288,14 +288,14 @@ public sealed class CalculatorTests
         var book = new CalculatedBook("Lost", "Whole").Fill("A1", 1);
         book.Workbook.Sheets[0].HasLostFormulas = true;
         book.Open();
-        Assert.False(book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("A1:B2")));
+        Assert.False(book.Calculator.HasUntoldIn(Nth(0), Editing.EditBook.Range("A1:B2")));
 
         book.EditAndRun("A1", 5, 1);
 
         Assert.Equal(0, book.Calculator.NotCurrentCells);
         Assert.False(book.Calculator.CachedValuesAreCurrent);
         Assert.True(book.Calculator.HasUnknown);
-        Assert.Equal((true, false), (book.Calculator.HasUntoldIn(0, Editing.EditBook.Range("A1:B2")), book.Calculator.HasUntoldIn(1, Editing.EditBook.Range("A1:B2"))));
+        Assert.Equal((true, false), (book.Calculator.HasUntoldIn(Nth(0), Editing.EditBook.Range("A1:B2")), book.Calculator.HasUntoldIn(Nth(1), Editing.EditBook.Range("A1:B2"))));
     }
 
     // The way from the change to these formulas can go through a cell whose formula nobody knows.
@@ -338,7 +338,7 @@ public sealed class CalculatorTests
         book.Open();
         if (isKnownFirst)
         {
-            book.Calculator.CannotLoad(1);
+            book.Calculator.CannotLoad(Nth(1));
             book.Run();
             Assert.Equal("B1=2 Current, E2=2 Current", book.Show("B1", "E2"));
             Assert.False(book.Calculator.HasUnknown);
@@ -349,7 +349,7 @@ public sealed class CalculatorTests
             // As long as it can still be loaded nothing is said of what the change does not reach.
             book.EditAndRun("A1", 5);
             Assert.Equal("B1=2 Current", book.Show("B1"));
-            book.Calculator.CannotLoad(1);
+            book.Calculator.CannotLoad(Nth(1));
             book.Run();
         }
 

@@ -15,7 +15,7 @@ public sealed class RangeEntryTests
     private static EditBook NewBook(string cells = "", string after = "") => new(StructureTests.Open(new XlsxBuilder().Sheet(cells, after: after).Build()).Workbook);
 
     private static EditOutcome Enter(EditBook book, string at, string typed, params string[] ranges) =>
-        book.Editor.Enter(0, [.. ranges.Select(Range)], At(at), typed, s_german);
+        book.Editor.Enter(Nth(0), [.. ranges.Select(Range)], At(at), typed, s_german);
 
     [Fact]
     public void EveryCellOfTheRangesHasTheValueInOneStep()
@@ -23,7 +23,7 @@ public sealed class RangeEntryTests
         var book = NewBook("<row r=\"2\"><c r=\"B2\"><v>7</v></c></row>");
         var outcome = Enter(book, "A1", "1,5", "A1:B2", "D4");
         Done(outcome);
-        Assert.Equal([(0, Range("A1:B2")), (0, Range("D4"))], outcome.Changed);
+        Assert.Equal([(Nth(0), Range("A1:B2")), (Nth(0), Range("D4"))], outcome.Changed);
         Assert.All((string[])["A1", "B1", "A2", "B2", "D4"], cell => Assert.Equal(CellValue.Num(1.5), book[cell]));
         Assert.Equal(CellKind.Empty, book["C1"].Kind);
         Done(book.Editor.Undo());
@@ -77,7 +77,7 @@ public sealed class RangeEntryTests
     public void RowsThatAFilterHidesStayAsTheyAre()
     {
         var book = FillTests.Filtered();
-        Done(book.Editor.Enter(0, [Range("K1:K6")], At("K1"), "9", s_german));
+        Done(book.Editor.Enter(Nth(0), [Range("K1:K6")], At("K1"), "9", s_german));
         Assert.Equal([9, 9, 3, 4, 9, 6], Enumerable.Range(1, 6).Select(row => book["K" + row].Number));
     }
 

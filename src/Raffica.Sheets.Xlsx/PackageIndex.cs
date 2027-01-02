@@ -2,11 +2,21 @@ using System.Globalization;
 using System.IO.Packaging;
 using System.Xml;
 using Raffica.Sheets.Model;
+using Raffica.Sheets.Xlsx.Reading;
 
 namespace Raffica.Sheets.Xlsx;
 
 /// <summary>A sheet as the workbook part lists it. <paramref name="RelationshipType"/> tells a worksheet from a chart, dialog or macro sheet.</summary>
-internal sealed record SheetPart(string Name, Uri Part, SheetVisibility Visibility, string RelationshipType);
+internal sealed record SheetPart(string Name, Uri Part, SheetVisibility Visibility, string RelationshipType)
+{
+    /// <summary>The number the file knows the sheet by (<c>sheetId</c>), which it keeps whatever becomes of its name and its place. Null when the file has none for it.</summary>
+    public string? Number { get; init; }
+
+    public string RelationshipId { get; init; } = string.Empty;
+
+    /// <summary>What the list says of the sheet besides all this.</summary>
+    public IReadOnlyList<RawAttr> OtherAttributes { get; init; } = [];
+}
 
 /// <summary>A relationship as its part has it. <paramref name="Target"/> is an address when <paramref name="IsExternal"/>, else a part.</summary>
 internal readonly record struct PartRelationship(string Type, string Target, bool IsExternal);
@@ -59,6 +69,8 @@ internal sealed class PackageIndex : IDisposable
         }
 
         // A save removes the chain, so a target such as "#x", which resolves to the workbook itself, must not count as one.
+        AppProperties = _package.GetRelationshipsByType(Names.AppPropertiesType).FirstOrDefault(r => r.TargetMode == TargetMode.Internal) is { } properties
+            ? Optional(Root, properties) : null;
         CalcChain = chain is not null && !IsOtherPart(chain) ? chain : null;
         ActiveTab = bySheetId < _sheets.Count ? bySheetId : 0;
         FixedParts = new FixedParts(this);
@@ -85,6 +97,12 @@ internal sealed class PackageIndex : IDisposable
 
     /// <summary>The theme part, null when there is none to be found: a workbook can do without it.</summary>
     public Uri? Theme { get; }
+
+    /// <summary>The part with the properties that name the sheets, null when there is none to be found.</summary>
+    public Uri? AppProperties { get; }
+
+    /// <summary>The package itself, as the source of relationships.</summary>
+    public static Uri Root { get; } = new("/", UriKind.Relative);
 
     /// <summary>Scans and opens a package held in memory, which must not change while this is open.</summary>
     public static PackageIndex Open(ReadOnlyMemory<byte> file, XlsxLimits limits) => Open(new FileImage(file), limits);
@@ -131,21 +149,36 @@ internal sealed class PackageIndex : IDisposable
     /// </summary>
     public IReadOnlyDictionary<string, PartRelationship> Relationships(Uri part)
     {
-        var relationships = new Dictionary<string, PartRelationship>(StringComparer.Ordinal);
         var own = PackUriHelper.GetRelationshipPartUri(part);
-        if (!_package.PartExists(own))
+        if (!HasPart(own))
         {
-            return relationships;
+            return new Dictionary<string, PartRelationship>();
         }
 
         using var reader = CreateReader(own, new NameTable());
+        return RelationshipsIn(reader, own.OriginalString);
+    }
+
+    /// <summary>Whether there is a part of a name.</summary>
+    public bool HasPart(Uri part)
+    {
+        lock (_gate)
+        {
+            return _package.PartExists(part);
+        }
+    }
+
+    /// <summary>What a part of relationships says, by id.</summary>
+    public static IReadOnlyDictionary<string, PartRelationship> RelationshipsIn(XmlReader reader, string partName)
+    {
+        var relationships = new Dictionary<string, PartRelationship>(StringComparer.Ordinal);
         while (reader.Read())
         {
             if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "Relationship" && reader.NamespaceURI == Names.PackageRelationships)
             {
                 if (!relationships.TryAdd(reader.GetAttribute("Id") ?? string.Empty, RelationshipOf(reader)))
                 {
-                    throw XlsxFormatException.ForPart(own.OriginalString);
+                    throw XlsxFormatException.ForPart(partName);
                 }
             }
         }
@@ -181,33 +214,28 @@ internal sealed class PackageIndex : IDisposable
             return false;
         }
 
-        try
-        {
-            return PackUriHelper.ComparePartUri(PackUriHelper.ResolvePartUri(Workbook, new Uri(relationship.Target, UriKind.RelativeOrAbsolute)), chain) == 0;
-        }
-        catch (Exception ex) when (IsPackageFailure(ex))
-        {
-            return false;
-        }
+        return PartNamed(Workbook, relationship) is { } part && PackUriHelper.ComparePartUri(part, chain) == 0;
     }
 
     /// <summary>The part an internal relationship of <paramref name="source"/> leads to, which must exist.</summary>
-    public Uri TargetOf(Uri source, PartRelationship relationship)
+    public Uri TargetOf(Uri source, PartRelationship relationship) =>
+        PartNamed(source, relationship) is { } target && HasPart(target) ? target : throw XlsxFormatException.ForPart(source.OriginalString);
+
+    /// <summary>The name of the part an internal relationship of <paramref name="source"/> leads to, whether there is one or not; null when it is none a part can have.</summary>
+    public static Uri? PartNamed(Uri source, PartRelationship relationship)
     {
         try
         {
             var target = PackUriHelper.ResolvePartUri(source, new Uri(relationship.Target, UriKind.RelativeOrAbsolute));
-            if (_package.PartExists(target))
-            {
-                return target;
-            }
+
+            // Refuses a name that no part can have.
+            _ = PackUriHelper.CreatePartUri(target);
+            return target;
         }
         catch (Exception ex) when (IsPackageFailure(ex))
         {
-            // Not the name of a part, which is as good as a part that is missing.
+            return null;
         }
-
-        throw XlsxFormatException.ForPart(source.OriginalString);
     }
 
     public void Dispose()
@@ -306,7 +334,6 @@ internal sealed class PackageIndex : IDisposable
 
     private Uri FindWorkbook(out PackagePart workbook)
     {
-        var root = new Uri("/", UriKind.Relative);
         var relationship = _package.GetRelationshipsByType(Names.OfficeDocumentType).FirstOrDefault(r => r.TargetMode == TargetMode.Internal);
         if (relationship is null)
         {
@@ -315,7 +342,7 @@ internal sealed class PackageIndex : IDisposable
                 : new XlsxFormatException("The package holds no workbook.");
         }
 
-        var uri = Existing(root, relationship);
+        var uri = Existing(Root, relationship);
         workbook = _package.GetPart(uri);
         return uri;
     }
@@ -373,8 +400,8 @@ internal sealed class PackageIndex : IDisposable
 
     private SheetPart ReadSheet(XmlReader reader, PackagePart workbook)
     {
-        var name = reader.GetAttribute("name");
-        var id = reader.GetAttribute("id", Names.Relationships);
+        var attributes = new ElementAttributes(reader, Workbook.OriginalString);
+        var (name, id) = (attributes.Take("name"), attributes.Take("id", Names.Relationships));
         if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(id) || !workbook.RelationshipExists(id))
         {
             throw XlsxFormatException.ForPart(Workbook.OriginalString);
@@ -386,12 +413,17 @@ internal sealed class PackageIndex : IDisposable
             throw XlsxFormatException.ForPart(Workbook.OriginalString);
         }
 
-        var visibility = reader.GetAttribute("state") switch
+        var visibility = attributes.Take("state") switch
         {
             "hidden" => SheetVisibility.Hidden,
             "veryHidden" => SheetVisibility.VeryHidden,
             _ => SheetVisibility.Visible,
         };
-        return new SheetPart(EscapedText.Unescape(name), Existing(Workbook, relationship), visibility, relationship.RelationshipType);
+        return new SheetPart(EscapedText.Unescape(name), Existing(Workbook, relationship), visibility, relationship.RelationshipType)
+        {
+            Number = attributes.Take("sheetId"),
+            RelationshipId = id,
+            OtherAttributes = attributes.Rest(),
+        };
     }
 }

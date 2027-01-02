@@ -281,7 +281,7 @@ public sealed class StatusTests
         var (window, cells) = await OpenAsync(fixture, TwoSheets());
         await SelectOnBothAsync(window, cells);
         await ShowsAsync(window, "Average: 1.5|Count: 2|Min: 1|Max: 2|Sum: 3");
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         Assert.Equal("Average: …|Count: …|Min: …|Max: …|Sum: …", Shown(window));
         await Task.Delay(200, TestContext.Current.CancellationToken);
         Pump();
@@ -317,14 +317,14 @@ public sealed class StatusTests
         };
         var (window, cells) = await OpenAsync(fixture, TwoSheets());
         await SelectOnBothAsync(window, cells);
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         await ShowsAsync(window, "Average: 150|Count: 2|Min: 100|Max: 200|Sum: 300");
         Volatile.Write(ref isHeld, true);
         var shown = new List<string>();
         window.Figures[4].PropertyChanged += (_, _) => shown.Add(Shown(window));
-        window.Workspace.Active!.ShowSheet(0);
+        window.Workspace.Active!.ShowSheet(Nth(0));
         await WaitAsync(() => Volatile.Read(ref runs) == 1);
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         await ShowsAsync(window, "Average: 150|Count: 2|Min: 100|Max: 200|Sum: 300");
         first.Set();
         await WaitAsync(() => Volatile.Read(ref ends) == 2);
@@ -353,7 +353,7 @@ public sealed class StatusTests
     {
         foreach (var sheet in new[] { 1, 0 })
         {
-            window.Workspace.Active!.ShowSheet(sheet);
+            window.Workspace.Active!.ShowSheet(Nth(sheet));
             await WaitAsync(() => cells.Scene is { Sheet.IsComplete: true });
             GoTo(cells, "A1:A2");
         }
@@ -592,9 +592,9 @@ public sealed class StatusTests
         // From the wheel and for each sheet and file its own.
         cells.ZoomTo(63);
         Assert.Equal((63, "63%", 63), (window.Status.Zoom, window.Status.ZoomText, slider.Value));
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         await WaitAsync(() => window.Status.ZoomText == "100%");
-        window.Workspace.Active!.ShowSheet(0);
+        window.Workspace.Active!.ShowSheet(Nth(0));
         await WaitAsync(() => window.Status.ZoomText == "63%");
         await window.OpenFilesAsync([fixture.NewFile("b.xlsx")]);
         Assert.Equal("100%", window.Status.ZoomText);
@@ -637,7 +637,7 @@ public sealed class StatusTests
         TestCulture.Use(language);
         using var fixture = new WindowFixture();
         var (window, _) = await OpenAsync(fixture, SampleFiles.WithChartSheet("visible"));
-        window.Workspace.Active!.ShowSheet(1);
+        window.Workspace.Active!.ShowSheet(Nth(1));
         Pump();
         Assert.All(new[] { SheetsCommandIds.ZoomIn, SheetsCommandIds.ZoomOut, SheetsCommandIds.ZoomReset }, id => Assert.Equal(reason, CommandOf(window, id).CurrentDisabledReason));
         Assert.Null(CommandOf(window, SheetsCommandIds.GoTo).CurrentDisabledReason);

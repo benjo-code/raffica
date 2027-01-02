@@ -7,7 +7,7 @@ using Raffica.Sheets.Reading;
 namespace Raffica.Sheets.Editing;
 
 /// <summary>Cells that were copied and are on the clipboard, and the state that their workbook had then.</summary>
-internal sealed record CellClip(Guid Id, WorkbookSession From, int Sheet, CellRange Range, long State, bool IsCut);
+internal sealed record CellClip(Guid Id, WorkbookSession From, SheetId Sheet, CellRange Range, long State, bool IsCut);
 
 /// <summary>What was written to the clipboard for a copy, to know it by.</summary>
 /// <param name="Proof"><see cref="ProofOf"/> what was written, which can be large.</param>
@@ -264,13 +264,13 @@ internal sealed class CellClipboard(ISheetsClipboard system)
     }
 
     /// <summary>Cells that are being copied, or were.</summary>
-    private sealed class Taken(SheetsTab tab, WorkbookSession session, int sheet, CellRange range, bool isCut)
+    private sealed class Taken(SheetsTab tab, WorkbookSession session, SheetId sheet, CellRange range, bool isCut)
     {
         public SheetsTab Tab { get; } = tab;
 
         public WorkbookSession Session { get; } = session;
 
-        public int Sheet { get; } = sheet;
+        public SheetId Sheet { get; } = sheet;
 
         public CellRange Range { get; } = range;
 

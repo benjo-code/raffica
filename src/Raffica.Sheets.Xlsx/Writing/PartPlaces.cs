@@ -3,7 +3,10 @@ using System.Xml;
 
 namespace Raffica.Sheets.Xlsx.Writing;
 
-/// <summary>Something in a part that says where it belongs, or a formula: the text of an element or an attribute.</summary>
+/// <summary>
+/// Something in a part that says where it belongs, or a formula: the text of an element or an attribute. Or what hangs on such a formula and is made anew with it: an element
+/// with all in it. The text of that one is empty as long as it stays as it is, and else the XML it gets, of elements of its own namespace and without a prefix.
+/// </summary>
 internal readonly record struct Place(string Name, string Text);
 
 /// <summary>What goes together: a note, the box of one, a picture with its anchor, or a formula by itself.</summary>
@@ -49,6 +52,11 @@ internal abstract class PlaceMap
     /// <summary>What begins at an element that is in no item, null for nothing.</summary>
     public virtual string? ItemAt(XmlReader reader) => null;
 
+    /// <summary>The name of the place that is an element with all in it, null when it is none. Asked only in an item.</summary>
+    /// <param name="reader">Stands on the element.</param>
+    /// <param name="parent">The element it is in.</param>
+    public virtual string? BlockAt(XmlReader reader, string parent) => null;
+
     /// <summary>The name of the place that is the text of an element, null when it is none.</summary>
     /// <param name="reader">Stands on the element.</param>
     /// <param name="parent">The element it is in.</param>
@@ -88,8 +96,14 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
 
     public int Number => _places - 1;
 
-    /// <summary>The attribute that is the place. Null when it is the text, which <see cref="ReadText"/> gives and which has to be read then.</summary>
+    /// <summary>The attribute that is the place. Null when it is the text, which <see cref="ReadText"/> gives and which has to be read then, or a whole element.</summary>
     public string? Attribute { get; private set; }
+
+    /// <summary>Whether the place is the whole element. What is in it comes next, unless <see cref="Skip"/> or <see cref="ReadXml"/> takes it.</summary>
+    public bool IsBlock { get; private set; }
+
+    /// <summary>Whether the place is the text of the element.</summary>
+    public bool IsText => Name is not null && Attribute is null && !IsBlock;
 
     public bool Next()
     {
@@ -97,7 +111,7 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
         {
             if (Item >= 0 && isLeftOut?.Invoke(Item) == true)
             {
-                if (Name is not null && Attribute is null)
+                if (IsText)
                 {
                     ReadText();
                 }
@@ -148,6 +162,69 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
         return text.ToString();
     }
 
+    /// <summary>Goes to the end of the element the reader stands on.</summary>
+    public void Skip()
+    {
+        var depth = reader.Depth;
+        _isItemOver |= depth == _itemDepth;
+        if (reader.IsEmptyElement)
+        {
+            return;
+        }
+
+        while (reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth))
+        {
+            token.ThrowIfCancellationRequested();
+        }
+    }
+
+    /// <summary>
+    /// What is in the element the reader stands on, in the form that the text of such a place has. The reader is at its end afterwards. Null, and the reader anywhere, when it
+    /// is longer than <paramref name="length"/> or something else than elements of its namespace with text.
+    /// </summary>
+    public string? ReadXml(int length)
+    {
+        var (depth, space, xml) = (reader.Depth, reader.NamespaceURI, new StringBuilder());
+        _isItemOver |= depth == _itemDepth;
+        if (reader.IsEmptyElement)
+        {
+            return string.Empty;
+        }
+
+        while (reader.Read() && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == depth))
+        {
+            switch (reader.NodeType)
+            {
+                case XmlNodeType.Element when reader.NamespaceURI == space:
+                    xml.Append('<').Append(reader.LocalName);
+                    var isEmpty = reader.IsEmptyElement;
+                    while (reader.MoveToNextAttribute())
+                    {
+                        xml.Append(' ').Append(reader.Name).Append("=\"").Append(reader.Value).Append('"');
+                    }
+
+                    reader.MoveToElement();
+                    xml.Append(isEmpty ? "/>" : ">");
+                    break;
+                case XmlNodeType.EndElement:
+                    xml.Append("</").Append(reader.LocalName).Append('>');
+                    break;
+                case XmlNodeType.Text:
+                    xml.Append(reader.Value);
+                    break;
+                default:
+                    return null;
+            }
+
+            if (xml.Length > length)
+            {
+                return null;
+            }
+        }
+
+        return xml.ToString();
+    }
+
     private bool Step()
     {
         token.ThrowIfCancellationRequested();
@@ -156,7 +233,7 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
             (_isItemOver, _itemDepth, Item) = (false, -1, -1);
         }
 
-        (Name, Attribute) = (null, null);
+        (Name, Attribute, IsBlock) = (null, null, false);
         if (!reader.Read())
         {
             return false;
@@ -194,6 +271,10 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
         {
             (Name, Attribute) = (attribute, attribute);
         }
+        else if (Item >= 0 && map.BlockAt(reader, parent) is { } block)
+        {
+            (Name, IsBlock) = (block, true);
+        }
 
         if (Name is not null)
         {
@@ -225,6 +306,8 @@ internal sealed class PlaceWalker(XmlReader reader, PlaceMap map, string partNam
 /// <summary>Reads the items of a part, writes the part with other places in it, and compares the two. Everything that is no place stays as it is.</summary>
 internal sealed class PartPlaces(PlaceMap map, string partName, XlsxLimits limits, CancellationToken token)
 {
+    private static readonly XmlReaderSettings s_fragment = new() { ConformanceLevel = ConformanceLevel.Fragment, DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+
     public PlaceMap Map => map;
 
     public List<PlacedItem> Read(Stream part)
@@ -243,7 +326,7 @@ internal sealed class PartPlaces(PlaceMap map, string partName, XlsxLimits limit
 
             if (walker.Name is { } name)
             {
-                places.Add(new Place(name, walker.Attribute is { } attribute ? reader.GetAttribute(attribute)! : walker.ReadText()));
+                places.Add(new Place(name, walker.Attribute is { } attribute ? reader.GetAttribute(attribute)! : walker.IsBlock ? string.Empty : walker.ReadText()));
             }
         }
 
@@ -277,10 +360,21 @@ internal sealed class PartPlaces(PlaceMap map, string partName, XlsxLimits limit
                     writer.WriteStartElement(reader.Prefix, reader.LocalName, reader.NamespaceURI);
                     WriteAttributes(writer, walker, items);
                     var isEmpty = reader.IsEmptyElement;
-                    if (walker is { Name: not null, Attribute: null })
+                    if (walker.IsText || (walker.IsBlock && IsReplaced(walker, items)))
                     {
-                        walker.ReadText();
-                        writer.WriteString(items[walker.Item]!.Places[walker.Number].Text);
+                        var text = items[walker.Item]!.Places[walker.Number].Text;
+                        if (walker.IsBlock)
+                        {
+                            var (prefix, space) = (reader.Prefix, reader.NamespaceURI);
+                            walker.Skip();
+                            WriteXml(writer, prefix, space, text);
+                        }
+                        else
+                        {
+                            walker.ReadText();
+                            writer.WriteString(text);
+                        }
+
                         if (!isEmpty)
                         {
                             writer.WriteFullEndElement();
@@ -334,19 +428,63 @@ internal sealed class PartPlaces(PlaceMap map, string partName, XlsxLimits limit
                 return hasOld == hasNow;
             }
 
-            if ((before.NodeType, before.Prefix, before.LocalName, before.NamespaceURI, before.AttributeCount, before.IsEmptyElement)
+            var isReplaced = old.IsBlock && IsReplaced(old, items);
+            if ((before.NodeType, before.Prefix, before.LocalName, before.NamespaceURI, before.AttributeCount, !isReplaced && before.IsEmptyElement)
                 != (after.NodeType, after.Prefix, after.LocalName, after.NamespaceURI, after.AttributeCount, after.IsEmptyElement)
-                || (old.Name, old.Attribute) != (now.Name, now.Attribute))
+                || (old.Name, old.Attribute, old.IsBlock) != (now.Name, now.Attribute, now.IsBlock))
             {
                 return false;
             }
 
             var expected = old.Name is null ? null : items[old.Item]!.Places[old.Number].Text;
             if (before.NodeType == XmlNodeType.Element
-                ? !HasAttributes(before, after, old.Attribute, expected) || (old is { Name: not null, Attribute: null } && (old.ReadText(), now.ReadText()).Item2 != expected)
+                ? !HasAttributes(before, after, old.Attribute, expected) || (old.IsText && (old.ReadText(), now.ReadText()).Item2 != expected)
                 : before.HasValue && !HasText(before, after, first, second))
             {
                 return false;
+            }
+
+            if (isReplaced)
+            {
+                old.Skip();
+                if (now.ReadXml(expected!.Length) != expected)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+
+    private static bool IsReplaced(PlaceWalker walker, IReadOnlyList<PlacedItem?> items) => items[walker.Item]!.Places[walker.Number].Text.Length > 0;
+
+    /// <summary>Writes the elements of a place that is a whole element, in its namespace.</summary>
+    private static void WriteXml(XmlWriter writer, string prefix, string space, string xml)
+    {
+        using var reader = XmlReader.Create(new StringReader(xml), s_fragment);
+        while (reader.Read())
+        {
+            switch (reader.NodeType)
+            {
+                case XmlNodeType.Element:
+                    writer.WriteStartElement(prefix, reader.LocalName, space);
+                    var isEmpty = reader.IsEmptyElement;
+                    while (reader.MoveToNextAttribute())
+                    {
+                        writer.WriteAttributeString(reader.LocalName, reader.Value);
+                    }
+
+                    if (isEmpty)
+                    {
+                        writer.WriteEndElement();
+                    }
+
+                    break;
+                case XmlNodeType.EndElement:
+                    writer.WriteFullEndElement();
+                    break;
+                default:
+                    writer.WriteString(reader.Value);
+                    break;
             }
         }
     }

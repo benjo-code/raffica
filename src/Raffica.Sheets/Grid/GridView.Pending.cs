@@ -19,7 +19,7 @@ internal sealed partial class GridView
     private const int LongEnough = 1_000;
 
     private PendingEntries? _pending;
-    private int _pendingSheet;
+    private SheetId _pendingSheet;
 
     // The frame without them. It is built once however many entries come and go.
     private GridFrame? _plain;
@@ -35,8 +35,8 @@ internal sealed partial class GridView
     internal int Overlays { get; private set; }
 
     /// <summary>Shows these entries over the cells of a sheet, those of other sheets not.</summary>
-    /// <param name="sheet">The place of the sheet that is shown.</param>
-    public void ShowPending(PendingEntries pending, int sheet)
+    /// <param name="sheet">The id of the sheet that is shown.</param>
+    public void ShowPending(PendingEntries pending, SheetId sheet)
     {
         ArgumentNullException.ThrowIfNull(pending);
         if (!ReferenceEquals(_pending, pending))

@@ -6,6 +6,7 @@ using Raffica.Hosting.Cards;
 using Raffica.Hosting.Saving;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Xlsx;
 
@@ -174,12 +175,12 @@ internal sealed partial class SheetsWindow
 
     private static string CellOf(SheetsTab tab, SaveFailure failure)
     {
-        if (failure.Sheet < 0)
+        if (failure.Sheet == SheetId.None)
         {
             return string.Empty;
         }
 
-        var sheet = failure.Sheet == tab.ActiveSheet ? null : tab.Session.Outline.Sheets[failure.Sheet].Name;
+        var sheet = failure.Sheet == tab.ActiveSheet ? null : tab.Session.Outline.Sheet(failure.Sheet).Name;
         return Editing.ReferencePointer.Of(new Model.CellRange(failure.Cell, failure.Cell), sheet) ?? failure.Cell.ToString();
     }
 

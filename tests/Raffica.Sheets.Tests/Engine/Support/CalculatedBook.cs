@@ -83,7 +83,7 @@ internal sealed class CalculatedBook
     }
 
     /// <summary>The range that a formula fills now, null when it is no array formula.</summary>
-    public string? Spill(string anchor) => Calculator.SpillOf(0, CalcBook.At(anchor))?.ToString();
+    public string? Spill(string anchor) => Calculator.SpillOf(Nth(0), CalcBook.At(anchor))?.ToString();
 
     /// <summary>What is there now counts as the content of a file that was opened, and its formulas are read.</summary>
     public CalculatedBook Open()
@@ -116,7 +116,7 @@ internal sealed class CalculatedBook
     public void Changed(string range, int sheet = 0)
     {
         Assert.True(CellRange.TryParse(range, out var cells));
-        Calculator.CellsChanged(sheet, cells);
+        Calculator.CellsChanged(Nth(sheet), cells);
     }
 
     public void Run()
@@ -133,7 +133,7 @@ internal sealed class CalculatedBook
 
     public CellValue this[string cell, int sheet = 0] => Workbook.Sheets[sheet].Cells.Get(CalcBook.At(cell).Row, CalcBook.At(cell).Col);
 
-    public CellState State(string cell, int sheet = 0) => Calculator.StateOf(sheet, CalcBook.At(cell));
+    public CellState State(string cell, int sheet = 0) => Calculator.StateOf(Nth(sheet), CalcBook.At(cell));
 
     /// <summary>The values and states of cells, for a comparison: "A1=0 Cycle".</summary>
     public string Show(params string[] cells) => string.Join(", ", cells.Select(cell => $"{cell}={Text(this[cell])} {State(cell)}"));

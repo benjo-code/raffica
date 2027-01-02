@@ -9,15 +9,15 @@ namespace Raffica.Sheets.Editing.Structure;
 internal sealed class HeaderRename(Workbook workbook, Worksheet home, SheetTable table, CellRef at, string name)
 {
     private readonly int _column = at.Col - table.Range.First.Col;
-    private readonly List<int> _sheets = [home.Index];
+    private readonly List<SheetId> _sheets = [home.Id];
     private readonly List<Action> _changes = [];
-    private readonly List<(int Sheet, CellRange Range)> _told = [];
+    private readonly List<(SheetId Sheet, CellRange Range)> _told = [];
 
     /// <summary>The sheets that are changed.</summary>
-    public IReadOnlyList<int> Sheets => _sheets;
+    public IReadOnlyList<SheetId> Sheets => _sheets;
 
     /// <summary>The cells whose formulas have another text.</summary>
-    public IReadOnlyList<(int Sheet, CellRange Range)> Told => _told;
+    public IReadOnlyList<(SheetId Sheet, CellRange Range)> Told => _told;
 
     /// <summary>The table with a cell in its header, null for none.</summary>
     public static SheetTable? TableAt(Worksheet sheet, CellRef at) =>
@@ -122,7 +122,7 @@ internal sealed class HeaderRename(Workbook workbook, Worksheet home, SheetTable
 
         if (_changes.Count > changes && sheet != home)
         {
-            _sheets.Add(sheet.Index);
+            _sheets.Add(sheet.Id);
         }
 
         return true;
@@ -202,7 +202,7 @@ internal sealed class HeaderRename(Workbook workbook, Worksheet home, SheetTable
         if (cells.Count > 0)
         {
             _changes.Add(() => sheet.ReplaceFormulas(formulas, cells));
-            _told.AddRange(FormulaPlan.RangesOf([.. cells.Select(cell => cell.At)]).Select(range => (sheet.Index, range)));
+            _told.AddRange(FormulaPlan.RangesOf([.. cells.Select(cell => cell.At)]).Select(range => (sheet.Id, range)));
         }
 
         return true;

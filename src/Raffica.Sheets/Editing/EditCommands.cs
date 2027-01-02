@@ -196,7 +196,7 @@ internal static class EditCommands
 
     // Several ranges are one step of the history only as an entry of nothing, which goes through every cell: of whole columns only the part with something in it. The worker does this, behind
     // the edits before it, so the scene has what they made.
-    private static EditOutcome ClearAll(WorkbookEditor editor, WorkbookSession session, int sheet, IReadOnlyList<CellRange> ranges)
+    private static EditOutcome ClearAll(WorkbookEditor editor, WorkbookSession session, SheetId sheet, IReadOnlyList<CellRange> ranges)
     {
         if (session.Scene(sheet) is not { Sheet: var used })
         {

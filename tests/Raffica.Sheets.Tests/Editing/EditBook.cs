@@ -64,13 +64,13 @@ internal sealed class EditBook
         return row;
     }
 
-    public EditOutcome Set(string cell, params object?[] values) => Editor.SetValues(0, At(cell), Row(values));
+    public EditOutcome Set(string cell, params object?[] values) => Editor.SetValues(Nth(0), At(cell), Row(values));
 
-    public EditOutcome Formula(string cell, string text) => Editor.SetFormula(0, At(cell), text);
+    public EditOutcome Formula(string cell, string text) => Editor.SetFormula(Nth(0), At(cell), text);
 
-    public EditOutcome Clear(string range, ClearWhat what = ClearWhat.Contents) => Editor.Clear(0, Range(range), what);
+    public EditOutcome Clear(string range, ClearWhat what = ClearWhat.Contents) => Editor.Clear(Nth(0), Range(range), what);
 
-    public EditOutcome Style(string range, int style) => Editor.SetStyle(0, Range(range), style);
+    public EditOutcome Style(string range, int style) => Editor.SetStyle(Nth(0), Range(range), style);
 
     public int StyleOf(string cell) => Shown(Sheet, At(cell));
 
@@ -111,6 +111,13 @@ internal sealed class EditBook
             }
         }
     }
+
+    /// <summary>What only a change of the list of the sheets is refused for (<see cref="SheetEditTests"/>).</summary>
+    public static EditRefusal[] OfSheets { get; } =
+    [
+        EditRefusal.SheetName, EditRefusal.LastSheet, EditRefusal.StructureProtected, EditRefusal.SharedWorkbook, EditRefusal.SheetSpan, EditRefusal.CannotChangeSheet,
+        EditRefusal.NameTaken,
+    ];
 
     public static void Done(EditOutcome outcome) => Assert.Equal(EditRefusal.None, outcome.Refusal);
 

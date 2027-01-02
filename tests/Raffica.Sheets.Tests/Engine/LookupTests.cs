@@ -25,7 +25,7 @@ public sealed class LookupTests
     {
         var watcher = new Watcher();
 
-        var outcome = Table().Evaluator.Calculate(Tree(Table(), formula), 0, CalcBook.At("E5"), isArray: false, watcher, out _);
+        var outcome = Table().Evaluator.Calculate(Tree(Table(), formula), Nth(0), CalcBook.At("E5"), isArray: false, watcher, out _);
 
         Assert.Equal(Outcome.Calculated, outcome);
         Assert.Equal(read, string.Join(' ', watcher.Read));
@@ -52,7 +52,7 @@ public sealed class LookupTests
     {
         var book = Table();
 
-        Assert.Equal(Outcome.Refused, book.Evaluator.Calculate(Tree(book, formula), 0, CalcBook.At("E5"), isArray: false, null, out var result));
+        Assert.Equal(Outcome.Refused, book.Evaluator.Calculate(Tree(book, formula), Nth(0), CalcBook.At("E5"), isArray: false, null, out var result));
         Assert.Null(result);
     }
 
@@ -63,7 +63,7 @@ public sealed class LookupTests
         book.Set("D1", new string('a', 30_000));
         var watcher = new Watcher { IsInterrupted = true };
 
-        var outcome = book.Evaluator.Calculate(Tree(book, "_xlfn.XMATCH(\"*\"&REPT(\"a\",8000)&\"b\",D1,2)"), 0, CalcBook.At("E5"), isArray: false, watcher, out _);
+        var outcome = book.Evaluator.Calculate(Tree(book, "_xlfn.XMATCH(\"*\"&REPT(\"a\",8000)&\"b\",D1,2)"), Nth(0), CalcBook.At("E5"), isArray: false, watcher, out _);
 
         Assert.Equal(Outcome.Interrupted, outcome);
     }
@@ -99,11 +99,11 @@ public sealed class LookupTests
         sheet.SetRow(1, new RowInfo(null, false, true, null, 0, false, []));
         sheet.Unknown.Elements.Add(new UnknownElement("autoFilter", "<autoFilter ref=\"A1:C3\"><filterColumn colId=\"0\"/></autoFilter>"));
 
-        Assert.Equal(Outcome.Refused, book.Evaluator.Calculate(Tree(book, "SUBTOTAL(9,C1:C3)"), 0, CalcBook.At("E5"), isArray: false, null, out _));
+        Assert.Equal(Outcome.Refused, book.Evaluator.Calculate(Tree(book, "SUBTOTAL(9,C1:C3)"), Nth(0), CalcBook.At("E5"), isArray: false, null, out _));
         Assert.Equal(40, book.One("SUBTOTAL(109,C1:C3)", "E5").Number);
     }
 
-    private static FormulaTree Tree(CalcBook book, string formula) => new TreeCache(book.Workbook).Of(0, CalcBook.At("E5"), formula);
+    private static FormulaTree Tree(CalcBook book, string formula) => new TreeCache(book.Workbook).Of(Nth(0), CalcBook.At("E5"), formula);
 
     private sealed class Watcher : IReadWatcher
     {
@@ -111,7 +111,7 @@ public sealed class LookupTests
 
         public bool IsInterrupted { get; init; }
 
-        public void Reads(int sheet, CellRange range) =>
+        public void Reads(SheetId sheet, CellRange range) =>
             Read.Add(range.First == range.Last ? Name(range.First) : $"{Name(range.First)}:{Name(range.Last)}");
 
         private static string Name(CellRef cell) => $"{(char)('A' + cell.Col)}{cell.Row + 1}";

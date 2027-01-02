@@ -43,6 +43,10 @@ internal enum StepKind
     PasteText,
     RenameHeader,
     EntryInRanges,
+    AddSheet,
+    RenameSheet,
+    DeleteSheet,
+    MoveSheet,
 }
 
 /// <summary>One edit. <paramref name="Make"/> does the same in every workbook with the same content. <paramref name="Where"/> has places and no content.</summary>
@@ -58,6 +62,9 @@ internal sealed class EditSteps(EditBook book, Random random)
     private const int Rows = 200;
     private const int Columns = 40;
 
+    /// <summary>The kinds that change the list of the sheets.</summary>
+    public static StepKind[] OfSheets { get; } = [StepKind.AddSheet, StepKind.RenameSheet, StepKind.DeleteSheet, StepKind.MoveSheet];
+
     private static readonly CultureInfo[] s_cultures = [CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("de-DE"), CultureInfo.GetCultureInfo("en-US")];
 
     private static readonly string[] s_entries =
@@ -70,13 +77,18 @@ internal sealed class EditSteps(EditBook book, Random random)
         .. new[] { "A1:B3", "E1:F7", "G1:H2", "B2:B4", "A1:A8" }.Select(range =>
         {
             var other = EditBook.Sample();
-            return CellFragment.Write(other.Workbook, other.Calculator, 0, EditBook.Range(range))!;
+            return CellFragment.Write(other.Workbook, other.Calculator, Nth(0), EditBook.Range(range))!;
         }),
     ]);
 
     /// <summary>An edit of a kind; null when the workbook has nothing that it is about.</summary>
     public PlannedStep? Next(StepKind kind)
     {
+        if (OfSheets.Contains(kind))
+        {
+            return OfSheet(kind);
+        }
+
         var sheets = book.Workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).ToList();
         if (kind == StepKind.RenameHeader)
         {
@@ -85,7 +97,7 @@ internal sealed class EditSteps(EditBook book, Random random)
 
         var sheet = sheets[random.Next(Math.Min(sheets.Count, 3))];
         var other = sheets[random.Next(Math.Min(sheets.Count, 3))];
-        var (index, used) = (sheet.Index, Used(sheet));
+        var (id, used) = (sheet.Id, Used(sheet));
         var (area, small) = (Area(sheet, used, 5, 3), Area(sheet, used, 3, 3));
         var (to, at) = (Anywhere(Used(other)), At(sheet, used));
         if (kind is StepKind.ClearFormats or StepKind.CopyFormats && sheet.Cells.CellsInRowOrder().Where(cell => sheet.Cells.Style(cell.Row, cell.Col) > 0).Take(500).ToList() is { Count: > 0 } styledCells)
@@ -103,54 +115,54 @@ internal sealed class EditSteps(EditBook book, Random random)
                     values[i / small.Columns, i % small.Columns] = Value();
                 }
 
-                return Step($"{small}", each => each.Editor.SetValues(index, small.First, values));
+                return Step($"{small}", each => each.Editor.SetValues(id, small.First, values));
             case StepKind.Entry:
                 var (typed, culture) = (random.Next(3) == 0 ? "=" + Formula(sheet, sheets) : One(s_entries), One(s_cultures));
-                return Step($"{at}", each => each.Editor.Enter(index, at, typed, culture));
+                return Step($"{at}", each => each.Editor.Enter(id, at, typed, culture));
             case StepKind.EntryInRanges:
                 var (everywhere, reading) = (random.Next(3) == 0 ? "=" + Formula(sheet, sheets) : One(s_entries), One(s_cultures));
                 CellRange[] ranges = random.Next(2) == 0 ? [area] : [small, area];
-                return Step($"{string.Join(' ', ranges)} from {at}", each => each.Editor.Enter(index, ranges, at, everywhere, reading));
+                return Step($"{string.Join(' ', ranges)} from {at}", each => each.Editor.Enter(id, ranges, at, everywhere, reading));
             case StepKind.Formula:
                 var text = Formula(sheet, sheets);
-                return Step($"{at}", each => each.Editor.SetFormula(index, at, text));
+                return Step($"{at}", each => each.Editor.SetFormula(id, at, text));
             case StepKind.Style:
                 var (styled, style) = (Lines(area), random.Next(Math.Max(1, book.Workbook.Styles.CellFormats.Count)));
-                return Step($"{styled}", each => each.Editor.SetStyle(index, styled, style));
+                return Step($"{styled}", each => each.Editor.SetStyle(id, styled, style));
             case StepKind.ClearContents or StepKind.ClearFormats or StepKind.ClearAll:
                 var (cleared, clear) = (Lines(area), kind switch { StepKind.ClearContents => ClearWhat.Contents, StepKind.ClearFormats => ClearWhat.Formats, _ => ClearWhat.All });
-                return Step($"{cleared}", each => each.Editor.Clear(index, cleared, clear));
+                return Step($"{cleared}", each => each.Editor.Clear(id, cleared, clear));
             case >= StepKind.InsertRows and <= StepKind.InsertCellsRight:
                 var inserted = Enum.Parse<ShiftKind>(kind.ToString());
-                return Step($"{small}", each => each.Editor.Insert(index, small, inserted));
+                return Step($"{small}", each => each.Editor.Insert(id, small, inserted));
             case >= StepKind.DeleteRows and <= StepKind.DeleteCellsLeft:
                 var deleted = Enum.Parse<ShiftKind>(kind.ToString());
-                return Step($"{small}", each => each.Editor.Delete(index, small, deleted));
+                return Step($"{small}", each => each.Editor.Delete(id, small, deleted));
             case StepKind.HideRows or StepKind.HideColumns:
                 var isRow = kind == StepKind.HideRows;
-                return Step($"{small}", each => each.Editor.SetHidden(index, isRow ? small.First.Row : small.First.Col, isRow ? small.Rows : small.Columns, isRow, hidden: true));
+                return Step($"{small}", each => each.Editor.SetHidden(id, isRow ? small.First.Row : small.First.Col, isRow ? small.Rows : small.Columns, isRow, hidden: true));
             case StepKind.ShowRows:
-                var hiddenRows = sheets.SelectMany(each => each.RowInfos.Where(row => row.Value.Hidden).Take(1_000).Select(row => (each.Index, row.Key))).ToList();
+                var hiddenRows = sheets.SelectMany(each => each.RowInfos.Where(row => row.Value.Hidden).Take(1_000).Select(row => (each, row.Key))).ToList();
                 if (hiddenRows.Count == 0)
                 {
                     return null;
                 }
 
                 var (rowsOf, rows) = One(hiddenRows);
-                return new PlannedStep(kind, $"sheet {rowsOf + 1}: {kind} {rows + 1}", each => each.Editor.SetHidden(rowsOf, rows, 1 + (rows % 3), rows: true, hidden: false));
+                return new PlannedStep(kind, $"sheet {rowsOf.Index + 1}: {kind} {rows + 1}", each => each.Editor.SetHidden(rowsOf.Id, rows, 1 + (rows % 3), rows: true, hidden: false));
             case StepKind.ShowColumns:
-                var hiddenColumns = sheets.SelectMany(each => each.Columns.Where(column => column.Hidden).Select(column => (each.Index, column.Min))).ToList();
+                var hiddenColumns = sheets.SelectMany(each => each.Columns.Where(column => column.Hidden).Select(column => (each, column.Min))).ToList();
                 if (hiddenColumns.Count == 0)
                 {
                     return null;
                 }
 
                 var (columnsOf, columns) = One(hiddenColumns);
-                return new PlannedStep(kind, $"sheet {columnsOf + 1}: {kind} {columns + 1}", each => each.Editor.SetHidden(columnsOf, columns, 1, rows: false, hidden: false));
+                return new PlannedStep(kind, $"sheet {columnsOf.Index + 1}: {kind} {columns + 1}", each => each.Editor.SetHidden(columnsOf.Id, columns, 1, rows: false, hidden: false));
             case StepKind.FillDown:
-                return Step($"{area}", each => each.Editor.FillDown(index, area));
+                return Step($"{area}", each => each.Editor.FillDown(id, area));
             case StepKind.FillRight:
-                return Step($"{area}", each => each.Editor.FillRight(index, area));
+                return Step($"{area}", each => each.Editor.FillRight(id, area));
             case StepKind.Fill:
                 var by = 1 + random.Next(6);
                 var target = random.Next(4) switch
@@ -161,14 +173,14 @@ internal sealed class EditSteps(EditBook book, Random random)
                     _ => small with { First = small.First with { Col = Math.Max(0, small.First.Col - by) } },
                 };
                 var language = One(s_cultures);
-                return Step($"{small} to {target}", each => each.Editor.Fill(index, small, target, language));
+                return Step($"{small} to {target}", each => each.Editor.Fill(id, small, target, language));
             case >= StepKind.CopyAll and <= StepKind.CopyTransposed:
                 var what = Enum.Parse<PasteWhat>(kind.ToString()["Copy".Length..]);
 
                 // One in three is a multiple of the copied cells.
                 var copies = random.Next(3) > 0 || what == PasteWhat.Transposed ? new CellRange(to, to)
                     : new CellRange(to, new CellRef(to.Row + (area.Rows * (1 + random.Next(2))) - 1, to.Col + (area.Columns * (1 + random.Next(2))) - 1));
-                return Step($"{area} to {copies} of sheet {other.Index + 1}", each => each.Editor.Copy(index, area, other.Index, copies, what));
+                return Step($"{area} to {copies} of sheet {other.Index + 1}", each => each.Editor.Copy(id, area, other.Id, copies, what));
             case StepKind.Move:
                 var (moved, place) = random.Next(6) switch
                 {
@@ -176,29 +188,29 @@ internal sealed class EditSteps(EditBook book, Random random)
                     1 => (area with { First = area.First with { Row = 0 }, Last = area.Last with { Row = CellRef.MaxRows - 1 } }, to with { Row = 0 }),
                     _ => (area, to),
                 };
-                return Step($"{moved} to {place}", each => each.Editor.Move(index, moved, index, place));
+                return Step($"{moved} to {place}", each => each.Editor.Move(id, moved, id, place));
             case StepKind.MoveToAnotherSheet:
                 if (sheets.Count == 1)
                 {
                     return null;
                 }
 
-                var next = sheets[(sheets.IndexOf(sheet) + 1) % sheets.Count].Index;
-                return Step($"{area} to {to} of sheet {next + 1}", each => each.Editor.Move(index, area, next, to));
+                var next = sheets[(sheets.IndexOf(sheet) + 1) % sheets.Count];
+                return Step($"{area} to {to} of sheet {next.Index + 1}", each => each.Editor.Move(id, area, next.Id, to));
             case StepKind.PasteCells:
                 var some = random.Next(5) == 0 ? One(Enum.GetValues<PasteWhat>()) : PasteWhat.All;
-                return Step($"{some} {area} at {to} of sheet {other.Index + 1}", each => each.Editor.Paste(other.Index, to, Fragment(CellFragment.Write(each.Workbook, each.Calculator, index, area)), some));
+                return Step($"{some} {area} at {to} of sheet {other.Index + 1}", each => each.Editor.Paste(other.Id, to, Fragment(CellFragment.Write(each.Workbook, each.Calculator, id, area)), some));
             case StepKind.PasteCellsOfAnotherWorkbook:
                 var (bytes, part) = (One(s_foreign.Value), One(Enum.GetValues<PasteWhat>()));
-                return Step($"{part} at {at}", each => each.Editor.Paste(index, at, Fragment(bytes), part));
+                return Step($"{part} at {at}", each => each.Editor.Paste(id, at, Fragment(bytes), part));
             case StepKind.PasteText:
                 var (pasted, read) = (string.Join('\n', Enumerable.Range(0, 1 + random.Next(3)).Select(_ => string.Join('\t', Enumerable.Range(0, 1 + random.Next(3)).Select(_ => One(s_entries))))), One(s_cultures));
-                return Step($"at {at}", each => each.Editor.PasteText(index, at, pasted, read));
+                return Step($"at {at}", each => each.Editor.PasteText(id, at, pasted, read));
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind));
         }
 
-        PlannedStep Step(string where, Func<EditBook, EditOutcome> make) => new(kind, string.Create(CultureInfo.InvariantCulture, $"sheet {index + 1}: {kind} {where}"), make);
+        PlannedStep Step(string where, Func<EditBook, EditOutcome> make) => new(kind, string.Create(CultureInfo.InvariantCulture, $"sheet {sheet.Index + 1}: {kind} {where}"), make);
     }
 
     private static CellFragment Fragment(byte[]? bytes) => CellFragment.TryRead(bytes, out var fragment) ? fragment : throw new InvalidOperationException("Copied cells cannot be read.");
@@ -208,16 +220,31 @@ internal sealed class EditSteps(EditBook book, Random random)
 
     private PlannedStep? RenamedHeader(List<Worksheet> sheets)
     {
-        var tables = sheets.SelectMany(sheet => sheet.Tables.Where(table => table.HasHeader).Select(table => (sheet.Index, Table: table))).ToList();
+        var tables = sheets.SelectMany(sheet => sheet.Tables.Where(table => table.HasHeader).Select(table => (Sheet: sheet, Table: table))).ToList();
         if (tables.Count == 0)
         {
             return null;
         }
 
-        var (index, table) = One(tables);
+        var (sheet, table) = One(tables);
         var at = table.Range.First with { Col = table.Range.First.Col + random.Next(table.Columns.Count) };
         var name = random.Next(6) == 0 ? table.Columns[0] : "Column " + random.Next(1_000).ToString(CultureInfo.InvariantCulture);
-        return new PlannedStep(StepKind.RenameHeader, $"sheet {index + 1}: {StepKind.RenameHeader} {at}", each => each.Editor.Enter(index, at, name, CultureInfo.InvariantCulture));
+        return new PlannedStep(StepKind.RenameHeader, $"sheet {sheet.Index + 1}: {StepKind.RenameHeader} {at}", each => each.Editor.Enter(sheet.Id, at, name, CultureInfo.InvariantCulture));
+    }
+
+    private PlannedStep OfSheet(StepKind kind)
+    {
+        // A name is a new one, mostly, or one that a sheet or a formula may have already.
+        var (sheets, number) = (book.Workbook.Sheets, random.Next(1_000).ToString(CultureInfo.InvariantCulture));
+        var (sheet, name) = (One(sheets), random.Next(8) switch { 0 => One(sheets).Name, 1 => "Sheet" + random.Next(6).ToString(CultureInfo.InvariantCulture), 2 => "It's " + number, _ => "New " + number });
+        var (id, place, last) = (sheet.Id, random.Next(sheets.Count), random.Next(sheets.Count + 1));
+        return kind switch
+        {
+            StepKind.AddSheet => new PlannedStep(kind, $"{kind} at {last + 1}", each => each.Editor.AddSheet(last, name)),
+            StepKind.RenameSheet => new PlannedStep(kind, $"sheet {sheet.Index + 1}: {kind}", each => each.Editor.RenameSheet(id, name)),
+            StepKind.DeleteSheet => new PlannedStep(kind, $"sheet {sheet.Index + 1}: {kind}", each => each.Editor.DeleteSheet(id)),
+            _ => new PlannedStep(kind, $"sheet {sheet.Index + 1}: {kind} to {place + 1}", each => each.Editor.MoveSheet(id, place)),
+        };
     }
 
     private T One<T>(IReadOnlyList<T> of) => of[random.Next(of.Count)];

@@ -1,6 +1,7 @@
 using Raffica.Core.Saving;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Editing;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Xlsx;
 
 namespace Raffica.Sheets.Reading;
@@ -39,7 +40,7 @@ internal sealed partial class WorkbookSession
     public Task<SaveReply> SaveAsync(string path, bool isSaveAs, bool overwriteChanged)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        return Add(new Job<SaveReply>(-1, () => Save(path, isSaveAs, overwriteChanged)) { Needs = EditNeeds.AllSheets });
+        return Add(new Job<SaveReply>(SheetId.None, () => Save(path, isSaveAs, overwriteChanged)) { Needs = EditNeeds.AllSheets });
     }
 
     private SaveReply Save(string path, bool isSaveAs, bool overwriteChanged)

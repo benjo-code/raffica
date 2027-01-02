@@ -38,7 +38,7 @@ internal sealed partial class WorkbookSession
     private long _fewestWaiting = long.MaxValue;
 
     // The sheets whose colour rules still go by former values.
-    private readonly HashSet<int> _rulesDue = [];
+    private readonly HashSet<SheetId> _rulesDue = [];
 
     private int _faultsBefore;
     private volatile int _faults;
@@ -60,14 +60,14 @@ internal sealed partial class WorkbookSession
     /// Calculates what waits, and the formulas that go by the time, also when the user calculates by hand. The task ends when nothing waits any more; with
     /// <see cref="Dispose"/> it is cancelled.
     /// </summary>
-    public async Task CalculateNowAsync() => await (await Add(new Job<Task>(-1, CalculateNow)).ConfigureAwait(false)).ConfigureAwait(false);
+    public async Task CalculateNowAsync() => await (await Add(new Job<Task>(SheetId.None, CalculateNow)).ConfigureAwait(false)).ConfigureAwait(false);
 
     /// <summary>
     /// Whether the workbook is calculated only when the user asks (<see cref="CalculateNowAsync"/>). It belongs to the file and is saved with the
     /// next save, but it is no edit: it is not taken back with one, and <see cref="EditStatus.State"/> stays, so the switch alone does not turn Save on.
     /// </summary>
     public Task SetManualAsync(bool isManual) => Add(new Job<bool>(
-        -1,
+        SheetId.None,
         () =>
         {
             SetCalc(isManual);
@@ -115,7 +115,6 @@ internal sealed partial class WorkbookSession
     // For a file that was opened a moment ago. One that asks for a calculation gets it, whoever calculates later: its values can be of any age.
     private void BeginCalculation()
     {
-        (_published, _outlinedTables) = (new (long, long)[_workbook.Sheets.Count], new IReadOnlyList<SheetTable>?[_workbook.Sheets.Count]);
         _isRestDue = _isAsked = _workbook.Calc.AsksForCalculation && !_workbook.IsTruncated;
         _isViewDue = _isRestDue;
         SetStatus();
@@ -195,7 +194,7 @@ internal sealed partial class WorkbookSession
                 (_calculatedView, _viewPart, _isViewDue) = (_shown, 0, _isViewDue || _isRestDue);
             }
 
-            IReadOnlyList<CellRange> parts = _shown.Sheet >= 0 && Scene(_shown.Sheet)?.Sheet is { IsComplete: true } sheet
+            IReadOnlyList<CellRange> parts = _shown.Sheet != SheetId.None && Scene(_shown.Sheet)?.Sheet is { IsComplete: true } sheet
                 ? ViewFacts.Parts(_shown.View, (sheet.FrozenFrom, sheet.FrozenTo))
                 : [];
             for (; _isViewDue && _viewPart < parts.Count; _viewPart++)
@@ -239,7 +238,7 @@ internal sealed partial class WorkbookSession
         }
     }
 
-    private bool Enter(Func<bool> pause, IReadOnlyList<(int Sheet, CellRange Range)> changed)
+    private bool Enter(Func<bool> pause, IReadOnlyList<(SheetId Sheet, CellRange Range)> changed)
     {
         try
         {
@@ -264,25 +263,25 @@ internal sealed partial class WorkbookSession
     // Behind the calculation, whose values they go by. The sheet in view comes first.
     private void PrepareRules()
     {
-        foreach (var index in _rulesDue.OrderBy(sheet => sheet != _shown.Sheet).ToList())
+        foreach (var id in _rulesDue.OrderBy(sheet => sheet != _shown.Sheet).ToList())
         {
             try
             {
-                Prepare(Scene(index)!.Rules, index, _token);
+                Prepare(Scene(id)!.Rules, id, _token);
             }
             catch (OperationCanceledException) when (_token.IsCancellationRequested)
             {
                 return;
             }
 
-            PublishScene(_workbook.Sheets[index], int.MaxValue, preparesRules: false);
+            PublishScene(_workbook.Sheet(id), int.MaxValue, preparesRules: false);
             SetStatus();
             Tell();
         }
     }
 
     // Rules that fail are not applied until a value has changed, and it is said that they are not.
-    private void Prepare(ConditionalRules rules, int sheet, CancellationToken token)
+    private void Prepare(ConditionalRules rules, SheetId sheet, CancellationToken token)
     {
         if (rules.IsPrepared)
         {

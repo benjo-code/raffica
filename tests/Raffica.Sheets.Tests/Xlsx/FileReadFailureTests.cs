@@ -151,13 +151,18 @@ public sealed class FileReadFailureTests : IDisposable
         var book = new EditBook(file.Workbook);
 
         var marks = book.Marks();
-        foreach (var outcome in (EditOutcome[])[book.Editor.Insert(0, EditBook.Range("A1"), ShiftKind.InsertRows), book.Editor.Move(0, EditBook.Range("A1"), 0, EditBook.At("B2"))])
+        foreach (var outcome in (EditOutcome[])
+            [
+                book.Editor.Insert(Nth(0), EditBook.Range("A1"), ShiftKind.InsertRows),
+                book.Editor.Move(Nth(0), EditBook.Range("A1"), Nth(0), EditBook.At("B2")),
+                book.Editor.RenameSheet(Nth(0), "New"),
+            ])
         {
             Assert.Equal((EditRefusal.FileNotReadable, MoveObstacle.None, 0), (outcome.Refusal, outcome.Obstacle, outcome.Changed.Count));
         }
 
         Assert.Equal((marks, 0), (book.Marks(), book.Editor.Failures));
-        Assert.Empty(file.Workbook.Shifts);
+        Assert.Empty(file.Workbook.Changes);
         EditBook.Done(book.Set("A1", 8));
     }
 

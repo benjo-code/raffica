@@ -344,7 +344,7 @@ public sealed class GridViewTests : IDisposable
 
         using var session = await WorkbookSession.OpenAsync(path, false, null, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), TestContext.Current.CancellationToken);
         await WindowFixture.WaitAsync(() => session.Outline.IsComplete);
-        var (window, view) = Show(session.Scene(0)!);
+        var (window, view) = Show(session.Scene(Nth(0))!);
 
         Assert.Equal((2_499, 3), First(view, window));
         Assert.Equal(75, view.Position.Zoom);

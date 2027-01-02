@@ -18,12 +18,12 @@ internal sealed partial class WorkbookSession
     private bool _isEditExpected;
 
     // What the scenes and the outline were made of, by sheet: whatever has another one now has changed.
-    private (long Sheet, long Cells)[] _published = [];
+    private readonly Dictionary<SheetId, (long Sheet, long Cells)> _published = [];
     private IReadOnlyList<DefinedName>? _outlinedNames;
-    private IReadOnlyList<SheetTable>?[] _outlinedTables = [];
+    private readonly Dictionary<SheetId, IReadOnlyList<SheetTable>> _outlinedTables = [];
 
     // The sheets that have a scene of before the last changes, because no other one could be made.
-    private readonly HashSet<int> _unshown = [];
+    private readonly HashSet<SheetId> _unshown = [];
 
     private volatile EditStatus _status = EditStatus.Empty;
 
@@ -42,11 +42,10 @@ internal sealed partial class WorkbookSession
     /// the rest follows (<see cref="Changed"/>). It always ends: with <see cref="Dispose"/> it is cancelled, when the sheet cannot be read it throws that failure, and
     /// it throws what <paramref name="edit"/> throws.
     /// </summary>
-    public Task<EditReply> EditAsync(int sheet, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs = EditNeeds.Sheet)
+    public Task<EditReply> EditAsync(SheetId sheet, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs = EditNeeds.Sheet)
     {
-        CheckSheet(sheet);
         ArgumentNullException.ThrowIfNull(edit);
-        return _outline.Sheets[sheet].Kind != SheetKind.Cells
+        return _outline.Sheet(sheet).Kind != SheetKind.Cells
             ? Task.FromResult(new EditReply(new EditOutcome(EditRefusal.SheetNotLoaded, []), sheet, _status.State, NotSupported.None))
             : Add(new Job<EditReply>(sheet, () => Edit(sheet, edit)) { Needs = needs });
     }
@@ -55,7 +54,7 @@ internal sealed partial class WorkbookSession
     public Task<EditReply> EditAsync(Func<WorkbookEditor, EditOutcome> edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
-        return Add(new Job<EditReply>(-1, () => Edit(-1, edit)));
+        return Add(new Job<EditReply>(SheetId.None, () => Edit(SheetId.None, edit)));
     }
 
     /// <summary>
@@ -74,7 +73,7 @@ internal sealed partial class WorkbookSession
         }
     }
 
-    private EditReply Edit(int sheet, Func<WorkbookEditor, EditOutcome> edit)
+    private EditReply Edit(SheetId sheet, Func<WorkbookEditor, EditOutcome> edit)
     {
         var from = Stopwatch.GetTimestamp();
         if (_workbook.IsTruncated)
@@ -111,25 +110,25 @@ internal sealed partial class WorkbookSession
 
     /// <summary>Publishes the sheets that are others than their scenes, what is known of the cells in view, the outline and the status.</summary>
     /// <param name="edited">The sheets whose scenes have to be of the state of now in any case.</param>
-    private void PublishChanged(IReadOnlyCollection<int> edited)
+    private void PublishChanged(IReadOnlyCollection<SheetId> edited)
     {
         foreach (var sheet in _workbook.Sheets)
         {
             // One that is not read to its end is not changed, and is published by its read.
-            if (Scene(sheet.Index) is not { Sheet.IsComplete: true } scene)
+            if (Scene(sheet.Id) is not { Sheet.IsComplete: true } scene)
             {
                 continue;
             }
 
             try
             {
-                if (_published[sheet.Index] != RevisionsOf(sheet) || edited.Contains(sheet.Index))
+                if (_published.GetValueOrDefault(sheet.Id) != RevisionsOf(sheet) || edited.Contains(sheet.Id))
                 {
                     PublishScene(sheet, int.MaxValue, preparesRules: false);
                 }
-                else if (FactsOf(sheet.Index, scene.Sheet, scene.Rules) is var facts && !facts.IsSame(scene.Facts))
+                else if (FactsOf(sheet.Id, scene.Sheet, scene.Rules) is var facts && !facts.IsSame(scene.Facts))
                 {
-                    Volatile.Write(ref _scenes[sheet.Index], scene with { Facts = facts });
+                    _scenes[sheet.Id] = scene with { Facts = facts };
                     _isNews = true;
                 }
             }
@@ -137,9 +136,9 @@ internal sealed partial class WorkbookSession
             {
                 // The change counts all the same and can be saved. It is tried again when the sheet is another one, and until then it is said that something is not shown.
                 _faultsBefore++;
-                _published[sheet.Index] = RevisionsOf(sheet);
-                _unshown.Add(sheet.Index);
-                _rulesDue.Remove(sheet.Index);
+                _published[sheet.Id] = RevisionsOf(sheet);
+                _unshown.Add(sheet.Id);
+                _rulesDue.Remove(sheet.Id);
             }
         }
 
@@ -156,8 +155,8 @@ internal sealed partial class WorkbookSession
         foreach (var sheet in _workbook.Sheets)
         {
             var tables = sheet.Tables.Snapshot();
-            hasChanged |= _outlinedTables[sheet.Index] is { } before && !ReferenceEquals(before, tables);
-            _outlinedTables[sheet.Index] = tables;
+            hasChanged |= _outlinedTables.GetValueOrDefault(sheet.Id) is { } before && !ReferenceEquals(before, tables);
+            _outlinedTables[sheet.Id] = tables;
         }
 
         if (hasChanged)
@@ -197,12 +196,9 @@ internal sealed partial class WorkbookSession
             _calculator.Reset();
         }
 
-        for (var sheet = 0; sheet < _failures.Length; sheet++)
+        foreach (var sheet in _failures.Keys)
         {
-            if (_failures[sheet] is not null)
-            {
-                _calculator.CannotLoad(sheet);
-            }
+            _calculator.CannotLoad(sheet);
         }
 
         _isSheetNew = false;

@@ -26,26 +26,26 @@ public sealed class CellBitsTests
             {
                 case 0:
                     var added = new List<FormulaCells>();
-                    bits.AddRows(new FormulaCells(sheet, col, first, last), added);
+                    bits.AddRows(new FormulaCells(Nth(sheet), col, first, last), added);
                     Assert.Equal(cells.Where(expected.Add), added.SelectMany(CellsOf));
                     Assert.All(added.Zip(added.Skip(1)), pair => Assert.True(pair.First.LastRow + 1 < pair.Second.FirstRow));
                     break;
                 case 1:
-                    bits.RemoveRange(sheet, range);
-                    except.RemoveRange(sheet, range);
+                    bits.RemoveRange(Nth(sheet), range);
+                    except.RemoveRange(Nth(sheet), range);
                     expected.RemoveWhere(cell => cell.Sheet == sheet && range.Contains(new CellRef(cell.Row, cell.Col)));
                     others.RemoveWhere(cell => cell.Item1 == sheet && range.Contains(new CellRef(cell.Item3, cell.Item2)));
                     break;
                 case 2:
-                    bits.Remove(sheet, range.First);
-                    except.Remove(sheet, range.First);
+                    bits.Remove(Nth(sheet), range.First);
+                    except.Remove(Nth(sheet), range.First);
                     expected.Remove((sheet, col, first));
                     others.Remove((sheet, col, first));
                     break;
                 case 3:
                     foreach (var cell in cells.Where(expected.Contains))
                     {
-                        except.Add(sheet, new CellRef(cell.row, col));
+                        except.Add(Nth(sheet), new CellRef(cell.row, col));
                         others.Add(cell);
                     }
 
@@ -54,16 +54,16 @@ public sealed class CellBitsTests
                     var from = new CellRef(random.Next(first, last + 1), random.Next(col, range.Last.Col + 1));
                     (int Sheet, int Col, int Row)[] behind = [.. expected
                         .Where(cell => cell.Sheet == sheet && range.Contains(new CellRef(cell.Row, cell.Col)) && (cell.Col, cell.Row).CompareTo((from.Col, from.Row)) >= 0)];
-                    Assert.Equal(behind.Length > 0, bits.TryFirst(sheet, range, from, null, out var found));
+                    Assert.Equal(behind.Length > 0, bits.TryFirst(Nth(sheet), range, from, null, out var found));
                     Assert.Equal(behind.Length > 0 ? new CellRef(behind[0].Row, behind[0].Col) : default, found);
                     behind = [.. behind.Where(cell => !others.Contains(cell))];
-                    Assert.Equal(behind.Length > 0, bits.TryFirst(sheet, range, from, except, out found));
+                    Assert.Equal(behind.Length > 0, bits.TryFirst(Nth(sheet), range, from, except, out found));
                     Assert.Equal(behind.Length > 0 ? new CellRef(behind[0].Row, behind[0].Col) : default, found);
                     break;
             }
 
             Assert.Equal(expected.Count, bits.Count);
-            Assert.Equal(expected.Contains((sheet, col, last)), bits.Contains(sheet, new CellRef(last, col)));
+            Assert.Equal(expected.Contains((sheet, col, last)), bits.Contains(Nth(sheet), new CellRef(last, col)));
         }
 
         Assert.Equal(expected, bits.Pieces().SelectMany(CellsOf));
@@ -73,7 +73,7 @@ public sealed class CellBitsTests
         Assert.Equal(0, bits.Count);
         Assert.Equal(expected, clone.Pieces().SelectMany(CellsOf));
         var all = new CellRange(default, new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1));
-        Assert.Equal(expected.Where(cell => cell.Sheet == 1).Select(cell => new CellRef(cell.Row, cell.Col)), clone.In(1, all));
+        Assert.Equal(expected.Where(cell => cell.Sheet == 1).Select(cell => new CellRef(cell.Row, cell.Col)), clone.In(Nth(1), all));
         Assert.InRange(expected.Count, 1_000, 2 * Columns * Rows);
     }
 
@@ -82,16 +82,16 @@ public sealed class CellBitsTests
     {
         var bits = new CellBits();
         var last = new CellRef(CellRef.MaxRows - 1, CellRef.MaxColumns - 1);
-        bits.Add(1, last);
-        bits.AddRows(new FormulaCells(0, 0, 0, CellRef.MaxRows - 1), null);
+        bits.Add(Nth(1), last);
+        bits.AddRows(new FormulaCells(Nth(0), 0, 0, CellRef.MaxRows - 1), null);
 
         Assert.Equal(CellRef.MaxRows + 1, bits.Count);
-        Assert.True(bits.Contains(1, last));
-        Assert.False(bits.Contains(2, last));
-        Assert.Equal([last], bits.In(1, new CellRange(default, last)));
-        Assert.Equal([new FormulaCells(0, 0, 0, CellRef.MaxRows - 1), new FormulaCells(1, last.Col, last.Row, last.Row)], bits.Pieces());
+        Assert.True(bits.Contains(Nth(1), last));
+        Assert.False(bits.Contains(Nth(2), last));
+        Assert.Equal([last], bits.In(Nth(1), new CellRange(default, last)));
+        Assert.Equal([new FormulaCells(Nth(0), 0, 0, CellRef.MaxRows - 1), new FormulaCells(Nth(1), last.Col, last.Row, last.Row)], bits.Pieces());
     }
 
     private static IEnumerable<(int Sheet, int Col, int Row)> CellsOf(FormulaCells cells) =>
-        Enumerable.Range(cells.FirstRow, cells.LastRow - cells.FirstRow + 1).Select(row => (cells.Sheet, cells.Col, row));
+        Enumerable.Range(cells.FirstRow, cells.LastRow - cells.FirstRow + 1).Select(row => (NumberOf(cells.Sheet), cells.Col, row));
 }

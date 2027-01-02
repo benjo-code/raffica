@@ -822,6 +822,27 @@
   <data name="RefusedCannotMove" xml:space="preserve">
     <value>Something on this sheet cannot follow the cells.</value>
   </data>
+  <data name="RefusedSheetName" xml:space="preserve">
+    <value>A sheet cannot have this name.</value>
+  </data>
+  <data name="RefusedLastSheet" xml:space="preserve">
+    <value>A workbook needs at least one visible sheet with cells.</value>
+  </data>
+  <data name="RefusedStructureProtected" xml:space="preserve">
+    <value>The structure of this workbook is protected, so its sheets cannot be changed.</value>
+  </data>
+  <data name="RefusedSharedWorkbook" xml:space="preserve">
+    <value>This workbook is shared with others, so its sheets cannot be changed.</value>
+  </data>
+  <data name="RefusedSheetSpan" xml:space="preserve">
+    <value>A formula reads several sheets from this one to another, and it would read other ones afterwards.</value>
+  </data>
+  <data name="RefusedCannotChangeSheet" xml:space="preserve">
+    <value>Something in this workbook names the sheet and cannot follow the change.</value>
+  </data>
+  <data name="RefusedNameTaken" xml:space="preserve">
+    <value>A name that belongs to this sheet is used on another sheet, and the workbook already has a name like it.</value>
+  </data>
   <data name="CannotUndoTitle" xml:space="preserve">
     <value>This cannot be undone</value>
   </data>

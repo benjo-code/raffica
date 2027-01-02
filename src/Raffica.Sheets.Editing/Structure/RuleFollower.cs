@@ -11,7 +11,7 @@ internal sealed record RuleGroup(IReadOnlyList<CellRange> Ranges, IReadOnlyList<
 /// their left. The formulas of a rule are those of its first cell and every other cell reads them from its own place, so where a shift changes that distance for some
 /// cells and not for others the rule comes apart, as in Excel (probed, testdata/sheets-structure).
 /// </summary>
-internal sealed class RuleFollower(FormulaFollower follower, int sheet, Shift shift) : IRuleFollower
+internal sealed class RuleFollower(FormulaFollower follower, SheetId sheet, Shift shift) : IRuleFollower
 {
     // A rule that comes apart into more pieces than this is refused. Excel would make thousands of rules of it.
     internal const int MostPieces = 4_096;

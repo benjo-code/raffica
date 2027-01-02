@@ -69,7 +69,7 @@ public sealed class CriteriaTests
         }
 
         var evaluator = book.Evaluator;
-        var result = evaluator.Evaluate(0, new CellRef(0, 5), "COUNTIFS(A1:A60000,\"t1*\",B1:B60000,\"x\")", isArray: true);
+        var result = evaluator.Evaluate(Nth(0), new CellRef(0, 5), "COUNTIFS(A1:A60000,\"t1*\",B1:B60000,\"x\")", isArray: true);
 
         // t1 and t10 to t19 are 11 of the 100 texts; the column of "x" is judged only where the first criterion holds.
         Assert.Equal(5_500, result[0, 0].Number);

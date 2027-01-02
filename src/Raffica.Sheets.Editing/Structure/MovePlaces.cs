@@ -9,14 +9,14 @@ internal sealed class MovePlaces
 
     public MovePlaces(Shift shift)
     {
-        (Source, FromSheet, ToSheet) = (shift.Area, shift.Sheet, shift.ToSheet < 0 ? shift.Sheet : shift.ToSheet);
+        (Source, FromSheet, ToSheet) = (shift.Area, shift.Sheet, shift.ToSheet == SheetId.None ? shift.Sheet : shift.ToSheet);
         (Rows, Columns) = (shift.To.Row - Source.First.Row, shift.To.Col - Source.First.Col);
         Target = Moved(Source);
     }
 
-    public int FromSheet { get; }
+    public SheetId FromSheet { get; }
 
-    public int ToSheet { get; }
+    public SheetId ToSheet { get; }
 
     public CellRange Source { get; }
 
@@ -44,7 +44,7 @@ internal sealed class MovePlaces
     /// <param name="stayed">Those that are where they were.</param>
     /// <param name="cutsTarget">Whether the ones that others are moved to go.</param>
     /// <returns>Those that have moved on this sheet, null without any.</returns>
-    public CellRange? Move(int sheet, CellRange range, List<CellRange> stayed, bool cutsTarget)
+    public CellRange? Move(SheetId sheet, CellRange range, List<CellRange> stayed, bool cutsTarget)
     {
         IEnumerable<CellRange> left = sheet == FromSheet ? Rectangles.Without(range, Source) : [range];
         stayed.AddRange(cutsTarget && sheet == ToSheet ? left.SelectMany(part => Rectangles.Without(part, Target)) : left);
@@ -52,12 +52,12 @@ internal sealed class MovePlaces
     }
 
     /// <summary>The places of the cells of a sheet, of those that come from another one left out.</summary>
-    public ICellPlaces On(int sheet) => new Here(this, sheet);
+    public ICellPlaces On(SheetId sheet) => new Here(this, sheet);
 
     /// <summary>The places on the other sheet of the cells that move there.</summary>
     public ICellPlaces Arrivals() => new There(this);
 
-    private sealed class Here(MovePlaces places, int sheet) : ICellPlaces
+    private sealed class Here(MovePlaces places, SheetId sheet) : ICellPlaces
     {
         private readonly bool _isFrom = sheet == places.FromSheet;
         private readonly bool _isTo = sheet == places.ToSheet;

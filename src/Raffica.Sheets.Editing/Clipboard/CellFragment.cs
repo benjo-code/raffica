@@ -47,7 +47,7 @@ public sealed class CellFragment
     }
 
     /// <summary>The first bytes of every fragment; the last one is the version of the form.</summary>
-    internal static ReadOnlySpan<byte> Mark => "RafficaCells\u0001"u8;
+    internal static ReadOnlySpan<byte> Mark => "RafficaCells\u0002"u8;
 
     /// <summary>The cells, as the sheet they come from has them.</summary>
     public CellRange Range { get; private init; }
@@ -58,7 +58,13 @@ public sealed class CellFragment
     /// <summary><see cref="Workbook.Places"/> when they were copied.</summary>
     internal long Places { get; private init; }
 
+    /// <summary>The sheet in <see cref="Source"/>, whatever it is called when the cells are pasted.</summary>
+    internal SheetId Sheet { get; private init; }
+
     internal string SheetName { get; private init; } = string.Empty;
+
+    /// <summary>What the names in the formulas stood for.</summary>
+    internal FragmentNames Names { get; private init; } = new();
 
     internal FragmentFlags Flags { get; private init; }
 
@@ -88,9 +94,9 @@ public sealed class CellFragment
     /// </summary>
     /// <param name="workbook">The workbook.</param>
     /// <param name="calculator">Its calculator, which knows the results that are not right.</param>
-    /// <param name="sheet">The place of the sheet.</param>
+    /// <param name="sheet">The id of the sheet.</param>
     /// <param name="range">The cells.</param>
-    public static byte[]? Write(Workbook workbook, Calculator calculator, int sheet, CellRange range)
+    public static byte[]? Write(Workbook workbook, Calculator calculator, SheetId sheet, CellRange range)
     {
         ArgumentNullException.ThrowIfNull(workbook);
         ArgumentNullException.ThrowIfNull(calculator);
@@ -131,7 +137,7 @@ public sealed class CellFragment
 
         var (styles, shared) = (new Dictionary<int, int> { [0] = 0 }, new Dictionary<int, int>());
         var (cells, sharedTexts) = (new List<FragmentCell>(stored.Count), new List<SharedText>());
-        var isKnown = Fill.CopySource.KnownIn(calculator, sheet.Index);
+        var isKnown = Fill.CopySource.KnownIn(calculator, sheet.Id);
         var hasUnknown = false;
         foreach (var at in stored)
         {
@@ -174,6 +180,7 @@ public sealed class CellFragment
             Range = range,
             Source = workbook.Id,
             Places = workbook.Places,
+            Sheet = sheet.Id,
             SheetName = sheet.Name,
             Rows = [.. copied.Rows.Select(row => (row.Key, row.Value with { Style = row.Value.Style is { } style ? PlaceOf(style) : null }))],
             Columns = [.. columns.Select(column => column with { Min = Math.Max(column.Min, range.First.Col), Max = Math.Min(column.Max, range.Last.Col), Style = PlaceOf(column.Style) })],
@@ -196,7 +203,8 @@ public sealed class CellFragment
         };
 
         // Without the first style some could not be said.
-        return fragment.Styles.Count == 0 ? null : FragmentRules.CallNames(fragment, workbook) ? fragment.With(FragmentFlags.CallsNames) : fragment;
+        return fragment.Styles.Count == 0 || FragmentNames.Of(FragmentRules.FormulasOf(fragment, withValidations: true), workbook) is not { } names ? null
+            : fragment.With(FragmentRules.CallNames(fragment, workbook) ? FragmentFlags.CallsNames : FragmentFlags.None, names: names);
 
         int PlaceOf(int style)
         {
@@ -213,12 +221,14 @@ public sealed class CellFragment
         static bool IsOther(CellExtra extra) => extra is not { CellMetadata: null, ValueMetadata: null, RawType: null, RawValue: null };
     }
 
-    private CellFragment With(FragmentFlags flag, Guid? source = null) => new()
+    private CellFragment With(FragmentFlags flag, Guid? source = null, FragmentNames? names = null) => new()
     {
         Range = Range,
         Source = source ?? Source,
         Places = Places,
+        Sheet = Sheet,
         SheetName = SheetName,
+        Names = names ?? Names,
         Flags = Flags | flag,
         Styles = Styles,
         Rows = Rows,
@@ -237,7 +247,9 @@ public sealed class CellFragment
         writer.Raw([0, 0, 0, 0]);
         writer.Raw(Source.ToByteArray());
         writer.Number(Places);
+        writer.Number(Sheet.Value);
         writer.Text(SheetName);
+        Names.Write(writer);
         writer.Number((int)Flags);
         writer.Range(Range);
         writer.Text(FragmentStyles.Write(Styles));
@@ -359,7 +371,8 @@ public sealed class CellFragment
             return null;
         }
 
-        var (source, places, name, flags, range) = (new Guid(id), reader.Number(long.MaxValue), reader.Word(MaxName), (FragmentFlags)reader.Number((int)FragmentFlags.All), reader.Range());
+        var (source, places, sheet, name) = (new Guid(id), reader.Number(long.MaxValue), new SheetId(reader.Number(int.MaxValue)), reader.Word(MaxName));
+        var (names, flags, range) = (FragmentNames.Read(ref reader), (FragmentFlags)reader.Number((int)FragmentFlags.All), reader.Range());
         if (reader.IsBad || FragmentStyles.Read(reader.Word(FragmentStyles.MaxLength)) is not { Count: > 0 } styles)
         {
             return null;
@@ -387,7 +400,9 @@ public sealed class CellFragment
         {
             Source = source,
             Places = places,
+            Sheet = sheet,
             SheetName = name,
+            Names = names,
             Flags = flags,
             Range = range,
             Styles = styles,

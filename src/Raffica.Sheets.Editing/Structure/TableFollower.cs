@@ -18,8 +18,8 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
     internal const int MaxName = 255;
 
     private readonly ShiftPlaces _places = new(shift);
-    private readonly bool _movesHere = sheet.Index == shift.Sheet;
-    private readonly ElementFollower _elements = new(follower, sheet.Index, shift);
+    private readonly bool _movesHere = sheet.Id == shift.Sheet;
+    private readonly ElementFollower _elements = new(follower, sheet.Id, shift);
 
     /// <summary>The texts of the headers of new columns, at their places after the shift.</summary>
     public List<(CellRef At, string Text)> Headers { get; } = [];
@@ -110,7 +110,7 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
                 continue;
             }
 
-            if (!KeptXml.TryParse(table.Xml, out var root) || !TryFormulas(root, (string text, bool isArray, out string now) => follower.TryFollow(sheet.Index, text, out now, isArray)))
+            if (!KeptXml.TryParse(table.Xml, out var root) || !TryFormulas(root, (string text, bool isArray, out string now) => follower.TryFollow(sheet.Id, text, out now, isArray)))
             {
                 return false;
             }
@@ -318,7 +318,7 @@ internal sealed class TableFollower(Worksheet sheet, FormulaFollower follower, S
                     continue;
                 }
 
-                if (!follower.TryFollow(sheet.Index, sheet.Formulas.TextAt(id, place), out text))
+                if (!follower.TryFollow(sheet.Id, sheet.Formulas.TextAt(id, place), out text))
                 {
                     return false;
                 }

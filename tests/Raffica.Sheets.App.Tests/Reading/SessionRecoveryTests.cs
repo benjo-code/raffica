@@ -44,15 +44,15 @@ public sealed class SessionRecoveryTests : SessionFixture
         var path = Workbook(Numbers(3));
         var content = await File.ReadAllBytesAsync(path, Token);
         var session = await ReadAsync(path);
-        var first = await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        var first = await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var target = NewPath();
         var copy = session.WriteCopyAsync(target, Token);
         await SetAsync(_begun);
 
         // Entries are made and shown, rows are inserted, and nobody waits for the copy.
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 20)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 20)));
         Assert.Equal(CellValue.Num(20), ValueOf(session, 0, "A1"));
-        await DoneAsync(session.EditAsync(0, editor => editor.Insert(0, Range("A1:A1"), ShiftKind.InsertRows)));
+        await DoneAsync(session.EditAsync(Nth(0), editor => editor.Insert(Nth(0), Range("A1:A1"), ShiftKind.InsertRows)));
         await UntilIdleAsync(session);
         Assert.False(copy.IsCompleted);
         Assert.False(File.Exists(target));
@@ -83,7 +83,7 @@ public sealed class SessionRecoveryTests : SessionFixture
         };
         var path = Workbook(Numbers(3));
         var session = await ReadAsync(path);
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var target = NewPath();
         var copy = session.WriteCopyAsync(target, Token);
         await SetAsync(_begun);
@@ -99,7 +99,7 @@ public sealed class SessionRecoveryTests : SessionFixture
 
         // The next one is made as if nothing had been.
         BeforeCopy = null;
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 20)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 20)));
         await CopiedAsync(session.WriteCopyAsync(target, Token));
         Assert.Equal(CellValue.Num(20), CellOf(target, "A1"));
     }
@@ -110,14 +110,14 @@ public sealed class SessionRecoveryTests : SessionFixture
         var path = Text("id;name\n1;a\n2;b\n");
         var content = await File.ReadAllBytesAsync(path, Token);
         var session = await ReadAsync(path);
-        await DoneAsync(session.EditAsync(0, Type(0, "A2", 5)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A2", 5)));
         var target = NewPath();
         Assert.Null((await CopiedAsync(session.WriteCopyAsync(target, Token))).Skipped);
         Assert.Equal((CellValue.Num(5), CellValue.Num(2)), (CellOf(target, "A2"), CellOf(target, "A3")));
         Assert.NotNull(session.Csv);
 
         // It is edited on, copied again and saved as a workbook, with the rows where they are now.
-        await DoneAsync(session.EditAsync(0, editor => editor.Insert(0, Range("A2:A2"), ShiftKind.InsertRows)));
+        await DoneAsync(session.EditAsync(Nth(0), editor => editor.Insert(Nth(0), Range("A2:A2"), ShiftKind.InsertRows)));
         await CopiedAsync(session.WriteCopyAsync(target, Token));
         Assert.Equal(CellValue.Num(5), CellOf(target, "A3"));
         var saved = NewPath();
@@ -135,7 +135,7 @@ public sealed class SessionRecoveryTests : SessionFixture
 
         // Saved, or taken back, since the copy was asked for.
         var session = await ReadAsync(Workbook(Numbers(3)));
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         await DoneAsync(session.EditAsync(editor => editor.Undo()));
         Assert.Equal(SnapshotSkip.Saving, (await CopiedAsync(session.WriteCopyAsync(target, Token))).Skipped);
         Assert.False(File.Exists(target));
@@ -146,7 +146,7 @@ public sealed class SessionRecoveryTests : SessionFixture
     {
         Hold();
         var session = await ReadAsync(Workbook(Numbers(3)));
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var target = NewPath();
         var copy = session.WriteCopyAsync(target, Token);
         await SetAsync(_begun);
@@ -163,7 +163,7 @@ public sealed class SessionRecoveryTests : SessionFixture
         Hold();
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
         var session = await ReadAsync(Workbook(Numbers(3)));
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         var target = NewPath();
         await File.WriteAllTextAsync(target, "the copy before", Token);
         var copy = session.WriteCopyAsync(target, caller.Token);
@@ -182,12 +182,12 @@ public sealed class SessionRecoveryTests : SessionFixture
     public async Task ACopyThatDidNotBeginIsGivenUpAtOnce()
     {
         var session = await ReadAsync(Workbook(Numbers(3)));
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
-        var edit = session.EditAsync(0, editor =>
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
+        var edit = session.EditAsync(Nth(0), editor =>
         {
             _begun.Set();
             Assert.True(_goOn.Wait(Patience, CancellationToken.None));
-            return editor.SetValues(0, At("A1"), new[,] { { CellValue.Num(20) } });
+            return editor.SetValues(Nth(0), At("A1"), new[,] { { CellValue.Num(20) } });
         });
         await SetAsync(_begun);
         var target = NewPath();
@@ -213,7 +213,7 @@ public sealed class SessionRecoveryTests : SessionFixture
         Assert.True(session.Status.IsDirty);
         await UntilIdleAsync(session);
         Assert.Equal((true, false), (session.Status.IsDirty, session.Status.CanUndo));
-        await DoneAsync(session.EditAsync(0, Type(0, "A1", 10)));
+        await DoneAsync(session.EditAsync(Nth(0), Type(0, "A1", 10)));
         await DoneAsync(session.EditAsync(editor => editor.Undo()));
         Assert.True(session.Status.IsDirty);
 

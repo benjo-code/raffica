@@ -15,6 +15,96 @@ Log of architecture and technology decisions. Newest entries on top.
 **Rejected alternatives:** <What else was considered and why not>
 -->
 
+## 2027-01-02 – Raffica Sheets: managing sheets (M5.3.4)
+
+**Context:** Milestone 5.3.4 adds, renames, deletes and moves sheets, with undo and a save. This entry is about the libraries; the tabs and commands of the app follow in a second pull request. Spec: `Docs/superpowers/specs/2027-01-01-raffica-sheets-5-3-4-managing-sheets-design.md`. Excel was asked first: `testdata/sheets-manage` (its `README.md` lists every difference on purpose) and `Docs/sheets-excel-check.md`, "Managing sheets (5.3.4)".
+
+**Decision: a sheet has a permanent id.** `SheetId` is a type of its own, given at the read or the creation, never given again and not written to the file. History, calculator, editor and app know a sheet by it; `Worksheet.Index` is its place, for the tabs and the file only. With places as the identity, every missed renumbering would have been a reference that silently reads another sheet.
+
+**Decision: one ordered record of what happened to the file.** `Workbook.Changes` holds shifts, renames and removals in their order, each with the names of its time. A save follows all of them on the parts as they were opened, so a chart that read `Data!A1` before an insert and a rename ends at the right cells under the right name.
+
+**The calls, as built:**
+1. Four edits of `WorkbookEditor`: `AddSheet`, `RenameSheet`, `DeleteSheet`, `MoveSheet`, each all or nothing and one step of the history. An undo of a delete brings back the same `Worksheet` with its id, also after a save: the file object keeps the parts of removed sheets in memory, compressed, until it is closed (`FormerParts`).
+2. Colour rules and validations of the extension list (`x14`) that name another sheet follow a rename and a delete. Excel writes every rule that names another sheet there, so refusing would have blocked ordinary files.
+3. Links inside the workbook follow neither a rename nor a delete, as in Excel. A link can point nowhere then, or to a later sheet of that name.
+4. No name of a sheet is reserved: this Excel takes `History`.
+5. A move that changes nothing for a user is refused with `Nothing` and makes no step.
+6. Shared strings: once a sheet was removed, every entry that no present cell uses is emptied, and every index stays. Only the entries the sheet used when it was deleted would leave texts that were cleared and saved before. Each save makes this anew from the table of the opened file, so an undo brings the texts back.
+7. A formula on another sheet that read the deleted one is `#REF!`, and its old stored result stays in the file until it is calculated (manual calculation, or a save before the calculation ends). The file asks for a full calculation. Excel does the same in manual mode, and an emptied result would be an invented value.
+8. At most 5,000 sheets (`SheetLimits.MaxSheets`): each is an entry of the file, and the reader takes 10,000.
+
+**What is refused, by the reasons a user meets:**
+
+| Refusal | When |
+|---|---|
+| `StructureProtected`, `SharedWorkbook` | All four edits. Excel refuses only the delete in a shared workbook; Sheets does not write the record of changes such a file needs |
+| `SheetNotLoaded`, `LostFormulas` | All four edits, as for a shift |
+| `SheetName` | A name Excel does not take, or (add and rename) one that a formula holds already although no such sheet exists: that formula would begin to read the sheet |
+| `NameTaken` | A delete, when another sheet reads a name of the deleted one and the workbook or the reading sheet has a name like it, or a table on another sheet has that name. Excel reads such a name of the workbook or sheet from then on, without a word |
+| `LastSheet` | A delete of the last visible sheet, or of the last visible one with cells beside a chart sheet (Excel allows that one) |
+| `SheetSpan` | Renaming, deleting or moving an end of a reference over several sheets (`A:C!A1`). Excel rewrites the ends; the rules are known, and not worth their risk |
+| `CannotChangeSheet` | Renames and deletes only, with what stands in the way: a pivot table on the sheet or reading it (that sheet only), an embedded object (every sheet) and more, see below |
+| `TooLarge` | An add when the workbook has 5,000 sheets (call 8) |
+
+**What a user meets first:**
+- **Some contents of a file refuse the rename and delete of every sheet,** because they can name a sheet and Sheets cannot tell or cannot follow: form controls, ActiveX and add-ins, an embedded object (an OLE object or an embedded file; one is enough, on whatever sheet), a sparkline or another extension with a formula, a pivot table whose source is a name, a connection that reads cells, a part of an unknown kind (slicers, timelines), an Excel 4 macro sheet.
+- **A pivot table refuses the rename and delete of the sheet it stands on and of the sheet it reads.**
+- **A delete is refused when a chart on another sheet takes its categories, x or y values, bubble sizes, error bars or labels from the sheet.** Only the name and the values of a series can lose their cells. Excel takes some of these out of the chart and was not asked about the others.
+- Inserting, deleting and moving cells does not look at macro sheets, unchanged since 5.3b.
+- Cells that were copied before a sheet in their formulas was renamed are not pasted (`CannotMove`).
+- A sheet whose name has half of a surrogate pair: a rename to it is refused only when something refers to the sheet. The app is to refuse such a name itself.
+
+**What can stay of a deleted sheet in the file:** the text of a shape that was linked to a cell of it, which Excel leaves too; its module in a macro project (Excel takes it out); stored results as in call 7; caches of links to other workbooks and the preview picture, which were not asked. Styles that only it used, author names and document properties stay too (read in the code, not tried).
+
+**Known limits, small ones:**
+- A save after a deletion needs the table of the texts and every part with cells readable, or it is refused (`WriteFailed`): nobody can tell then which texts are in use. Without a deletion such a part is copied unread.
+- A deleted sheet that comes back after a save is written from the model, not with its former bytes.
+- `docProps/app.xml` knows the headings of Excel in English and German; a file in another language can get a stale list, which Excel writes anew with its next save.
+- A part whose entry has an invalid name (an unescaped space or umlaut) stays when its sheet is deleted.
+- Rewriting names goes through every name for each name of the sheet that is kept (1.2 s with 4,000 of them).
+
+**Checked:**
+- *Against Excel* (16.0 build 20625, German, Windows PC): the 764 formulas and names of 216 probed operations are compared in the tests, 648 equal, the other 116 refused or written another way with the same meaning and pinned. On 2027-01-02 `-Compare` did 1,080 edits in 36 workbooks, 182 of them changes of the sheets: 0 differences. 119 saved files open without repair, and 36 of them show the values, formulas and order of Sheets.
+- *Undo:* `EditOracleTests` has the four edits over the corpus, with undo, redo, a full calculation and the saved file read again.
+- *Texts:* `RemovedTextTests` searches the saved package for the texts of a removed sheet, over the corpus too.
+
+**Not checked:** pivot tables, slicers, form controls and connections in Excel; whether a macro project loads without the sheet of one of its modules (macros were off); a person's look at a saved file.
+
+**Speed** (2027-01-02, Native AOT, Windows PC with a Core i5-9500T; the branch at `9c2b5df2` against its merge base `a512e85d`, in turns, medians of 5 runs of `sheets-bench run --check`, every run within every limit):
+
+| Case | Before | After | Limit |
+|---|---:|---:|---:|
+| First screen, CSV and XLSX (ms) | 22.1 and 44.3 | 22.5 and 43.7 | 100 |
+| Reader over raw pass | 1.65 | 1.68 | 2 |
+| First edit, edit of few, `formulas-50k.xlsx` (ms) | 6.40 and 6.23 | 6.38 and 6.20 | 16 |
+| First edit, edit of few, `formulas-1m.xlsx` (ms) | 0.12 and 0.01 | 0.13 and 0.01 | 16 |
+| Calculation of the view, 50k and 1m (ms) | 0.08 and 0.32 | 0.07 and 0.32 | 2 |
+| Scroll p95, CSV and XLSX (ms) | 9.0 and 6.2 | 8.9 and 6.0 | 16 |
+| Read of `formulas-1m.xlsx` (s) | 9.60 | 9.80 | none |
+| Save of it, unchanged and with one cell changed (s) | 11.4 and 27.8 | 11.3 and 27.9 | none |
+
+The read is 2 percent slower in all five pairs, the raw pass beside it 0.8 percent. Nothing else moved.
+
+A sheet deleted and saved (a program of its own, medians of 4 runs on the first two files and 3 on the last; `Lookup` is read by 200,000 of the 510,000 formulas of `Calc`, nothing reads `Calc` or the added sheet):
+
+| | `formulas-50k.xlsx`, `Calc` | `formulas-50k.xlsx`, `Lookup` | `formulas-1m.xlsx`, an added sheet |
+|---|---:|---:|---:|
+| Save with one cell changed, before the delete (s) | 2.93 | 2.94 | 27.9 |
+| Delete (s) | 0.005 | 5.65 | 0.09 |
+| `Prepare` and `Run` after it (s) | 0 | 1.57 | 0.05 |
+| Save after it (s) | 1.56 | 3.12 | 29.0 |
+| Undo, then `Prepare` and `Run` (s) | 5.46 | 3.81 | 0.05 |
+| Save after the undo (s) | 2.92 | 2.94 | 28.0 |
+
+- **A delete of a sheet that 200,000 formulas read takes 5.7 s** and does not pause, like the insert of a row there. The app has to show that it works (5.3.4, second part).
+- A save after a delete costs 0.2 s more on `formulas-50k.xlsx` and 1.1 s more (4 percent) on `formulas-1m.xlsx`, for the texts that are looked up and the table that is written. `Calc` holds all the formulas, so the file is written faster without it.
+- Several saves of `formulas-1m.xlsx` in a row reach 1.3 to 1.4 GiB of memory before the collector runs, with a delete and without one.
+
+**Rejected:**
+- *Keeping places and renumbering them on each change:* the smaller start, but a missed place reads another sheet without an error.
+- *Clearing the history on a change of the sheets, as Excel does for a delete:* the milestone asks for undo.
+- *Rewriting the table of the shared strings without the unused entries:* every sheet would have to be written anew for the new numbers.
+
 ## 2026-12-31 – Raffica Sheets: editing in the app (M5.3c)
 
 **Context:** Milestone 5.3.3 makes Raffica Sheets an editor: entry in the cells and the formula bar, commands, clipboard, recalculation behind the user, colour rules with a formula, Save, Save as, New, the close questions, and recovery after a crash. The libraries are those of 5.3a and 5.3b. Plan: `Docs/superpowers/plans/2026-12-29-milestone-05-3c-sheets-app-editing.md`; tasks 1 to 6 reached `dev` with pull request 207 (4a4c3227). Excel's answers: the sections marked (5.3c) of `Docs/sheets-excel-check.md`. The app on real displays: `Docs/sheets-app-look.md`, "Editing (5.3c)". Costs: the entry "what editing costs in the app (M5.3c)" below.

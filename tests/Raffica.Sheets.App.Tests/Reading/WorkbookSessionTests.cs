@@ -52,8 +52,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Reset();
         var session = await OpenAsync(Workbook(Numbers(5_000)));
 
-        Assert.Equal(0, session.FirstSheet);
-        var first = session.Scene(0)!;
+        Assert.Equal(Nth(0), session.FirstSheet);
+        var first = session.Scene(Nth(0))!;
         Assert.False(first.Sheet.IsComplete);
         Assert.Equal((200, 200), (first.Sheet.LoadedRows, first.Sheet.UsedRows));
         Assert.Equal(CellValue.Num(200), first.Sheet.Cells.Get(199, 0));
@@ -62,7 +62,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
 
-        var last = session.Scene(0)!;
+        var last = session.Scene(Nth(0))!;
         Assert.True(last.Sheet.IsComplete);
         Assert.Equal(CellValue.Num(5_000), last.Sheet.Cells.Get(4_999, 0));
         Assert.Equal([(0, 200), (0, 2_000), (0, 20_000)], _steps.Distinct());
@@ -91,7 +91,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Reset();
         var session = await OpenAsync(path);
 
-        var first = session.Scene(0)!;
+        var first = session.Scene(Nth(0))!;
         Assert.Equal((false, 201, 201), (first.Sheet.IsComplete, first.Sheet.LoadedRows, first.Sheet.UsedRows));
         Assert.Equal((CellValue.Num(200), "even"), (first.Sheet.Cells.Get(200, 0), first.Sheet.Cells.Get(200, 1).Text));
         Assert.Equal((false, ';'), (session.Csv!.IsComplete, session.Csv.Format.Separator));
@@ -99,7 +99,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
 
-        var last = session.Scene(0)!;
+        var last = session.Scene(Nth(0))!;
         Assert.Equal((true, Rows + 1), (last.Sheet.IsComplete, last.Sheet.UsedRows));
         Assert.Equal((CellValue.Num(Rows), "even"), (last.Sheet.Cells.Get(Rows, 0), last.Sheet.Cells.Get(Rows, 1).Text));
         Assert.Equal((true, 0L), (session.Csv.IsComplete, session.Csv.RowsNotLoaded));
@@ -114,7 +114,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         Assert.Equal((0, false), (text.Compactions, text.HasReadAll));
         _rest.Set();
         await UntilAsync(text, () => text.Outline.IsComplete);
-        Assert.Equal(WorkbookSession.CompactFrom, text.Scene(0)!.Sheet.UsedRows);
+        Assert.Equal(WorkbookSession.CompactFrom, text.Scene(Nth(0))!.Sheet.UsedRows);
 
         // A job behind the read is answered after what follows the last step, and one behind a change after what follows that.
         await text.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
@@ -126,7 +126,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         var half = WorkbookSession.CompactFrom / 2;
         var both = await ReadAsync(Text(string.Concat(Enumerable.Range(0, half).Select(i => $"1;t{i}\n"))));
         await both.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
-        Assert.Equal((half, 1), (both.Scene(0)!.Sheet.UsedRows, both.Compactions));
+        Assert.Equal((half, 1), (both.Scene(Nth(0))!.Sheet.UsedRows, both.Compactions));
     }
 
     // Its read leaves little behind that could be given back, less than the pause is worth.
@@ -161,7 +161,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     {
         var session = await OpenAsync(Text("a,b\n1,2\n"), options: new CsvOptions { Separator = ',' });
 
-        Assert.True(session.Scene(0)!.Sheet.IsComplete);
+        Assert.True(session.Scene(Nth(0))!.Sheet.IsComplete);
         Assert.True(session.Outline.IsComplete);
         Assert.True(session.Csv!.IsComplete);
 
@@ -176,10 +176,10 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Reset();
         var session = await OpenAsync(Text(new string('\n', 1_000) + "a\n"));
 
-        Assert.Equal((false, 0), (session.Scene(0)!.Sheet.IsComplete, session.Scene(0)!.Sheet.LoadedRows));
+        Assert.Equal((false, 0), (session.Scene(Nth(0))!.Sheet.IsComplete, session.Scene(Nth(0))!.Sheet.LoadedRows));
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
-        Assert.Equal("a", session.Scene(0)!.Sheet.Cells.Get(1_000, 0).Text);
+        Assert.Equal("a", session.Scene(Nth(0))!.Sheet.Cells.Get(1_000, 0).Text);
     }
 
     [Fact]
@@ -189,16 +189,16 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         var session = await OpenAsync(Workbook(Numbers(300), Numbers(10), Numbers(300), Numbers(10)));
         await UntilStepAsync((0, 2_000));
 
-        session.Activate(2);
+        session.Activate(Nth(2));
         await UntilStepAsync((2, 200));
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
 
         // The wait in front of a step ends with the interruption, and the read of the first sheet goes on where it was.
         Assert.Equal([(0, 200), (0, 2_000), (2, 200), (2, 2_000), (0, 2_000), (1, 200), (3, 200)], _steps);
-        Assert.Equal([300, 10, 300, 10], Enumerable.Range(0, 4).Select(i => session.Scene(i)!.Sheet.UsedRows));
-        Assert.Throws<ArgumentOutOfRangeException>(() => session.Activate(4));
-        session.Activate(1);
+        Assert.Equal([300, 10, 300, 10], Enumerable.Range(0, 4).Select(i => session.Scene(Nth(i))!.Sheet.UsedRows));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.Activate(Nth(4)));
+        session.Activate(Nth(1));
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await UntilStepAsync((0, 2_000));
 
         Assert.Equal(("A5*2", null, null), (FormulaOf(session, 0, 4, 1), FormulaOf(session, 0, 4, 0), FormulaOf(session, 0, 4, 9)));
-        Assert.Equal(200, session.Scene(0)!.Sheet.LoadedRows);
+        Assert.Equal(200, session.Scene(Nth(0))!.Sheet.LoadedRows);
 
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
@@ -223,7 +223,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Reset();
         var session = await OpenAsync(Workbook(Formulas(3_000), Formulas(1)));
         Assert.Equal(("A1*2", null), (FormulaOf(session, 0, 0, 1), FormulaOf(session, 0, 1_999, 1)));
-        Assert.Null(session.Scene(1));
+        Assert.Null(session.Scene(Nth(1)));
 
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
@@ -248,7 +248,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
         // A step that was begun again was interrupted while it read.
         Assert.True(_steps.Count > _steps.Distinct().Count(), "no read was interrupted");
-        var sheet = session.Scene(0)!.Sheet;
+        var sheet = session.Scene(Nth(0))!.Sheet;
         Assert.Equal(Rows, sheet.UsedRows);
         Assert.All(Enumerable.Range(0, Rows), row => Assert.Equal(
             (CellValue.Num(row + 1), CellValue.Num(2 * (row + 1)), CellValue.Num(row + 2)),
@@ -297,7 +297,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
                 {
                 }
 
-                return session.Scene(0)!;
+                return session.Scene(Nth(0))!;
             }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             Assert.True(watches.Wait(s_patience, Token));
             _rest.Set();
@@ -317,23 +317,23 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         foreach (var path in new[] { workbook, text })
         {
             var session = await OpenAsync(path, hold: true);
-            var first = session.Scene(0)!;
+            var first = session.Scene(Nth(0))!;
             var look = first.Styles.Look(1);
             Assert.NotSame(first.Styles.Default, look);
 
             var seen = new ConcurrentQueue<SheetScene>();
-            session.Changed += () => seen.Enqueue(session.Scene(0)!);
+            session.Changed += () => seen.Enqueue(session.Scene(Nth(0))!);
             _rest.Set();
 
             // The last scene is there a moment before its event.
             await UntilAsync(session, () => session.Outline.IsComplete && seen.Any(scene => scene.Sheet.IsComplete));
 
             Assert.All(seen, scene => Assert.Same(look, scene.Styles.Look(1)));
-            Assert.Same(first.Styles, session.Scene(session.Outline.Sheets.Count - 1)!.Styles);
+            Assert.Same(first.Styles, session.Scene(session.Outline.Sheets[^1].Id)!.Styles);
         }
 
         // The date column of the text file has that look in both of its workbooks.
-        var shown = _sessions[^1].Scene(0)!;
+        var shown = _sessions[^1].Scene(Nth(0))!;
         Assert.Equal((1, 1), (shown.Sheet.Cells.Style(1, 0), shown.Sheet.Cells.Style(1_000, 0)));
         Assert.Equal("2026-03-14", shown.Styles.Look(1).Format.Format(shown.Sheet.Cells.Get(1_000, 0), new FormatContext(false, CultureInfo.InvariantCulture)).Text);
     }
@@ -346,13 +346,13 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         _rest.Set();
 
         // The other sheet can be read, and is.
-        await UntilAsync(session, () => session.Failure is not null && session.Scene(1)?.Sheet.IsComplete == true);
+        await UntilAsync(session, () => session.Failure is not null && session.Scene(Nth(1))?.Sheet.IsComplete == true);
 
         var error = Assert.IsType<XlsxFormatException>(session.Failure);
-        Assert.Equal((error, null), (session.FailureOf(0), session.FailureOf(1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => session.FailureOf(2));
-        Assert.Equal((false, 200), (session.Scene(0)!.Sheet.IsComplete, session.Scene(0)!.Sheet.LoadedRows));
-        Assert.Equal(CellValue.Num(200), session.Scene(0)!.Sheet.Cells.Get(199, 0));
+        Assert.Equal((error, null), (session.FailureOf(Nth(0)), session.FailureOf(Nth(1))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.FailureOf(Nth(2)));
+        Assert.Equal((false, 200), (session.Scene(Nth(0))!.Sheet.IsComplete, session.Scene(Nth(0))!.Sheet.LoadedRows));
+        Assert.Equal(CellValue.Num(200), session.Scene(Nth(0))!.Sheet.Cells.Get(199, 0));
         Assert.False(session.Outline.IsComplete);
         Assert.Same(error, await Assert.ThrowsAsync<XlsxFormatException>(() => waiting.WaitAsync(s_patience, Token)));
 
@@ -360,7 +360,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await AskAsync(session, 1).WaitAsync(s_patience, Token);
         Assert.Same(error, await Assert.ThrowsAsync<XlsxFormatException>(() => AskAsync(session, 0).WaitAsync(s_patience, Token)));
         var steps = _steps.Count;
-        session.Activate(0);
+        session.Activate(Nth(0));
         await AskAsync(session, 1).WaitAsync(s_patience, Token);
         Assert.Equal(steps, _steps.Count);
     }
@@ -404,7 +404,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await UntilAsync(session, () => session.Failure is not null);
         Assert.IsAssignableFrom<IOException>(session.Failure);
         Assert.Same(session.Failure, await Assert.ThrowsAnyAsync<IOException>(() => waiting.WaitAsync(s_patience, Token)));
-        var shown = session.Scene(0)!.Sheet;
+        var shown = session.Scene(Nth(0))!.Sheet;
         Assert.Equal((false, 200, CellValue.Num(200)), (shown.IsComplete, shown.LoadedRows, shown.Cells.Get(199, 0)));
         Assert.False(session.Outline.IsComplete);
 
@@ -439,8 +439,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         await UntilAsync(session, () => session.Failure is not null || session.Outline.IsComplete);
 
         Assert.IsAssignableFrom<IOException>(session.Failure);
-        Assert.Same(session.Failure, session.FailureOf(0));
-        var shown = session.Scene(0)!.Sheet;
+        Assert.Same(session.Failure, session.FailureOf(Nth(0)));
+        var shown = session.Scene(Nth(0))!.Sheet;
         Assert.Equal((false, false, 201, CellValue.Num(111)), (session.Csv!.IsComplete, shown.IsComplete, shown.LoadedRows, shown.Cells.Get(111, 0)));
     }
 
@@ -454,7 +454,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         var error = await Assert.ThrowsAsync<CsvFormatException>(() => waiting.WaitAsync(s_patience, Token));
         Assert.Same(error, session.Failure);
         Assert.Equal(CsvProblem.CellTooLong, error.Problem);
-        Assert.Equal((false, 201), (session.Csv!.IsComplete, session.Scene(0)!.Sheet.LoadedRows));
+        Assert.Equal((false, 201), (session.Csv!.IsComplete, session.Scene(Nth(0))!.Sheet.LoadedRows));
         Assert.Same(error, await Assert.ThrowsAsync<CsvFormatException>(() => session.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token)));
     }
 
@@ -523,7 +523,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     public async Task AnotherSheetOrAnEditEndsTheWait()
     {
         var switched = await OpenAsync(Workbook(Numbers(300), Numbers(300)), restHold: s_hold);
-        switched.Activate(1);
+        switched.Activate(Nth(1));
         await UntilStepAsync((1, 200), s_beforeTheHold);
 
         var asked = await OpenAsync(Workbook(Numbers(5_000)), restHold: s_hold);
@@ -636,7 +636,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
         goOn.Set();
         await session.Stopped.WaitAsync(s_patience, Token);
-        Assert.NotNull(session.Scene(0));
+        Assert.NotNull(session.Scene(Nth(0)));
         session.Dispose();
     }
 
@@ -657,7 +657,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             Assert.True(task.IsCanceled);
         }
 
-        workbook.Activate(0);
+        workbook.Activate(Nth(0));
         Assert.Null(workbook.Failure);
         Assert.Null(text.Failure);
     }
@@ -686,7 +686,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
         var retype = await session.SetColumnTypeAsync(0, ColumnType.Text).WaitAsync(s_patience, Token);
         Assert.Equal(1, retype.Converted);
-        Assert.Equal("1", session.Scene(0)!.Sheet.Cells.Get(1, 0).Text);
+        Assert.Equal("1", session.Scene(Nth(0))!.Sheet.Cells.Get(1, 0).Text);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.Stopped.WaitAsync(s_patience, Token));
         Assert.True(session.SetColumnTypeAsync(0, ColumnType.Number).IsCanceled);
@@ -740,20 +740,20 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         var sheets = await ReadAsync(Corpus("generated-sheets"));
         Assert.Equal(
             [
-                new SheetEntry(0, "Data & more", SheetKind.Cells, SheetVisibility.Visible, false),
-                new SheetEntry(1, "Hidden", SheetKind.Cells, SheetVisibility.Hidden, false),
-                new SheetEntry(2, "Very hidden", SheetKind.Cells, SheetVisibility.VeryHidden, false),
-                new SheetEntry(3, "Größe ≤ 31 Zeichen 日本 (x)", SheetKind.Cells, SheetVisibility.Visible, false),
-                new SheetEntry(4, "Chart", SheetKind.Chart, SheetVisibility.Visible, false),
+                new SheetEntry(Nth(0), 0, "Data & more", SheetKind.Cells, SheetVisibility.Visible, false),
+                new SheetEntry(Nth(1), 1, "Hidden", SheetKind.Cells, SheetVisibility.Hidden, false),
+                new SheetEntry(Nth(2), 2, "Very hidden", SheetKind.Cells, SheetVisibility.VeryHidden, false),
+                new SheetEntry(Nth(3), 3, "Größe ≤ 31 Zeichen 日本 (x)", SheetKind.Cells, SheetVisibility.Visible, false),
+                new SheetEntry(Nth(4), 4, "Chart", SheetKind.Chart, SheetVisibility.Visible, false),
             ],
             sheets.Outline.Sheets);
-        Assert.Equal(3, sheets.FirstSheet);
-        Assert.Null(sheets.Scene(4));
+        Assert.Equal(Nth(3), sheets.FirstSheet);
+        Assert.Null(sheets.Scene(Nth(4)));
         Assert.Equal(EditRefusal.SheetNotLoaded, (await AskAsync(sheets, 4).WaitAsync(s_patience, Token)).Outcome.Refusal);
 
         var objects = (await ReadAsync(Corpus("generated-objects"))).Outline;
-        Assert.Equal([(0, "Zones", "A1:C6"), (0, "Plain", "E1:F3")], objects.Tables.Select(t => (t.Sheet, t.Name, t.Range.ToString())));
-        Assert.Equal([0], objects.SheetsWithDrawings);
+        Assert.Equal([(Nth(0), "Zones", "A1:C6"), (Nth(0), "Plain", "E1:F3")], objects.Tables.Select(t => (t.Sheet, t.Name, t.Range.ToString())));
+        Assert.Equal([Nth(0)], objects.SheetsWithDrawings);
         Assert.Equal(0, objects.ExternalLinks);
 
         // The first of the two is the workbook the second one refers to.
@@ -774,13 +774,13 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             hold: true);
 
         Assert.Equal([true, false], session.Outline.Sheets.Select(s => s.RightToLeft));
-        Assert.Equal([new NameEntry("All", null, "Sheet1!$A$1:$A$9", false), new NameEntry("Own", 1, "Sheet2!$A$1", true)], session.Outline.Names);
-        Assert.Empty(session.Scene(0)!.Links);
+        Assert.Equal([new NameEntry("All", null, "Sheet1!$A$1:$A$9", false), new NameEntry("Own", Nth(1), "Sheet2!$A$1", true)], session.Outline.Names);
+        Assert.Empty(session.Scene(Nth(0))!.Links);
 
         _rest.Set();
         await UntilAsync(session, () => session.Outline.IsComplete);
         Assert.Equal([true, true], session.Outline.Sheets.Select(s => s.RightToLeft));
-        Assert.Equal("Sheet2!A1", Assert.Single(session.Scene(0)!.Links).Location);
+        Assert.Equal("Sheet2!A1", Assert.Single(session.Scene(Nth(0))!.Links).Location);
     }
 
     [Fact]
@@ -788,8 +788,8 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     {
         var session = await ReadAsync(Write(new XlsxBuilder().Sheet(Numbers(3), state: "hidden").Build()));
 
-        Assert.Equal(-1, session.FirstSheet);
-        Assert.Equal(3, session.Scene(0)!.Sheet.UsedRows);
+        Assert.Equal(SheetId.None, session.FirstSheet);
+        Assert.Equal(3, session.Scene(Nth(0))!.Sheet.UsedRows);
     }
 
     [Fact]
@@ -803,7 +803,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         {
             using var session = await ReadAsync(file);
             Assert.Null(session.Failure);
-            Assert.All(session.Outline.Sheets, sheet => Assert.Equal(sheet.Kind == SheetKind.Cells, session.Scene(sheet.Index)?.Sheet.IsComplete == true));
+            Assert.All(session.Outline.Sheets, sheet => Assert.Equal(sheet.Kind == SheetKind.Cells, session.Scene(sheet.Id)?.Sheet.IsComplete == true));
         }
     }
 
@@ -816,7 +816,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
             .Sheet(Numbers(300), after: Rules)
             .Build()));
 
-        var scene = session.Scene(0)!;
+        var scene = session.Scene(Nth(0))!;
         Assert.True(Look(299).Font.Bold);
         Assert.False(Look(298).Font.Bold);
 
@@ -827,7 +827,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     public async Task AColumnTypeSetBeforeTheEndAppliesToAllRows()
     {
         var session = await OpenAsync(Text(Records(5_000)), hold: true);
-        var shown = session.Scene(0)!;
+        var shown = session.Scene(Nth(0))!;
         var toText = session.SetColumnTypeAsync(0, ColumnType.Text);
         var toBool = session.SetColumnTypeAsync(1, ColumnType.Bool);
         await UntilStepAsync((0, int.MaxValue));
@@ -842,13 +842,13 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
         Assert.Equal((5_000, 0), (text.Converted, text.LeftAsText));
         Assert.Equal((0, 5_000), (logical.Converted, logical.LeftAsText));
         Assert.Equal([ColumnType.Text, ColumnType.Bool], session.Csv!.Columns.Select(c => c.Type));
-        var cells = session.Scene(0)!.Sheet.Cells;
+        var cells = session.Scene(Nth(0))!.Sheet.Cells;
         Assert.All(Enumerable.Range(1, 5_000), row => Assert.Equal(row.ToString(CultureInfo.InvariantCulture), cells.Get(row, 0).Text));
         Assert.Equal(CellValue.Num(1), shown.Sheet.Cells.Get(1, 0));
 
         var back = await session.SetColumnTypeAsync(0, ColumnType.Number).WaitAsync(s_patience, Token);
         Assert.Equal((5_000, 0), (back.Converted, back.LeftAsText));
-        Assert.Equal(CellValue.Num(5_000), session.Scene(0)!.Sheet.Cells.Get(5_000, 0));
+        Assert.Equal(CellValue.Num(5_000), session.Scene(Nth(0))!.Sheet.Cells.Get(5_000, 0));
 
         // A wrong question ends its own task and nothing else.
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => session.SetColumnTypeAsync(2, ColumnType.Text).WaitAsync(s_patience, Token));
@@ -881,10 +881,10 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
     }
 
     private static string? FormulaOf(WorkbookSession session, int sheet, int row, int column) =>
-        session.Scene(sheet)! is var scene ? scene.Formulas.TextAt(scene.Sheet.Cells.Formula(row, column), new CellRef(row, column)) : null;
+        session.Scene(Nth(sheet))! is var scene ? scene.Formulas.TextAt(scene.Sheet.Cells.Formula(row, column), new CellRef(row, column)) : null;
 
     /// <summary>An edit of a sheet that finds nothing to change.</summary>
-    private static Task<EditReply> AskAsync(WorkbookSession session, int sheet) => session.EditAsync(sheet, static _ => new EditOutcome(EditRefusal.Nothing, []));
+    private static Task<EditReply> AskAsync(WorkbookSession session, int sheet) => session.EditAsync(Nth(sheet), static _ => new EditOutcome(EditRefusal.Nothing, []));
 
     private static string Numbers(int count, int first = 1) => string.Concat(Enumerable.Range(first, count).Select(i => string.Create(CultureInfo.InvariantCulture, $"<row r=\"{i}\"><c r=\"A{i}\"><v>{i}</v></c></row>")));
 
@@ -927,7 +927,7 @@ public sealed class WorkbookSessionTests : IAsyncDisposable
 
         var session = await WorkbookSession.OpenAsync(path, path.EndsWith(".csv", StringComparison.Ordinal), options, CultureInfo.InvariantCulture, new DateOnly(2026, 12, 25), step =>
         {
-            _steps.Enqueue((step.Sheet, step.StopRow));
+            _steps.Enqueue((NumberOf(step.Sheet), step.StopRow));
             if (step.StopRow > ReadSteps.First)
             {
                 _rest.Wait(step.Token);

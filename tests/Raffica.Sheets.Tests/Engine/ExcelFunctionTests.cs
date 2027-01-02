@@ -123,7 +123,7 @@ public sealed class ExcelFunctionTests
             var excel = expected[i + 1].ToList();
             // A line that starts with "=" is a normal formula, the others are array formulas.
             var isArray = !cases[i].StartsWith('=');
-            var result = evaluator.Evaluate(1, default, InEnglish(isArray ? cases[i] : cases[i][1..]), isArray);
+            var result = evaluator.Evaluate(Nth(1), default, InEnglish(isArray ? cases[i] : cases[i][1..]), isArray);
             var rows = excel.Count == 0 ? 0 : excel.Max(f => int.Parse(f[1], CultureInfo.InvariantCulture)) + 1;
             var columns = excel.Count == 0 ? 0 : excel.Max(f => int.Parse(f[2], CultureInfo.InvariantCulture)) + 1;
             if ((result.GetLength(0), result.GetLength(1)) != (rows, columns))

@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
-using Raffica.Sheets.Engine.Values;
+using Raffica.Sheets.Model;
 using Xunit;
 
-namespace Raffica.Sheets.Tests.Engine;
+namespace Raffica.Sheets.Tests.Model;
 
 /// <summary>Upper and lower case of every character below U+10000 are those Excel gave (probed 2026-12-27): their hash, as .NET's tables may change.</summary>
 public sealed class ExcelCaseTests

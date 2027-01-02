@@ -165,10 +165,10 @@ public sealed class HeaderRenameTests
     {
         var book = Read("SUM(Table1[two])");
 
-        Done(book.Editor.Enter(0, At("B1"), "Hits", CultureInfo.InvariantCulture));
+        Done(book.Editor.Enter(Nth(0), At("B1"), "Hits", CultureInfo.InvariantCulture));
         Assert.Equal(("Hits", "SUM(Table1[Hits])"), (book.Sheet.Tables[0].Columns[1], book.Workbook.Sheets[1].FormulaText(At("A1"))));
-        Assert.Equal(EditRefusal.TableHeader, book.Editor.Enter(0, At("B1"), "5", CultureInfo.InvariantCulture).Refusal);
-        Assert.Equal(EditRefusal.TableHeader, book.Editor.Enter(0, At("B1"), "", CultureInfo.InvariantCulture).Refusal);
+        Assert.Equal(EditRefusal.TableHeader, book.Editor.Enter(Nth(0), At("B1"), "5", CultureInfo.InvariantCulture).Refusal);
+        Assert.Equal(EditRefusal.TableHeader, book.Editor.Enter(Nth(0), At("B1"), "", CultureInfo.InvariantCulture).Refusal);
     }
 
     // The value of a formula that Sheets does not calculate stays, and one that reads the header is calculated again.

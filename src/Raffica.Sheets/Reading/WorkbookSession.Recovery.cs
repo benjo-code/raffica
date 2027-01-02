@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Raffica.Hosting.Recovery;
+using Raffica.Sheets.Model;
 using Raffica.Sheets.Xlsx;
 
 namespace Raffica.Sheets.Reading;
@@ -71,7 +72,7 @@ internal sealed partial class WorkbookSession
         {
             // A copy that the worker has not come to yet ends at once. One that is being written ends when its thread does.
             var isTaken = 0;
-            var job = new Job<Copy>(-1, () => Interlocked.Exchange(ref isTaken, 1) == 0 ? BeginCopy(path, stop.Token) : throw new OperationCanceledException());
+            var job = new Job<Copy>(SheetId.None, () => Interlocked.Exchange(ref isTaken, 1) == 0 ? BeginCopy(path, stop.Token) : throw new OperationCanceledException());
             await using var giveUp = stop.Token.Register(() =>
             {
                 if (Interlocked.Exchange(ref isTaken, 1) == 0)

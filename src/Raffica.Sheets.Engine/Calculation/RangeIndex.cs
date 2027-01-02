@@ -16,16 +16,16 @@ internal sealed class RangeIndex
     public long Examined => _graph.Examined;
 
     /// <summary>Puts the range of a cell in the place of the one it had.</summary>
-    public void Set(int sheet, CellRef key, CellRange range)
+    public void Set(SheetId sheet, CellRef key, CellRange range)
     {
-        var reference = new Reference(-1, new RefEnd(range.First.Row, range.First.Col, true, true), new RefEnd(range.Last.Row, range.Last.Col, true, true));
+        var reference = new Reference(SheetId.None, new RefEnd(range.First.Row, range.First.Col, true, true), new RefEnd(range.Last.Row, range.Last.Col, true, true));
         _graph.Add(new FormulaCells(sheet, key.Col, key.Row, key.Row), new FormulaTree { Root = new ReferenceNode(reference), References = [reference] });
     }
 
-    public void Remove(int sheet, CellRef key) => _graph.Remove(sheet, new CellRange(key, key));
+    public void Remove(SheetId sheet, CellRef key) => _graph.Remove(sheet, new CellRange(key, key));
 
     /// <summary>The cells whose ranges have a cell of <paramref name="range"/>, in no order.</summary>
-    public List<CellRef> Keys(int sheet, CellRange range)
+    public List<CellRef> Keys(SheetId sheet, CellRange range)
     {
         _found.Clear();
         _graph.Dependents(sheet, range, _found);

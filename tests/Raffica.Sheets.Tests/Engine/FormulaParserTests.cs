@@ -17,7 +17,7 @@ public sealed class FormulaParserTests
         _trees = new TreeCache(_workbook);
     }
 
-    private FormulaTree Parse(string text, string at = "H10") => _trees.Of(0, At(at), text);
+    private FormulaTree Parse(string text, string at = "H10") => _trees.Of(Nth(0), At(at), text);
 
     private static CellRef At(string a1)
     {
@@ -25,12 +25,12 @@ public sealed class FormulaParserTests
         return at;
     }
 
-    private void Name(string name, string formula, int? sheet = null) => _workbook.Names.Add(new DefinedName(name, sheet, formula, false, []));
+    private void Name(string name, string formula, int? sheet = null) => _workbook.Names.Add(new DefinedName(name, sheet is { } own ? Nth(own) : null, formula, false, []));
 
     private static string Target(Reference reference, string at, int sheet = 0)
     {
-        Assert.True(reference.TryResolve(sheet, At(at), out var target, out var range));
-        return $"{target}!{range}";
+        Assert.True(reference.TryResolve(Nth(sheet), At(at), out var target, out var range));
+        return $"{NumberOf(target)}!{range}";
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class FormulaParserTests
     }
 
     [Fact]
-    public void TheSameOffsetsOnAnotherSheetAreAnotherTree() => Assert.NotSame(_trees.Of(0, At("B1"), "A1"), _trees.Of(2, At("B1"), "A1"));
+    public void TheSameOffsetsOnAnotherSheetAreAnotherTree() => Assert.NotSame(_trees.Of(Nth(0), At("B1"), "A1"), _trees.Of(Nth(2), At("B1"), "A1"));
 
     [Fact]
     public void TextsThatDifferInCaseAreApart() => Assert.NotSame(Parse("\"a\""), Parse("\"A\""));
@@ -118,7 +118,7 @@ public sealed class FormulaParserTests
     {
         var tree = Parse("A1", "B2");
 
-        Assert.False(tree.References[0].TryResolve(0, At("A1"), out _, out _));
+        Assert.False(tree.References[0].TryResolve(Nth(0), At("A1"), out _, out _));
     }
 
     [Fact]
@@ -140,8 +140,8 @@ public sealed class FormulaParserTests
         Name("Rate", "Sheet1!$C$2", sheet: 0);
 
         Assert.Equal("0!C2", Target(Assert.Single(Parse("Rate").References), "H10"));
-        Assert.Equal("0!C1", Target(Assert.Single(_trees.Of(2, At("A1"), "Rate").References), "A1", 2));
-        Assert.Equal("0!C2", Target(Assert.Single(_trees.Of(2, At("A1"), "Sheet1!Rate").References), "A1", 2));
+        Assert.Equal("0!C1", Target(Assert.Single(_trees.Of(Nth(2), At("A1"), "Rate").References), "A1", 2));
+        Assert.Equal("0!C2", Target(Assert.Single(_trees.Of(Nth(2), At("A1"), "Sheet1!Rate").References), "A1", 2));
     }
 
     // Excel stores a relative reference of a name as seen from A1 and wraps it around the sheet (probed 2026-12-27).
@@ -257,11 +257,11 @@ public sealed class FormulaParserTests
         var shared = sheet.Formulas.Add(new CellFormula(FormulaKind.Shared, "A2*2", At("B2"), CellRange.TryParse("B2:B9", out var range) ? range : default, []));
         var table = sheet.Formulas.Add(new CellFormula(FormulaKind.DataTable, "", At("C2"), null, []));
 
-        var tree = _trees.OfFormula(0, shared);
+        var tree = _trees.OfFormula(Nth(0), shared);
 
-        Assert.Same(tree, _trees.OfFormula(0, shared));
+        Assert.Same(tree, _trees.OfFormula(Nth(0), shared));
         Assert.Same(tree, Parse("A7*2", "B7"));
-        Assert.Equal(NotSupported.DataTable, _trees.OfFormula(0, table).NotSupported);
+        Assert.Equal(NotSupported.DataTable, _trees.OfFormula(Nth(0), table).NotSupported);
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class FormulaParserTests
             var any = false;
             foreach (var (sheet, at, formula) in CorpusFormulas.CellsOf(workbook))
             {
-                var tree = trees.OfFormula(sheet, formula);
+                var tree = trees.OfFormula(Nth(sheet), formula);
                 Assert.True(tree.NotSupported != NotSupported.Unreadable, $"{id}: a formula at {sheet}!{at} is unreadable");
                 any = true;
             }

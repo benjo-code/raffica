@@ -69,17 +69,17 @@ public sealed class SheetNotesTests
         Assert.True(tab.View.Cells.IsFocused);
 
         // Another sheet has its own, and coming back says nothing twice.
-        tab.ShowSheet(2);
+        tab.ShowSheet(Nth(2));
         Assert.Null(Shown(tab));
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.NotNull(Shown(tab));
         Assert.Same(bar, tab.View.Notes);
-        tab.ShowSheet(0);
+        tab.ShowSheet(Nth(0));
         Layout(window);
         window.CaptureRenderedFrame()?.Dispose();
         Pump();
         Assert.Null(Shown(tab));
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.NotNull(Shown(tab));
     }
 
@@ -108,8 +108,8 @@ public sealed class SheetNotesTests
         Assert.Equal((NotDrawn, 2), (bar.Announcer.Last, bar.Announcer.Count));
 
         // What stood already is not said again, neither with its sheet nor with its tab.
-        tab.ShowSheet(2);
-        tab.ShowSheet(0);
+        tab.ShowSheet(Nth(2));
+        tab.ShowSheet(Nth(0));
         await window.OpenFilesAsync([fixture.NewFile("b.xlsx")]);
         Layout(window);
         window.Workspace.Select(tab);
@@ -120,7 +120,7 @@ public sealed class SheetNotesTests
         // In a tab that is not shown nobody would hear it, so it waits.
         window.Workspace.Select(window.Workspace.Tabs[1]);
         Layout(window);
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.Equal(2, bar.Announcer.Count);
         window.Workspace.Select(tab);
         Layout(window);
@@ -153,7 +153,7 @@ public sealed class SheetNotesTests
 
         // The sheet beside it was painted.
         cells.PaintGuard.Painter = painter;
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Layout(window);
         window.CaptureRenderedFrame()?.Dispose();
         Pump();
@@ -169,9 +169,9 @@ public sealed class SheetNotesTests
         using var fixture = new WindowFixture();
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.BrokenBehind(1_000, -300)));
         var tab = window.Workspace.Active!;
-        await WaitAsync(() => window.Host.IsOpen && tab.Session.Scene(1)?.Sheet.IsComplete == true);
+        await WaitAsync(() => window.Host.IsOpen && tab.Session.Scene(Nth(1))?.Sheet.IsComplete == true);
         Assert.Equal("The rest of this sheet could not be read, so rows are missing.", Shown(tab));
-        tab.ShowSheet(1);
+        tab.ShowSheet(Nth(1));
         Assert.Null(Shown(tab));
     }
 
@@ -182,8 +182,8 @@ public sealed class SheetNotesTests
         using var fixture = new WindowFixture();
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", SampleFiles.BrokenBehind(-3, 0)));
         var tab = window.Workspace.Active!;
-        await WaitAsync(() => tab.Session.FailureOf(1) is not null);
-        tab.ShowSheet(1);
+        await WaitAsync(() => tab.Session.FailureOf(Nth(1)) is not null);
+        tab.ShowSheet(Nth(1));
         Pump();
         Assert.Equal(SheetsStrings.SheetNotRead, tab.View.Statement);
         Assert.Null(tab.View.Notes);
@@ -197,7 +197,7 @@ public sealed class SheetNotesTests
         window.CaptureRenderedFrame()?.Dispose();
         Pump();
         Assert.Null(tab.View.Notes);
-        var scene = tab.Session.Scene(0)!;
+        var scene = tab.Session.Scene(Nth(0))!;
         Assert.Empty(SheetNotes.Of(tab.Session.Outline.Sheets[0], scene));
         Assert.Equal(
             [SheetNoteKind.NotDrawn, SheetNoteKind.RowsMissing],

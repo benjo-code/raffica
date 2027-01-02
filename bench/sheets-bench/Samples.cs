@@ -27,7 +27,7 @@ internal static class Samples
         else
         {
             using var book = XlsxFile.Open(file);
-            var sheet = book.Workbook.Sheets[book.Workbook.ActiveSheet];
+            var sheet = book.Workbook.Sheet(book.Workbook.ActiveSheet);
             book.ReadRows(sheet, ScreenRows);
             rows = sheet.Cells.RowCount;
         }
@@ -55,7 +55,7 @@ internal static class Samples
         Say(output, $"read-cpu={CpuTime():0.000}");
         Say(output, $"read-memory={WorkingSet():0.0}");
 
-        var sheet = book.Workbook.Sheets[book.Workbook.ActiveSheet];
+        var sheet = book.Workbook.Sheet(book.Workbook.ActiveSheet);
         Say(output, $"viewport={ReadViewports(sheet.Cells):0.0000}");
 
         var target = Path.Combine(Path.GetTempPath(), "sheets-bench-" + Guid.NewGuid().ToString("N") + ".xlsx");
