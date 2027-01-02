@@ -67,6 +67,8 @@ Known limits of the app:
 - Dragging a tab does not scroll the row, so a sheet is dragged only among the tabs in view; touch does not drag.
 - The saved file opens on the sheet that was on screen at the last change of the sheets, not at the save: the view is not saved.
 - A name or table chosen in the navigator loses its mark when its sheet is renamed.
+- Text that is typed on a sheet while its deletion is on its way is not kept, and an undo brings back the sheet without it. The status bar says so.
+- A second press of "+" before the first new sheet is shown puts the second sheet in front of the first: both go behind the sheet that was on screen at the press.
 - Looked at on Windows only (`Docs/sheets-app-look.md`, "Managing sheets (5.3.4)"): no person, no screen reader, no other scaling; Linux and macOS have the headless tests.
 
 The start of the app did not get slower: warm 247.6 ms before and 219.2 after, cold 234.8 and 211.1 (medians of 30 starts each, in turns, Native AOT, Windows PC, `b27a1381` against `a867eafc`). The lower figures are no gain to count on: the older build always ran first in a round, and the cause was not looked for.
