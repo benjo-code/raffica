@@ -291,18 +291,19 @@ internal sealed partial class EntryController : IOpenEntry
         }
     }
 
-    /// <summary>The sheets, names or tables are others. What the user has for a sheet that is gone has no cell any more; that it is lost is said of what he is typing.</summary>
+    /// <summary>The sheets, names or tables are others. What the user has typed for a sheet that is gone has no cell any more, and he is told that it is lost.</summary>
     public void FollowOutline()
     {
-        if (_waiting.RemoveAll(each => !_tab.Outline.TrySheet(each.Sheet, out _)) > 0)
-        {
-            SayStanding();
-        }
-
+        var isLost = _waiting.RemoveAll(each => !_tab.Outline.TrySheet(each.Sheet, out _)) > 0;
         if (_edit is { } edit && !_tab.Outline.TrySheet(edit.Sheet, out _))
         {
+            isLost = true;
             Hide();
-            Say(SheetsStrings.RefusedOther);
+        }
+
+        if (isLost)
+        {
+            Say(SheetsStrings.NoteTextNotKept);
         }
     }
 
@@ -463,7 +464,7 @@ internal sealed partial class EntryController : IOpenEntry
         else if (!_tab.Outline.TrySheet(entry.Sheet, out _))
         {
             // Its sheet was deleted in front of it: there is no cell where it could be edited.
-            Say(made.Reason);
+            Say(SheetsStrings.NoteTextNotKept);
         }
         else if (_edit is null && (_tab.View.Cells.IsFocused || made.IsGivenUp) && Now() == moment)
         {

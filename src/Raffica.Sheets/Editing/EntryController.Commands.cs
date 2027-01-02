@@ -281,12 +281,19 @@ internal sealed partial class EntryController
         }
     }
 
-    // The sheet that a change of the sheets leads to, or that of its undo. Its name is said once.
+    // The sheet that a change of the sheets leads to, or that of its undo. One that is on screen already is named only when it is what was changed, and was not named yet.
     private void Visit(EditOutcome outcome, Moment moment)
     {
-        if (outcome.Sheet is { } sheet && sheet != SheetId.None && !(moment.IsNamed && sheet == _tab.ActiveSheet))
+        if (outcome.Sheet is not { } sheet || sheet == SheetId.None || (sheet == _tab.ActiveSheet && (moment.IsNamed || sheet != outcome.EditedSheet)))
         {
-            _tab.VisitSheet(sheet);
+            return;
+        }
+
+        _tab.VisitSheet(sheet);
+        if (_said == SheetsStrings.NoteTextNotKept)
+        {
+            // The way there took it back, before anybody could read it.
+            Say(_said);
         }
     }
 

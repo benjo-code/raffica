@@ -345,6 +345,9 @@
   <data name="RefusedOther" xml:space="preserve">
     <value>Die Änderung konnte nicht ausgeführt werden.</value>
   </data>
+  <data name="NoteTextNotKept" xml:space="preserve">
+    <value>Ihre Eingabe wurde nicht übernommen, weil das Blatt entfernt wurde.</value>
+  </data>
   <data name="FormulaBarLoading" xml:space="preserve">
     <value>Der Inhalt dieser Zelle wird geladen.</value>
   </data>

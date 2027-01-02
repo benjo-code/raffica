@@ -345,6 +345,9 @@
   <data name="RefusedOther" xml:space="preserve">
     <value>The change could not be made.</value>
   </data>
+  <data name="NoteTextNotKept" xml:space="preserve">
+    <value>What you typed was not kept because its sheet was removed.</value>
+  </data>
   <data name="FormulaBarLoading" xml:space="preserve">
     <value>The content of this cell is loading.</value>
   </data>

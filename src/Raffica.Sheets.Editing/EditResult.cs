@@ -34,9 +34,12 @@ public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(Sh
 
     /// <summary>
     /// The sheet to show after a sheet was added, renamed, deleted or moved: the active one, and after an undo or redo the sheet that it was about, as long as it is there
-    /// and can be shown. Null after an edit of cells.
+    /// and visible (<see cref="Workbook.SheetToShow"/> otherwise). It can be one without cells. Null after an edit of cells.
     /// </summary>
     public SheetId? Sheet { get; init; }
+
+    /// <summary>The sheet that was added, renamed, deleted or moved, by this or by what was taken back or made again. It can be gone. Null after an edit of cells.</summary>
+    public SheetId? EditedSheet { get; init; }
 
     internal static EditOutcome Refused(Reason reason) => new(reason.Refusal, []) { Obstacle = reason.Obstacle, NameProblem = reason.NameProblem };
 }

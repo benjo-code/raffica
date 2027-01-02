@@ -142,7 +142,7 @@ internal sealed partial class WorkbookSession
         {
             var outcome = edit(editor);
             isDone = outcome.IsDone;
-            return isDone ? outcome with { Sheet = WorkbookOutline.SheetToShowOf(_workbook) } : outcome;
+            return outcome;
         }
         finally
         {

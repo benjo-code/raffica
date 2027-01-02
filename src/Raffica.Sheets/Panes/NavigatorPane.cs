@@ -148,10 +148,10 @@ internal sealed class NavigatorPane : UserControl, IPaneSheet
 
         List.ItemsSource = items;
 
-        // A sheet with another name is the same place.
+        // A sheet with another name is the same row, whose target is that of no other one. Names and tables of one cell are several.
         List.SelectedIndex = selected is null ? -1
             : items.IndexOf(selected) is >= 0 and var at ? at
-            : selected is NavigatorRow { Target: { } target } former ? items.FindIndex(item => item is NavigatorRow row && row.Group == former.Group && row.Target == target)
+            : selected is NavigatorRow { Group: NavigatorGroup.Sheets or NavigatorGroup.Drawings, Target: { } target } former ? items.FindIndex(item => item is NavigatorRow row && row.Group == former.Group && row.Target == target)
             : -1;
         if (hadKeyboard)
         {

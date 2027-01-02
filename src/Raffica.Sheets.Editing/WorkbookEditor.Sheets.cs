@@ -151,12 +151,12 @@ public sealed partial class WorkbookEditor
                 change();
             },
             edited: new SheetEdit(sheet, plan?.Told ?? [], done, back));
-        return outcome.Refusal == EditRefusal.None ? outcome with { Sheet = workbook.FirstSheetToShow() } : outcome;
+        return outcome.Refusal == EditRefusal.None ? outcome with { Sheet = workbook.SheetToShow(), EditedSheet = sheet } : outcome;
     }
 
-    /// <summary>The sheet of an undo or redo when it can be shown, else the one that is.</summary>
+    /// <summary>The sheet of an undo or redo when it is there and visible, else the one that is shown.</summary>
     private SheetId ShownAfter(SheetId sheet) =>
-        workbook.TrySheet(sheet, out var edited) && edited is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible } ? sheet : workbook.FirstSheetToShow();
+        workbook.TrySheet(sheet, out var edited) && edited.Visibility == SheetVisibility.Visible ? sheet : workbook.SheetToShow();
 
     /// <summary>What refuses every change of the sheets.</summary>
     private Reason CheckSheets()

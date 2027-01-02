@@ -132,6 +132,7 @@ internal static class SheetsStrings
     public static string RefusedBadFormula => Table.Get("RefusedBadFormula");
     public static string RefusedTruncated => Table.Get("RefusedTruncated");
     public static string RefusedOther => Table.Get("RefusedOther");
+    public static string NoteTextNotKept => Table.Get("NoteTextNotKept");
     public static string FormulaBarLoading => Table.Get("FormulaBarLoading");
     public static string FormulaBarNotRead => Table.Get("FormulaBarNotRead");
     public static string NoteNoSuchPlace => Table.Get("NoteNoSuchPlace");

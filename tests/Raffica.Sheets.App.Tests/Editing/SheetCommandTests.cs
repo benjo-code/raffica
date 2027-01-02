@@ -386,9 +386,10 @@ public sealed class SheetCommandTests
         await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, chart));
         Assert.Equal(("[a]", "1", null), (Names(sheet), sheet.Value("A1"), sheet.Tab.View.Statement));
         await UndoAsync(sheet);
-        Assert.Equal("Curve a", Names(sheet).Replace("[", "", StringComparison.Ordinal).Replace("]", "", StringComparison.Ordinal));
+        Assert.Equal(("[Curve] a", SheetsStrings.ChartNotShown), (Names(sheet), sheet.Tab.View.Statement));
 
         // A chart sheet takes the place of a sheet that goes, and says what it is.
+        sheet.Tab.ShowSheet(IdOf(sheet, "a"));
         await DoneAsync(sheet, SheetCommands.Add(sheet.Tab, isBehind: true));
         sheet.Tab.ShowSheet(IdOf(sheet, "a"));
         await DoneAsync(sheet, SheetCommands.Step(sheet.Tab, IdOf(sheet, "Curve"), 1));
@@ -397,6 +398,85 @@ public sealed class SheetCommandTests
         Assert.Equal("a [Sheet1] Curve", Names(sheet));
         await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, sheet.Tab.ActiveSheet));
         Assert.Equal(("a [Curve]", $"Curve. {SheetsStrings.ChartNotShown}"), (Names(sheet), sheet.Cells.Announcer.Last));
+    }
+
+    // An undo goes to what it changed, and a chart sheet can be that, also from a sheet of cells.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoAndRedoLeadToAChartSheet(bool isElsewhere)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, SampleFiles.WithChartSheet("visible"));
+        var (cells, chart) = (IdOf(sheet, "a"), IdOf(sheet, "b"));
+        sheet.Tab.ShowSheet(chart);
+        (Func<CellCommand> Change, string Done, string Undone)[] changes =
+        [
+            (() => SheetCommands.Rename(sheet.Tab, chart, "Curve"), "a [Curve]", "a [b]"),
+            (() => SheetCommands.Move(sheet.Tab, chart, 0), "[b] a", "a [b]"),
+            (() => SheetCommands.Delete(sheet.Tab, chart), "[a]", "a [b]"),
+        ];
+        foreach (var (change, done, undone) in changes)
+        {
+            await DoneAsync(sheet, change());
+            Assert.Equal(done, Names(sheet));
+            GoElsewhere();
+            await UndoAsync(sheet);
+            Assert.Equal((undone, $"b. {SheetsStrings.ChartNotShown}"), (Names(sheet), sheet.Cells.Announcer.Last));
+            GoElsewhere();
+            await RedoAsync(sheet);
+            Assert.Equal(done, Names(sheet));
+            await UndoAsync(sheet);
+            Assert.Equal(undone, Names(sheet));
+        }
+
+        void GoElsewhere()
+        {
+            if (isElsewhere)
+            {
+                sheet.Tab.ShowSheet(cells);
+            }
+        }
+    }
+
+    // The new sheet was added beside a chart sheet, which is on screen again without it, and named once.
+    [AvaloniaFact]
+    public async Task UndoOfANewSheetLeadsBackToAChartSheet()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, SampleFiles.WithChartSheet("visible"));
+        sheet.Tab.ShowSheet(IdOf(sheet, "b"));
+        await DoneAsync(sheet, SheetCommands.Add(sheet.Tab, isBehind: true));
+        Assert.Equal("a b [Sheet1]", Names(sheet));
+        var said = sheet.Cells.Announcer.Count;
+
+        await UndoAsync(sheet);
+
+        Assert.Equal(("a [b]", SheetsStrings.ChartNotShown), (Names(sheet), sheet.Tab.View.Statement));
+        Assert.Equal((said + 1, $"b. {SheetsStrings.ChartNotShown}"), (sheet.Cells.Announcer.Count, sheet.Cells.Announcer.Last));
+        await RedoAsync(sheet);
+        Assert.Equal("a b [Sheet1]", Names(sheet));
+    }
+
+    // What is on screen is named when it is another sheet, or the one that was changed.
+    [AvaloniaFact]
+    public async Task ASheetThatStaysOnScreenIsNotNamedAgain()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture);
+        var (one, two, three) = (IdOf(sheet, "One"), IdOf(sheet, "Two"), IdOf(sheet, "Three"));
+        sheet.Tab.VisitSheet(three);
+        var said = sheet.Cells.Announcer.Count;
+        await DoneAsync(sheet, SheetCommands.Rename(sheet.Tab, one, "Uno"));
+        await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, two));
+        Assert.Equal(("Uno Secret [Three]", said), (Names(sheet), sheet.Cells.Announcer.Count));
+
+        await DoneAsync(sheet, SheetCommands.Rename(sheet.Tab, three, "Tres"));
+        Assert.Equal((said + 1, "Tres"), (sheet.Cells.Announcer.Count, sheet.Cells.Announcer.Last));
+        await UndoAsync(sheet);
+        Assert.Equal((said + 2, "Three"), (sheet.Cells.Announcer.Count, sheet.Cells.Announcer.Last));
+        await DoneAsync(sheet, SheetCommands.Move(sheet.Tab, three, 0));
+        Assert.Equal(("[Three] Uno Secret", said + 3, "Three"), (Names(sheet), sheet.Cells.Announcer.Count, sheet.Cells.Announcer.Last));
     }
 
     // The user has gone on while it was under way: he keeps his place.
@@ -478,7 +558,7 @@ public sealed class SheetCommandTests
         Assert.Equal(EditRefusal.None, (await EndAsync(deleting))?.Refusal);
         await sheet.SettleAsync();
         Assert.Equal(("[Two] Secret Three", null, false), (Names(sheet), sheet.Entry, sheet.Tab.Entries.HasAny));
-        Assert.Equal(SheetsStrings.RefusedOther, sheet.Window.Status.Message);
+        Assert.Equal(SheetsStrings.NoteTextNotKept, sheet.Window.Status.Message);
         Assert.True(sheet.Cells.IsFocused);
 
         // It is back without it, and the cells take keys.
@@ -506,7 +586,7 @@ public sealed class SheetCommandTests
         Assert.NotNull(sheet.Tab.Entries.WaitingReason);
         Assert.Equal(sheet.Tab.Entries.WaitingReason, sheet.Window.Status.Message);
         await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, one));
-        Assert.Equal(("[Two] Three", false, null), (Names(sheet), sheet.Tab.Entries.HasAny, sheet.Window.Status.Message));
+        Assert.Equal(("[Two] Three", false, SheetsStrings.NoteTextNotKept), (Names(sheet), sheet.Tab.Entries.HasAny, sheet.Window.Status.Message));
 
         sheet.Tab.ShowSheet(IdOf(sheet, "Three"));
         using var gate = new ManualResetEventSlim();
@@ -520,6 +600,52 @@ public sealed class SheetCommandTests
         Assert.Equal(("[Three]", "="), (Names(sheet), sheet.Entry?.Text));
         sheet.Press(PhysicalKey.Escape);
         Assert.Null(sheet.Entry);
+    }
+
+    // A redo takes the sheet too, and leads to another one than that on screen: the words outlive the way there.
+    [AvaloniaTheory]
+    [InlineData("Two")]
+    [InlineData("Three")]
+    public async Task ARedoThatTakesASheetSaysWhatIsLostWithIt(string elsewhere)
+    {
+        using var fixture = new WindowFixture();
+        var array = "<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">Two!A1:A3</f><v>1</v></c></row>";
+        var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet(array, name: "One").Sheet(Numbers(3), name: "Two").Sheet(Numbers(3), name: "Three").Build());
+        await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, sheet.Tab.ActiveSheet));
+        await UndoAsync(sheet);
+        sheet.GoTo("A2");
+        sheet.Type("5");
+        sheet.Press(PhysicalKey.Enter);
+        sheet.Tab.ShowSheet(IdOf(sheet, elsewhere));
+        await sheet.SettleAsync();
+        Assert.NotNull(sheet.Tab.Entries.WaitingReason);
+        Assert.Null(EntryController.ReasonOf(sheet.Tab, SheetsCommandIds.Redo));
+
+        await RedoAsync(sheet);
+
+        Assert.Equal(("[Two] Three", false, SheetsStrings.NoteTextNotKept), (Names(sheet), sheet.Tab.Entries.HasAny, sheet.Window.Status.Message));
+
+        // What the user does next takes the words away.
+        sheet.Press(PhysicalKey.ArrowDown);
+        Assert.Null(sheet.Window.Status.Message);
+    }
+
+    // Two names of one cell are two entries: the mark does not go from one to the other.
+    [AvaloniaFact]
+    public async Task TheNavigatorMarksNoOtherNameOfTheSameCell()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, FourSheets()
+            .Workbook(after: "<definedNames><definedName name=\"Rate\">Two!$C$90</definedName><definedName name=\"Own\" localSheetId=\"1\">Two!$C$90</definedName></definedNames>").Build());
+        sheet.Window.RunCommand(SheetsCommandIds.Navigator);
+        Layout(sheet.Window);
+        var list = sheet.Window.Navigator!.List;
+        list.SelectedItem = list.Items.OfType<NavigatorRow>().Single(row => row.Text == "Own (Two)");
+        Assert.Equal("Rate [Own (Two)]", Rows(sheet, NavigatorGroup.Names));
+
+        await DoneAsync(sheet, SheetCommands.Rename(sheet.Tab, IdOf(sheet, "Two"), "Deux"));
+
+        Assert.Equal("Rate Own (Deux)", Rows(sheet, NavigatorGroup.Names));
     }
 
     [AvaloniaFact]

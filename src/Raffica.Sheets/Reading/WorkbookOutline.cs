@@ -132,13 +132,9 @@ internal sealed record WorkbookOutline(
         Names = NamesOf(workbook),
         Tables = [.. workbook.Sheets.Where(sheet => sheet.IsLoaded).SelectMany(TablesOf)],
         SheetsWithDrawings = [.. workbook.Sheets.Where(HasDrawing).Select(sheet => sheet.Id)],
-        SheetToShow = SheetToShowOf(workbook),
+        SheetToShow = workbook.SheetToShow(),
         IsComplete = isComplete,
     };
-
-    /// <summary>The active sheet when it is visible, also one without cells, as the user can have been there; else the first one that a viewer shows.</summary>
-    public static SheetId SheetToShowOf(Workbook workbook) =>
-        workbook.TrySheet(workbook.ActiveSheet, out var active) && active.Visibility == SheetVisibility.Visible ? active.Id : workbook.FirstSheetToShow();
 
     private static bool HasDrawing(Worksheet sheet) => sheet is { Kind: SheetKind.Cells, IsLoaded: true } && sheet.Unknown.Elements.Any(e => e.LocalName == "drawing");
 
