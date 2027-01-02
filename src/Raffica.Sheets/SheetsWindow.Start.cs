@@ -69,6 +69,7 @@ internal sealed partial class SheetsWindow
             ShowCurrentChip();
             UpdateTitle();
             FocusDocument(evenFromAnotherPart: false);
+            TellNameLeftForStart();
         }
     }
 

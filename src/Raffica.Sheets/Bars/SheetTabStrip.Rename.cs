@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -13,14 +14,14 @@ using Raffica.Sheets.Reading;
 namespace Raffica.Sheets.Bars;
 
 // The box for another name of a sheet. It stands over the tab and not in it: the tabs are made anew and used for other sheets, and the box stays what it is. Enter takes the name and Esc
-// gives it up; whoever goes elsewhere takes it too, as he ends an entry.
+// gives it up; whoever goes elsewhere in the window takes it too, as he ends an entry. In another program he may only look something up, so the box waits for him.
 internal sealed partial class SheetTabStrip
 {
     // More than any sheet of Excel has. A file of another program can have a name of any length.
     private const int MaxShownName = 300;
 
     private SheetNameBox? _nameBox;
-    private WindowBase? _boxWindow;
+    private TopLevel? _boxWindow;
 
     /// <summary>A sheet gets another name. The box is closed by then.</summary>
     public event Action<SheetId, string>? RenameRequested;
@@ -130,8 +131,8 @@ internal sealed partial class SheetTabStrip
         PlaceBox();
         _parts.Children.Add(box);
         List.LayoutUpdated += OnTabsLaidOut;
-        _boxWindow = TopLevel.GetTopLevel(this) as WindowBase;
-        _boxWindow?.Deactivated += OnDeactivated;
+        _boxWindow = TopLevel.GetTopLevel(this);
+        _boxWindow?.AddHandler(GotFocusEvent, OnFocusMoved, RoutingStrategies.Bubble, handledEventsToo: true);
 
         box.Focus();
         box.SelectAll();
@@ -143,14 +144,15 @@ internal sealed partial class SheetTabStrip
     {
         _nameBox = null;
         List.LayoutUpdated -= OnTabsLaidOut;
-        _boxWindow?.Deactivated -= OnDeactivated;
-        _boxWindow = null;
+        _boxWindow?.RemoveHandler(GotFocusEvent, OnFocusMoved);
 
-        if (box.IsFocused)
+        // While the window is in the background nobody has it, and it would come back to nobody.
+        if (box.IsFocused || _boxWindow?.FocusManager?.GetFocusedElement() is null)
         {
             RenameEnding?.Invoke(isGivenUp);
         }
 
+        _boxWindow = null;
         _parts.Children.Remove(box);
         RenameChanged?.Invoke();
     }
@@ -174,7 +176,14 @@ internal sealed partial class SheetTabStrip
         }
     }
 
-    private void OnDeactivated(object? sender, EventArgs e) => _nameBox?.Leave();
+    // The box tells it itself, but not when something gets the keyboard that nobody had.
+    private void OnFocusMoved(object? sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, _nameBox))
+        {
+            _nameBox?.Leave();
+        }
+    }
 
     private void OnTabsLaidOut(object? sender, EventArgs e) => PlaceBox();
 
@@ -215,7 +224,7 @@ internal sealed partial class SheetTabStrip
             (HorizontalAlignment, VerticalAlignment) = (HorizontalAlignment.Left, VerticalAlignment.Top);
             Bind(FontFamilyProperty, this.GetResourceObservable("Raffica.Font.Index"));
             AutomationProperties.SetName(this, SheetsStrings.SheetNameBoxName);
-            Text = typed ?? old;
+            (Text, ClearSelectionOnLostFocus) = (typed ?? old, false);
         }
 
         /// <summary>The user is done: true for Enter, false for Esc.</summary>
@@ -248,6 +257,7 @@ internal sealed partial class SheetTabStrip
                 return;
             }
 
+            menu.Closed -= OnMenuClosed;
             menu.Closed += OnMenuClosed;
         }
 
@@ -266,7 +276,12 @@ internal sealed partial class SheetTabStrip
         protected override void OnLostFocus(FocusChangedEventArgs e)
         {
             base.OnLostFocus(e);
-            Leave();
+
+            // To nobody it goes when the window does, which gives it back.
+            if (e.NewFocusedElement is not null)
+            {
+                Leave();
+            }
         }
 
         // The menu is the same one for every box. Whoever closed it is back in the text a moment later, or somewhere else.
@@ -276,7 +291,16 @@ internal sealed partial class SheetTabStrip
             Dispatcher.Post(
                 () =>
                 {
-                    if (!IsFocused)
+                    if (TopLevel.GetTopLevel(this)?.FocusManager is not { } focus)
+                    {
+                        return;
+                    }
+
+                    if (focus.GetFocusedElement() is null)
+                    {
+                        Focus();
+                    }
+                    else if (!IsFocused)
                     {
                         Left?.Invoke();
                     }

@@ -65,6 +65,24 @@ public sealed class SheetTabRenameTests
         Assert.Equal(way == "double-click" ? name : "One", tabs.Sheet.Tab.Outline.Sheet(tabs.Sheet.Tab.ActiveSheet).Name);
     }
 
+    // A finger chooses the tab only when it leaves, which takes the keyboard.
+    [AvaloniaFact]
+    public async Task ADoubleTapOpensTheBoxForGood()
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two");
+        var at = tabs.At(tabs.TabOf("Two"));
+        for (var i = 0; i < 2; i++)
+        {
+            tabs.Window.TouchEnd(tabs.Window.TouchBegin(at), at);
+        }
+
+        await tabs.SettleAsync();
+        Layout(tabs.Window);
+        Assert.Equal(("Two", "Two", true), (tabs.Box?.Text, tabs.Box?.SelectedText, tabs.Box?.IsFocused));
+        Assert.Equal("One [Two]", tabs.Names);
+    }
+
     [AvaloniaFact]
     public async Task OneClickOpensNoBox()
     {
@@ -188,7 +206,6 @@ public sealed class SheetTabRenameTests
     [InlineData("new file")]
     [InlineData("start")]
     [InlineData("card")]
-    [InlineData("deactivated")]
     [InlineData("search")]
     [InlineData("name box")]
     [InlineData("tab key")]
@@ -249,9 +266,6 @@ public sealed class SheetTabRenameTests
                 break;
             case "card":
                 window.RunCommand(SheetsCommandIds.Settings);
-                break;
-            case "deactivated":
-                GridWindow.Deactivate(window);
                 break;
             case "search":
                 window.Bar.Search.FocusAndSelect();
@@ -322,27 +336,171 @@ public sealed class SheetTabRenameTests
     [AvaloniaTheory]
     [InlineData("cells")]
     [InlineData("tab")]
-    [InlineData("deactivated")]
     public async Task ARefusedNameIsDroppedWhenTheUserLeaves(string way)
     {
         using var fixture = new WindowFixture();
         var tabs = await ManagedTabs.OpenAsync(fixture, "One Two Three");
         tabs.Rename("Two", "three");
-        switch (way)
+        if (way == "tab")
         {
-            case "cells":
-                tabs.Sheet.Click("B5");
-                break;
-            case "tab":
-                tabs.Click(tabs.TabOf("Three"));
-                break;
-            default:
-                GridWindow.Deactivate(tabs.Window);
-                break;
+            tabs.Click(tabs.TabOf("Three"));
+        }
+        else
+        {
+            tabs.Sheet.Click("B5");
         }
 
         await tabs.SettleAsync();
         Assert.Equal((way == "tab" ? "One Two [Three]" : "[One] Two Three", null, SheetsStrings.SheetNameTaken, false), (tabs.Names, tabs.Box, tabs.Window.Status.Message, tabs.Sheet.Tab.IsDirty));
+    }
+
+    // To copy a name from elsewhere, for one. Windows takes the keyboard from the box, other systems only tell the window.
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task TheBoxWaitsForWhoeverIsInAnotherProgram(bool losesKeyboard, bool isRefused)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two Three");
+        tabs.Rename("Two", isRefused ? "three" : "Ne");
+        if (isRefused)
+        {
+            tabs.Sheet.Press(PhysicalKey.Enter);
+        }
+
+        var box = tabs.Box!;
+        Leave();
+        await tabs.SettleAsync();
+        Assert.Equal((box, isRefused ? "three" : "Ne", "[One] Two Three"), (tabs.Box, box.Text, tabs.Names));
+        Assert.False(tabs.Sheet.Cells.IsFocused);
+        Assert.Equal(isRefused ? SheetsStrings.SheetNameTaken : null, tabs.Window.Status.Message);
+
+        // What was refused is still selected, so the next name takes its place.
+        GridWindow.ComeBack(tabs.Window);
+        Assert.Same(box, tabs.Focused);
+        tabs.Window.KeyTextInput(isRefused ? "New" : "w");
+        Assert.Equal("New", box.Text);
+
+        // Whoever comes back with a click somewhere else leaves the box as always.
+        Leave();
+        GridWindow.ComeBack(tabs.Window);
+        tabs.Sheet.Click("B5");
+        await tabs.SettleAsync();
+        Assert.Equal((null, "[One] New Three"), (tabs.Box, tabs.Names));
+
+        void Leave()
+        {
+            if (losesKeyboard)
+            {
+                GridWindow.GoToAnotherProgram(tabs.Window);
+            }
+            else
+            {
+                GridWindow.Deactivate(tabs.Window);
+            }
+        }
+    }
+
+    // Nobody has the keyboard then, so the box does not lose it when something else gets it.
+    [AvaloniaTheory]
+    [InlineData("search")]
+    [InlineData("sheet goes")]
+    [InlineData("menu")]
+    public async Task TheBoxIsNotForgottenWhileTheWindowIsInTheBackground(string way)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two Three");
+        tabs.Rename("Two", "New");
+        var box = tabs.Box!;
+        if (way == "menu")
+        {
+            box.ContextFlyout!.ShowAt(box);
+            Layout(tabs.Window);
+        }
+
+        GridWindow.GoToAnotherProgram(tabs.Window);
+        switch (way)
+        {
+            case "search":
+                tabs.Window.Bar.Search.FocusAndSelect();
+                break;
+            case "sheet goes":
+                _ = tabs.Sheet.Tab.Entries.ChangeSheetsAsync(SheetCommands.Delete(tabs.Sheet.Tab, tabs.IdOf("Two")));
+                break;
+            default:
+                box.ContextFlyout!.Hide();
+                break;
+        }
+
+        await tabs.SettleAsync();
+        Layout(tabs.Window);
+        GridWindow.ComeBack(tabs.Window);
+        if (way == "menu")
+        {
+            Assert.Equal((box, "[One] Two Three", box), (tabs.Box, tabs.Names, tabs.Focused));
+            return;
+        }
+
+        Assert.Equal((null, way == "search" ? "[One] New Three" : "[One] Three"), (tabs.Box, tabs.Names));
+        Assert.Equal(way == "sheet goes", tabs.Sheet.Cells.IsFocused);
+    }
+
+    // The word about it goes with the user, and names the file when another one is on screen. Start has no place for it, so it waits until Start is left.
+    [AvaloniaTheory]
+    [InlineData("file", false)]
+    [InlineData("new file", false)]
+    [InlineData("start", false)]
+    [InlineData("start, then file", false)]
+    [InlineData("file", true)]
+    [InlineData("start", true)]
+    public async Task ARefusedNameIsToldInTheFileThatIsOnScreenThen(string way, bool isRefusedByTheWorker)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two Three");
+        var (window, tab) = (tabs.Window, tabs.Sheet.Tab);
+        await window.Flow.OpenAsync(fixture.NewFile("b.xlsx"));
+        window.Workspace.Select(tab);
+        Layout(window);
+        using var gate = new ManualResetEventSlim(!isRefusedByTheWorker);
+        var held = tabs.Sheet.HoldWorker(gate);
+        tabs.Rename("Two", "three");
+        if (isRefusedByTheWorker)
+        {
+            // Nobody knows the names before the edits that are under way are made.
+            _ = tab.Entries.ChangeSheetsAsync(SheetCommands.Rename(tab, tabs.IdOf("One"), "Uno"));
+        }
+
+        if (way == "file")
+        {
+            SelectOther();
+        }
+        else if (way == "new file")
+        {
+            await window.NewWorkbookAsync();
+        }
+        else
+        {
+            window.ShowStart();
+        }
+
+        Layout(window);
+        gate.Set();
+        await WaitAsync(() => held.IsCompleted);
+        await tabs.SettleAsync();
+        if (way == "start, then file")
+        {
+            SelectOther();
+        }
+
+        window.HideStart();
+        await WaitAsync(() => window.Workspace.Active!.View.Cells.Scene is not null);
+        Layout(window);
+        Assert.Equal((null, "Two"), (tabs.Box, tab.Outline.Sheets[1].Name));
+        Assert.Equal(way == "start" ? SheetsStrings.SheetNameTaken : "a.xlsx: " + SheetsStrings.SheetNameTaken, window.Status.Message);
+
+        void SelectOther() => window.Workspace.Select(window.Workspace.Tabs.Single(each => each != tab));
     }
 
     // As with a formula that cannot be read: the command waits until the name is one.

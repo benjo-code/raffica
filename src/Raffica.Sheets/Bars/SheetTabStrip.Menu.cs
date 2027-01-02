@@ -20,6 +20,9 @@ internal sealed partial class SheetTabStrip
     private TabMenu? _menu;
     private SheetId _menuSheet;
 
+    // Tapped twice with a finger or a pen that is still down.
+    private (SheetId Sheet, IPointer Pointer)? _tapped;
+
     /// <summary>A command is wanted for the sheet of a tab, which need not be on screen.</summary>
     public event Action<SheetId, string>? MenuCommand;
 
@@ -51,6 +54,7 @@ internal sealed partial class SheetTabStrip
         };
         List.ContextRequested += (_, e) =>
         {
+            _tapped = null;
             if (SheetOf(e.Source) is { } sheet)
             {
                 e.Handled = true;
@@ -60,11 +64,35 @@ internal sealed partial class SheetTabStrip
         List.DoubleTapped += (_, e) =>
         {
             // With Ctrl or Shift it is a click that lists select with.
-            if (e.KeyModifiers == KeyModifiers.None && SheetOf(e.Source) is { } sheet)
+            if (e.KeyModifiers != KeyModifiers.None || SheetOf(e.Source) is not { } sheet)
+            {
+                return;
+            }
+
+            if (e.Pointer.Type == PointerType.Mouse)
             {
                 MenuCommand?.Invoke(sheet, SheetsCommandIds.RenameSheet);
             }
+            else
+            {
+                _tapped = (sheet, e.Pointer);
+            }
         };
+
+        // A finger chooses its tab only when it is lifted, which gives the keyboard to the cells. The box takes it after that.
+        List.AddHandler(
+            PointerReleasedEvent,
+            (_, e) =>
+            {
+                if (_tapped is { } tapped && tapped.Pointer == e.Pointer && !IsDragging)
+                {
+                    Dispatcher.Post(() => MenuCommand?.Invoke(tapped.Sheet, SheetsCommandIds.RenameSheet), DispatcherPriority.Background);
+                }
+
+                _tapped = null;
+            },
+            RoutingStrategies.Bubble,
+            handledEventsToo: true);
     }
 
     private static SheetId? SheetOf(object? source) => (source as Visual)?.FindAncestorOfType<SheetTab>(includeSelf: true)?.Model?.Sheet;

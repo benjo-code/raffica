@@ -13,8 +13,8 @@ internal sealed partial class SheetTabStrip
 {
     private TabDrag? _drag;
 
-    /// <summary>A sheet was dragged to a place among all sheets, the hidden ones included, counted without it.</summary>
-    public event Action<SheetId, int>? MoveRequested;
+    /// <summary>A sheet was dragged to another one: in front of it, or behind it when that is true.</summary>
+    public event Action<SheetId, SheetId, bool>? MoveRequested;
 
     /// <summary>Whether a tab was pressed ever.</summary>
     internal bool HasDrag => _drag is not null;
@@ -107,12 +107,9 @@ internal sealed partial class SheetTabStrip
                 return;
             }
 
-            var to = IsDragging ? strip.PlaceAt(sheet, _gap) : -1;
+            var gap = IsDragging ? _gap : -1;
             Cancel();
-            if (to >= 0)
-            {
-                strip.MoveRequested?.Invoke(sheet, to);
-            }
+            strip.Drop(sheet, gap);
         }
 
         public void Cancel()
@@ -190,17 +187,14 @@ internal sealed partial class SheetTabStrip
         }
     }
 
-    // The place among all sheets without the sheet itself, as the edit counts it, or -1 when it stays where it is. In front of a tab it is in front of that sheet and behind the hidden ones before
-    // it; behind the last tab it is directly behind that sheet.
-    private int PlaceAt(SheetId sheet, int gap)
+    // Beside a tab and not at a place: the tabs need not have followed the changes before this one yet. In front of a tab the sheet comes behind the hidden ones before it.
+    private void Drop(SheetId sheet, int gap)
     {
         var from = _tabs.FindIndex(tab => tab.Sheet == sheet);
-        if (gap < 0 || from < 0 || gap == from || gap == from + 1)
+        if (gap >= 0 && from >= 0 && gap != from && gap != from + 1)
         {
-            return -1;
+            var isBehind = gap == _tabs.Count;
+            MoveRequested?.Invoke(sheet, _tabs[isBehind ? gap - 1 : gap].Sheet, isBehind);
         }
-
-        List<SheetId> others = [.. _sheets!.Select(each => each.Id).Where(id => id != sheet)];
-        return gap < _tabs.Count ? others.IndexOf(_tabs[gap].Sheet) : others.IndexOf(_tabs[^1].Sheet) + 1;
     }
 }

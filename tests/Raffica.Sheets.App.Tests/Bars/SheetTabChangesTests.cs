@@ -279,6 +279,25 @@ public sealed class SheetTabChangesTests
         Assert.Equal(("Two One [Three]", true), (tabs.Names, tabs.Sheet.Cells.IsFocused));
     }
 
+    // The second one is dropped while the tabs still stand as they did: it goes to the tab where the line was, wherever that is by then.
+    [AvaloniaTheory]
+    [InlineData("One", "Four", "Two", "Three", "Three Two Four One")]
+    [InlineData("Four", "One", "Three", "Two", "Four One Three Two")]
+    public async Task ADropGoesBesideItsTabAlsoBehindAnotherDrop(string first, string over, string second, string overNext, string expected)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two Three Four");
+        using var gate = new ManualResetEventSlim();
+        var held = tabs.Sheet.HoldWorker(gate);
+        var by = first == "One" ? 10 : -10;
+        Drag(tabs, first, over, by);
+        Drag(tabs, second, overNext, by);
+        gate.Set();
+        await WaitAsync(() => held.IsCompleted);
+        await tabs.SettleAsync();
+        Assert.Equal(expected, string.Join(' ', tabs.Sheet.Tab.Outline.Sheets.Select(each => each.Name)));
+    }
+
     [AvaloniaTheory]
     [InlineData("escape")]
     [InlineData("deactivated")]

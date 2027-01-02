@@ -25,6 +25,9 @@ internal sealed partial class SheetsWindow
     // A row of the navigator is on its way to its place, and stays marked there.
     private bool _isFollowing;
 
+    // Why a name was refused that somebody left for Start, which has no place to say it.
+    private (SheetsTab Tab, string Reason)? _untoldName;
+
     /// <summary>The index at the left window edge: the navigator.</summary>
     internal SideIndex LeftIndex { get; }
 
@@ -182,9 +185,9 @@ internal sealed partial class SheetsWindow
         strip.ReasonOfAdd = () => SheetCommands.ReasonOf(tab);
         strip.ReasonOf = (sheet, id) => SheetCommands.ReasonOf(tab, id, sheet);
         strip.ReasonAgainst = (sheet, name) => SheetCommands.ReasonAgainst(tab, sheet, name);
-        strip.NameRefused += reason => Refuse(tab, reason);
+        strip.NameRefused += reason => RefuseName(tab, reason);
         strip.AddRequested += () => Run(SheetCommands.ReasonOf(tab), () => SheetCommands.Add(tab, isBehind: true));
-        strip.MoveRequested += (sheet, to) => Run(SheetCommands.ReasonOf(tab), () => SheetCommands.Move(tab, sheet, to));
+        strip.MoveRequested += (sheet, beside, isBehind) => Run(SheetCommands.ReasonOf(tab), () => SheetCommands.Move(tab, sheet, beside, isBehind));
         strip.MenuCommand += (sheet, id) =>
         {
             if (SheetCommands.ReasonOf(tab, id, sheet) is { } reason)
@@ -244,6 +247,37 @@ internal sealed partial class SheetsWindow
         }
     }
 
+    // The box may have been left for another file. It is said there then, with the name of the file it is about.
+    private void RefuseName(SheetsTab tab, string reason)
+    {
+        if (IsStartShown)
+        {
+            _untoldName = (tab, reason);
+        }
+        else if (!tab.IsClosed && Workspace.Active is { } active)
+        {
+            Refuse(active, active == tab ? reason : $"{ShownName(tab)}: {reason}");
+        }
+    }
+
+    // Behind the file that is opened or chosen on Start, which takes away what was said before.
+    private void TellNameLeftForStart()
+    {
+        if (_untoldName is not null)
+        {
+            Dispatcher.Post(
+                () =>
+                {
+                    if (!IsStartShown && _untoldName is { } untold)
+                    {
+                        _untoldName = null;
+                        RefuseName(untold.Tab, untold.Reason);
+                    }
+                },
+                DispatcherPriority.Background);
+        }
+    }
+
     private void ChangeActiveSheet(string id)
     {
         if (Workspace.Active is { } tab)
@@ -287,7 +321,16 @@ internal sealed partial class SheetsWindow
 
         var renaming = tab.Entries.ChangeSheetsAsync(SheetCommands.Rename(tab, sheet, name));
         var place = EntryController.PlaceIn(tab);
-        if (await renaming is { Refusal: EditRefusal.SheetName } && MayNameSheets(tab) && tab.View.Cells.IsFocused && EntryController.PlaceIn(tab) == place)
+        if (await renaming is not { Refusal: not (EditRefusal.None or EditRefusal.Nothing) } refused)
+        {
+            return;
+        }
+
+        if (IsStartShown || Workspace.Active != tab)
+        {
+            RefuseName(tab, RefusalText.Of(refused));
+        }
+        else if (refused.Refusal == EditRefusal.SheetName && MayNameSheets(tab) && tab.View.Cells.IsFocused && EntryController.PlaceIn(tab) == place)
         {
             strip.BeginRename(sheet, name);
         }

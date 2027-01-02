@@ -104,9 +104,19 @@ internal static class SheetCommands
 
     public static CellCommand Delete(SheetsTab tab, SheetId sheet) => Of(tab, sheet, (editor, _) => editor.DeleteSheet(sheet));
 
-    /// <summary>Moves a sheet to a place among all sheets, the hidden ones included, counted without it.</summary>
-    public static CellCommand Move(SheetsTab tab, SheetId sheet, int to) =>
-        Of(tab, sheet, (editor, outline) => editor.MoveSheet(sheet, Math.Clamp(to, 0, outline.Sheets.Count - 1)));
+    /// <summary>Moves a sheet directly beside another one, wherever that is by then. Nothing changes when it is gone.</summary>
+    /// <param name="isBehind">Whether it comes behind that sheet and not in front of it.</param>
+    public static CellCommand Move(SheetsTab tab, SheetId sheet, SheetId beside, bool isBehind) => Of(tab, sheet, (editor, outline) =>
+    {
+        if (outline.PlaceOf(beside) is not (>= 0 and var place))
+        {
+            return new EditOutcome(EditRefusal.Nothing, []);
+        }
+
+        // The edit counts without the sheet itself.
+        var to = place + (isBehind ? 1 : 0);
+        return editor.MoveSheet(sheet, outline.PlaceOf(sheet) < to ? to - 1 : to);
+    });
 
     /// <summary>Moves a sheet past the next visible one; nothing changes when there is none.</summary>
     /// <param name="step">1 to the right, -1 to the left.</param>

@@ -187,10 +187,10 @@ public sealed class SheetCommandTests
         await DoneAsync(sheet, SheetCommands.Step(sheet.Tab, sheet.Tab.ActiveSheet, -1));
         AssertAre("One Sheet1 Deux Secret [Costs] Three");
 
-        // One that is moved is shown. A place behind all of them is the last one.
-        await DoneAsync(sheet, SheetCommands.Move(sheet.Tab, two, 0));
+        // One that is moved is shown.
+        await DoneAsync(sheet, SheetCommands.Move(sheet.Tab, two, IdOf(sheet, "One"), isBehind: false));
         AssertAre("[Deux] One Sheet1 Secret Costs Three");
-        await DoneAsync(sheet, SheetCommands.Move(sheet.Tab, two, 99));
+        await DoneAsync(sheet, SheetCommands.Move(sheet.Tab, two, IdOf(sheet, "Three"), isBehind: true));
         AssertAre("One Sheet1 Secret Costs Three [Deux]");
 
         // Another one than that on screen goes, and nothing else is shown.
@@ -303,7 +303,7 @@ public sealed class SheetCommandTests
         [
             () => SheetCommands.Add(sheet.Tab, isBehind: true),
             () => SheetCommands.Rename(sheet.Tab, two, "Deux"),
-            () => SheetCommands.Move(sheet.Tab, two, 0),
+            () => SheetCommands.Move(sheet.Tab, two, IdOf(sheet, "One"), isBehind: false),
             () => SheetCommands.Delete(sheet.Tab, two),
         ];
         Assert.False(sheet.Tab.IsDirty);
@@ -422,7 +422,7 @@ public sealed class SheetCommandTests
         (Func<CellCommand> Change, string Done, string Undone)[] changes =
         [
             (() => SheetCommands.Rename(sheet.Tab, chart, "Curve"), "a [Curve]", "a [b]"),
-            (() => SheetCommands.Move(sheet.Tab, chart, 0), "[b] a", "a [b]"),
+            (() => SheetCommands.Move(sheet.Tab, chart, cells, isBehind: false), "[b] a", "a [b]"),
             (() => SheetCommands.Delete(sheet.Tab, chart), "[a]", "a [b]"),
         ];
         foreach (var (change, done, undone) in changes)
@@ -484,7 +484,7 @@ public sealed class SheetCommandTests
         Assert.Equal((said + 1, "Tres"), (sheet.Cells.Announcer.Count, sheet.Cells.Announcer.Last));
         await UndoAsync(sheet);
         Assert.Equal((said + 2, "Three"), (sheet.Cells.Announcer.Count, sheet.Cells.Announcer.Last));
-        await DoneAsync(sheet, SheetCommands.Move(sheet.Tab, three, 0));
+        await DoneAsync(sheet, SheetCommands.Move(sheet.Tab, three, one, isBehind: false));
         Assert.Equal(("[Three] Uno Secret", said + 3, "Three"), (Names(sheet), sheet.Cells.Announcer.Count, sheet.Cells.Announcer.Last));
     }
 
