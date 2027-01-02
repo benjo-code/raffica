@@ -31,6 +31,14 @@ Sheets also refuses some formulas that no line above has:
 - `Data:'Last'!A1`, when one of the two is renamed or deleted: Sheets reads a name and a cell, Excel could read two sheets. Excel was not asked, and it writes the quotes around both. In `Q1:'Q4'!A1` this holds for a sheet `Q1` only, because the same text is a range from the cell Q1;
 - a sheet or table whose name is the same only by the letter case of Excel or only by that of .NET (`µ`, the micro sign, and `μ`, the Greek letter): a workbook can have a sheet of each.
 
+## Refused where Excel does it
+
+- adding, renaming and moving sheets in a shared workbook (Excel refuses the delete only): Sheets does not write the record of the changes;
+- deleting the last visible sheet with cells when a chart sheet stays: Sheets needs cells to show;
+- deleting a sheet with a name of its own that another sheet reads, when the workbook or the reading sheet has a name like it. Excel reads that one from then on, without a word;
+- adding a sheet whose name a formula holds already, as for a rename (above);
+- a 5,001st sheet. Each sheet is an entry of the file, which has others too, and the reader takes 10,000 entries. Excel has no limit but memory.
+
 ## Charts, shapes and other parts of the file
 
 What the model does not hold follows a rename or a delete as the `file` lines say: a chart and a shape get the new name; a series of a deleted sheet keeps `#REF!` and one point in its cache, one that reads it through a name keeps the name and gets an empty cache, and a shape keeps its text. Different on purpose:
@@ -51,6 +59,8 @@ A save after one of the operations gives what the `file` lines say: a new sheet 
 - the headings in `app.xml` and the names of the print areas there are words of the language of the Excel that saved last. Sheets keeps the headings that are there. It knows the other words in English and German: in a file in another language a print area is listed with its English name, and a kind of sheet that had no heading so far is left out;
 - a name that reads another workbook is left out of `app.xml`, and the lists stay untouched when they do not have the form Excel gives them. Excel writes them anew with its next save. Nothing else reads them;
 - a name with a character that XML cannot hold is escaped in `app.xml` as it is in the list of sheets (`a_x0001_b`, and `a_x005F_x0041_b` for the name `a_x0041_b`), as Excel does (asked on 2027-01-01). Sheets writes the digits large and Excel small, both read both, and Sheets escapes half of a surrogate pair too, which Excel writes into `app.xml` as it is;
+- the texts of a deleted sheet are emptied in the table of shared strings, and so is every other entry that no cell uses; the entries stay in their places. Excel writes the table anew with each save;
+- a formula that read the deleted sheet keeps its old result in the file until it is calculated, as with Excel in manual mode. The file asks for a calculation then;
 - a macro project is copied as it is, also without the sheet that one of its modules belongs to. Excel takes the module of a deleted sheet out of it.
 
 ## Not asked

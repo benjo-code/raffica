@@ -1773,7 +1773,7 @@
         {
           "id": "5.3.4",
           "title": "Sheets: managing sheets",
-          "status": "planned",
+          "status": "in-progress",
           "plan": "superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md",
           "prerequisites": [
             "5.3.3"
@@ -1782,11 +1782,11 @@
           "tasks": [
             {
               "text": "Add, rename, delete and reorder sheets in the editing library; references follow a new name, and a deleted sheet gives `#REF!` as in Excel",
-              "done": false
+              "done": true
             },
             {
               "text": "Save the changed sheet list, with new and removed parts",
-              "done": false
+              "done": true
             },
             {
               "text": "The commands of the sheet tabs in the app",
@@ -1967,6 +1967,10 @@
     {
       "title": "Sheets: memory and speed left by editing (5.3c)",
       "text": "No measurement and no limit covers the memory of an edited workbook; the index of the texts alone adds 64 MiB to `firewall-1m.csv`. An entry typed while `formulas-1m.xlsx` is read is shown after 9.7 s, when all sheets are there. Hiding a row or changing its height after a recovery copy copies the table of rows (108 to 202 ms at 1,000,000 rows, on the worker): keep the rows in blocks as the cells. Ids of formula texts are not used again (about 4,200 inserts at the top of `formulas-50k.xlsx`). A few first edits on `formulas-50k.xlsx` took much longer than the median, cause unknown. The heap test of the freed texts takes 68 s and would prove the same with fewer inserts."
+    },
+    {
+      "title": "Sheets: a text that only an alternative of a cell holds loses its type",
+      "text": "Read in the code, not tried with a file, and older than milestone 5.3.4. A cell `<c t=\"s\">` whose only value stands in an `mc:AlternateContent` is read as an empty cell with kept XML, and the model has no place for its type. When the sheet is written from the model the alternative is written back and `t=\"s\"` is not, so the number in it is no longer the number of a shared string. Cure: keep the type as a raw attribute of the cell, or refuse to write such a sheet. First look whether any program writes cells like that."
     },
     {
       "title": "Sheets: checks that are still missing for files (5.3c)",
