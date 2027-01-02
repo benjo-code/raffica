@@ -1,4 +1,5 @@
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Csv;
 using Raffica.Sheets.Editing;
@@ -92,7 +93,12 @@ internal sealed partial class SheetsTab : IDisposable
     /// <summary>Another one after <see cref="ReopenCsvAsync"/>: not to be kept.</summary>
     public WorkbookSession Session { get; private set; }
 
-    /// <summary>The sheet that is shown, <see cref="SheetId.None"/> in a workbook without one that has cells.</summary>
+    /// <summary>
+    /// What the workbook consists of, as it is shown: <see cref="ActiveSheet"/> is always in it. That of the session can be a newer one, whose sheets are not shown yet.
+    /// </summary>
+    public WorkbookOutline Outline { get; private set; } = WorkbookOutline.Empty;
+
+    /// <summary>The sheet that is shown, <see cref="SheetId.None"/> in a workbook without one that has cells. When it is deleted another one takes its place.</summary>
     public SheetId ActiveSheet { get; private set; }
 
     /// <summary>Whether more of the file is still to come. False too when what is missing cannot be read.</summary>
@@ -120,12 +126,12 @@ internal sealed partial class SheetsTab : IDisposable
     public EntryController? EntriesIfMade => _entries;
 
     /// <summary>
-    /// Shows a sheet where it was left. One of which nothing was read yet is read next. Nothing happens when an entry is open that cannot end, which is said.
+    /// Shows a sheet where it was left. One of which nothing was read yet is read next. Nothing happens when an entry is open that cannot end, which is said, and when the sheet was deleted.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The workbook never had such a sheet.</exception>
     public void ShowSheet(SheetId sheet)
     {
-        _ = Session.Outline.Sheet(sheet);
-        if (_isDisposed || sheet == ActiveSheet || _entries?.MayLeaveSheet(sheet) == false || sheet == ActiveSheet)
+        if (!Session.HasSheet(sheet) || _isDisposed || sheet == ActiveSheet || _entries?.MayLeaveSheet(sheet) == false || sheet == ActiveSheet)
         {
             return;
         }
@@ -136,6 +142,16 @@ internal sealed partial class SheetsTab : IDisposable
         Session.Activate(sheet);
         ShowState();
         Changed?.Invoke();
+    }
+
+    /// <summary>The same, and says the name of the sheet, also when it is shown already: the keyboard stays in the cells, and nothing else would tell.</summary>
+    public void VisitSheet(SheetId sheet)
+    {
+        ShowSheet(sheet);
+        if (ActiveSheet == sheet)
+        {
+            SayName();
+        }
     }
 
     /// <summary>Shows a range of a sheet and selects it, as soon as the first rows of the sheet are there. A sheet shown in the meantime drops it.</summary>
@@ -292,14 +308,49 @@ internal sealed partial class SheetsTab : IDisposable
         }
     }
 
+    // Not of a tab that nobody sees: the word would be taken for one about what is on screen.
+    private void SayName()
+    {
+        if (View.IsAttachedToVisualTree() && View.IsEffectivelyVisible && Outline.TrySheet(ActiveSheet, out var sheet))
+        {
+            var name = SheetWording.NameOf(sheet);
+            View.Cells.Announcer.Say(sheet.Kind == SheetKind.Cells ? name : $"{name}. {View.Statement}");
+        }
+    }
+
     private void ShowState()
     {
-        // In front of the scene, which the worker published earlier: so a sheet of which something was read never counts as one that cannot be read.
-        var isLost = ActiveSheet != SheetId.None && Session.FailureOf(ActiveSheet) is not null;
-        var scene = ActiveSheet == SheetId.None ? null : Session.Scene(ActiveSheet);
+        UserPlace? left = null;
+        bool isLost;
+        SheetScene? scene;
+        do
+        {
+            Outline = Session.Outline;
+            if (ActiveSheet != SheetId.None && !Outline.TrySheet(ActiveSheet, out _))
+            {
+                // It was deleted, or an undo took it. Where it was left counts again when it comes back.
+                left ??= EntryController.PlaceIn(this);
+                KeepPosition();
+                _awaited = null;
+                ActiveSheet = Outline.SheetToShow;
+                if (ActiveSheet != SheetId.None)
+                {
+                    Session.Activate(ActiveSheet);
+                }
+            }
+
+            // In front of the scene, which the worker published earlier: so a sheet of which something was read never counts as one that cannot be read.
+            isLost = ActiveSheet != SheetId.None && Session.FailureOf(ActiveSheet) is not null;
+            scene = ActiveSheet == SheetId.None ? null : Session.Scene(ActiveSheet);
+
+            // A sheet leaves the outline before its scene goes: with the same outline behind it, this is a scene of a sheet that is there.
+        }
+        while (!ReferenceEquals(Outline, Session.Outline));
+
+        var isOther = !ReferenceEquals(_told.Outline, Outline);
         IsReading = HasMoreToRead();
         FollowCalculation();
-        _told = (scene, isLost, Session.Outline, IsReading, Session.Csv, Session.Status.CanUndo, Session.Status.CanRedo, IsDirty, Calculation);
+        _told = (scene, isLost, Outline, IsReading, Session.Csv, Session.Status.CanUndo, Session.Status.CanRedo, IsDirty, Calculation);
         FollowDirty();
         var cells = View.Cells;
         var shown = _shown;
@@ -326,13 +377,23 @@ internal sealed partial class SheetsTab : IDisposable
             }
         }
 
+        if (left is { } place)
+        {
+            _entries?.Lead(place);
+        }
+
+        if (isOther)
+        {
+            _entries?.FollowOutline();
+        }
+
         if (_shown != shown)
         {
             _entries?.FollowSheet();
         }
 
         _entries?.FollowScene();
-        SheetKind? kind = ActiveSheet != SheetId.None ? Session.Outline.Sheet(ActiveSheet).Kind : null;
+        SheetKind? kind = ActiveSheet != SheetId.None ? Outline.Sheet(ActiveSheet).Kind : null;
         var hasCells = kind == SheetKind.Cells;
         FollowLoading(hasCells && scene is null && !isLost);
         View.Statement = ActiveSheet == SheetId.None ? SheetsStrings.NoSheetOfCells
@@ -342,11 +403,15 @@ internal sealed partial class SheetsTab : IDisposable
             : isLost ? SheetsStrings.SheetNotRead
             : _isLoadingSaid ? SheetsStrings.SheetLoading
             : null;
+        if (left is not null)
+        {
+            SayName();
+        }
     }
 
     // Not what the outline says: it is never complete when a sheet cannot be read.
-    private bool HasMoreToRead() => !Session.Outline.IsComplete
-        && Session.Outline.Sheets.Any(s => s.Kind == SheetKind.Cells && Session.FailureOf(s.Id) is null && Session.Scene(s.Id)?.Sheet.IsComplete != true);
+    private bool HasMoreToRead() => !Outline.IsComplete
+        && Outline.Sheets.Any(s => s.Kind == SheetKind.Cells && Session.FailureOf(s.Id) is null && Session.Scene(s.Id)?.Sheet.IsComplete != true);
 
     // From one sheet that is loading to the next the time goes on, and the word stays: the place of the cells is empty all along.
     private void FollowLoading(bool isLoading)

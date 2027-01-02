@@ -70,7 +70,7 @@ internal static class EditCommands
             : tab.EntriesIfMade?.Edit is not null ? SheetsStrings.ReasonEntryOpen
             : ReasonOfSlowShift(tab) is { } working ? working
             : cells.Position.Selection.Others.Count > 0 && !TakesSeveralRanges(id) ? SheetsStrings.ReasonSeveralRanges
-            : id is SheetsCommandIds.InsertCells or SheetsCommandIds.DeleteCells ? ReasonOfShift(tab)
+            : id is SheetsCommandIds.InsertCells or SheetsCommandIds.DeleteCells ? ReasonOfAllSheets(tab)
             : null;
     }
 
@@ -144,7 +144,7 @@ internal static class EditCommands
     public static string? ReasonOf(SheetsTab tab, CellDragKind kind)
     {
         ArgumentNullException.ThrowIfNull(tab);
-        return kind == CellDragKind.Move ? ReasonOfShift(tab) : ReasonOfSlowShift(tab);
+        return kind == CellDragKind.Move ? ReasonOfAllSheets(tab) : ReasonOfSlowShift(tab);
     }
 
     /// <summary>Why no cell can be changed while others are moved, or null: what is seen is not where it will be.</summary>
@@ -161,9 +161,10 @@ internal static class EditCommands
         return tab.IsReading ? SheetsStrings.ReasonAllSheets : tab.EntriesIfMade?.WaitingReason;
     }
 
-    // All sheets have to be there, and an entry that waits would come back at another cell.
-    private static string? ReasonOfShift(SheetsTab tab)
+    /// <summary>Why nothing can be changed that every sheet has to be read for, or null. An entry that waits would come back at another cell.</summary>
+    public static string? ReasonOfAllSheets(SheetsTab tab)
     {
+        ArgumentNullException.ThrowIfNull(tab);
         return tab.IsReading ? SheetsStrings.ReasonAllSheets
             : tab.Session.Failure is not null ? SheetsStrings.RefusedNotRead
             : tab.EntriesIfMade?.WaitingReason is { } waiting ? waiting

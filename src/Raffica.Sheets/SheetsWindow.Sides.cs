@@ -71,7 +71,7 @@ internal sealed partial class SheetsWindow
                 NavigatorHost.Content = Navigator;
             }
 
-            Navigator.Show(tab.Session.Outline, tab.IsReading);
+            Navigator.Show(tab.Outline, tab.IsReading);
             if (_marked != (tab, tab.ActiveSheet) && !_isFollowing)
             {
                 Navigator.MarkSheet(tab.ActiveSheet);
@@ -153,51 +153,29 @@ internal sealed partial class SheetsWindow
         Show();
 
         // Another session after a text file was read again.
-        void Show() => strip.Show(tab.Session.Outline.Sheets, tab.ActiveSheet);
+        void Show() => strip.Show(tab.Outline.Sheets, tab.ActiveSheet);
     }
 
-    /// <summary>Shows a sheet where it was left and says its name: the keyboard stays in the cells, and nothing else would tell.</summary>
     private static void ShowSheet(SheetsTab tab, SheetId sheet)
     {
-        if (sheet == tab.ActiveSheet)
+        if (sheet != tab.ActiveSheet)
         {
-            return;
+            tab.VisitSheet(sheet);
         }
-
-        tab.ShowSheet(sheet);
-        var entry = tab.Session.Outline.Sheet(sheet);
-        var name = SheetWording.NameOf(entry);
-        tab.View.Cells.Announcer.Say(entry.Kind == SheetKind.Cells ? name : $"{name}. {tab.View.Statement}");
     }
 
     private void StepSheet(int step)
     {
-        if (Workspace.Active is { } tab && NeighborOf(tab, step) is { } sheet)
+        if (Workspace.Active is { } tab && tab.Outline.NeighborOf(tab.ActiveSheet, step) is var sheet && sheet != SheetId.None)
         {
             ShowSheet(tab, sheet);
         }
     }
 
-    /// <summary>The visible sheet in front of or behind the one on screen, in the order of the file. When none is on screen the first one is behind it.</summary>
-    private static SheetId? NeighborOf(SheetsTab tab, int step)
-    {
-        var sheets = tab.Session.Outline.Sheets;
-        var active = tab.ActiveSheet == SheetId.None ? -1 : tab.Session.Outline.Sheet(tab.ActiveSheet).Index;
-        for (var i = active + step; i >= 0 && i < sheets.Count; i += step)
-        {
-            if (sheets[i].Visibility == SheetVisibility.Visible)
-            {
-                return sheets[i].Id;
-            }
-        }
-
-        return null;
-    }
-
     private static string? ReasonOfStep(SheetsTab tab, string id)
     {
         var isBack = id == SheetsCommandIds.PreviousSheet;
-        return NeighborOf(tab, isBack ? -1 : 1) is not null ? null
+        return tab.Outline.NeighborOf(tab.ActiveSheet, isBack ? -1 : 1) != SheetId.None ? null
             : tab.ActiveSheet == SheetId.None ? SheetsStrings.NoSheetOfCells
             : isBack ? SheetsStrings.ReasonFirstSheet
             : SheetsStrings.ReasonLastSheet;

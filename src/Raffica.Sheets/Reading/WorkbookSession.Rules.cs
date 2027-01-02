@@ -141,12 +141,15 @@ internal sealed partial class WorkbookSession
 
     /// <summary>
     /// The next cell behind this one whose value is not the one it should be though nothing waits, on this sheet and then on the others that are shown, and from the first
-    /// one on again. Null when there is none.
+    /// one on again. Null when there is none, and when the sheet is deleted by then.
     /// </summary>
     public Task<(SheetId Sheet, CellRef Cell)?> NextNotCurrentAsync(SheetId sheet, CellRef after)
     {
         CheckSheet(sheet);
         return Add(new Job<(SheetId Sheet, CellRef Cell)?>(
-            SheetId.None, () => _calculator?.NextNotCurrent(sheet, after, id => _outline.Sheet(id) is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible } && IsWhole(id))));
+            SheetId.None,
+            () => _workbook.TrySheet(sheet, out _)
+                ? _calculator?.NextNotCurrent(sheet, after, id => _outline.Sheet(id) is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible } && IsWhole(id))
+                : null));
     }
 }

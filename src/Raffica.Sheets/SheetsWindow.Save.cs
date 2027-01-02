@@ -33,7 +33,7 @@ internal sealed partial class SheetsWindow
 
         if (!IsClosing)
         {
-            var (name, isLetter, culture) = (SheetsStrings.NewSheetName, BlankPaper.For(PaperRegion) == PaperSize.Letter, CultureInfo.CurrentCulture);
+            var (name, isLetter, culture) = (SheetsStrings.Fill(SheetsStrings.DefaultSheetName, 1), BlankPaper.For(PaperRegion) == PaperSize.Letter, CultureInfo.CurrentCulture);
             await Flow.NewAsync(() => WorkbookSession.NewAsync(name, isLetter, culture, DateOnly.FromDateTime(DateTime.Now)));
         }
     }
@@ -180,7 +180,7 @@ internal sealed partial class SheetsWindow
             return string.Empty;
         }
 
-        var sheet = failure.Sheet == tab.ActiveSheet ? null : tab.Session.Outline.Sheet(failure.Sheet).Name;
+        var sheet = failure.Sheet == tab.ActiveSheet || !tab.Outline.TrySheet(failure.Sheet, out var other) ? null : other.Name;
         return Editing.ReferencePointer.Of(new Model.CellRange(failure.Cell, failure.Cell), sheet) ?? failure.Cell.ToString();
     }
 

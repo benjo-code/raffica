@@ -11,11 +11,12 @@ internal sealed partial class WorkbookSession
     /// <summary>
     /// Gives cells as a text and as a fragment, as they are behind every edit that was sent before. Their results are calculated first, also when the user calculates by hand;
     /// edits that are sent meanwhile wait. A result that is not right all the same is never written as if it were: there is no text then. The task always ends: with
-    /// <paramref name="token"/> and with <see cref="Dispose"/> it is cancelled, and when the sheet cannot be read it throws that failure.
+    /// <paramref name="token"/> and with <see cref="Dispose"/> it is cancelled, and when the sheet cannot be read it throws that failure. One that was deleted gives nothing.
     /// </summary>
     public Task<ClipContent> CopyOutAsync(SheetId sheet, CellRange range, CancellationToken token = default)
     {
-        if (_outline.Sheet(sheet).Kind != SheetKind.Cells)
+        CheckSheet(sheet);
+        if (_outline.TrySheet(sheet, out var entry) && entry.Kind != SheetKind.Cells)
         {
             return Task.FromResult(new ClipContent(null, null, null));
         }
@@ -31,6 +32,11 @@ internal sealed partial class WorkbookSession
     private ClipContent CopyOut(SheetId sheet, CellRange range, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (!_workbook.TrySheet(sheet, out _))
+        {
+            return new ClipContent(null, null, null);
+        }
+
         var calculator = ReadyCalculator();
         if (!_workbook.IsTruncated)
         {

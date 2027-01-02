@@ -48,7 +48,7 @@ internal sealed partial class WorkbookSession
         // What is typed meanwhile is made behind this, so it interrupts nothing.
         _token = _stop.Token;
         EndCopy();
-        if (_workbook.IsTruncated || (_textFile is not null && !_workbook.Sheets[0].IsLoaded))
+        if (_workbook.IsTruncated || (_textFile is not null && _workbook.Sheets.Any(sheet => !sheet.IsLoaded)))
         {
             return new SaveReply(new SaveFailure(SaveProblem.NotRead), 0, 0);
         }

@@ -204,7 +204,7 @@ internal sealed partial class SheetsWindow
     /// <param name="unknown">What is said of a place that is not there.</param>
     private static string? GoToPlace(SheetsTab tab, string place, string unknown)
     {
-        var outline = tab.Session.Outline;
+        var outline = tab.Outline;
         if (NameBoxTarget.Parse(place, outline, tab.ActiveSheet) is not { } target)
         {
             return unknown;

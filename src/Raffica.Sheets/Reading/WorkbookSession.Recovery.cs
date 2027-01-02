@@ -104,7 +104,7 @@ internal sealed partial class WorkbookSession
     {
         token.ThrowIfCancellationRequested();
         var state = _editor?.State ?? 0;
-        if (_workbook.IsTruncated || (_textFile is not null && !_workbook.Sheets[0].IsLoaded))
+        if (_workbook.IsTruncated || (_textFile is not null && _workbook.Sheets.Any(sheet => !sheet.IsLoaded)))
         {
             return new Copy(new SnapshotWrite(state, TimeSpan.Zero, SnapshotSkip.Prefix), Task.CompletedTask);
         }

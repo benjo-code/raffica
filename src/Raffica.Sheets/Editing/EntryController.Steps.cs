@@ -14,7 +14,7 @@ internal sealed partial class EntryController
     private int _redos;
 
     // Where the user was at the last of them, or where one of them has led since. He did something else when he is not there any more.
-    private (SheetId Sheet, GridSelection Selection, int Acts, int Opened) _place;
+    private Moment? _place;
 
     /// <summary>Whether the worker has something of the user that is not done, or not shown, yet.</summary>
     public bool IsUnderWay => !Pending.IsEmpty || _undos + _redos > 0;
@@ -48,7 +48,7 @@ internal sealed partial class EntryController
         _untold = null;
         _tab.View.Cells.HideNote();
         SayStanding();
-        _place = Now();
+        _place = new Moment(Now());
         _isShiftSlow &= IsShifting;
         _ = isUndo ? _undos++ : _redos++;
         Run(StepAsync(isUndo, entry));
@@ -88,10 +88,19 @@ internal sealed partial class EntryController
         if (reply is { Outcome: { IsDone: true, Changed: { Count: > 0 } changed } })
         {
             _tab.View.Cells.HideNote();
-            if (Now() == _place)
+            if (Now() == _place!.Place)
             {
                 GoTo(changed);
-                _place = Now();
+                _place = new Moment(Now());
+            }
+        }
+        else if (reply is { Outcome: { IsDone: true } outcome })
+        {
+            // Of a change of the sheets.
+            if (Now() == _place!.Place)
+            {
+                Visit(outcome, _place);
+                _place = new Moment(Now());
             }
         }
         else if (reply?.Outcome.Refusal != EditRefusal.Nothing)

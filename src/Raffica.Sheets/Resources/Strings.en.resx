@@ -1005,8 +1005,8 @@
   <data name="StartBlankWorkbook" xml:space="preserve">
     <value>Blank workbook</value>
   </data>
-  <data name="NewSheetName" xml:space="preserve">
-    <value>Sheet1</value>
+  <data name="DefaultSheetName" xml:space="preserve">
+    <value>Sheet{0}</value>
   </data>
   <data name="SaveDialogTitle" xml:space="preserve">
     <value>Save workbook as</value>

@@ -352,7 +352,7 @@ internal static class SheetsStrings
     public static string DescNew => Table.Get("DescNew");
     public static string CmdSaveAs => Table.Get("CmdSaveAs");
     public static string StartBlankWorkbook => Table.Get("StartBlankWorkbook");
-    public static string NewSheetName => Table.Get("NewSheetName");
+    public static string DefaultSheetName => Table.Get("DefaultSheetName");
     public static string SaveDialogTitle => Table.Get("SaveDialogTitle");
     public static string SaveFilterMacro => Table.Get("SaveFilterMacro");
     public static string StatusSaving => Table.Get("StatusSaving");

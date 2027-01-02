@@ -147,7 +147,12 @@ internal sealed class NavigatorPane : UserControl, IPaneSheet
         }
 
         List.ItemsSource = items;
-        List.SelectedIndex = selected is null ? -1 : items.IndexOf(selected);
+
+        // A sheet with another name is the same place.
+        List.SelectedIndex = selected is null ? -1
+            : items.IndexOf(selected) is >= 0 and var at ? at
+            : selected is NavigatorRow { Target: { } target } former ? items.FindIndex(item => item is NavigatorRow row && row.Group == former.Group && row.Target == target)
+            : -1;
         if (hadKeyboard)
         {
             FocusRows(NavigationMethod.Unspecified);
