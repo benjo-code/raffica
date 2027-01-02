@@ -40,13 +40,15 @@ Log of architecture and technology decisions. Newest entries on top.
 | `StructureProtected`, `SharedWorkbook` | All four edits. Excel refuses only the delete in a shared workbook; Sheets does not write the record of changes such a file needs |
 | `SheetNotLoaded`, `LostFormulas` | All four edits, as for a shift |
 | `SheetName` | A name Excel does not take, or (add and rename) one that a formula holds already although no such sheet exists: that formula would begin to read the sheet |
-| `NameTaken` | A delete, when another sheet reads a name of the deleted one and the workbook or the reading sheet has a name like it. Excel reads that one from then on, without a word |
+| `NameTaken` | A delete, when another sheet reads a name of the deleted one and the workbook or the reading sheet has a name like it, or a table on another sheet has that name. Excel reads such a name of the workbook or sheet from then on, without a word |
 | `LastSheet` | A delete of the last visible sheet, or of the last visible one with cells beside a chart sheet (Excel allows that one) |
 | `SheetSpan` | Renaming, deleting or moving an end of a reference over several sheets (`A:C!A1`). Excel rewrites the ends; the rules are known, and not worth their risk |
-| `CannotChangeSheet` | Renames and deletes only, with what stands in the way: see below |
+| `CannotChangeSheet` | Renames and deletes only, with what stands in the way: a pivot table on the sheet or reading it (that sheet only), an embedded object (every sheet) and more, see below |
+| `TooLarge` | An add when the workbook has 5,000 sheets (call 8) |
 
 **What a user meets first:**
-- **Some contents of a file refuse the rename and delete of every sheet,** because they can name a sheet and Sheets cannot tell or cannot follow: form controls, ActiveX and add-ins, a sparkline or another extension with a formula, a pivot table whose source is a name, a connection that reads cells, a part of an unknown kind (slicers, timelines), an Excel 4 macro sheet.
+- **Some contents of a file refuse the rename and delete of every sheet,** because they can name a sheet and Sheets cannot tell or cannot follow: form controls, ActiveX and add-ins, an embedded object (an OLE object or an embedded file; one is enough, on whatever sheet), a sparkline or another extension with a formula, a pivot table whose source is a name, a connection that reads cells, a part of an unknown kind (slicers, timelines), an Excel 4 macro sheet.
+- **A pivot table refuses the rename and delete of the sheet it stands on and of the sheet it reads.**
 - **A delete is refused when a chart on another sheet takes its categories, x or y values, bubble sizes, error bars or labels from the sheet.** Only the name and the values of a series can lose their cells. Excel takes some of these out of the chart and was not asked about the others.
 - Inserting, deleting and moving cells does not look at macro sheets, unchanged since 5.3b.
 - Cells that were copied before a sheet in their formulas was renamed are not pasted (`CannotMove`).

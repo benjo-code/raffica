@@ -35,7 +35,7 @@ Sheets also refuses some formulas that no line above has:
 
 - adding, renaming and moving sheets in a shared workbook (Excel refuses the delete only): Sheets does not write the record of the changes;
 - deleting the last visible sheet with cells when a chart sheet stays: Sheets needs cells to show;
-- deleting a sheet with a name of its own that another sheet reads, when the workbook or the reading sheet has a name like it. Excel reads that one from then on, without a word;
+- deleting a sheet with a name of its own that another sheet reads, when the workbook or the reading sheet has a name like it, or a table on another sheet has that name. Excel reads such a name of the workbook or sheet from then on, without a word;
 - adding a sheet whose name a formula holds already, as for a rename (above);
 - a 5,001st sheet. Each sheet is an entry of the file, which has others too, and the reader takes 10,000 entries. Excel has no limit but memory.
 
