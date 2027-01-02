@@ -159,6 +159,12 @@ public sealed partial class Workbook : IChangeOwner
     public SheetId FirstSheetToShow() =>
         TrySheet(_activeSheet, out var active) && IsToShow(active) ? _activeSheet : _sheets.Find(IsToShow) is { } first ? first.Id : SheetId.None;
 
+    /// <summary>
+    /// The sheet to show once somebody has been looking at the workbook: <see cref="ActiveSheet"/> when it is visible, also one without cells, as he can have been there, else
+    /// <see cref="FirstSheetToShow"/>.
+    /// </summary>
+    public SheetId SheetToShow() => TrySheet(_activeSheet, out var active) && active.Visibility == SheetVisibility.Visible ? _activeSheet : FirstSheetToShow();
+
     /// <summary>Adds an empty, loaded sheet at the end.</summary>
     public Worksheet AddSheet(string name) => InsertSheet(_sheets.Count, name);
 
@@ -170,7 +176,7 @@ public sealed partial class Workbook : IChangeOwner
 
     private static bool IsToShow(Worksheet sheet) => sheet is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible };
 
-    /// <summary>Sets the active sheet for a reader, which must take one of <see cref="Sheets"/>.</summary>
+    /// <summary>Sets the active sheet for a reader, or for an edit that raises the revision itself. It must be one of <see cref="Sheets"/>.</summary>
     internal void FillActiveSheet(SheetId sheet) => _activeSheet = sheet;
 
     internal void FillCalc(CalcSettings calc) => _calc = calc;

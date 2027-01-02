@@ -140,6 +140,37 @@ public sealed partial class WorkbookEditor
         static bool IsVisible(Worksheet other) => other.Visibility == SheetVisibility.Visible;
     }
 
+    /// <summary>
+    /// Makes a change of the sheets with another sheet as the active one: that on screen, which the workbook need not know of. It is so only when the change is made, and its undo leads back
+    /// there. A change that is refused, or ends in an exception, leaves the workbook as it was, its revision included.
+    /// </summary>
+    /// <param name="active">The sheet. The active one stays when the workbook does not have it.</param>
+    /// <param name="edit">One of the changes of the sheets.</param>
+    public EditOutcome EditFrom(SheetId active, Func<WorkbookEditor, EditOutcome> edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var (before, isDone) = (workbook.ActiveSheet, false);
+        if (workbook.TrySheet(active, out _))
+        {
+            // No change by itself: that is what the edit is.
+            workbook.FillActiveSheet(active);
+        }
+
+        try
+        {
+            var outcome = edit(this);
+            isDone = outcome.IsDone;
+            return outcome;
+        }
+        finally
+        {
+            if (!isDone)
+            {
+                workbook.FillActiveSheet(before);
+            }
+        }
+    }
+
     private EditOutcome EditSheets(SheetId sheet, SheetListPlan? plan, Action change, RecordedChange? done = null, RecordedChange? back = null)
     {
         var outcome = Edit(
@@ -151,24 +182,31 @@ public sealed partial class WorkbookEditor
                 change();
             },
             edited: new SheetEdit(sheet, plan?.Told ?? [], done, back));
-        return outcome.Refusal == EditRefusal.None ? outcome with { Sheet = workbook.FirstSheetToShow() } : outcome;
+        return outcome.Refusal == EditRefusal.None ? outcome with { Sheet = workbook.SheetToShow(), EditedSheet = sheet } : outcome;
     }
 
-    /// <summary>The sheet of an undo or redo when it can be shown, else the one that is.</summary>
+    /// <summary>The sheet of an undo or redo when it is there and visible, else the one that is shown.</summary>
     private SheetId ShownAfter(SheetId sheet) =>
-        workbook.TrySheet(sheet, out var edited) && edited is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible } ? sheet : workbook.FirstSheetToShow();
+        workbook.TrySheet(sheet, out var edited) && edited.Visibility == SheetVisibility.Visible ? sheet : workbook.SheetToShow();
 
-    /// <summary>What refuses every change of the sheets.</summary>
+    /// <summary>
+    /// What refuses every change of the sheets of a workbook for good: <see cref="EditRefusal.StructureProtected"/>, <see cref="EditRefusal.SharedWorkbook"/> or
+    /// <see cref="EditRefusal.None"/>. No edit changes it, and no sheet has to be read for it.
+    /// </summary>
+    public static EditRefusal LockOfSheets(Workbook workbook)
+    {
+        ArgumentNullException.ThrowIfNull(workbook);
+        return workbook.Unknown.Elements.Any(LocksStructure) ? EditRefusal.StructureProtected
+            : workbook.IsShared ? EditRefusal.SharedWorkbook
+            : EditRefusal.None;
+    }
+
+    /// <summary>What refuses every change of the sheets now.</summary>
     private Reason CheckSheets()
     {
-        if (workbook.Unknown.Elements.Any(LocksStructure))
+        if (LockOfSheets(workbook) is var locked and not EditRefusal.None)
         {
-            return EditRefusal.StructureProtected;
-        }
-
-        if (workbook.IsShared)
-        {
-            return EditRefusal.SharedWorkbook;
+            return locked;
         }
 
         var sheets = workbook.Sheets.Where(sheet => sheet.Kind == SheetKind.Cells).ToList();

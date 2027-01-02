@@ -673,6 +673,38 @@ public sealed class TypingTests
         Assert.Equal(("5", true), (sheet.Box.Text, sheet.Box.IsFocused));
     }
 
+    // The worker can be done before the one who asked looks: the refusal still comes behind what the user does, and does not hold him back.
+    [AvaloniaTheory]
+    [InlineData("sheet")]
+    [InlineData("click")]
+    public async Task ARefusalThatIsThereAtOnceKeepsNobodyInTheCell(string deed)
+    {
+        using var fixture = new WindowFixture();
+        var content = new XlsxBuilder().Sheet("<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">F1:F3</f><v>0</v></c></row>").Sheet("<row r=\"1\"><c r=\"A1\"><v>7</v></c></row>", name: "My data").Build();
+        var isAtOnce = false;
+        var sheet = await EditedSheet.OpenAsync(fixture, content, seams: new SessionSeams
+        {
+            AfterAsked = asked => Assert.True(!isAtOnce || SpinWait.SpinUntil(() => asked.IsCompleted, TimeSpan.FromSeconds(60))),
+        });
+        await WaitAsync(() => sheet.Tab.Session.Scene(Nth(1)) is { Sheet.IsComplete: true } && sheet.Tab.Session.IsIdle);
+        sheet.GoTo("A2");
+        sheet.Type("5");
+        isAtOnce = true;
+        if (deed == "sheet")
+        {
+            sheet.Tab.ShowSheet(Nth(1));
+            Assert.Equal(Nth(1), sheet.Tab.ActiveSheet);
+        }
+        else
+        {
+            sheet.Click("C5");
+            Assert.Equal(SheetKit.Cell("C5"), sheet.Cells.Position.Selection.Input);
+        }
+
+        await sheet.SettleAsync();
+        Assert.Equal((null, Waiting(deed == "sheet" ? "Sheet1!A2" : "A2")), (sheet.Entry, sheet.Window.Status.Message));
+    }
+
     // Saving and closing ask for it: they must not go on without it, and must not be stopped by nothing.
     [AvaloniaFact]
     public async Task CommitOpensWhatWasRefusedOneAfterTheOther()

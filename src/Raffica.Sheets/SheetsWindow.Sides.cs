@@ -1,7 +1,9 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Panes;
 using Raffica.Shell.Frame;
@@ -22,6 +24,9 @@ internal sealed partial class SheetsWindow
 
     // A row of the navigator is on its way to its place, and stays marked there.
     private bool _isFollowing;
+
+    // Why a name was refused that somebody left for Start, which has no place to say it.
+    private (SheetsTab Tab, string Reason)? _untoldName;
 
     /// <summary>The index at the left window edge: the navigator.</summary>
     internal SideIndex LeftIndex { get; }
@@ -71,7 +76,7 @@ internal sealed partial class SheetsWindow
                 NavigatorHost.Content = Navigator;
             }
 
-            Navigator.Show(tab.Session.Outline, tab.IsReading);
+            Navigator.Show(tab.Outline, tab.IsReading);
             if (_marked != (tab, tab.ActiveSheet) && !_isFollowing)
             {
                 Navigator.MarkSheet(tab.ActiveSheet);
@@ -149,55 +154,187 @@ internal sealed partial class SheetsWindow
             ShowSheet(tab, sheet);
             FocusDocument(evenFromAnotherPart: true);
         };
+        AttachChanges(tab, strip);
         tab.Changed += Show;
         Show();
 
         // Another session after a text file was read again.
-        void Show() => strip.Show(tab.Session.Outline.Sheets, tab.ActiveSheet);
+        void Show() => strip.Show(tab.Outline.Sheets, tab.ActiveSheet);
     }
 
-    /// <summary>Shows a sheet where it was left and says its name: the keyboard stays in the cells, and nothing else would tell.</summary>
     private static void ShowSheet(SheetsTab tab, SheetId sheet)
     {
-        if (sheet == tab.ActiveSheet)
+        if (sheet != tab.ActiveSheet)
         {
-            return;
+            tab.VisitSheet(sheet);
         }
-
-        tab.ShowSheet(sheet);
-        var entry = tab.Session.Outline.Sheet(sheet);
-        var name = SheetWording.NameOf(entry);
-        tab.View.Cells.Announcer.Say(entry.Kind == SheetKind.Cells ? name : $"{name}. {tab.View.Statement}");
     }
 
     private void StepSheet(int step)
     {
-        if (Workspace.Active is { } tab && NeighborOf(tab, step) is { } sheet)
+        if (Workspace.Active is { } tab && tab.Outline.NeighborOf(tab.ActiveSheet, step) is var sheet && sheet != SheetId.None)
         {
             ShowSheet(tab, sheet);
         }
     }
 
-    /// <summary>The visible sheet in front of or behind the one on screen, in the order of the file. When none is on screen the first one is behind it.</summary>
-    private static SheetId? NeighborOf(SheetsTab tab, int step)
+    // ---- changes of the sheets ----
+
+    private void AttachChanges(SheetsTab tab, SheetTabStrip strip)
     {
-        var sheets = tab.Session.Outline.Sheets;
-        var active = tab.ActiveSheet == SheetId.None ? -1 : tab.Session.Outline.Sheet(tab.ActiveSheet).Index;
-        for (var i = active + step; i >= 0 && i < sheets.Count; i += step)
+        strip.ReasonOfAdd = () => SheetCommands.ReasonOf(tab);
+        strip.ReasonOf = (sheet, id) => SheetCommands.ReasonOf(tab, id, sheet);
+        strip.ReasonAgainst = (sheet, name) => SheetCommands.ReasonAgainst(tab, sheet, name);
+        strip.NameRefused += reason => RefuseName(tab, reason);
+        strip.AddRequested += () => Run(() => SheetCommands.Add(tab, isBehind: true));
+        strip.MoveRequested += (sheet, beside, isBehind) => Run(() => SheetCommands.Move(tab, sheet, beside, isBehind));
+        strip.MenuCommand += (sheet, id) =>
         {
-            if (sheets[i].Visibility == SheetVisibility.Visible)
+            if (SheetCommands.ReasonOf(tab, id, sheet) is null)
             {
-                return sheets[i].Id;
+                ChangeSheet(tab, id, sheet);
+            }
+            else
+            {
+                tab.Refuse(() => SheetCommands.ReasonOf(tab, id, sheet));
+            }
+        };
+        strip.RenameChanged += RefreshCommandStates;
+        strip.RenameEnding += isGivenUp =>
+        {
+            // At once: what is typed behind Enter is meant for the cells.
+            _paneFocus.Follow(DocumentPane);
+            tab.View.Cells.Focus();
+            if (isGivenUp)
+            {
+                // With the name it is over why it was refused.
+                tab.Note(null);
+            }
+        };
+        strip.RenameRequested += (sheet, name) => _ = GuardAsync(() => RenameAsync(tab, strip, sheet, name));
+
+        void Run(Func<CellCommand> command)
+        {
+            var isOff = SheetCommands.ReasonOf(tab) is not null;
+            FocusDocument(evenFromAnotherPart: true);
+            if (isOff)
+            {
+                tab.Refuse(() => SheetCommands.ReasonOf(tab));
+            }
+            else
+            {
+                _ = tab.Entries.ChangeSheetsAsync(command());
             }
         }
-
-        return null;
     }
+
+    // The box may have been left for another file. It is said there then, with the name of the file it is about.
+    private void RefuseName(SheetsTab tab, string reason)
+    {
+        if (IsStartShown)
+        {
+            _untoldName = (tab, reason);
+        }
+        else if (!tab.IsClosed && Workspace.Active is { } active)
+        {
+            var text = active == tab ? reason : $"{ShownName(tab)}: {reason}";
+            active.Refuse(() => text);
+        }
+    }
+
+    // Behind the file that is opened or chosen on Start, which takes away what was said before.
+    private void TellNameLeftForStart()
+    {
+        if (_untoldName is not null)
+        {
+            Dispatcher.Post(
+                () =>
+                {
+                    if (!IsStartShown && _untoldName is { } untold)
+                    {
+                        _untoldName = null;
+                        RefuseName(untold.Tab, untold.Reason);
+                    }
+                },
+                DispatcherPriority.Background);
+        }
+    }
+
+    private void ChangeActiveSheet(string id)
+    {
+        if (Workspace.Active is { } tab)
+        {
+            ChangeSheet(tab, id, tab.ActiveSheet);
+        }
+    }
+
+    /// <summary>Does what a command does with a sheet of the file on screen. The keyboard is in the cells afterwards, or in the tab that gets another name.</summary>
+    private void ChangeSheet(SheetsTab tab, string id, SheetId sheet)
+    {
+        if (id == SheetsCommandIds.RenameSheet)
+        {
+            _ = GuardAsync(() => BeginRenameAsync(tab, sheet));
+        }
+        else if (SheetCommands.Of(tab, id, sheet) is { } command)
+        {
+            FocusDocument(evenFromAnotherPart: true);
+            _ = tab.Entries.ChangeSheetsAsync(command);
+        }
+    }
+
+    // An entry that is open ends first, as before every other change of the sheets, and one that was refused needs the keyboard itself. So does whoever went on while this waited.
+    private async Task BeginRenameAsync(SheetsTab tab, SheetId sheet)
+    {
+        var ending = EndEntriesAsync(tab);
+        var (place, hasWaited) = (EntryController.PlaceIn(tab), !ending.IsCompleted);
+        if (await ending && MayNameSheets(tab) && !(hasWaited && (EntryController.PlaceIn(tab) != place || FocusedElement() is TextBox)))
+        {
+            (tab.View.SheetTabs as SheetTabStrip)?.BeginRename(sheet);
+        }
+    }
+
+    // Most names are refused before the box closes. This is for what only the worker knows: the box comes back with the name, unless the user has gone on.
+    private async Task RenameAsync(SheetsTab tab, SheetTabStrip strip, SheetId sheet, string name)
+    {
+        if (tab.IsClosed)
+        {
+            return;
+        }
+
+        if (EditCommands.ReasonOfSlowShift(tab) is { } reason)
+        {
+            // It is not taken then. Behind what the user does, which takes away what was said before.
+            Dispatcher.Post(() => RefuseName(tab, reason), DispatcherPriority.Background);
+            return;
+        }
+
+        var renaming = tab.Entries.ChangeSheetsAsync(SheetCommands.Rename(tab, sheet, name));
+        var place = EntryController.PlaceIn(tab);
+        var outcome = await renaming;
+        if (outcome is { Refusal: EditRefusal.None or EditRefusal.Nothing })
+        {
+            return;
+        }
+
+        if (IsStartShown || Workspace.Active != tab)
+        {
+            // Without an outcome it was not made: an entry stands in the way, or there is a fault. In the file itself that was said.
+            RefuseName(tab, outcome is { } refused ? RefusalText.Of(refused) : tab.EntriesIfMade?.Reason ?? SheetsStrings.RefusedOther);
+        }
+        else if (outcome?.Refusal == EditRefusal.SheetName && MayNameSheets(tab) && tab.View.Cells.IsFocused && EntryController.PlaceIn(tab) == place)
+        {
+            strip.BeginRename(sheet, name);
+        }
+    }
+
+    private bool MayNameSheets(SheetsTab tab) => !IsClosing && !IsStartShown && !Host.IsOpen && ReferenceEquals(Workspace.Active, tab);
+
+    private static void LeaveRename(SheetsTab tab) => (tab.View.SheetTabs as SheetTabStrip)?.LeaveRename();
 
     private static string? ReasonOfStep(SheetsTab tab, string id)
     {
         var isBack = id == SheetsCommandIds.PreviousSheet;
-        return NeighborOf(tab, isBack ? -1 : 1) is not null ? null
+        return tab.Outline.NeighborOf(tab.ActiveSheet, isBack ? -1 : 1) != SheetId.None ? null
             : tab.ActiveSheet == SheetId.None ? SheetsStrings.NoSheetOfCells
             : isBack ? SheetsStrings.ReasonFirstSheet
             : SheetsStrings.ReasonLastSheet;

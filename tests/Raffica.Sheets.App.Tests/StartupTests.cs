@@ -9,6 +9,7 @@ using Raffica.Distribution.About;
 using Raffica.Sheets;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
+using Raffica.SheetsApp.Tests.Bars;
 using Raffica.SheetsApp.Tests.Documents;
 using Raffica.Shell.Frame;
 using Xunit;
@@ -97,6 +98,31 @@ public sealed class StartupTests
         window.KeyTextInput("1");
         Pump();
         Assert.Equal(("1", "1"), (tab.EntriesIfMade?.Edit?.Text, tab.View.Cells.EntryBox?.Text));
+    }
+
+    // Clicks and keys on the tabs make no box for a name, no menu and no line of a drag.
+    [AvaloniaFact]
+    public async Task NothingThatChangesTheSheetsIsMadeBeforeItIsUsed()
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two");
+        var strip = tabs.Strip;
+        tabs.Window.CaptureRenderedFrame()?.Dispose();
+        Assert.Equal((null, null, false, null), (strip.NameBox, strip.Menu, strip.HasDrag, strip.DropLine));
+        Assert.Empty(strip.GetVisualDescendants().OfType<TextBox>());
+
+        tabs.TabOf("One").Focus(NavigationMethod.Tab);
+        Press(tabs.Window, PhysicalKey.ArrowRight);
+        Press(tabs.Window, PhysicalKey.Enter);
+        tabs.Click(tabs.TabOf("One"));
+        Assert.Equal((null, null, null), (strip.NameBox, strip.Menu, strip.DropLine));
+        Assert.Null(tabs.Sheet.Tab.EntriesIfMade);
+
+        tabs.Click(tabs.TabOf("Two"), MouseButton.Right);
+        Assert.NotNull(strip.Menu);
+        Press(tabs.Window, PhysicalKey.Escape);
+        tabs.Rename("Two");
+        Assert.NotNull(strip.NameBox);
     }
 
     // The bars above the cells: a workbook with nothing to say has none, and the one of a text file is empty until its cells were drawn.

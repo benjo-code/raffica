@@ -60,6 +60,10 @@ internal sealed partial class WorkbookSession : IDisposable
     private readonly ConcurrentDictionary<SheetId, SheetScene> _scenes = [];
     private readonly ConcurrentDictionary<SheetId, Exception> _failures = [];
     private volatile WorkbookOutline _outline = WorkbookOutline.Empty;
+
+    // The sheets that were in an outline and then in none: an undo can bring each of them back, and somebody may still ask for one that is gone. Written before the outline
+    // without the sheet, and never taken back.
+    private readonly ConcurrentDictionary<SheetId, bool> _former = [];
     private volatile CsvDetails? _csv;
     private volatile Exception? _failure;
 
@@ -221,7 +225,12 @@ internal sealed partial class WorkbookSession : IDisposable
         return await session.StartAsync(string.Empty, isCsv: false, CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>The newest state of a sheet; null as long as nothing of it was read, and always for one that has no cells.</summary>
+    /// <summary>Whether the workbook has the sheet now. One that was deleted can come back.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">It never had such a sheet.</exception>
+    public bool HasSheet(SheetId sheet) =>
+        _outline.TrySheet(sheet, out _) || (_former.ContainsKey(sheet) ? false : throw new ArgumentOutOfRangeException(nameof(sheet)));
+
+    /// <summary>The newest state of a sheet; null as long as nothing of it was read, and always for one that has no cells or is deleted.</summary>
     public SheetScene? Scene(SheetId sheet)
     {
         if (_scenes.TryGetValue(sheet, out var scene))
@@ -307,7 +316,10 @@ internal sealed partial class WorkbookSession : IDisposable
         }
     }
 
-    private void CheckSheet(SheetId sheet) => _ = _outline.Sheet(sheet);
+    private void CheckSheet(SheetId sheet) => _ = HasSheet(sheet);
+
+    // For the worker, which has sheets that nobody knows of yet.
+    private SheetScene? SceneOf(SheetId sheet) => _scenes.GetValueOrDefault(sheet);
 
     // Starts the worker, and ends with the first screen.
     private async Task<WorkbookSession> StartAsync(string path, bool isCsv, CancellationToken token)
@@ -349,8 +361,10 @@ internal sealed partial class WorkbookSession : IDisposable
 
             // Who edits has seen the first frame, and the read that a job waits for must not wait for one.
             EndHold();
-            return job.Result;
         }
+
+        _seams.AfterAsked?.Invoke(job.Result);
+        return job.Result;
     }
 
     // Under the gate.
@@ -370,18 +384,18 @@ internal sealed partial class WorkbookSession : IDisposable
     // Under the gate. The next job when it can end: they are done one after the other as they were given.
     private Job? FindJob() => _jobs.Count > 0 && CanEnd(_jobs[0]) ? _jobs[0] : null;
 
-    // Under the gate.
+    // Under the gate. The sheet of a job can be deleted by one before it: then nothing will ever be read for it, and the job says so.
     private bool CanEnd(Job job) =>
         job.Sheet == SheetId.None ? job.Needs == EditNeeds.Sheet || !HasSheetsToRead
-        : _failures.ContainsKey(job.Sheet)
+        : !_outline.TrySheet(job.Sheet, out _) || _failures.ContainsKey(job.Sheet)
         || (IsWhole(job.Sheet) && (job.Needs == EditNeeds.Sheet || !HasSheetsToRead));
 
-    private bool IsWhole(SheetId sheet) => Scene(sheet)?.Sheet.IsComplete == true;
+    private bool IsWhole(SheetId sheet) => SceneOf(sheet)?.Sheet.IsComplete == true;
 
     // Under the gate or by the worker, as the next one.
     private bool HasSheetsToRead => _outline.Sheets.Any(HasRowsToRead);
 
-    private bool HasRowsToRead(SheetId sheet) => sheet != SheetId.None && HasRowsToRead(_outline.Sheet(sheet));
+    private bool HasRowsToRead(SheetId sheet) => _outline.TrySheet(sheet, out var entry) && HasRowsToRead(entry);
 
     private bool HasRowsToRead(SheetEntry sheet) => sheet.Kind == SheetKind.Cells && !_failures.ContainsKey(sheet.Id) && !IsWhole(sheet.Id);
 
@@ -734,7 +748,7 @@ internal sealed partial class WorkbookSession : IDisposable
     private void PublishScene(Worksheet sheet, int loadedRows, bool preparesRules)
     {
         _styles.Take();
-        var before = Scene(sheet.Id);
+        var before = SceneOf(sheet.Id);
         var captured = GridSheet.Capture(_workbook, sheet, loadedRows, before?.Sheet);
         var rules = ConditionalRules.For(captured, _styles, _today, before?.Rules);
         if (preparesRules)

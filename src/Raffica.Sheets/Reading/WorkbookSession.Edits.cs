@@ -40,12 +40,13 @@ internal sealed partial class WorkbookSession
     /// Makes an edit. The worker gives <paramref name="edit"/> the one editor of the workbook, as soon as what it <paramref name="needs"/> was read and the edits before it
     /// are made; it must keep nothing of it. The task ends when the scene that shows the edit is there, with the values that could be calculated in a few milliseconds;
     /// the rest follows (<see cref="Changed"/>). It always ends: with <see cref="Dispose"/> it is cancelled, when the sheet cannot be read it throws that failure, and
-    /// it throws what <paramref name="edit"/> throws.
+    /// it throws what <paramref name="edit"/> throws. When an edit before it has deleted the sheet, it throws an <see cref="InvalidOperationException"/> and nothing is changed.
     /// </summary>
     public Task<EditReply> EditAsync(SheetId sheet, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs = EditNeeds.Sheet)
     {
         ArgumentNullException.ThrowIfNull(edit);
-        return _outline.Sheet(sheet).Kind != SheetKind.Cells
+        CheckSheet(sheet);
+        return _outline.TrySheet(sheet, out var entry) && entry.Kind != SheetKind.Cells
             ? Task.FromResult(new EditReply(new EditOutcome(EditRefusal.SheetNotLoaded, []), sheet, _status.State, NotSupported.None))
             : Add(new Job<EditReply>(sheet, () => Edit(sheet, edit)) { Needs = needs });
     }
@@ -55,6 +56,21 @@ internal sealed partial class WorkbookSession
     {
         ArgumentNullException.ThrowIfNull(edit);
         return Add(new Job<EditReply>(SheetId.None, () => Edit(SheetId.None, edit)));
+    }
+
+    /// <summary>
+    /// The same for a change of the sheets themselves: one is added, renamed, deleted or moved. It waits until every sheet was read, and a chart sheet can be changed too.
+    /// <see cref="EditOutcome.Sheet"/> of the reply is the sheet to be shown then.
+    /// </summary>
+    /// <param name="shown">
+    /// The sheet on screen, <see cref="SheetId.None"/> for none. It is the active one of the workbook for the edit, so that its neighbor takes its place when it is deleted, and an
+    /// undo leads back to it. One that is gone by then is left out.
+    /// </param>
+    /// <param name="edit">The edit. Where the sheets are when it is made says <see cref="Outline"/>, which is that of the workbook then.</param>
+    public Task<EditReply> EditSheetsAsync(SheetId shown, Func<WorkbookEditor, EditOutcome> edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        return Add(new Job<EditReply>(SheetId.None, () => Edit(SheetId.None, editor => editor.EditFrom(shown, edit))) { Needs = EditNeeds.AllSheets });
     }
 
     /// <summary>
@@ -81,6 +97,11 @@ internal sealed partial class WorkbookSession
             return new EditReply(new EditOutcome(EditRefusal.Truncated, []), sheet, 0, NotSupported.None);
         }
 
+        if (sheet != SheetId.None && !_workbook.TrySheet(sheet, out _))
+        {
+            throw new InvalidOperationException("The sheet was deleted.");
+        }
+
         var calculator = ReadyCalculator();
         var editor = _editor!;
         var outcome = edit(editor);
@@ -90,8 +111,9 @@ internal sealed partial class WorkbookSession
         }
 
         var changed = outcome.Changed;
-        sheet = changed.Count > 0 ? changed[0].Sheet : sheet;
+        sheet = changed.Count > 0 ? changed[0].Sheet : outcome.Sheet ?? sheet;
         _hasChanged = _isEdited = true;
+        LeaveFormerSheets();
         AskForCalculation();
         OutdateAnswers();
         var end = _clock() + EditMs;
@@ -108,21 +130,40 @@ internal sealed partial class WorkbookSession
         return new EditReply(outcome, sheet, editor.State, reason) { WorkerMs = Stopwatch.GetElapsedTime(from, _countedFrom).TotalMilliseconds };
     }
 
+    // What the worker knows of sheets that an edit has just taken out of the workbook: nothing may be asked of the model about them any more. Their scenes stay until the
+    // outline without them is there.
+    private void LeaveFormerSheets()
+    {
+        foreach (var id in _outline.Sheets.Select(entry => entry.Id).Where(id => !_workbook.TrySheet(id, out _)))
+        {
+            _rulesDue.Remove(id);
+            _unshown.Remove(id);
+            _published.Remove(id);
+            _outlinedTables.Remove(id);
+            _shown = _shown.Sheet == id ? Shown.Nothing : _shown;
+            _answers = _answersSheet == id ? null : _answers;
+            _asker = _askerSheet == id ? null : _asker;
+            _looked = _looked.View.Sheet == id ? (Shown.Nothing, null) : _looked;
+        }
+    }
+
     /// <summary>Publishes the sheets that are others than their scenes, what is known of the cells in view, the outline and the status.</summary>
     /// <param name="edited">The sheets whose scenes have to be of the state of now in any case.</param>
     private void PublishChanged(IReadOnlyCollection<SheetId> edited)
     {
         foreach (var sheet in _workbook.Sheets)
         {
-            // One that is not read to its end is not changed, and is published by its read.
-            if (Scene(sheet.Id) is not { Sheet.IsComplete: true } scene)
+            // One that is not read to its end is not changed, and is published by its read. One that is new, or back again, has nothing to be read.
+            var scene = SceneOf(sheet.Id);
+            var isNew = sheet is { Kind: SheetKind.Cells, IsLoaded: true } && !_outline.TrySheet(sheet.Id, out _);
+            if (!isNew && scene is not { Sheet.IsComplete: true })
             {
                 continue;
             }
 
             try
             {
-                if (_published.GetValueOrDefault(sheet.Id) != RevisionsOf(sheet) || edited.Contains(sheet.Id))
+                if (scene is null || _published.GetValueOrDefault(sheet.Id) != RevisionsOf(sheet) || edited.Contains(sheet.Id))
                 {
                     PublishScene(sheet, int.MaxValue, preparesRules: false);
                 }
@@ -136,9 +177,16 @@ internal sealed partial class WorkbookSession
             {
                 // The change counts all the same and can be saved. It is tried again when the sheet is another one, and until then it is said that something is not shown.
                 _faultsBefore++;
+                _rulesDue.Remove(sheet.Id);
+                if (isNew)
+                {
+                    // There is nothing of it to be shown until then, so it is tried again as a step of the read.
+                    _sheetsToRead++;
+                    continue;
+                }
+
                 _published[sheet.Id] = RevisionsOf(sheet);
                 _unshown.Add(sheet.Id);
-                _rulesDue.Remove(sheet.Id);
             }
         }
 
@@ -147,10 +195,11 @@ internal sealed partial class WorkbookSession
         SetStatus();
     }
 
-    // Names and tables change with few edits, so they are listed again only then.
+    // Sheets, names and tables change with few edits, so they are listed again only then.
     private void FollowOutline()
     {
-        var hasChanged = _outlinedNames is { } names && !ReferenceEquals(names, _workbook.Names.Snapshot());
+        var hasChanged = !_outline.HasSheetsOf(_workbook);
+        hasChanged |= _outlinedNames is { } names && !ReferenceEquals(names, _workbook.Names.Snapshot());
         _outlinedNames = _workbook.Names.Snapshot();
         foreach (var sheet in _workbook.Sheets)
         {
@@ -161,8 +210,25 @@ internal sealed partial class WorkbookSession
 
         if (hasChanged)
         {
-            _outline = _outline.After(_workbook);
+            List<SheetId> former = [.. _outline.Sheets.Select(sheet => sheet.Id).Where(id => !_workbook.TrySheet(id, out _))];
+            former.ForEach(id => _former[id] = true);
+            _sheetsToRead -= former.Count(id => _outline.Sheet(id).Kind == SheetKind.Cells && !IsWhole(id));
+            _outline = _outline.After(_workbook, _sheetsToRead == 0);
+            former.ForEach(Forget);
             _isNews = true;
+        }
+    }
+
+    // Nobody finds the sheet in the outline any more. Its cells are kept by the history alone.
+    private void Forget(SheetId sheet)
+    {
+        _scenes.TryRemove(sheet, out _);
+        lock (_gate)
+        {
+            if (_failures.TryRemove(sheet, out _))
+            {
+                _failure = _failures.Values.FirstOrDefault();
+            }
         }
     }
 

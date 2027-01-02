@@ -70,10 +70,11 @@ public sealed class SheetTabStripTests
     private static CommandDefinition CommandOf(SheetsWindow window, string id) =>
         window.Ribbon.Definition!.Tabs.SelectMany(t => t.Groups).SelectMany(g => g.Commands).Single(c => c.Id == id);
 
-    private static void ClickAt(SheetsWindow window, Control control, RawInputModifiers modifiers = RawInputModifiers.None)
+    // Two clicks at one place are a double click, which is for another name: a second one goes a few pixels beside.
+    private static void ClickAt(SheetsWindow window, Control control, RawInputModifiers modifiers = RawInputModifiers.None, double dx = 0)
     {
         Layout(window);
-        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        var at = control.TranslatePoint(new Point((control.Bounds.Width / 2) + dx, control.Bounds.Height / 2), window)!.Value;
         window.MouseDown(at, MouseButton.Left, modifiers);
         window.MouseUp(at, MouseButton.Left, modifiers);
         Layout(window);
@@ -100,7 +101,7 @@ public sealed class SheetTabStripTests
 
         // The pointer is done with the tab: the arrow keys belong to the cells again, also after a click on the tab that is current.
         Assert.True(window.Workspace.Active.View.Cells.IsFocused);
-        ClickAt(window, TabOf(window, "four"));
+        ClickAt(window, TabOf(window, "four"), dx: 8);
         Assert.True(window.Workspace.Active.View.Cells.IsFocused);
     }
 

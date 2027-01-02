@@ -36,9 +36,9 @@ public sealed class AutomationNameTests
         window.HideStart();
         Layout(window);
 
-        // The cells, their two bars, and below them a tab with the two buttons that scroll the tabs.
+        // The cells, their two bars, and below them a tab with the two buttons that scroll the tabs and the one that adds a sheet.
         var page = window.Workspace.Active!.View;
-        Assert.Equal(8, page.GetVisualDescendants().OfType<Control>().Count(IsOperated));
+        Assert.Equal(9, page.GetVisualDescendants().OfType<Control>().Count(IsOperated));
         foreach (var tab in window.Ribbon.Definition!.Tabs)
         {
             window.Ribbon.ActiveTab = tab;

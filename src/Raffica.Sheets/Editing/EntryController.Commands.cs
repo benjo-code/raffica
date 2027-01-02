@@ -1,10 +1,12 @@
+using Raffica.Sheets.Documents;
 using Raffica.Sheets.Grid;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 
 namespace Raffica.Sheets.Editing;
 
-/// <summary>A change of cells that nobody types: of a command or a drag.</summary>
+/// <summary>A change of cells that nobody types, or of the sheets themselves: of a command or a drag.</summary>
+/// <param name="Sheet">The sheet of the cells, <see cref="SheetId.None"/> for a change of the sheets (<see cref="SheetCommands"/>).</param>
 /// <param name="Edit">Run by the worker. It keeps nothing of the editor.</param>
 internal sealed record CellCommand(SheetId Sheet, Func<WorkbookEditor, EditOutcome> Edit)
 {
@@ -25,12 +27,17 @@ internal sealed record CellCommand(SheetId Sheet, Func<WorkbookEditor, EditOutco
     /// <summary>What is said about the outcome in place of the refusal, or besides an edit that was made; null for nothing. Not asked when the edit was not even tried.</summary>
     public Func<EditOutcome, string?>? Tells { get; init; }
 
-    /// <summary>Whether cells get another place.</summary>
+    /// <summary>Whether cells or sheets get another place or name, or go.</summary>
     public bool Shifts { get; init; }
 
     /// <summary>Whether nothing is said when there was nothing to change.</summary>
     public bool IsSilent { get; init; }
 }
+
+/// <summary>Where the user is in a tab, and how much he has done there.</summary>
+/// <param name="Acts">What he did in the cells.</param>
+/// <param name="Opened">How many entries and commands he began.</param>
+internal readonly record struct UserPlace(SheetId Sheet, GridSelection Selection, int Acts, int Opened);
 
 // The commands and drags. They stand in one line with the entries, so all of them are made and undone in the order in which the user did them.
 internal sealed partial class EntryController
@@ -45,6 +52,9 @@ internal sealed partial class EntryController
     // The edits on their way that take longer than that, and whether it was said while cells are moved: it holds until they are shown at their places.
     private int _slow;
     private bool _isShiftSlow;
+
+    // Where the user was when he asked for each change of the sheets that is on its way.
+    private readonly List<Moment> _moments = [];
 
     // Ends when everything before was given to the worker, which then does it in this order. It never fails.
     private Task _line = Task.CompletedTask;
@@ -69,15 +79,52 @@ internal sealed partial class EntryController
     /// <summary>Which cell has an entry that was refused and waits, and why. Null when there is none.</summary>
     public string? WaitingReason => _waiting.Count > 0 ? WaitingText(_waiting[^1]) : null;
 
+    /// <summary>Where the user is in a tab. Another place later tells that he did something since.</summary>
+    public static UserPlace PlaceIn(SheetsTab tab)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        return new UserPlace(tab.ActiveSheet, tab.View.Cells.Position.Selection, tab.View.Cells.Acts, tab.EntriesIfMade?._opened ?? 0);
+    }
+
+    /// <summary>The sheet on screen was deleted, and another one was shown and named in its place: that is no way of the user, who is still where he was.</summary>
+    /// <param name="from">Where he was before.</param>
+    public void Lead(UserPlace from)
+    {
+        foreach (var moment in _place is null ? _moments : _moments.Append(_place))
+        {
+            if (moment.Place == from)
+            {
+                (moment.Place, moment.IsNamed) = (Now(), true);
+            }
+        }
+    }
+
     /// <summary>Has the worker make a change behind everything that was entered before. Nothing happens while an entry is open.</summary>
     public void Make(CellCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (_edit is not null || IsSlowlyShifting)
+        if (_edit is null && !IsSlowlyShifting)
         {
-            return;
+            _ = BeginToMake(command);
         }
+    }
 
+    /// <summary>
+    /// The same for a change of the sheets. An entry that is open is ended first and goes before it. Whoever asked is still where he was when it is done: then the sheet that
+    /// it leads to is shown.
+    /// </summary>
+    /// <returns>
+    /// What became of it, a refusal too, which was said by then. Null when it was not made: the formula that is open cannot be read and stays open, an entry before it was refused
+    /// and is open again, an edit takes long, or the workbook is closed or has a fault.
+    /// </returns>
+    public async Task<EditOutcome?> ChangeSheetsAsync(CellCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return (_edit is not null && !(Close(EntryEnd.Stay) && _edit is null)) || IsSlowlyShifting ? null : await BeginToMake(command);
+    }
+
+    private Task<EditOutcome?> BeginToMake(CellCommand command)
+    {
         var cells = _tab.View.Cells;
         _opened++;
         _untold = null;
@@ -96,8 +143,10 @@ internal sealed partial class EntryController
             _hasShifted = true;
         }
 
-        Run(MakeAsync(command, pending, typed));
+        var making = MakeAsync(command, pending, typed);
+        Run(making);
         Changed?.Invoke();
+        return making;
     }
 
     /// <summary>
@@ -143,9 +192,14 @@ internal sealed partial class EntryController
         }
     }
 
-    private async Task MakeAsync(CellCommand command, PendingEntry pending, List<PendingEntry> typed)
+    private async Task<EditOutcome?> MakeAsync(CellCommand command, PendingEntry pending, List<PendingEntry> typed)
     {
-        var moment = Now();
+        var moment = new Moment(Now());
+        if (command.Sheet == SheetId.None)
+        {
+            _moments.Add(moment);
+        }
+
         Made? made;
         try
         {
@@ -162,11 +216,12 @@ internal sealed partial class EntryController
         finally
         {
             _shifts -= command.Shifts ? 1 : 0;
+            _moments.Remove(moment);
         }
 
         if (made is null)
         {
-            return;
+            return null;
         }
 
         if (made.IsDone)
@@ -178,7 +233,11 @@ internal sealed partial class EntryController
         var note = made.Reply is { } reply && !made.IsGivenUp && !pending.IsSkipped ? command.Tells?.Invoke(reply.Outcome) : null;
         if (made.Reply is { Outcome: { IsDone: true } outcome })
         {
-            Show(command, outcome, isThere: Now() == moment && _edit is null);
+            // Whoever went on since then keeps his place, and has heard of that.
+            if (Now() == moment.Place && _edit is null)
+            {
+                Show(command, outcome, moment);
+            }
         }
         else if (!made.IsGivenUp && !pending.IsSkipped && !(made.IsDone && command.IsSilent))
         {
@@ -192,13 +251,19 @@ internal sealed partial class EntryController
         }
 
         Changed?.Invoke();
+        return pending.IsSkipped ? null : made.Reply?.Outcome;
     }
 
-    // Whoever went on since then keeps his place, and has heard of that.
-    private void Show(CellCommand command, EditOutcome outcome, bool isThere)
+    private void Show(CellCommand command, EditOutcome outcome, Moment moment)
     {
+        if (command.Sheet == SheetId.None)
+        {
+            Visit(outcome, moment);
+            return;
+        }
+
         var cells = _tab.View.Cells;
-        if (!isThere || cells.Scene is null)
+        if (cells.Scene is null)
         {
             return;
         }
@@ -213,6 +278,22 @@ internal sealed partial class EntryController
         {
             _untold = (command.Sheet, cells.Position.Selection.Input, null, cells.Position.Selection);
             FollowScene();
+        }
+    }
+
+    // The sheet that a change of the sheets leads to, or that of its undo. One that is on screen already is named only when it is what was changed, and was not named yet.
+    private void Visit(EditOutcome outcome, Moment moment)
+    {
+        if (outcome.Sheet is not { } sheet || sheet == SheetId.None || (sheet == _tab.ActiveSheet && (moment.IsNamed || sheet != outcome.EditedSheet)))
+        {
+            return;
+        }
+
+        _tab.VisitSheet(sheet);
+        if (_said == SheetsStrings.NoteTextNotKept)
+        {
+            // The way there took it back, before anybody could read it.
+            Say(_said);
         }
     }
 
@@ -275,17 +356,12 @@ internal sealed partial class EntryController
     private async Task<Made?> SendAsync(WorkbookSession session, PendingEntry pending, Func<WorkbookEditor, EditOutcome> edit, EditNeeds needs, Task<string?>? ready = null)
     {
         using var watch = new Watch(this);
+        var shown = _tab.ActiveSheet;
         try
         {
-            var reply = await InLineAsync<EditReply?>(async () => ready is not null && await ready is not null ? null : await session.EditAsync(
-                pending.Sheet,
-                editor =>
-                {
-                    var outcome = edit(editor);
-                    pending.IsMade = !pending.IsSkipped && outcome.Refusal is EditRefusal.None or EditRefusal.Nothing;
-                    return outcome;
-                },
-                needs), ready);
+            // The worker can be done already. What became of it still comes behind what the user does now: inside of it a refused entry would open again and keep him in its cell.
+            var reply = await InLineAsync<EditReply?>(async () => ready is not null && await ready is not null ? null : await Send(), ready)
+                .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
             return reply is null ? new Made(null, (await ready!)!) : new Made(reply, RefusalText.Of(reply.Outcome));
         }
         catch (OperationCanceledException)
@@ -296,8 +372,17 @@ internal sealed partial class EntryController
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // A sheet is damaged, or the edit has a fault.
-            var isDamaged = session.FailureOf(pending.Sheet) is not null || (needs == EditNeeds.AllSheets && session.Failure is not null);
+            var isDamaged = (pending.Sheet != SheetId.None && session.FailureOf(pending.Sheet) is not null) || (needs == EditNeeds.AllSheets && session.Failure is not null);
             return new Made(null, isDamaged ? SheetsStrings.RefusedNotRead : SheetsStrings.RefusedOther);
+        }
+
+        Task<EditReply> Send() => pending.Sheet == SheetId.None ? session.EditSheetsAsync(shown, Make) : session.EditAsync(pending.Sheet, Make, needs);
+
+        EditOutcome Make(WorkbookEditor editor)
+        {
+            var outcome = edit(editor);
+            pending.IsMade = !pending.IsSkipped && outcome.Refusal is EditRefusal.None or EditRefusal.Nothing;
+            return outcome;
         }
     }
 
@@ -308,6 +393,15 @@ internal sealed partial class EntryController
     {
         /// <summary>Whether the workbook is as it was wanted, also when it was so before.</summary>
         public bool IsDone => Reply is { Outcome.Refusal: EditRefusal.None or EditRefusal.Nothing };
+    }
+
+    /// <summary>Where the user was when he asked for something.</summary>
+    private sealed class Moment(UserPlace place)
+    {
+        public UserPlace Place { get; set; } = place;
+
+        /// <summary>Whether another sheet took the place of his since then, and was named.</summary>
+        public bool IsNamed { get; set; }
     }
 
     /// <summary>Counts an edit as slow when it is not done in time.</summary>

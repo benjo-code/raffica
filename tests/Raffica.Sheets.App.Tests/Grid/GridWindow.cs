@@ -91,10 +91,24 @@ internal sealed class GridWindow : IDisposable
     public bool IsWhole(string cell) => WholeRows().Contains(SheetKit.Cell(cell).Row);
 
     /// <summary>The system tells the window that another one is active now.</summary>
-    public void Deactivate()
+    public void Deactivate() => Deactivate(Window);
+
+    public static void Deactivate(Window window) => Tell(window, "Deactivated");
+
+    /// <summary>Another program is active now, as Windows tells it: behind the word to the window the control that had the keyboard loses it, to nobody.</summary>
+    public static void GoToAnotherProgram(Window window)
     {
-        var impl = Window.PlatformImpl!;
-        ((Action)impl.GetType().GetProperty("Deactivated")!.GetValue(impl)!)();
+        Tell(window, "Deactivated");
+        Tell(window, "LostFocus");
+    }
+
+    /// <summary>The window is active again, and the control that had the keyboard gets it back.</summary>
+    public static void ComeBack(Window window) => Tell(window, "Activated");
+
+    private static void Tell(Window window, string what)
+    {
+        var impl = window.PlatformImpl!;
+        ((Action)impl.GetType().GetProperty(what)!.GetValue(impl)!)();
         WindowFixture.Pump();
     }
 

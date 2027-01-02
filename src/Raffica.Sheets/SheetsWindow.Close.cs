@@ -30,6 +30,7 @@ internal sealed partial class SheetsWindow
             return;
         }
 
+        LeaveRename(tab);
         if (!NeedsWord(tab))
         {
             CloseForGood(tab);
@@ -91,6 +92,11 @@ internal sealed partial class SheetsWindow
     // The window closes when there is nothing to ask. Otherwise it stays, asks, and closes itself behind the last answer. A quit that comes during the questions is the same wish.
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (Workspace.Active is { } active)
+        {
+            LeaveRename(active);
+        }
+
         _isQuitWanted |= e.CloseReason is WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown;
         if (!_isAskingToClose && _closingTabs.Count == 0 && !Workspace.Tabs.Any(IsToBeAsked))
         {

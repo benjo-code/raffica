@@ -16,7 +16,7 @@ internal enum EditNeeds
 
 /// <summary>What became of an edit.</summary>
 /// <param name="Outcome">As the editor gave it. <see cref="EditOutcome.LeftOut"/> and the refusal are to be said to the user.</param>
-/// <param name="Sheet">The sheet that was edited: of an undo or redo the one of its step, else the one that was asked for, <see cref="SheetId.None"/> when there was none.</param>
+/// <param name="Sheet">The sheet that was edited: of an undo or redo the one of its step, of a change of the sheets the one to be shown, else the one that was asked for, <see cref="SheetId.None"/> when there was none.</param>
 /// <param name="State">The number of the workbook after it, that of the scenes that show the edit (<see cref="SheetScene.State"/>).</param>
 /// <param name="Reason">Why the formula that was typed into the one edited cell can have no result, None for any other cell.</param>
 internal sealed record EditReply(EditOutcome Outcome, SheetId Sheet, long State, NotSupported Reason)

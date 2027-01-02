@@ -4,6 +4,7 @@ using Raffica.Core.Documents;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
 using Raffica.Hosting.Saving;
+using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Model;
@@ -33,7 +34,7 @@ internal sealed partial class SheetsWindow
 
         if (!IsClosing)
         {
-            var (name, isLetter, culture) = (SheetsStrings.NewSheetName, BlankPaper.For(PaperRegion) == PaperSize.Letter, CultureInfo.CurrentCulture);
+            var (name, isLetter, culture) = (SheetsStrings.Fill(SheetsStrings.DefaultSheetName, 1), BlankPaper.For(PaperRegion) == PaperSize.Letter, CultureInfo.CurrentCulture);
             await Flow.NewAsync(() => WorkbookSession.NewAsync(name, isLetter, culture, DateOnly.FromDateTime(DateTime.Now)));
         }
     }
@@ -52,7 +53,7 @@ internal sealed partial class SheetsWindow
         : tab.Session.Csv is { RowsNotLoaded: > 0 } ? SheetsStrings.ReasonPartNotSaved
         : tab.Session is { Csv: not null, Failure: not null } ? SheetsStrings.SaveNotRead
         : tab.IsRereading ? SheetsStrings.SheetLoading
-        : id == SheetsCommandIds.SaveAs || tab.IsDirty || tab.Path is null || tab.EntriesIfMade?.HasAny == true ? null
+        : id == SheetsCommandIds.SaveAs || tab.IsDirty || tab.Path is null || tab.EntriesIfMade?.HasAny == true || tab.View.SheetTabs is SheetTabStrip { NameBox: not null } ? null
         : SheetsStrings.ReasonNothingToSave;
 
     // ---- what a save asks and says ----
@@ -180,7 +181,7 @@ internal sealed partial class SheetsWindow
             return string.Empty;
         }
 
-        var sheet = failure.Sheet == tab.ActiveSheet ? null : tab.Session.Outline.Sheet(failure.Sheet).Name;
+        var sheet = failure.Sheet == tab.ActiveSheet || !tab.Outline.TrySheet(failure.Sheet, out var other) ? null : other.Name;
         return Editing.ReferencePointer.Of(new Model.CellRange(failure.Cell, failure.Cell), sheet) ?? failure.Cell.ToString();
     }
 

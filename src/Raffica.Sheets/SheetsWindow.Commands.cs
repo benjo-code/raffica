@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Raffica.Hosting.Input;
+using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Editing;
 using Raffica.Shell.Frame;
@@ -45,16 +46,27 @@ internal sealed partial class SheetsWindow
     /// </summary>
     internal void RunCommand(string id, object? payload = null)
     {
-        if (IsClosing)
+        // First: the name that is being typed can be what there is to save.
+        if (IsClosing || Workspace.Active?.View.SheetTabs is SheetTabStrip strip && !strip.TryEndRename())
         {
             return;
         }
 
         if (!DefinitionOf(id).IsEnabled)
         {
-            // Off for a moment only, which a key or a list that was open already does not show.
-            if ((EditCommands.ChangesCells(id) || id == SheetsCommandIds.CalculateNow) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            if (Workspace.Active is not { } tab)
             {
+                return;
+            }
+
+            if (SheetCommands.ChangesSheets(id))
+            {
+                // Shift+F11 works wherever the keyboard is, and a key has no tooltip.
+                tab.Refuse(() => SheetCommands.ReasonOf(tab, id, tab.ActiveSheet));
+            }
+            else if ((EditCommands.ChangesCells(id) || id == SheetsCommandIds.CalculateNow) && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            {
+                // Off for a moment only, which a key or a list that was open already does not show.
                 tab.Note(reason);
             }
 
@@ -78,6 +90,7 @@ internal sealed partial class SheetsWindow
         LeftIndex.RefreshStates();
         NavigatorHost.RefreshStates();
         Status.RefreshStates();
+        (Workspace.Active?.View.SheetTabs as SheetTabStrip)?.RefreshStates();
         Start.RefreshStates();
         _menuStatesChanged?.Invoke();
         CommandStatesMeasured?.Invoke(Stopwatch.GetElapsedTime(from).TotalMilliseconds);
@@ -113,6 +126,11 @@ internal sealed partial class SheetsWindow
         foreach (var id in SheetsCommandCatalog.Commands.Select(c => c.Id).Where(id => EditCommands.ChangesCells(id) && !Actions.ContainsKey(id)))
         {
             Actions[id] = value => ChangeCells(id, value as string);
+        }
+
+        foreach (var id in SheetsCommandCatalog.Commands.Select(c => c.Id).Where(SheetCommands.ChangesSheets))
+        {
+            Actions[id] = _ => ChangeActiveSheet(id);
         }
 
         Actions[SheetsCommandIds.GoTo] = _ => FocusNameBox();

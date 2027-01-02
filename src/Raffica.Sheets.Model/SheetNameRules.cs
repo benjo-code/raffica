@@ -43,21 +43,29 @@ public static class SheetNameRules
     /// <param name="self">The sheet that gets the name, which may change its case; null for a new one.</param>
     public static SheetNameProblem Check(string name, Workbook workbook, SheetId? self)
     {
-        ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(workbook);
+        return Check(name, workbook.Sheets.Where(sheet => sheet.Id != self).Select(sheet => sheet.Name));
+    }
+
+    /// <summary>The same for whoever has no workbook.</summary>
+    /// <param name="name">The name.</param>
+    /// <param name="others">The names of all other sheets, the hidden ones included.</param>
+    public static SheetNameProblem Check(string name, IEnumerable<string> others)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(others);
         return name.Length == 0 ? SheetNameProblem.Empty
             : name.Length > MaxLength ? SheetNameProblem.TooLong
             : name.AsSpan().ContainsAny(s_refused) ? SheetNameProblem.Character
             : name[0] == '\'' || name[^1] == '\'' ? SheetNameProblem.Apostrophe
-            : IsTaken(name, workbook, self) ? SheetNameProblem.Taken
+            : IsTaken(name, others) ? SheetNameProblem.Taken
             : SheetNameProblem.None;
     }
 
     // Excel's case decides which names it takes for the same. Formulas find a sheet by the case of .NET, which knows some letters more: two such names would be one sheet to them.
-    private static bool IsTaken(string name, Workbook workbook, SheetId? self)
+    private static bool IsTaken(string name, IEnumerable<string> others)
     {
         var folded = ExcelCase.ForSearch(name);
-        return workbook.Sheets.Any(sheet => sheet.Id != self
-            && (string.Equals(sheet.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ExcelCase.ForSearch(sheet.Name), folded, StringComparison.Ordinal)));
+        return others.Any(other => string.Equals(other, name, StringComparison.OrdinalIgnoreCase) || string.Equals(ExcelCase.ForSearch(other), folded, StringComparison.Ordinal));
     }
 }

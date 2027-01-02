@@ -8,6 +8,9 @@ internal sealed record SessionSeams
     /// <summary>Called by the worker after it published something, <see cref="WorkbookSession.Changed"/> included. The token ends when something else is to be done.</summary>
     public Action<CancellationToken>? AfterPublish { get; init; }
 
+    /// <summary>Called on the thread that has just given the worker something to do, with what becomes of it, before that thread goes on.</summary>
+    public Action<Task>? AfterAsked { get; init; }
+
     /// <summary>The milliseconds by which the worker shares its time.</summary>
     public Func<double>? Clock { get; init; }
 

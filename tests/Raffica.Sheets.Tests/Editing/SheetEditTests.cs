@@ -300,7 +300,7 @@ public sealed partial class SheetEditTests
             else
             {
                 var outcome = DoUndoRedo(book, Move);
-                Assert.Equal(book.Workbook.FirstSheetToShow(), outcome.Sheet);
+                Assert.Equal(book.Workbook.SheetToShow(), outcome.Sheet);
             }
 
             Assert.True(after == OrderOf(book), $"{sheet} {argument} in {before}: {OrderOf(book)}, Excel: {after}");
@@ -327,8 +327,62 @@ public sealed partial class SheetEditTests
             var outcome = DoUndoRedo(book, () => Delete(book, sheet));
 
             Assert.True(after == OrderOf(book), $"{sheet} of {before}: {OrderOf(book)}, Excel: {after}");
-            Assert.Equal(book.Workbook.FirstSheetToShow(), outcome.Sheet);
+            Assert.Equal(book.Workbook.SheetToShow(), outcome.Sheet);
             Assert.NotEqual(deleted, outcome.Sheet);
+        }
+    }
+
+    // A chart sheet is a place to be led to as well; a hidden sheet is none.
+    [Theory]
+    [InlineData("A/*{K}/B", "add", "K", "New", "K", "New")]
+    [InlineData("*A/{K}/B", "rename", "K", "A", "K", "K")]
+    [InlineData("*A/{K}/B", "move", "K", "K", "K", "K")]
+    [InlineData("A/*{K}/B", "delete", "K", "B", "K", "B")]
+    [InlineData("A/B/*{K}", "delete", "A", "K", "A", "K")]
+    [InlineData("*A/(H)", "rename", "H", "A", "A", "A")]
+    public void AnEditLeadsToASheetAndNamesTheOneItWasAbout(string before, string edit, string sheet, string shown, string undone, string redone)
+    {
+        var book = Book(before);
+        var ids = book.Workbook.Sheets.ToDictionary(each => each.Name, each => each.Id);
+        ids.Add("New", book.Workbook.NextId);
+        var edited = ids[edit == "add" ? "New" : sheet];
+
+        AssertLeadsTo(shown, edit switch
+        {
+            "add" => book.Editor.AddSheet(2, "New"),
+            "rename" => Rename(book, sheet, "Other"),
+            "move" => book.Editor.MoveSheet(edited, 0),
+            _ => Delete(book, sheet),
+        });
+        AssertLeadsTo(undone, book.Editor.Undo());
+        AssertLeadsTo(redone, book.Editor.Redo());
+
+        // An edit of cells is about no sheet.
+        var typed = book.Editor.Enter(ids[before.Contains("A/B", StringComparison.Ordinal) ? "B" : "A"], new CellRef(0, 0), "1", CultureInfo.InvariantCulture);
+        Done(typed);
+        Assert.Equal((null, null), (typed.Sheet, typed.EditedSheet));
+
+        void AssertLeadsTo(string name, EditOutcome outcome)
+        {
+            Done(outcome);
+            Assert.Equal((ids[name], edited), (outcome.Sheet, outcome.EditedSheet));
+        }
+    }
+
+    // Cells whose formulas are written anew are nothing the user edited.
+    [Fact]
+    public void AChangeOfTheSheetsNamesNoCells()
+    {
+        var book = Book("*A/B");
+        Done(book.Editor.Enter(Id(book, "B"), new CellRef(8, 2), "=A!A1", CultureInfo.InvariantCulture));
+        foreach (var edit in new Func<EditOutcome>[] { () => Rename(book, "A", "Other"), () => Delete(book, "Other") })
+        {
+            EditOutcome[] outcomes = [edit(), book.Editor.Undo(), book.Editor.Redo()];
+            Assert.All(outcomes, outcome =>
+            {
+                Done(outcome);
+                Assert.Empty(outcome.Changed);
+            });
         }
     }
 

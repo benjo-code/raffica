@@ -202,7 +202,7 @@ internal sealed partial class EntryController : IOpenEntry
             return;
         }
 
-        var sheet = _tab.ActiveSheet == edit.Sheet ? null : _tab.Session.Outline.Sheet(_tab.ActiveSheet).Name;
+        var sheet = _tab.ActiveSheet == edit.Sheet ? null : _tab.Outline.Sheet(_tab.ActiveSheet).Name;
         if (ReferencePointer.Of(range, sheet) is { } reference)
         {
             edit.Point(reference);
@@ -288,6 +288,22 @@ internal sealed partial class EntryController : IOpenEntry
         if (IsHere && hadFocus)
         {
             Focus();
+        }
+    }
+
+    /// <summary>The sheets, names or tables are others. What the user has typed for a sheet that is gone has no cell any more, and he is told that it is lost.</summary>
+    public void FollowOutline()
+    {
+        var isLost = _waiting.RemoveAll(each => !_tab.Outline.TrySheet(each.Sheet, out _)) > 0;
+        if (_edit is { } edit && !_tab.Outline.TrySheet(edit.Sheet, out _))
+        {
+            isLost = true;
+            Hide();
+        }
+
+        if (isLost)
+        {
+            Say(SheetsStrings.NoteTextNotKept);
         }
     }
 
@@ -445,6 +461,11 @@ internal sealed partial class EntryController : IOpenEntry
         {
             Tell(reply, pending, entry);
         }
+        else if (!_tab.Outline.TrySheet(entry.Sheet, out _))
+        {
+            // Its sheet was deleted in front of it: there is no cell where it could be edited.
+            Say(SheetsStrings.NoteTextNotKept);
+        }
         else if (_edit is null && (_tab.View.Cells.IsFocused || made.IsGivenUp) && Now() == moment)
         {
             BringBack(entry with { Reason = made.Reason });
@@ -461,7 +482,7 @@ internal sealed partial class EntryController : IOpenEntry
     }
 
     // Another one afterwards tells that the user went to another place, pressed a key in the cells or began another entry.
-    private (SheetId Sheet, GridSelection Selection, int Acts, int Opened) Now() => (_tab.ActiveSheet, _tab.View.Cells.Position.Selection, _tab.View.Cells.Acts, _opened);
+    private UserPlace Now() => PlaceIn(_tab);
 
     // Once for several entries that were typed one after the other: about the last one.
     private void Tell(EditReply reply, PendingEntry pending, Refused entry)
@@ -570,7 +591,8 @@ internal sealed partial class EntryController : IOpenEntry
 
     private string WaitingText(Refused entry)
     {
-        var sheet = entry.Sheet == _tab.ActiveSheet ? null : _tab.Session.Outline.Sheet(entry.Sheet).Name;
+        // The sheet can be gone while another one is being shown, and the entry goes with it right after that.
+        var sheet = entry.Sheet == _tab.ActiveSheet || !_tab.Outline.TrySheet(entry.Sheet, out var other) ? null : other.Name;
         var cell = ReferencePointer.Of(new CellRange(entry.Cell, entry.Cell), sheet) ?? entry.Cell.ToString();
         return SheetsStrings.Fill(SheetsStrings.NoteEntryWaits, cell).Replace("{1}", entry.Reason, StringComparison.Ordinal);
     }

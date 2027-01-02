@@ -39,7 +39,6 @@ internal static class NavigatorRows
     {
         ArgumentNullException.ThrowIfNull(outline);
         var sheets = outline.Sheets;
-        var byId = sheets.ToDictionary(s => s.Id);
 
         // A formula is a place only when it says so itself: another name or a table in it does not count.
         var places = outline with { Names = [], Tables = [] };
@@ -49,8 +48,8 @@ internal static class NavigatorRows
         AddFirst(NavigatorGroup.Names, [.. outline.Names.Where(n => !n.IsHidden)], n => RowOf(
             NavigatorGroup.Names, TextOf(n), Plain(n.Formula), NameBoxTarget.Parse(n.Formula, places, n.Sheet ?? SheetId.None)));
         AddFirst(NavigatorGroup.Tables, outline.Tables, t => RowOf(
-            NavigatorGroup.Tables, Plain(t.Name), $"{SheetWording.NameOf(byId[t.Sheet])}!{t.Range}", new GoToTarget(t.Sheet, t.Range)));
-        rows.AddRange(outline.SheetsWithDrawings.Select(id => RowOf(NavigatorGroup.Drawings, SheetWording.NameOf(byId[id]), null, new GoToTarget(id, default))));
+            NavigatorGroup.Tables, Plain(t.Name), $"{SheetWording.NameOf(outline.Sheet(t.Sheet))}!{t.Range}", new GoToTarget(t.Sheet, t.Range)));
+        rows.AddRange(outline.SheetsWithDrawings.Select(id => RowOf(NavigatorGroup.Drawings, SheetWording.NameOf(outline.Sheet(id)), null, new GoToTarget(id, default))));
         rows.AddRange(sheets.Where(s => s.Visibility != SheetVisibility.Visible).Select(s => new NavigatorRow(NavigatorGroup.Hidden, SheetWording.NameOf(s), SheetsStrings.NavigatorSheet, null, SheetsStrings.NoteEntryHidden)));
         AddFirst(NavigatorGroup.Hidden, [.. outline.Names.Where(n => n.IsHidden)], n => new NavigatorRow(NavigatorGroup.Hidden, TextOf(n), SheetsStrings.NavigatorName, null, SheetsStrings.NoteEntryHidden));
         if (outline.ExternalLinks > 0)
@@ -78,14 +77,14 @@ internal static class NavigatorRows
         // The name box refuses the same places with the same words.
         NavigatorRow RowOf(NavigatorGroup group, string text, string? detail, GoToTarget? target)
         {
-            var reason = target is { } place ? SheetWording.RefusalOf(byId[place.Sheet]) : SheetsStrings.NoteEntryWithoutCells;
+            var reason = target is { } place ? SheetWording.RefusalOf(outline.Sheet(place.Sheet)) : SheetsStrings.NoteEntryWithoutCells;
             return new NavigatorRow(group, text, detail, reason is null ? target : null, reason);
         }
 
         string TextOf(NameEntry name)
         {
             var text = Plain(name.Name.StartsWith(OwnNamePrefix, StringComparison.Ordinal) ? name.Name[OwnNamePrefix.Length..] : name.Name);
-            return name.Sheet is { } sheet ? $"{text} ({SheetWording.NameOf(byId[sheet])})" : text;
+            return name.Sheet is { } sheet ? $"{text} ({SheetWording.NameOf(outline.Sheet(sheet))})" : text;
         }
     }
 

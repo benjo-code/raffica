@@ -166,7 +166,7 @@ public sealed partial class WorkbookEditor(Workbook workbook, Calculator calcula
                 return [.. freed.Union(step.Moved?.Told ?? step.Sheets?.Told ?? [])];
             },
             accept);
-        return step.Sheets is { } edited && outcome.Refusal == EditRefusal.None ? outcome with { Sheet = ShownAfter(edited.Sheet) } : outcome;
+        return step.Sheets is { } edited && outcome.Refusal == EditRefusal.None ? outcome with { Sheet = ShownAfter(edited.Sheet), EditedSheet = edited.Sheet } : outcome;
     }
 
     // The steps before would be undone from another workbook than the one they left.

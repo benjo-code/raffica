@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Xml;
+using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
 
 namespace Raffica.Sheets.Reading;
@@ -13,6 +15,7 @@ internal sealed record TableEntry(SheetId Sheet, string Name, CellRange Range);
 internal sealed record NameEntry(string Name, SheetId? Sheet, string Formula, bool IsHidden);
 
 /// <summary>What a workbook consists of. Immutable: any thread may read it. Sheets, names and external links are there from the start.</summary>
+/// <param name="Sheets">The sheets in their order.</param>
 /// <param name="Tables">The tables of the sheets that were read to their end, in the order of the sheets.</param>
 /// <param name="SheetsWithDrawings">The sheets of cells, of those read to their end, that hold a chart, picture or shape. Notes are none, and a chart sheet is told by its kind.</param>
 /// <param name="ExternalLinks">The number of other workbooks this one refers to.</param>
@@ -25,11 +28,65 @@ internal sealed record WorkbookOutline(
     int ExternalLinks,
     bool IsComplete)
 {
+    // Where each sheet stands, made by whoever asks first; two threads can make the same one.
+    private Dictionary<SheetId, int>? _places;
+
     public static WorkbookOutline Empty { get; } = new([], [], [], [], 0, false);
+
+    /// <summary>The sheets in their order.</summary>
+    public IReadOnlyList<SheetEntry> Sheets
+    {
+        get;
+        init => (field, _places) = (value, null);
+    } = Sheets;
+
+    /// <summary>What is shown in the place of a sheet that is gone: the active sheet of the workbook, or the first one of cells. <see cref="SheetId.None"/> for none.</summary>
+    public SheetId SheetToShow { get; private init; }
+
+    /// <summary>Why the sheets can never be changed: the structure is protected, or the workbook is shared. <see cref="EditRefusal.None"/> when they can.</summary>
+    public EditRefusal SheetsLock { get; private init; }
 
     /// <summary>The sheet with this id.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The workbook has no such sheet.</exception>
-    public SheetEntry Sheet(SheetId id) => Sheets.FirstOrDefault(sheet => sheet.Id == id) ?? throw new ArgumentOutOfRangeException(nameof(id));
+    public SheetEntry Sheet(SheetId id) => TrySheet(id, out var sheet) ? sheet : throw new ArgumentOutOfRangeException(nameof(id));
+
+    /// <summary>The sheet with this id. False for one that was deleted.</summary>
+    public bool TrySheet(SheetId id, [NotNullWhen(true)] out SheetEntry? sheet)
+    {
+        sheet = PlaceOf(id) is >= 0 and var at ? Sheets[at] : null;
+        return sheet is not null;
+    }
+
+    /// <summary>Where a sheet stands in <see cref="Sheets"/>, -1 when it is not there.</summary>
+    public int PlaceOf(SheetId id)
+    {
+        if (_places is not { } places)
+        {
+            places = new Dictionary<SheetId, int>(Sheets.Count);
+            for (var at = 0; at < Sheets.Count; at++)
+            {
+                places[Sheets[at].Id] = at;
+            }
+
+            _places = places;
+        }
+
+        return places.TryGetValue(id, out var place) ? place : -1;
+    }
+
+    /// <summary>The visible sheet directly to the right (1) or left (-1) of one, <see cref="SheetId.None"/> for none. To the right of a sheet that is not there is the first one.</summary>
+    public SheetId NeighborOf(SheetId id, int step)
+    {
+        for (var at = PlaceOf(id) + step; at >= 0 && at < Sheets.Count; at += step)
+        {
+            if (Sheets[at].Visibility == SheetVisibility.Visible)
+            {
+                return Sheets[at].Id;
+            }
+        }
+
+        return SheetId.None;
+    }
 
     /// <summary>The outline of a workbook of which no sheet was read yet.</summary>
     public static WorkbookOutline Of(Workbook workbook) => new(
@@ -38,7 +95,11 @@ internal sealed record WorkbookOutline(
         [],
         [],
         workbook.Unknown.Elements.Where(e => e.LocalName == "externalReferences").Sum(e => ReferencesIn(e.Xml)),
-        !workbook.Sheets.Any(s => s.Kind == SheetKind.Cells));
+        !workbook.Sheets.Any(s => s.Kind == SheetKind.Cells))
+    {
+        SheetToShow = workbook.FirstSheetToShow(),
+        SheetsLock = WorkbookEditor.LockOfSheets(workbook),
+    };
 
     /// <summary>The outline with what a read step found out about a sheet.</summary>
     public WorkbookOutline With(Worksheet sheet, bool isComplete)
@@ -51,12 +112,12 @@ internal sealed record WorkbookOutline(
 
         if (sheet.IsLoaded && sheet.Tables.Count > 0)
         {
-            var before = Sheets.Take(sheet.Index).Select(s => s.Id).ToHashSet();
+            var before = Sheets.Take(PlaceOf(sheet.Id)).Select(s => s.Id).ToHashSet();
             var others = Tables.Where(t => t.Sheet != sheet.Id).ToLookup(t => before.Contains(t.Sheet));
             outline = outline with { Tables = [.. others[true], .. TablesOf(sheet), .. others[false]] };
         }
 
-        if (sheet.IsLoaded && sheet.Unknown.Elements.Any(e => e.LocalName == "drawing"))
+        if (HasDrawing(sheet))
         {
             var drawn = SheetsWithDrawings.Append(sheet.Id).ToHashSet();
             outline = outline with { SheetsWithDrawings = [.. Sheets.Select(s => s.Id).Where(drawn.Contains)] };
@@ -65,12 +126,22 @@ internal sealed record WorkbookOutline(
         return outline.IsComplete == isComplete ? outline : outline with { IsComplete = isComplete };
     }
 
-    /// <summary>The outline after an edit that changed names or tables. The sheets and what lies on them stay.</summary>
-    public WorkbookOutline After(Workbook workbook) => this with
+    /// <summary>Whether the sheets of the workbook are these, in this order and with these names.</summary>
+    public bool HasSheetsOf(Workbook workbook) => workbook.Sheets.Select(EntryOf).SequenceEqual(Sheets);
+
+    /// <summary>The outline after an edit that changed the sheets, names or tables.</summary>
+    /// <param name="isComplete">As <see cref="IsComplete"/>.</param>
+    public WorkbookOutline After(Workbook workbook, bool isComplete) => this with
     {
+        Sheets = HasSheetsOf(workbook) ? Sheets : [.. workbook.Sheets.Select(EntryOf)],
         Names = NamesOf(workbook),
         Tables = [.. workbook.Sheets.Where(sheet => sheet.IsLoaded).SelectMany(TablesOf)],
+        SheetsWithDrawings = [.. workbook.Sheets.Where(HasDrawing).Select(sheet => sheet.Id)],
+        SheetToShow = workbook.SheetToShow(),
+        IsComplete = isComplete,
     };
+
+    private static bool HasDrawing(Worksheet sheet) => sheet is { Kind: SheetKind.Cells, IsLoaded: true } && sheet.Unknown.Elements.Any(e => e.LocalName == "drawing");
 
     private static IReadOnlyList<NameEntry> NamesOf(Workbook workbook) => [.. workbook.Names.Select(n => new NameEntry(n.Name, n.Sheet, n.Formula, n.Hidden))];
 
