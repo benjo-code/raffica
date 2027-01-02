@@ -206,6 +206,8 @@ internal static class SheetsStrings
     public static string CloseSheetNotes => Table.Get("CloseSheetNotes");
     public static string SheetNotesName => Table.Get("SheetNotesName");
     public static string SheetTabsName => Table.Get("SheetTabsName");
+    public static string AddSheetBehind => Table.Get("AddSheetBehind");
+    public static string SheetNameBoxName => Table.Get("SheetNameBoxName");
     public static string ScrollSheetTabsLeft => Table.Get("ScrollSheetTabsLeft");
     public static string ScrollSheetTabsRight => Table.Get("ScrollSheetTabsRight");
     public static string ReasonFirstSheet => Table.Get("ReasonFirstSheet");

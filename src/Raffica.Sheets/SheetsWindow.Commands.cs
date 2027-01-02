@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Raffica.Hosting.Input;
+using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Editing;
 using Raffica.Shell.Frame;
@@ -45,7 +46,8 @@ internal sealed partial class SheetsWindow
     /// </summary>
     internal void RunCommand(string id, object? payload = null)
     {
-        if (IsClosing)
+        // First: the name that is being typed can be what there is to save.
+        if (IsClosing || Workspace.Active?.View.SheetTabs is SheetTabStrip strip && !strip.TryEndRename())
         {
             return;
         }
@@ -78,6 +80,7 @@ internal sealed partial class SheetsWindow
         LeftIndex.RefreshStates();
         NavigatorHost.RefreshStates();
         Status.RefreshStates();
+        (Workspace.Active?.View.SheetTabs as SheetTabStrip)?.RefreshStates();
         Start.RefreshStates();
         _menuStatesChanged?.Invoke();
         CommandStatesMeasured?.Invoke(Stopwatch.GetElapsedTime(from).TotalMilliseconds);

@@ -4,6 +4,7 @@ using Raffica.Core.Documents;
 using Raffica.Hosting;
 using Raffica.Hosting.Cards;
 using Raffica.Hosting.Saving;
+using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
 using Raffica.Sheets.Documents;
 using Raffica.Sheets.Model;
@@ -52,7 +53,7 @@ internal sealed partial class SheetsWindow
         : tab.Session.Csv is { RowsNotLoaded: > 0 } ? SheetsStrings.ReasonPartNotSaved
         : tab.Session is { Csv: not null, Failure: not null } ? SheetsStrings.SaveNotRead
         : tab.IsRereading ? SheetsStrings.SheetLoading
-        : id == SheetsCommandIds.SaveAs || tab.IsDirty || tab.Path is null || tab.EntriesIfMade?.HasAny == true ? null
+        : id == SheetsCommandIds.SaveAs || tab.IsDirty || tab.Path is null || tab.EntriesIfMade?.HasAny == true || tab.View.SheetTabs is SheetTabStrip { NameBox: not null } ? null
         : SheetsStrings.ReasonNothingToSave;
 
     // ---- what a save asks and says ----

@@ -89,6 +89,19 @@ internal static class SheetCommands
             : new EditOutcome(EditRefusal.SheetName, []) { NameProblem = SheetNameProblem.Character });
     }
 
+    /// <summary>
+    /// What is wrong with a name for a sheet, as far as the sheets on screen tell, or null. What only the formulas tell is refused by the edit, and while another one is on its way nobody
+    /// knows which names there will be.
+    /// </summary>
+    public static string? ReasonAgainst(SheetsTab tab, SheetId sheet, string name)
+    {
+        ArgumentNullException.ThrowIfNull(tab);
+        return tab.EntriesIfMade?.IsUnderWay != true
+            && SheetNameRules.Check(name, tab.Outline.Sheets.Where(other => other.Id != sheet).Select(other => other.Name)) is var problem and not SheetNameProblem.None
+            ? RefusalText.Of(problem)
+            : null;
+    }
+
     public static CellCommand Delete(SheetsTab tab, SheetId sheet) => Of(tab, sheet, (editor, _) => editor.DeleteSheet(sheet));
 
     /// <summary>Moves a sheet to a place among all sheets, the hidden ones included, counted without it.</summary>

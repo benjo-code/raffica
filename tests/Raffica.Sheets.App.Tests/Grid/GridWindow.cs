@@ -91,9 +91,11 @@ internal sealed class GridWindow : IDisposable
     public bool IsWhole(string cell) => WholeRows().Contains(SheetKit.Cell(cell).Row);
 
     /// <summary>The system tells the window that another one is active now.</summary>
-    public void Deactivate()
+    public void Deactivate() => Deactivate(Window);
+
+    public static void Deactivate(Window window)
     {
-        var impl = Window.PlatformImpl!;
+        var impl = window.PlatformImpl!;
         ((Action)impl.GetType().GetProperty("Deactivated")!.GetValue(impl)!)();
         WindowFixture.Pump();
     }

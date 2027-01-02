@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using Raffica.Sheets.Bars;
 using Raffica.Sheets.Commands;
@@ -150,6 +151,7 @@ internal sealed partial class SheetsWindow
             ShowSheet(tab, sheet);
             FocusDocument(evenFromAnotherPart: true);
         };
+        AttachChanges(tab, strip);
         tab.Changed += Show;
         Show();
 
@@ -175,6 +177,73 @@ internal sealed partial class SheetsWindow
 
     // ---- changes of the sheets ----
 
+    private void AttachChanges(SheetsTab tab, SheetTabStrip strip)
+    {
+        strip.ReasonOfAdd = () => SheetCommands.ReasonOf(tab);
+        strip.ReasonOf = (sheet, id) => SheetCommands.ReasonOf(tab, id, sheet);
+        strip.ReasonAgainst = (sheet, name) => SheetCommands.ReasonAgainst(tab, sheet, name);
+        strip.NameRefused += reason => Refuse(tab, reason);
+        strip.AddRequested += () => Run(SheetCommands.ReasonOf(tab), () => SheetCommands.Add(tab, isBehind: true));
+        strip.MoveRequested += (sheet, to) => Run(SheetCommands.ReasonOf(tab), () => SheetCommands.Move(tab, sheet, to));
+        strip.MenuCommand += (sheet, id) =>
+        {
+            if (SheetCommands.ReasonOf(tab, id, sheet) is { } reason)
+            {
+                Refuse(tab, reason);
+            }
+            else
+            {
+                ChangeSheet(tab, id, sheet);
+            }
+        };
+        strip.RenameChanged += RefreshCommandStates;
+        strip.RenameEnding += isGivenUp =>
+        {
+            // At once: what is typed behind Enter is meant for the cells.
+            _paneFocus.Follow(DocumentPane);
+            tab.View.Cells.Focus();
+            if (isGivenUp)
+            {
+                // With the name it is over why it was refused.
+                tab.Note(null);
+            }
+        };
+        strip.RenameRequested += (sheet, name) => _ = GuardAsync(() => RenameAsync(tab, strip, sheet, name));
+
+        void Run(string? reason, Func<CellCommand> command)
+        {
+            FocusDocument(evenFromAnotherPart: true);
+            if (reason is null)
+            {
+                _ = tab.Entries.ChangeSheetsAsync(command());
+            }
+            else
+            {
+                Refuse(tab, reason);
+            }
+        }
+    }
+
+    // What was pressed also showed the sheet of its tab, and the first cells of a sheet take away what was said about those before: it is said again when they come.
+    private static void Refuse(SheetsTab tab, string reason)
+    {
+        tab.Note(reason);
+        var (cells, sheet) = (tab.View.Cells, tab.ActiveSheet);
+        if (cells.Scene is null)
+        {
+            cells.SelectionChanged += Again;
+        }
+
+        void Again()
+        {
+            cells.SelectionChanged -= Again;
+            if (tab.ActiveSheet == sheet)
+            {
+                tab.Note(reason);
+            }
+        }
+    }
+
     private void ChangeActiveSheet(string id)
     {
         if (Workspace.Active is { } tab)
@@ -197,14 +266,36 @@ internal sealed partial class SheetsWindow
         }
     }
 
-    // An entry that is open ends first, as before every other change of the sheets, and one that was refused needs the keyboard itself.
+    // An entry that is open ends first, as before every other change of the sheets, and one that was refused needs the keyboard itself. So does whoever went on while this waited.
     private async Task BeginRenameAsync(SheetsTab tab, SheetId sheet)
     {
-        if (await EndEntriesAsync(tab) && !IsClosing && !IsStartShown && !Host.IsOpen && ReferenceEquals(Workspace.Active, tab))
+        var ending = EndEntriesAsync(tab);
+        var (place, hasWaited) = (EntryController.PlaceIn(tab), !ending.IsCompleted);
+        if (await ending && MayNameSheets(tab) && !(hasWaited && (EntryController.PlaceIn(tab) != place || FocusedElement() is TextBox)))
         {
             (tab.View.SheetTabs as SheetTabStrip)?.BeginRename(sheet);
         }
     }
+
+    // Most names are refused before the box closes. This is for what only the worker knows: the box comes back with the name, unless the user has gone on.
+    private async Task RenameAsync(SheetsTab tab, SheetTabStrip strip, SheetId sheet, string name)
+    {
+        if (tab.IsClosed)
+        {
+            return;
+        }
+
+        var renaming = tab.Entries.ChangeSheetsAsync(SheetCommands.Rename(tab, sheet, name));
+        var place = EntryController.PlaceIn(tab);
+        if (await renaming is { Refusal: EditRefusal.SheetName } && MayNameSheets(tab) && tab.View.Cells.IsFocused && EntryController.PlaceIn(tab) == place)
+        {
+            strip.BeginRename(sheet, name);
+        }
+    }
+
+    private bool MayNameSheets(SheetsTab tab) => !IsClosing && !IsStartShown && !Host.IsOpen && ReferenceEquals(Workspace.Active, tab);
+
+    private static void LeaveRename(SheetsTab tab) => (tab.View.SheetTabs as SheetTabStrip)?.LeaveRename();
 
     private static string? ReasonOfStep(SheetsTab tab, string id)
     {

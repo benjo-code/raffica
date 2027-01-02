@@ -573,6 +573,12 @@
   <data name="ScrollSheetTabsRight" xml:space="preserve">
     <value>Blattregister nach rechts verschieben</value>
   </data>
+  <data name="AddSheetBehind" xml:space="preserve">
+    <value>Neues Blatt hinter diesem</value>
+  </data>
+  <data name="SheetNameBoxName" xml:space="preserve">
+    <value>Name des Blatts</value>
+  </data>
   <data name="ReasonFirstSheet" xml:space="preserve">
     <value>Das ist das erste Blatt.</value>
   </data>

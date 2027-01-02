@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Shell.Controls;
+using Raffica.Shell.Frame;
 
 namespace Raffica.Sheets.Bars;
 
@@ -24,12 +25,18 @@ internal sealed record SheetTabModel(SheetId Sheet, string Name);
 
 /// <summary>
 /// The tabs of the visible sheets under the cells, in the order of the file. Only those in view exist, so a workbook can have thousands. When they do not fit two buttons at the left scroll them.
+/// The sheets are managed here too: with the button behind the tabs, their menu, a box for the name and a drag. The strip only says what the user wants; none of these parts exists before it is used.
 /// </summary>
-internal sealed class SheetTabStrip : UserControl
+internal sealed partial class SheetTabStrip : UserControl
 {
     private readonly StackPanel _buttons;
+
+    // The row of the tabs, and over it the box for a name and the line of a drag.
+    private readonly Panel _parts;
+    private readonly TranslateTransform _addPlace = new();
     private IReadOnlyList<SheetEntry>? _sheets;
     private List<SheetTabModel> _tabs = [];
+    private SheetId _active;
     private int _current = -1;
     private bool _isShowing;
     private bool _isBringingCurrent;
@@ -42,20 +49,37 @@ internal sealed class SheetTabStrip : UserControl
         List.CurrentClicked += Choose;
         List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => ShowButtons());
         List.RoomChanging += KeepCurrentInView;
-        Back = ScrollButton("ChevronLeft", SheetsStrings.ScrollSheetTabsLeft, () => ScrollTo(isForward: false));
-        Forward = ScrollButton("ChevronRight", SheetsStrings.ScrollSheetTabsRight, () => ScrollTo(isForward: true));
+        List.LayoutUpdated += (_, _) => PlaceAdd();
+        Back = IconButton<ScrollTabsButton>("ChevronLeft", SheetsStrings.ScrollSheetTabsLeft, () => ScrollTo(isForward: false));
+        Forward = IconButton<ScrollTabsButton>("ChevronRight", SheetsStrings.ScrollSheetTabsRight, () => ScrollTo(isForward: true));
         _buttons = new StackPanel { Orientation = Orientation.Horizontal, IsVisible = false, Children = { Back, Forward } };
         DockPanel.SetDock(_buttons, Dock.Left);
-        var row = new DockPanel { Height = 30, Children = { _buttons, List } };
-        var frame = new Border { Padding = new Thickness(4, 0, 0, 0), Child = row };
+        Add = IconButton<Button>("Plus", SheetsStrings.AddSheetBehind, AddBehind);
+
+        // Over the empty end of the list.
+        (Add.RenderTransform, Add.ZIndex) = (_addPlace, 1);
+        DockPanel.SetDock(Add, Dock.Right);
+        _parts = new Panel { Height = 30, Children = { new DockPanel { Children = { _buttons, Add, List } } } };
+        var frame = new Border { Padding = new Thickness(4, 0, 0, 0), Child = _parts };
         frame.Bind(Border.BackgroundProperty, this.GetResourceObservable("Raffica.Brush.Surface.Desk"));
         Content = frame;
+        AttachMenu();
+        AttachDrag();
     }
 
     /// <summary>The user chose this sheet, also when it is the one on screen.</summary>
     public event Action<SheetId>? SheetChosen;
 
+    /// <summary>A new sheet is wanted behind the one on screen.</summary>
+    public event Action? AddRequested;
+
+    /// <summary>Why no sheet can be added now, null when one can.</summary>
+    public Func<string?>? ReasonOfAdd { get; set; }
+
     internal SheetTabList List { get; }
+
+    /// <summary>The button directly behind the last tab, or behind the strip when the tabs do not fit.</summary>
+    internal Button Add { get; }
 
     internal RepeatButton Back { get; }
 
@@ -79,6 +103,9 @@ internal sealed class SheetTabStrip : UserControl
                 List<SheetTabModel> tabs = [.. sheets.Where(s => s.Visibility == SheetVisibility.Visible).Select(s => new SheetTabModel(s.Id, SheetWording.NameOf(s)))];
                 if (!tabs.SequenceEqual(_tabs))
                 {
+                    // Both are about a tab that is about to be another one.
+                    _menu?.Hide();
+                    _drag?.Cancel();
                     _tabs = tabs;
                     List.ItemsSource = tabs;
                     BuildCount++;
@@ -86,6 +113,7 @@ internal sealed class SheetTabStrip : UserControl
             }
 
             // The list brings a tab that becomes the selected one into view itself.
+            _active = active;
             _current = _tabs.FindIndex(t => t.Sheet == active);
             List.SelectedIndex = _current;
         }
@@ -93,32 +121,42 @@ internal sealed class SheetTabStrip : UserControl
         {
             _isShowing = false;
         }
+
+        FollowSheets();
     }
 
-    /// <summary>Brings the tab of a sheet into view and gives it the keyboard, for a new name. Nothing happens for a sheet without a tab.</summary>
-    public void BeginRename(SheetId sheet) => Dispatcher.Post(
-        () =>
-        {
-            // After the layout: behind Start the strip has none yet.
-            if (_tabs.FindIndex(tab => tab.Sheet == sheet) is >= 0 and var at)
-            {
-                List.ScrollIntoView(at);
-                List.ContainerFromIndex(at)?.Focus(NavigationMethod.Directional);
-            }
-        },
-        DispatcherPriority.Loaded);
+    /// <summary>Asks again whether a sheet can be added.</summary>
+    public void RefreshStates() => DisabledReason.ApplyToIcon(Add, SheetsStrings.AddSheetBehind, ReasonOfAdd?.Invoke());
 
-    private static ScrollTabsButton ScrollButton(string icon, string name, Action scroll)
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        // Another file, or Start. Nothing of this comes back with the tabs.
+        _menu?.Hide();
+        _drag?.Cancel();
+        LeaveRename();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private static T IconButton<T>(string icon, string name, Action click)
+        where T : Button, new()
     {
         var shape = new StrokeIcon { Size = 14 };
         shape.Bind(StrokeIcon.DataProperty, shape.GetResourceObservable("Raffica.Icon." + icon));
 
-        // The keyboard has the arrow keys on the tabs.
-        var button = new ScrollTabsButton { Classes = { "quiet" }, Content = shape, Width = 22, Height = 24, MinWidth = 0, MinHeight = 0, Padding = default, Focusable = false, VerticalAlignment = VerticalAlignment.Center };
+        // The keyboard has the arrow keys and the menu of the tabs, which are one stop of the Tab key.
+        var button = new T { Classes = { "quiet" }, Content = shape, Width = 22, Height = 24, MinWidth = 0, MinHeight = 0, Padding = default, Focusable = false, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(button, name);
         ToolTip.SetTip(button, name);
-        button.Click += (_, _) => scroll();
+        button.Click += (_, _) => click();
         return button;
+    }
+
+    private void AddBehind()
+    {
+        if (TryEndRename())
+        {
+            AddRequested?.Invoke();
+        }
     }
 
     private void Choose(int index)
@@ -143,7 +181,8 @@ internal sealed class SheetTabStrip : UserControl
     // The next tab that is not wholly in view.
     private void ScrollTo(bool isForward)
     {
-        if (List.Scroll is not { } scroll)
+        // The box stands on one tab, and others come to that place.
+        if (!TryEndRename() || List.Scroll is not { } scroll)
         {
             return;
         }
@@ -218,6 +257,14 @@ internal sealed class SheetTabStrip : UserControl
         _buttons.IsVisible = _tabs.Count > 0 && (List.GetRealizedContainers().Count() < _tabs.Count || scroll.Extent.Width > room + 0.5);
         Back.IsEnabled = scroll.Offset.X > 0.5;
         Forward.IsEnabled = scroll.Offset.X + scroll.Viewport.Width < scroll.Extent.Width - 0.5;
+    }
+
+    // Its room is at the right end for good, so the tabs have the same room wherever it stands. Tabs that do not exist are out of view, and then there is nothing to move over.
+    private void PlaceAdd()
+    {
+        var last = List.ContainerFromIndex(_tabs.Count - 1);
+        var end = _tabs.Count == 0 ? 0 : last?.TranslatePoint(new Point(last.Bounds.Width, 0), List)?.X;
+        _addPlace.X = Math.Min((end ?? List.Bounds.Width) - List.Bounds.Width, 0);
     }
 
     // Goes on while it is held down, and looks like every other button.

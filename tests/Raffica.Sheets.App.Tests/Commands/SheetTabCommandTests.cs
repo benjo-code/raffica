@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -64,8 +65,6 @@ public sealed class SheetTabCommandTests
         sheet.Window.RunCommand(id);
         await sheet.SettleAsync();
     }
-
-    private static string? FocusedTab(SheetsWindow window) => (window.FocusManager!.GetFocusedElement() as SheetTab)?.Model?.Name;
 
     // The list keeps the selected tab where it is, also far outside.
     private static bool IsInView(SheetTabStrip strip, int index)
@@ -273,7 +272,7 @@ public sealed class SheetTabCommandTests
         }
     }
 
-    // The box for the name stands in the tab, so the tab comes into view and gets the keyboard, from whichever part of the window it was asked.
+    // The box for the name stands on the tab, so the tab comes into view, and the box gets the keyboard from whichever part of the window it was asked.
     [AvaloniaTheory]
     [InlineData("button")]
     [InlineData("entry")]
@@ -310,9 +309,10 @@ public sealed class SheetTabCommandTests
         }
 
         await sheet.SettleAsync();
-        await WaitAsync(() => FocusedTab(window) is not null);
+        await WaitAsync(() => strip.NameBox is { IsFocused: true });
         Layout(window);
-        Assert.Equal(("Sheet50", true), (FocusedTab(window), IsInView(strip, 49)));
+        Assert.Equal(("Sheet50", "Sheet50", true), (strip.NameBox!.Text, strip.NameBox.SelectedText, IsInView(strip, 49)));
+        Assert.Equal(strip.List.ContainerFromIndex(49)!.TranslatePoint(default, window)!.Value.X, strip.NameBox.TranslatePoint(default, window)!.Value.X, 1.0);
         Assert.Equal((false, sheet.Tab), (window.IsStartShown, window.Workspace.Active));
         Assert.Equal(from == "entry", sheet.Tab.IsDirty);
     }

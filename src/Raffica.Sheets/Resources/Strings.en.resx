@@ -573,6 +573,12 @@
   <data name="ScrollSheetTabsRight" xml:space="preserve">
     <value>Scroll the sheet tabs to the right</value>
   </data>
+  <data name="AddSheetBehind" xml:space="preserve">
+    <value>New sheet behind this one</value>
+  </data>
+  <data name="SheetNameBoxName" xml:space="preserve">
+    <value>Name of the sheet</value>
+  </data>
   <data name="ReasonFirstSheet" xml:space="preserve">
     <value>This is the first sheet.</value>
   </data>
