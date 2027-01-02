@@ -46,11 +46,13 @@
   testdata/sheets-manage/README.md says more.
 
   -Compare does the edits in Excel that Raffica Sheets has done to the same workbooks, and compares both after each edit. The folder -Files has
-  the workbooks and beside each, as a list, the edits with all values, formulas and merged ranges of Sheets after each of them. ExcelEditFilesTests
+  the workbooks and beside each, as a list, the edits with the order of the sheets and all values, formulas and merged ranges of Sheets after each of them. ExcelEditFilesTests
   writes both when the environment variable RAFFICA_EXCEL_CHECK_DIR names the folder. The lines of a list are
   "cell<TAB>sheet<TAB>row<TAB>column<TAB>kind<TAB>value<TAB>formula" for each cell that is not empty (the kinds are n, t, b, e, x for a formula
   that gives nothing, and ? for one that Sheets does not calculate or that reads a circle, whose value is not compared),
-  "merge<TAB>sheet<TAB>range", "end" behind each state, and "edit<TAB>kind<TAB>sheet<TAB>cells<TAB>other sheet<TAB>target<TAB>text" before the next. The output has the place and the kind of each
+  "merge<TAB>sheet<TAB>range", "order<TAB>sheets" (as in operations.tsv), "end" behind each state, and
+  "edit<TAB>kind<TAB>sheet<TAB>cells<TAB>other sheet<TAB>target<TAB>text" before the next. A change of the sheets has the place of the sheet, for a
+  moved one the place it goes to as the other sheet, and a new name as the text. The output has the place and the kind of each
   difference, never what is in a cell. A workbook ends at its first edit with a difference, because the edits after it begin with other cells.
   Workbooks with "clipboard" in their names need the clipboard: they are left out, and named, when there is something in it.
 
@@ -619,17 +621,18 @@ function Read-Series {
 }
 
 function Read-States {
-    <# The list of a workbook: for each state the edit that led to it (none for the first), the cells by "sheet,row,column" and the merged ranges. #>
+    <# The list of a workbook: for each state the edit that led to it (none for the first), the order of the sheets, the cells by "sheet,row,column" and the merged ranges. #>
     param([string]$Path)
     $state = $null
     $edit = $null
     foreach ($line in [IO.File]::ReadAllLines($Path)) {
-        if ($null -eq $state) { $state = @{ Edit = $edit; Cells = [Collections.Generic.Dictionary[string, string[]]]::new(); Merges = [Collections.Generic.HashSet[string]]::new() } }
+        if ($null -eq $state) { $state = @{ Edit = $edit; Order = ''; Cells = [Collections.Generic.Dictionary[string, string[]]]::new(); Merges = [Collections.Generic.HashSet[string]]::new() } }
         $cut = $line.Split("`t")
         switch -CaseSensitive ($cut[0]) {
             'cell' { if ($cut.Count -ne 7) { throw 'a line of a list is no cell' }; $state.Cells.Add("$($cut[1]),$($cut[2]),$($cut[3])", $cut[4..6]) }
             'merge' { [void]$state.Merges.Add("$($cut[1]),$($cut[2])") }
-            'end' { [pscustomobject]$state; $state = $null }
+            'order' { $state.Order = $cut[1] }
+            'end' { if (-not $state.Order) { throw 'a state of a list has no order of the sheets' }; [pscustomobject]$state; $state = $null }
             'edit' { if ($cut.Count -ne 7) { throw 'a line of a list is no edit' }; $edit = $cut[1..6]; $state.Edit = $edit }
             default { throw 'a line of a list has no kind' }
         }
@@ -661,7 +664,8 @@ function Compare-Cells {
         for ($j = $firstColumn; $j -le $v.GetUpperBound(1); $j++) {
             $kind, $value = Get-KindAndValue $v[$i, $j]
             $formula = [string]$f[$i, $j]
-            $formula = $(if ($formula.StartsWith('=')) { $formula.Substring(1) } else { '' })
+            # Excel shows the cells of a deleted sheet until the file is opened again, and saves "#REF!" alone.
+            $formula = $(if ($formula.StartsWith('=')) { $formula.Substring(1) -creplace '#REF!\$?[A-Z]{1,3}\$?[0-9]+(:\$?[A-Z]{1,3}\$?[0-9]+)?', '#REF!' } else { '' })
             $place = "$Sheet,$($Row + $i - $firstRow),$($Column + $j - $firstColumn)"
             $expected = $null
             if (-not $Cells.TryGetValue($place, [ref]$expected)) {
@@ -699,6 +703,7 @@ function Compare-State {
     <# The places where a workbook of Excel is not as Sheets says. #>
     param($App, $Workbook, $State)
     if (-not (Wait-Calculated $App)) { throw 'Excel did not end its calculation' }
+    if ((Get-SheetOrder $Workbook) -cne $State.Order) { 'the order of the sheets' }
     $seen = [Collections.Generic.HashSet[string]]::new()
     $merges = [Collections.Generic.HashSet[string]]::new()
     foreach ($number in 1..$Workbook.Worksheets.Count) {
@@ -714,10 +719,32 @@ function Compare-State {
     foreach ($area in $State.Merges) { if (-not $merges.Contains($area)) { "${area}: merged only in Sheets" } }
 }
 
+function Invoke-ComparedSheetEdit {
+    <# Adds, renames, deletes or moves a sheet as a line of a list says. #>
+    param($App, $Workbook, [string]$Kind, [int]$At, [int]$To, [string]$Name)
+    $missing = [Type]::Missing
+    $sheets = $Workbook.Sheets
+    switch -CaseSensitive ($Kind) {
+        'AddSheet' {
+            $sheet = $(if ($At -le $sheets.Count) { $sheets.Add($sheets.Item($At)) } else { $sheets.Add($missing, $sheets.Item($sheets.Count)) })
+            Set-ComProperty $sheet 'Name' $Name
+        }
+        'RenameSheet' { Set-ComProperty $sheets.Item($At) 'Name' $Name }
+        'DeleteSheet' { [void]$sheets.Item($At).Delete() }
+        'MoveSheet' {
+            # The place is counted without the sheet.
+            $next = $(if ($To -ge $At) { $To + 1 } else { $To })
+            if ($next -le $sheets.Count) { [void]$sheets.Item($At).Move($sheets.Item($next)) } else { [void]$sheets.Item($At).Move($missing, $sheets.Item($sheets.Count)) }
+        }
+    }
+    [void]$App.Calculate()   # a hidden Excel leaves it pending after some of these
+}
+
 function Invoke-ComparedEdit {
     <# Does what a line of a list says. #>
     param($App, $Workbook, [string[]]$Edit)
     $kind, $number, $cells, $other, $to, $text = $Edit
+    if ($kind -cmatch '^(Add|Rename|Delete|Move)Sheet$') { Invoke-ComparedSheetEdit $App $Workbook $kind ([int]$number) ([int]$other) $text; return }
     $sheet = $Workbook.Worksheets.Item([int]$number)
     $area = $sheet.Range($cells)
     $target = $null   # not "$(if ...)", which would take the range apart into its cells
