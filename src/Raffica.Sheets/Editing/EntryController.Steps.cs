@@ -85,21 +85,21 @@ internal sealed partial class EntryController
         }
 
         _tab.Refresh();
-        if (reply is { Outcome: { IsDone: true, Changed: { Count: > 0 } changed } })
+        if (reply is { Outcome: { IsDone: true, Sheet: not null } outcome })
         {
-            _tab.View.Cells.HideNote();
-            if (Now() == _place!.Place)
-            {
-                GoTo(changed);
-                _place = new Moment(Now());
-            }
-        }
-        else if (reply is { Outcome: { IsDone: true } outcome })
-        {
-            // Of a change of the sheets.
+            // Of a change of the sheets: it goes to the sheet, whatever was written anew in the cells of others.
             if (Now() == _place!.Place)
             {
                 Visit(outcome, _place);
+                _place = new Moment(Now());
+            }
+        }
+        else if (reply is { Outcome: { IsDone: true, Changed: var changed } })
+        {
+            _tab.View.Cells.HideNote();
+            if (changed.Count > 0 && Now() == _place!.Place)
+            {
+                GoTo(changed);
                 _place = new Moment(Now());
             }
         }

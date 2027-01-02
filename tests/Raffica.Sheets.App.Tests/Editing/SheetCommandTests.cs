@@ -27,6 +27,9 @@ public sealed class SheetCommandTests
 
     private static string OneFormula(string formula) => $"<row r=\"1\"><c r=\"A1\"><f>{formula}</f><v>0</v></c></row>";
 
+    /// <summary>Three numbers, and in C9 a formula that reads the sheet One.</summary>
+    private static string NumbersAndAFormula => Numbers(3) + "<row r=\"9\"><c r=\"C9\"><f>One!A1</f><v>1</v></c></row>";
+
     /// <summary>One, Two, a hidden one and Three.</summary>
     private static XlsxBuilder FourSheets() => new XlsxBuilder().Sheet(Numbers(200), name: "One").Sheet(Numbers(200), name: "Two").Sheet(Numbers(1), name: "Secret", state: "hidden").Sheet(Numbers(3), name: "Three");
 
@@ -602,15 +605,59 @@ public sealed class SheetCommandTests
         Assert.Null(sheet.Entry);
     }
 
-    // A redo takes the sheet too, and leads to another one than that on screen: the words outlive the way there.
+    // What refers to the sheet is written anew with it, and is no place to go to.
     [AvaloniaTheory]
     [InlineData("Two")]
     [InlineData("Three")]
-    public async Task ARedoThatTakesASheetSaysWhatIsLostWithIt(string elsewhere)
+    public async Task UndoAndRedoShowTheSheetAndNotTheFormulasThatReadIt(string elsewhere)
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet(Numbers(3), name: "One").Sheet(NumbersAndAFormula, name: "Two").Sheet(Numbers(3), name: "Three").Build());
+        var (one, two) = (sheet.Tab.ActiveSheet, IdOf(sheet, "Two"));
+        sheet.GoTo("B2");
+        await DoneAsync(sheet, SheetCommands.Rename(sheet.Tab, one, "Uno"));
+        sheet.Tab.ShowSheet(IdOf(sheet, elsewhere));
+        await UndoAsync(sheet);
+        AssertShown("[One] Two Three", "One", "B2");
+        sheet.Tab.ShowSheet(IdOf(sheet, elsewhere));
+        await RedoAsync(sheet);
+        AssertShown("[Uno] Two Three", "Uno", "B2");
+        Assert.Equal("Uno!A1", FormulaOfTwo());
+        await UndoAsync(sheet);
+
+        await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, one));
+        AssertShown("[Two] Three", "Two", "A1");
+        Assert.Equal("#REF!", FormulaOfTwo());
+        sheet.Tab.ShowSheet(IdOf(sheet, elsewhere));
+        await UndoAsync(sheet);
+        AssertShown("[One] Two Three", "One", "B2");
+        await RedoAsync(sheet);
+        AssertShown("[Two] Three", "Two", "A1");
+
+        string? FormulaOfTwo()
+        {
+            sheet.Tab.ShowSheet(two);
+            sheet.GoTo("C9");
+            var text = ((FormulaBar)sheet.Tab.View.FormulaBar!).ContentBox.Text?.TrimStart('=');
+            sheet.GoTo("A1");
+            return text;
+        }
+
+        void AssertShown(string names, string said, string cell) =>
+            Assert.Equal((names, said, SheetKit.Cell(cell)), (Names(sheet), sheet.Cells.Announcer.Last, sheet.Cells.Position.Selection.Input));
+    }
+
+    // A redo takes the sheet too, and leads to another one than that on screen: the words outlive the way there.
+    [AvaloniaTheory]
+    [InlineData("Two", false)]
+    [InlineData("Three", false)]
+    [InlineData("Two", true)]
+    [InlineData("Three", true)]
+    public async Task ARedoThatTakesASheetSaysWhatIsLostWithIt(string elsewhere, bool isRead)
     {
         using var fixture = new WindowFixture();
         var array = "<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">Two!A1:A3</f><v>1</v></c></row>";
-        var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet(array, name: "One").Sheet(Numbers(3), name: "Two").Sheet(Numbers(3), name: "Three").Build());
+        var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet(array, name: "One").Sheet(isRead ? NumbersAndAFormula : Numbers(3), name: "Two").Sheet(Numbers(3), name: "Three").Build());
         await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, sheet.Tab.ActiveSheet));
         await UndoAsync(sheet);
         sheet.GoTo("A2");

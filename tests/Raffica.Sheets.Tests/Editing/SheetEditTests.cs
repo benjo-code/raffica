@@ -369,6 +369,23 @@ public sealed partial class SheetEditTests
         }
     }
 
+    // Cells whose formulas are written anew are nothing the user edited.
+    [Fact]
+    public void AChangeOfTheSheetsNamesNoCells()
+    {
+        var book = Book("*A/B");
+        Done(book.Editor.Enter(Id(book, "B"), new CellRef(8, 2), "=A!A1", CultureInfo.InvariantCulture));
+        foreach (var edit in new Func<EditOutcome>[] { () => Rename(book, "A", "Other"), () => Delete(book, "Other") })
+        {
+            EditOutcome[] outcomes = [edit(), book.Editor.Undo(), book.Editor.Redo()];
+            Assert.All(outcomes, outcome =>
+            {
+                Done(outcome);
+                Assert.Empty(outcome.Changed);
+            });
+        }
+    }
+
     [Theory]
     [InlineData("*A/(H)", "H", "Hidden one")]
     [InlineData("*A/{K}", "K", "Chart one")]

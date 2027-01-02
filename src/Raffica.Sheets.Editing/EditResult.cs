@@ -8,7 +8,7 @@ namespace Raffica.Sheets.Editing;
 /// <param name="AllowUnrecorded">Whether an edit that is too large for the history is made all the same. The history is empty afterwards.</param>
 public sealed record EditOptions(int MaxSteps = 1000, long MaxBytes = 16L << 20, bool AllowUnrecorded = false);
 
-/// <summary>What became of an edit. <paramref name="Changed"/> are the ranges the user edited, none for a refusal; the results of formulas elsewhere may follow from them.</summary>
+/// <summary>What became of an edit. <paramref name="Changed"/> are the ranges the user edited, none for a refusal or a change of the sheets themselves; the results of formulas elsewhere may follow from them.</summary>
 public readonly record struct EditOutcome(EditRefusal Refusal, IReadOnlyList<(SheetId Sheet, CellRange Range)> Changed)
 {
     /// <summary>Whether the edit was made.</summary>
