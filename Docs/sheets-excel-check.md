@@ -770,3 +770,16 @@ Asked on 2027-01-01 (Excel 16.0 build 20625, German) with `tools/excel-edit-prob
 - The values in the other 83 files were not compared, and nobody looked at any of them.
 
 Not in the lists: what Sheets refuses (10 moves that change nothing), undo, names of a single sheet, references over several sheets, charts and shapes. The formulas of the names of the workbook (`Block`, `Rate`) are never compared either, only the values of formulas that read them. For these see `testdata/sheets-manage` and the tests that compare Sheets with it.
+
+### Files the app saved (5.3.4)
+
+2027-01-02, Excel 16.0 (build 20625, German). The published (Native AOT) app changed the sheets of a small workbook with real keys and mouse on the Windows PC and saved it; how that looked is in [sheets-app-look.md](sheets-app-look.md), "Managing sheets (5.3.4)".
+
+**4 of 4 files open without repair** (`pwsh -STA tools/excel-open-check.ps1`), and the order and names of the sheets, the hidden sheet, the formulas and the values are those Sheets shows for the same files, read by script sheet by sheet:
+
+| What was done | What was compared besides |
+|---|---|
+| Two sheets added, two renamed, one of them to `Budget & Plan`, and the order changed | The name of the workbook and the series of the chart follow the new names |
+| The sheet that another one reads deleted | The formula is `=#REF!+1` in both |
+| The same file after undo and another save | The workbook as it was, with its chart |
+| A sheet added in the German app in high contrast, and an entry | The new sheet is `Tabelle1` |

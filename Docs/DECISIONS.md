@@ -17,7 +17,7 @@ Log of architecture and technology decisions. Newest entries on top.
 
 ## 2027-01-02 – Raffica Sheets: managing sheets (M5.3.4)
 
-**Context:** Milestone 5.3.4 adds, renames, deletes and moves sheets, with undo and a save. This entry is about the libraries; the tabs and commands of the app follow in a second pull request. Spec: `Docs/superpowers/specs/2027-01-01-raffica-sheets-5-3-4-managing-sheets-design.md`. Excel was asked first: `testdata/sheets-manage` (its `README.md` lists every difference on purpose) and `Docs/sheets-excel-check.md`, "Managing sheets (5.3.4)".
+**Context:** Milestone 5.3.4 adds, renames, deletes and moves sheets, with undo and a save. The libraries came first (pull request 209), the tabs and commands of the app in a second pull request; "In the app" below is about them. Spec: `Docs/superpowers/specs/2027-01-01-raffica-sheets-5-3-4-managing-sheets-design.md`. Excel was asked first: `testdata/sheets-manage` (its `README.md` lists every difference on purpose) and `Docs/sheets-excel-check.md`, "Managing sheets (5.3.4)".
 
 **Decision: a sheet has a permanent id.** `SheetId` is a type of its own, given at the read or the creation, never given again and not written to the file. History, calculator, editor and app know a sheet by it; `Worksheet.Index` is its place, for the tabs and the file only. With places as the identity, every missed renumbering would have been a reference that silently reads another sheet.
 
@@ -52,7 +52,24 @@ Log of architecture and technology decisions. Newest entries on top.
 - **A delete is refused when a chart on another sheet takes its categories, x or y values, bubble sizes, error bars or labels from the sheet.** Only the name and the values of a series can lose their cells. Excel takes some of these out of the chart and was not asked about the others.
 - Inserting, deleting and moving cells does not look at macro sheets, unchanged since 5.3b.
 - Cells that were copied before a sheet in their formulas was renamed are not pasted (`CannotMove`).
-- A sheet whose name has half of a surrogate pair: a rename to it is refused only when something refers to the sheet. The app is to refuse such a name itself.
+- A sheet whose name has half of a surrogate pair: a rename to it is refused only when something refers to the sheet. The app refuses such a name itself.
+
+**In the app:**
+1. Five commands (`sheet.add`, `sheet.rename`, `sheet.delete`, `sheet.moveLeft`, `sheet.moveRight`) in the group "Sheet" of the Home tab, on the menu of a tab and in the macOS menu; "+" behind the tabs, a double click or F2 for the name, and dragging. Shift+F11 is the only new key.
+2. A delete asks no question, because undo brings the sheet back. What was typed for the sheet and had not arrived yet is lost with it and does not come back with undo; the app says so.
+3. A new sheet has the lowest free number. Excel does not give a number again in the same session; Sheets does.
+4. The box of a name takes the name when the keyboard goes elsewhere in the window. It stays open while another program is used, so that a name can be copied there. A name that only the formulas refuse closes the box, which then comes back with the name.
+5. A change that takes more than half a second shows "Working" in the status bar, and the commands for cells and sheets are off until it is done. On `formulas-50k.xlsx` a delete of `Lookup` (read by 200,011 formulas) took about 8 s and one of `Rules` (500,218) about 21 s, a rename of `Rules` about 23 s, each with the calculation (processor time of the published app, Windows PC, one reading each).
+
+Known limits of the app:
+- The words of a refusal say that something names the sheet and cannot follow, not what or where. An ordinary column chart on another sheet is enough to meet this at a delete.
+- More than 5,000 sheets are refused with "This is more than a cell or a sheet can hold.".
+- Dragging a tab does not scroll the row, so a sheet is dragged only among the tabs in view; touch does not drag.
+- The saved file opens on the sheet that was on screen at the last change of the sheets, not at the save: the view is not saved.
+- A name or table chosen in the navigator loses its mark when its sheet is renamed.
+- Looked at on Windows only (`Docs/sheets-app-look.md`, "Managing sheets (5.3.4)"): no person, no screen reader, no other scaling; Linux and macOS have the headless tests.
+
+The start of the app did not get slower: warm 247.6 ms before and 219.2 after, cold 234.8 and 211.1 (medians of 30 starts each, in turns, Native AOT, Windows PC, `b27a1381` against `a867eafc`). The lower figures are no gain to count on: the older build always ran first in a round, and the cause was not looked for.
 
 **What can stay of a deleted sheet in the file:** the text of a shape that was linked to a cell of it, which Excel leaves too; its module in a macro project (Excel takes it out); stored results as in call 7; caches of links to other workbooks and the preview picture, which were not asked. Styles that only it used, author names and document properties stay too (read in the code, not tried).
 
@@ -96,7 +113,7 @@ A sheet deleted and saved (a program of its own, medians of 4 runs on the first 
 | Undo, then `Prepare` and `Run` (s) | 5.46 | 3.81 | 0.05 |
 | Save after the undo (s) | 2.92 | 2.94 | 28.0 |
 
-- **A delete of a sheet that 200,000 formulas read takes 5.7 s** and does not pause, like the insert of a row there. The app has to show that it works (5.3.4, second part).
+- **A delete of a sheet that 200,000 formulas read takes 5.7 s** and does not pause, like the insert of a row there. The app says "Working" meanwhile ("In the app").
 - A save after a delete costs 0.2 s more on `formulas-50k.xlsx` and 1.1 s more (4 percent) on `formulas-1m.xlsx`, for the texts that are looked up and the table that is written. `Calc` holds all the formulas, so the file is written faster without it.
 - Several saves of `formulas-1m.xlsx` in a row reach 1.3 to 1.4 GiB of memory before the collector runs, with a delete and without one.
 

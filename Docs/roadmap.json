@@ -1773,7 +1773,8 @@
         {
           "id": "5.3.4",
           "title": "Sheets: managing sheets",
-          "status": "in-progress",
+          "status": "done",
+          "completedOn": "2027-01-02",
           "plan": "superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md",
           "prerequisites": [
             "5.3.3"
@@ -1790,17 +1791,19 @@
             },
             {
               "text": "The commands of the sheet tabs in the app",
-              "done": false
+              "done": true
             }
           ],
           "acceptance": [
             {
               "text": "A workbook with added, renamed, deleted and reordered sheets opens in Excel without repair and shows the values Sheets shows",
-              "done": false
+              "done": true,
+              "evidence": "Excel 16.0 build 20625, 2027-01-02, Windows PC. Saved by the published app after real keys and mouse: 4 of 4 files open without repair (`tools/excel-open-check.ps1`), with the order, formulas and values Sheets shows. By script: `tools/excel-edit-probe.ps1 -Compare` on 36 workbooks (1,080 edits, 182 of them changes of the sheets, 0 differences); 119 saved files open without repair, 36 of them compared with Sheets. `Docs/sheets-excel-check.md`, \"Managing sheets (5.3.4)\"; the look in `Docs/sheets-app-look.md`"
             },
             {
               "text": "Undo after each sheet operation gives the workbook back (test)",
-              "done": false
+              "done": true,
+              "evidence": "`SheetEditTests.UndoAfterEachSheetOperationGivesTheWorkbookBack` and `EditOracleTests.ChangesOfTheSheetsAmongOthersUndoToTheOriginalAndRedoToTheEdited` (Raffica.Sheets.Tests), `SheetCommandTests.ASheetChangeMakesTheTabDirtyAndUndoCleanAgain` (Raffica.Sheets.App.Tests); passed on the Windows PC, 2027-01-02. Linux and macOS run them with the pull request"
             }
           ]
         },

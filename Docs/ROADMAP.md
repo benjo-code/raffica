@@ -68,7 +68,7 @@ Overall roadmap of the project. Every milestone is sized so that it can be handl
 | 5.3.1 | Sheets: the formula engine (5.3a) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-27-milestone-05-3a-sheets-engine.md) | – |
 | 5.3.2 | Sheets: the editing library (5.3b) | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2026-12-28-milestone-05-3b-sheets-editing.md) | 2026-12-29 |
 | 5.3.3 | Sheets: editing in the app (5.3c) | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2026-12-29-milestone-05-3c-sheets-app-editing.md) | – |
-| 5.3.4 | Sheets: managing sheets | 6 – Raffica Sheets | 🔵 in progress | [Plan](superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md) | – |
+| 5.3.4 | Sheets: managing sheets | 6 – Raffica Sheets | ✅ done | [Plan](superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md) | 2027-01-02 |
 | 5.4 | Sheets: sort, filter and colour rules | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.5 | Sheets: formulas and arrays | 6 – Raffica Sheets | ⬜ open | – | – |
 | 5.6 | Sheets: cell formatting and number formats | 6 – Raffica Sheets | ⬜ open | – | – |
@@ -1249,18 +1249,18 @@ Follow-ups for the app and the library it uses. All are dealt with in this miles
 - After a shift, formulas Sheets cannot calculate (unsupported function, external link, structured table reference) stay `Stale` and `CachedValuesAreCurrent` stays false; the app has to show this. In a file with tables one inserted row flags every table formula for the session.
 
 ## Milestone 5.3.4 – Sheets: managing sheets
-**Status:** 🔵 in progress · **Plan:** [2027-01-01-milestone-05-3d-sheets-managing-sheets.md](superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md) · **Prerequisites:** M5.3.3
+**Status:** ✅ done (2027-01-02) · **Plan:** [2027-01-01-milestone-05-3d-sheets-managing-sheets.md](superpowers/plans/2027-01-01-milestone-05-3d-sheets-managing-sheets.md) · **Prerequisites:** M5.3.3
 
 Goal: Sheets of a workbook can be added, renamed, deleted and reordered, with undo, and saved.
 
 **Tasks**
 - [x] Add, rename, delete and reorder sheets in the editing library; references follow a new name, and a deleted sheet gives `#REF!` as in Excel
 - [x] Save the changed sheet list, with new and removed parts
-- [ ] The commands of the sheet tabs in the app
+- [x] The commands of the sheet tabs in the app
 
 **Acceptance criteria**
-- [ ] A workbook with added, renamed, deleted and reordered sheets opens in Excel without repair and shows the values Sheets shows
-- [ ] Undo after each sheet operation gives the workbook back (test)
+- [x] A workbook with added, renamed, deleted and reordered sheets opens in Excel without repair and shows the values Sheets shows – Excel 16.0 build 20625, 2027-01-02, Windows PC. Saved by the published app after real keys and mouse: 4 of 4 files open without repair (`tools/excel-open-check.ps1`), with the order, formulas and values Sheets shows. By script: `tools/excel-edit-probe.ps1 -Compare` on 36 workbooks (1,080 edits, 182 of them changes of the sheets, 0 differences); 119 saved files open without repair, 36 of them compared with Sheets. `Docs/sheets-excel-check.md`, "Managing sheets (5.3.4)"; the look in `Docs/sheets-app-look.md`
+- [x] Undo after each sheet operation gives the workbook back (test) – `SheetEditTests.UndoAfterEachSheetOperationGivesTheWorkbookBack` and `EditOracleTests.ChangesOfTheSheetsAmongOthersUndoToTheOriginalAndRedoToTheEdited` (Raffica.Sheets.Tests), `SheetCommandTests.ASheetChangeMakesTheTabDirtyAndUndoCleanAgain` (Raffica.Sheets.App.Tests); passed on the Windows PC, 2027-01-02. Linux and macOS run them with the pull request
 
 ## Milestone 5.4 – Sheets: sort, filter and colour rules
 **Status:** ⬜ open · **Plan:** – · **Prerequisites:** M5.3.4

@@ -1,6 +1,6 @@
 # Raffica Sheets: the look at the app
 
-What the published (Native AOT) app shows and does on a real display: the sections Windows, Linux and macOS for milestone 5.2b, one section per system, and "Editing (5.3c)" for milestone 5.3.3. Claude looked, with real keys, mouse and wheel, UI Automation and pictures of the app window only; no person was watching. The files were generated (a CSV of 1,000,000 rows, a workbook with 31 sheets, `rules.xlsx`, damaged files) or come from the test data, and every start had its own settings file.
+What the published (Native AOT) app shows and does on a real display: the sections Windows, Linux and macOS for milestone 5.2b, one section per system, "Editing (5.3c)" for milestone 5.3.3, and "Managing sheets (5.3.4)". Claude looked, with real keys, mouse and wheel, UI Automation and pictures of the app window only; no person was watching. The files were generated (a CSV of 1,000,000 rows, a workbook with 31 sheets, `rules.xlsx`, damaged files) or come from the test data, and every start had its own settings file.
 
 ## Windows
 
@@ -183,3 +183,26 @@ GitHub-hosted macOS 15 on Apple silicon and Intel, the runs 53017638958 and 5302
 3. The Linux laptop on its own desktop (Wayland): typing, a paste after Sheets was closed, and Save as over a file that exists, with and without the extension.
 4. Windows at 125 and 150 percent: an open entry stands exactly on its cell, and the fill handle can be caught.
 5. VoiceOver on macOS and Orca on Linux: what they say when an entry opens, ends or is refused, and at "Calculate" and a copy. Only Narrator was heard.
+
+## Managing sheets (5.3.4)
+
+2027-01-02, commit `842ca2ae`, and the place marked "fixed" again with its fix (`a867eafc`). The published (Native AOT) app on the Windows PC (Core i5-9500T), one 1920 x 1080 display at 100 percent, light theme in English, a round in the dark theme, and one in high contrast in German. Keys and mouse came from a script; Claude read the pictures of the window, and no person was watching. The files were a small workbook made by Excel (a hidden sheet, a chart, a name, formulas between the sheets), a CSV, a new workbook, one with 16 sheets, and `formulas-50k.xlsx`. What Excel says about the saved files is in [sheets-excel-check.md](sheets-excel-check.md), "Files the app saved (5.3.4)".
+
+| Item | Result |
+|---|---|
+| New sheet | "+" puts it behind the sheet on screen, also before a hidden one, and Shift+F11 in front. It is shown at once and takes a formula that reads another sheet. Undo and redo of both. An open entry ends first. |
+| Rename | A double click on the tab and F2 open the box with the name selected; Enter takes it, Esc does not. A name that is taken or has a character like `/` keeps the box open, with the reason in red in the status bar. The box stays open while another program is used, and a name copied there can be pasted. A formula on another sheet has the new name afterwards, and the old one after undo. |
+| Menu of a tab | Opens with the right button, Shift+F10 and the Menu key, and upwards in a maximized window. What is not possible is grey. Esc gives the keyboard back. **Difference:** the first entry has a focus ring after a right click too. |
+| Move | By menu, by the ribbon, and by dragging to the front, between others and behind the last one, with a line where the sheet will land. Esc gives a drag up. Undo and redo. |
+| Delete | By menu and ribbon, without a question. The sheet to the right is shown, else the one to the left. A formula that read the sheet shows `#REF!`; undo brings back the sheet and the values, also after a save. With one visible sheet left the command is off, with the reason as its tooltip. |
+| Save | Save, undo, save again, redo. An undo back to what was saved makes the file clean, and closing asks nothing. |
+| Dark theme, high contrast, German | Tabs, box, menu, drop line, refusal, tooltip and close question can be read. |
+| 16 sheets in a window 1,000 points wide | The tabs scroll, "+" stays at the right end, and the box for a name of 31 characters stays inside the row. **Fixed:** the last tab was cut at the edge after it got a longer name (`SheetTabRenameTests.ATabThatGetsALongerNameIsWhollyInView`). |
+| CSV, new workbook | Both take new sheets. The CSV was not saved afterwards. |
+| `formulas-50k.xlsx` | While a change runs the status bar says "Working", and the commands for cells and sheets and "+" are grey. Shift+F11 then says that the last change is not finished; an undo pressed meanwhile runs after it. It takes long: deleting `Rules`, which 500,218 formulas read, took about 21 s, `Lookup` (200,011 formulas) about 8 s, each with the calculation, and renaming `Rules` about 23 s (processor time of the app, one reading each). |
+
+**What a user may stumble over:**
+- **A sheet whose cells are the categories of a chart on another sheet cannot be deleted,** which an ordinary column chart is enough for. The message is "Something in this workbook names the sheet and cannot follow the change." and does not name the chart.
+- The saved file opens on the sheet that was on screen at the last change of the sheets, not on the one that was on screen at the save.
+
+**Not checked:** a person's look, a screen reader, an input method in the box, 125 and 150 percent, touch and pen, and all of it on Linux and macOS, where only the headless tests run.
