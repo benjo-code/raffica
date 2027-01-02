@@ -660,6 +660,7 @@ public sealed class SheetCommandTests
         var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet(array, name: "One").Sheet(isRead ? NumbersAndAFormula : Numbers(3), name: "Two").Sheet(Numbers(3), name: "Three").Build());
         await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, sheet.Tab.ActiveSheet));
         await UndoAsync(sheet);
+        sheet.Tab.ShowSheet(IdOf(sheet, "One"));
         sheet.GoTo("A2");
         sheet.Type("5");
         sheet.Press(PhysicalKey.Enter);
