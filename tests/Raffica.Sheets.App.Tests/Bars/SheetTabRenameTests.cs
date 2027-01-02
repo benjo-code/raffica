@@ -631,6 +631,31 @@ public sealed class SheetTabRenameTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("Sheet60")]
+    [InlineData("Sheet57")]
+    public async Task ATabThatGetsALongerNameIsWhollyInView(string name)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, string.Join(' ', Enumerable.Range(1, 60).Select(i => $"Sheet{i}")), "Sheet60");
+        tabs.Sheet.Tab.ShowSheet(tabs.IdOf(name));
+        Layout(tabs.Window);
+        AssertInView(name);
+        tabs.Rename(name, "A name that is a good deal long");
+        tabs.Sheet.Press(PhysicalKey.Enter);
+        await tabs.SettleAsync();
+        Layout(tabs.Window);
+        AssertInView("A name that is a good deal long");
+
+        void AssertInView(string shown)
+        {
+            var tab = tabs.TabOf(shown);
+            var left = tab.TranslatePoint(default, tabs.Strip.List)!.Value.X;
+            Assert.InRange(left, -0.5, tabs.Strip.List.Bounds.Width);
+            Assert.InRange(left + tab.Bounds.Width, 0, tabs.Strip.List.Bounds.Width + 0.5);
+        }
+    }
+
     [AvaloniaFact]
     public async Task ARefusedNameHoldsThePlus()
     {

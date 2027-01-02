@@ -106,6 +106,9 @@ internal sealed partial class SheetTabStrip : UserControl
                     // Both are about a tab that is about to be another one.
                     _menu?.Hide();
                     _drag?.Cancel();
+
+                    // While the tabs stand where they were: a longer name or another place can push it out.
+                    KeepCurrentInView();
                     _tabs = tabs;
                     List.ItemsSource = tabs;
                     BuildCount++;
@@ -207,7 +210,7 @@ internal sealed partial class SheetTabStrip : UserControl
         }
     }
 
-    // A window or a pane takes room, and the current tab was in view: it is brought back, but not one the user had scrolled away.
+    // A window or a pane takes room, or the tabs are others, and the current tab was in view: it is brought back, but not one the user had scrolled away.
     private void KeepCurrentInView()
     {
         if (_isBringingCurrent || !IsInView(_current))
