@@ -93,6 +93,9 @@ internal sealed partial class SheetTabStrip
             },
             RoutingStrategies.Bubble,
             handledEventsToo: true);
+
+        // A scroll takes the finger, and then no release comes here.
+        List.PointerCaptureLost += (_, _) => _tapped = null;
     }
 
     private static SheetId? SheetOf(object? source) => (source as Visual)?.FindAncestorOfType<SheetTab>(includeSelf: true)?.Model?.Sheet;

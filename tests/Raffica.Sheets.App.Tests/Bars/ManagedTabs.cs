@@ -8,6 +8,7 @@ using Raffica.Sheets.Bars;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Tests.Support;
 using Raffica.SheetsApp.Tests.Editing;
+using Xunit;
 using static Raffica.SheetsApp.Tests.WindowFixture;
 
 namespace Raffica.SheetsApp.Tests.Bars;
@@ -103,4 +104,13 @@ internal sealed class ManagedTabs(EditedSheet sheet)
     }
 
     public async Task SettleAsync() => await Sheet.SettleAsync();
+
+    /// <summary>The whole tab stands inside of the strip.</summary>
+    public void AssertInView(string name)
+    {
+        var tab = TabOf(name);
+        var left = tab.TranslatePoint(default, Strip.List)!.Value.X;
+        Assert.InRange(left, -0.5, Strip.List.Bounds.Width);
+        Assert.InRange(left + tab.Bounds.Width, 0, Strip.List.Bounds.Width + 0.5);
+    }
 }

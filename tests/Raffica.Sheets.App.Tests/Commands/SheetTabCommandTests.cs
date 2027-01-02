@@ -166,6 +166,50 @@ public sealed class SheetTabCommandTests
         Assert.All(Reasons(window), each => Assert.Equal(reason, each));
     }
 
+    // A key has no button whose tooltip could say it.
+    [AvaloniaFact]
+    public async Task ShiftF11SaysWhyThereIsNoNewSheet()
+    {
+        using var fixture = new WindowFixture();
+        var sheet = await OpenAsync(fixture, Sheets("One Two").Workbook(before: "<workbookProtection lockStructure=\"1\"/>").Build(), "Two");
+        sheet.Press(PhysicalKey.F11, RawInputModifiers.Shift);
+        await sheet.SettleAsync();
+        Assert.Equal(("One [Two]", SheetsStrings.RefusedStructureProtected), (Names(sheet), sheet.Window.Status.Message));
+    }
+
+    // The first cells of the sheet take away what was said before they came. It is said again then, once, and only what still holds.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AReasonIsSaidAgainOnceWhenTheCellsCome(bool isLocked)
+    {
+        using var fixture = new WindowFixture();
+        using var rest = new ManualResetEventSlim();
+        fixture.HoldBack(rest, heldSheet: 1);
+        var content = Sheets("One Two").Workbook(before: isLocked ? "<workbookProtection lockStructure=\"1\"/>" : string.Empty).Build();
+        var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", content));
+        var tab = window.Workspace.Active!;
+        tab.ShowSheet(tab.Outline.Sheets[1].Id);
+        Layout(window);
+        Assert.Null(tab.View.Cells.Scene);
+        var reason = isLocked ? SheetsStrings.RefusedStructureProtected : "All sheets have to be read first.";
+        var said = new List<string?>();
+        tab.Noted += said.Add;
+        for (var i = 0; i < 3; i++)
+        {
+            Press(window, PhysicalKey.F11, RawInputModifiers.Shift);
+        }
+
+        Assert.Equal([reason, reason, reason], said);
+        said.Clear();
+        rest.Set();
+        await WaitAsync(() => tab.View.Cells.Scene is not null && !tab.IsReading && tab.Session.IsIdle);
+        Assert.Equal(isLocked ? [reason] : [], said);
+        Assert.Equal(isLocked ? reason : null, window.Status.Message);
+        tab.View.Cells.GoTo(SheetKit.Range("B2"));
+        Assert.Equal(isLocked ? 1 : 0, said.Count);
+    }
+
     [AvaloniaFact]
     public async Task WindowsThatAreProtectedLeaveTheSheetsAlone()
     {
@@ -183,6 +227,7 @@ public sealed class SheetTabCommandTests
         var window = await fixture.ShowWithAsync(fixture.NewFile("a.xlsx", Sheets("One Two").Build()));
         Assert.All(Reasons(window), each => Assert.Equal("All sheets have to be read first.", each));
         Press(window, PhysicalKey.F11, RawInputModifiers.Shift);
+        Assert.Equal("All sheets have to be read first.", window.Status.Message);
         rest.Set();
         await WaitAsync(() => !window.Workspace.Active!.IsReading && window.Workspace.Active!.Session.IsIdle);
         Assert.Equal(["One", "Two"], window.Workspace.Active!.Outline.Sheets.Select(each => each.Name));

@@ -54,9 +54,19 @@ internal sealed partial class SheetsWindow
 
         if (!DefinitionOf(id).IsEnabled)
         {
-            // Off for a moment only, which a key or a list that was open already does not show.
-            if ((EditCommands.ChangesCells(id) || SheetCommands.ChangesSheets(id) || id == SheetsCommandIds.CalculateNow) && Workspace.Active is { } tab && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            if (Workspace.Active is not { } tab)
             {
+                return;
+            }
+
+            if (SheetCommands.ChangesSheets(id))
+            {
+                // Shift+F11 works wherever the keyboard is, and a key has no tooltip.
+                tab.Refuse(() => SheetCommands.ReasonOf(tab, id, tab.ActiveSheet));
+            }
+            else if ((EditCommands.ChangesCells(id) || id == SheetsCommandIds.CalculateNow) && EditCommands.ReasonOfSlowShift(tab) is { } reason)
+            {
+                // Off for a moment only, which a key or a list that was open already does not show.
                 tab.Note(reason);
             }
 

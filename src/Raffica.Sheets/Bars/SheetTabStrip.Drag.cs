@@ -78,6 +78,13 @@ internal sealed partial class SheetTabStrip
                 return;
             }
 
+            // The release went to somebody else, another program for one.
+            if (!e.GetCurrentPoint(strip.List).Properties.IsLeftButtonPressed)
+            {
+                Cancel();
+                return;
+            }
+
             var at = e.GetPosition(strip.List);
             if (!IsDragging)
             {

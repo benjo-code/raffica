@@ -37,6 +37,9 @@ internal sealed partial class SheetsTab : IDisposable
     private (SheetScene? Scene, bool IsLost, WorkbookOutline Outline, bool IsReading, CsvDetails? Csv, bool CanUndo, bool CanRedo, bool IsDirty, ShownCalculation Calculation) _told;
     private bool _isFailureTold;
 
+    // Says a refusal again when the shown sheet gets its cells, null when there is none to be said.
+    private Action? _sayAgain;
+
     // Set while the shown sheet is loading.
     private IDisposable? _quiet;
     private bool _isLoadingSaid;
@@ -263,13 +266,47 @@ internal sealed partial class SheetsTab : IDisposable
     }
 
     /// <summary>Says something about an entry, or takes back what was said.</summary>
-    internal void Note(string? text) => Noted?.Invoke(text);
+    internal void Note(string? text)
+    {
+        StopSayingAgain();
+        Noted?.Invoke(text);
+    }
+
+    /// <summary>
+    /// Says why something was refused. What was pressed can have shown the sheet of its tab too, and the first cells of a sheet take away what was said before they came: when they come it is
+    /// said again, if it still holds and nothing else was said since.
+    /// </summary>
+    /// <param name="reasonOf">Gives the reason, or null when there is none any more.</param>
+    internal void Refuse(Func<string?> reasonOf)
+    {
+        ArgumentNullException.ThrowIfNull(reasonOf);
+        Note(reasonOf());
+        if (View.Cells.Scene is null)
+        {
+            var sheet = ActiveSheet;
+            _sayAgain = () =>
+            {
+                StopSayingAgain();
+                if (ActiveSheet == sheet && reasonOf() is { } reason)
+                {
+                    Note(reason);
+                }
+            };
+            View.Cells.SelectionChanged += _sayAgain;
+        }
+    }
 
     /// <summary>Shows what the worker has published by now, without waiting for its word.</summary>
     internal void Refresh() => OnArrived();
 
     /// <summary>Runs something on the UI thread after a time, unless it is disposed before.</summary>
     internal IDisposable RunLater(Action run, TimeSpan after) => _runLater(run, after);
+
+    private void StopSayingAgain()
+    {
+        View.Cells.SelectionChanged -= _sayAgain;
+        _sayAgain = null;
+    }
 
     private void Replace(WorkbookSession session)
     {

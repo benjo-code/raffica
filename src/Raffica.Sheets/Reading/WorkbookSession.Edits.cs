@@ -70,7 +70,7 @@ internal sealed partial class WorkbookSession
     public Task<EditReply> EditSheetsAsync(SheetId shown, Func<WorkbookEditor, EditOutcome> edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
-        return Add(new Job<EditReply>(SheetId.None, () => Edit(SheetId.None, editor => EditSheets(editor, shown, edit))) { Needs = EditNeeds.AllSheets });
+        return Add(new Job<EditReply>(SheetId.None, () => Edit(SheetId.None, editor => editor.EditFrom(shown, edit))) { Needs = EditNeeds.AllSheets });
     }
 
     /// <summary>
@@ -128,29 +128,6 @@ internal sealed partial class WorkbookSession
         var reason = changed is [{ Range: var range }] && range.First == range.Last ? calculator.ReasonOf(sheet, range.First) : NotSupported.None;
         (_restMs, _countedFrom) = (0, Stopwatch.GetTimestamp());
         return new EditReply(outcome, sheet, editor.State, reason) { WorkerMs = Stopwatch.GetElapsedTime(from, _countedFrom).TotalMilliseconds };
-    }
-
-    private EditOutcome EditSheets(WorkbookEditor editor, SheetId shown, Func<WorkbookEditor, EditOutcome> edit)
-    {
-        var (before, isDone) = (_workbook.ActiveSheet, false);
-        if (_workbook.TrySheet(shown, out _))
-        {
-            _workbook.ActiveSheet = shown;
-        }
-
-        try
-        {
-            var outcome = edit(editor);
-            isDone = outcome.IsDone;
-            return outcome;
-        }
-        finally
-        {
-            if (!isDone && _workbook.ActiveSheet != before)
-            {
-                _workbook.ActiveSheet = before;
-            }
-        }
     }
 
     // What the worker knows of sheets that an edit has just taken out of the workbook: nothing may be asked of the model about them any more. Their scenes stay until the

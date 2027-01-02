@@ -186,17 +186,17 @@ internal sealed partial class SheetsWindow
         strip.ReasonOf = (sheet, id) => SheetCommands.ReasonOf(tab, id, sheet);
         strip.ReasonAgainst = (sheet, name) => SheetCommands.ReasonAgainst(tab, sheet, name);
         strip.NameRefused += reason => RefuseName(tab, reason);
-        strip.AddRequested += () => Run(SheetCommands.ReasonOf(tab), () => SheetCommands.Add(tab, isBehind: true));
-        strip.MoveRequested += (sheet, beside, isBehind) => Run(SheetCommands.ReasonOf(tab), () => SheetCommands.Move(tab, sheet, beside, isBehind));
+        strip.AddRequested += () => Run(() => SheetCommands.Add(tab, isBehind: true));
+        strip.MoveRequested += (sheet, beside, isBehind) => Run(() => SheetCommands.Move(tab, sheet, beside, isBehind));
         strip.MenuCommand += (sheet, id) =>
         {
-            if (SheetCommands.ReasonOf(tab, id, sheet) is { } reason)
+            if (SheetCommands.ReasonOf(tab, id, sheet) is null)
             {
-                Refuse(tab, reason);
+                ChangeSheet(tab, id, sheet);
             }
             else
             {
-                ChangeSheet(tab, id, sheet);
+                tab.Refuse(() => SheetCommands.ReasonOf(tab, id, sheet));
             }
         };
         strip.RenameChanged += RefreshCommandStates;
@@ -213,36 +213,17 @@ internal sealed partial class SheetsWindow
         };
         strip.RenameRequested += (sheet, name) => _ = GuardAsync(() => RenameAsync(tab, strip, sheet, name));
 
-        void Run(string? reason, Func<CellCommand> command)
+        void Run(Func<CellCommand> command)
         {
+            var isOff = SheetCommands.ReasonOf(tab) is not null;
             FocusDocument(evenFromAnotherPart: true);
-            if (reason is null)
+            if (isOff)
             {
-                _ = tab.Entries.ChangeSheetsAsync(command());
+                tab.Refuse(() => SheetCommands.ReasonOf(tab));
             }
             else
             {
-                Refuse(tab, reason);
-            }
-        }
-    }
-
-    // What was pressed also showed the sheet of its tab, and the first cells of a sheet take away what was said about those before: it is said again when they come.
-    private static void Refuse(SheetsTab tab, string reason)
-    {
-        tab.Note(reason);
-        var (cells, sheet) = (tab.View.Cells, tab.ActiveSheet);
-        if (cells.Scene is null)
-        {
-            cells.SelectionChanged += Again;
-        }
-
-        void Again()
-        {
-            cells.SelectionChanged -= Again;
-            if (tab.ActiveSheet == sheet)
-            {
-                tab.Note(reason);
+                _ = tab.Entries.ChangeSheetsAsync(command());
             }
         }
     }
@@ -256,7 +237,8 @@ internal sealed partial class SheetsWindow
         }
         else if (!tab.IsClosed && Workspace.Active is { } active)
         {
-            Refuse(active, active == tab ? reason : $"{ShownName(tab)}: {reason}");
+            var text = active == tab ? reason : $"{ShownName(tab)}: {reason}";
+            active.Refuse(() => text);
         }
     }
 
@@ -319,18 +301,27 @@ internal sealed partial class SheetsWindow
             return;
         }
 
+        if (EditCommands.ReasonOfSlowShift(tab) is { } reason)
+        {
+            // It is not taken then. Behind what the user does, which takes away what was said before.
+            Dispatcher.Post(() => RefuseName(tab, reason), DispatcherPriority.Background);
+            return;
+        }
+
         var renaming = tab.Entries.ChangeSheetsAsync(SheetCommands.Rename(tab, sheet, name));
         var place = EntryController.PlaceIn(tab);
-        if (await renaming is not { Refusal: not (EditRefusal.None or EditRefusal.Nothing) } refused)
+        var outcome = await renaming;
+        if (outcome is { Refusal: EditRefusal.None or EditRefusal.Nothing })
         {
             return;
         }
 
         if (IsStartShown || Workspace.Active != tab)
         {
-            RefuseName(tab, RefusalText.Of(refused));
+            // Without an outcome it was not made: an entry stands in the way, or there is a fault. In the file itself that was said.
+            RefuseName(tab, outcome is { } refused ? RefusalText.Of(refused) : tab.EntriesIfMade?.Reason ?? SheetsStrings.RefusedOther);
         }
-        else if (refused.Refusal == EditRefusal.SheetName && MayNameSheets(tab) && tab.View.Cells.IsFocused && EntryController.PlaceIn(tab) == place)
+        else if (outcome?.Refusal == EditRefusal.SheetName && MayNameSheets(tab) && tab.View.Cells.IsFocused && EntryController.PlaceIn(tab) == place)
         {
             strip.BeginRename(sheet, name);
         }

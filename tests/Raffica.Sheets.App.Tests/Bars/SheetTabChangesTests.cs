@@ -343,7 +343,56 @@ public sealed class SheetTabChangesTests
         Assert.Equal(expected, tabs.Names);
     }
 
+    // The release can be lost, to another program for one: the pointer that comes back without the button drags nothing.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADragEndsWhenTheButtonIsNoLongerDown(bool hasBegun)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two Three");
+        var to = tabs.At(tabs.TabOf("Three"), 10);
+        tabs.Window.MouseDown(tabs.At(tabs.TabOf("One")), MouseButton.Left);
+        if (hasBegun)
+        {
+            Move(tabs, to);
+            Assert.True(tabs.Strip.IsDragging);
+        }
+
+        tabs.Window.MouseMove(to);
+        Layout(tabs.Window);
+        Assert.Equal((false, false), (tabs.Strip.IsDragging, tabs.Strip.DropLine?.IsVisible == true));
+        tabs.Window.MouseUp(to, MouseButton.Left);
+        await tabs.SettleAsync();
+        Assert.Equal(("[One] Two Three", false), (tabs.Names, tabs.Sheet.Tab.IsDirty));
+    }
+
     // ---- the strip as a whole ----
+
+    // The sheet that was moved is the current one, or becomes it. Its tab can go far outside of what was in view.
+    [AvaloniaTheory]
+    [InlineData("Sheet60", "Sheet60", "Sheet1", false)]
+    [InlineData("Sheet1", "Sheet1", "Sheet60", true)]
+    [InlineData("Sheet30", "Sheet30", "Sheet50", true)]
+    [InlineData("Sheet1", "Sheet60", "Sheet30", false)]
+    public async Task TheCurrentTabStaysInViewWhenItsSheetIsMoved(string shown, string moved, string beside, bool isBehind)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, string.Join(' ', Enumerable.Range(1, 60).Select(i => $"Sheet{i}")), shown);
+        Layout(tabs.Window);
+        tabs.AssertInView(shown);
+        _ = tabs.Sheet.Tab.Entries.ChangeSheetsAsync(Raffica.Sheets.Editing.SheetCommands.Move(tabs.Sheet.Tab, tabs.IdOf(moved), tabs.IdOf(beside), isBehind));
+        await tabs.SettleAsync();
+        Layout(tabs.Window);
+        Assert.Contains($"[{moved}]", tabs.Names, StringComparison.Ordinal);
+        tabs.AssertInView(moved);
+
+        // The way back moves it again.
+        tabs.Sheet.Press(PhysicalKey.Z, tabs.Sheet.Command);
+        await tabs.SettleAsync();
+        Layout(tabs.Window);
+        tabs.AssertInView(moved);
+    }
 
     [AvaloniaFact]
     public async Task TheStripStaysOneTabStop()

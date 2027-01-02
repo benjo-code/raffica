@@ -176,7 +176,7 @@ public sealed partial class Workbook : IChangeOwner
 
     private static bool IsToShow(Worksheet sheet) => sheet is { Kind: SheetKind.Cells, Visibility: SheetVisibility.Visible };
 
-    /// <summary>Sets the active sheet for a reader, which must take one of <see cref="Sheets"/>.</summary>
+    /// <summary>Sets the active sheet for a reader, or for an edit that raises the revision itself. It must be one of <see cref="Sheets"/>.</summary>
     internal void FillActiveSheet(SheetId sheet) => _activeSheet = sheet;
 
     internal void FillCalc(CalcSettings calc) => _calc = calc;

@@ -83,6 +83,24 @@ public sealed class SheetTabRenameTests
         Assert.Equal("One [Two]", tabs.Names);
     }
 
+    // The system took the finger away, for a scroll for one: the next one that is lifted there is no double tap.
+    [AvaloniaFact]
+    public async Task ADoubleTapThatWasTakenAwayOpensNoBox()
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two");
+        var at = tabs.At(tabs.TabOf("Two"));
+        IPointer? finger = null;
+        tabs.Strip.List.AddHandler(InputElement.PointerPressedEvent, (_, e) => finger = e.Pointer, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        tabs.Window.TouchEnd(tabs.Window.TouchBegin(at), at);
+        var second = tabs.Window.TouchBegin(at);
+        finger!.Capture(null);
+        tabs.Window.TouchEnd(second, at);
+        await tabs.SettleAsync();
+        Layout(tabs.Window);
+        Assert.Null(tabs.Box);
+    }
+
     [AvaloniaFact]
     public async Task OneClickOpensNoBox()
     {
@@ -640,20 +658,52 @@ public sealed class SheetTabRenameTests
         var tabs = await ManagedTabs.OpenAsync(fixture, string.Join(' ', Enumerable.Range(1, 60).Select(i => $"Sheet{i}")), "Sheet60");
         tabs.Sheet.Tab.ShowSheet(tabs.IdOf(name));
         Layout(tabs.Window);
-        AssertInView(name);
+        tabs.AssertInView(name);
         tabs.Rename(name, "A name that is a good deal long");
         tabs.Sheet.Press(PhysicalKey.Enter);
         await tabs.SettleAsync();
         Layout(tabs.Window);
-        AssertInView("A name that is a good deal long");
+        tabs.AssertInView("A name that is a good deal long");
+    }
 
-        void AssertInView(string shown)
+    // While the last change takes long no other one is taken. The name is gone with the box then, which is said where the user is.
+    [AvaloniaTheory]
+    [InlineData("enter")]
+    [InlineData("cells")]
+    [InlineData("file")]
+    public async Task ANameThatComesWhileAChangeTakesLongIsNotDroppedWithoutAWord(string way)
+    {
+        using var fixture = new WindowFixture();
+        var tabs = await ManagedTabs.OpenAsync(fixture, "One Two Three");
+        var (window, tab) = (tabs.Window, tabs.Sheet.Tab);
+        await window.Flow.OpenAsync(fixture.NewFile("b.xlsx"));
+        window.Workspace.Select(tab);
+        Layout(window);
+        tabs.Rename("Two", "New");
+        using var gate = new ManualResetEventSlim();
+        var held = tabs.Sheet.HoldWorker(gate);
+        _ = tab.Entries.ChangeSheetsAsync(SheetCommands.Rename(tab, tabs.IdOf("Three"), "Last"));
+        await WaitAsync(() => window.Status.Hint == SheetsStrings.StatusWorking);
+        Assert.Equal("New", tabs.Box?.Text);
+        switch (way)
         {
-            var tab = tabs.TabOf(shown);
-            var left = tab.TranslatePoint(default, tabs.Strip.List)!.Value.X;
-            Assert.InRange(left, -0.5, tabs.Strip.List.Bounds.Width);
-            Assert.InRange(left + tab.Bounds.Width, 0, tabs.Strip.List.Bounds.Width + 0.5);
+            case "enter":
+                tabs.Sheet.Press(PhysicalKey.Enter);
+                break;
+            case "cells":
+                tabs.Sheet.Click("B5");
+                break;
+            default:
+                window.Workspace.Select(window.Workspace.Tabs.Single(each => each != tab));
+                break;
         }
+
+        Layout(window);
+        Assert.Equal((null, way == "file" ? "a.xlsx: " + SheetsStrings.ReasonStillWorking : SheetsStrings.ReasonStillWorking), (tabs.Box, window.Status.Message));
+        gate.Set();
+        await WaitAsync(() => held.IsCompleted);
+        await tabs.SettleAsync();
+        Assert.Equal("[One] Two Last", tabs.Names);
     }
 
     [AvaloniaFact]

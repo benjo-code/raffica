@@ -2,6 +2,7 @@ using Raffica.Sheets.Editing;
 using Raffica.Sheets.Model;
 using Raffica.Sheets.Reading;
 using Raffica.Sheets.Tests.Support;
+using Raffica.Sheets.Xlsx;
 using Xunit;
 
 namespace Raffica.SheetsApp.Tests.Reading;
@@ -137,6 +138,30 @@ public sealed class SessionSheetTests : SessionFixture
 
         await ChangeAsync(session, Nth(3), editor => editor.DeleteSheet(Nth(2)));
         Assert.Equal(Nth(expected), (await ChangeAsync(session, Nth(3), editor => editor.DeleteSheet(Nth(3)))).Sheet);
+    }
+
+    // The sheet on screen need not be the active one of the workbook, and that alone is nothing to save.
+    [Fact]
+    public async Task ARefusedChangeLeavesTheWorkbookAsItWas()
+    {
+        XlsxFile? file = null;
+        var session = await OpenAsync(Workbook(Numbers(1), Numbers(1), Numbers(1)), openWorkbook: path => file = XlsxFile.Open(path));
+        await UntilIdleAsync(session);
+        var workbook = file!.Workbook;
+        var before = (workbook.Revision, workbook.ActiveSheet, workbook.IsDirty);
+        Assert.False(workbook.IsDirty);
+
+        var refused = await DoneAsync(session.EditSheetsAsync(Nth(2), editor => editor.RenameSheet(Nth(0), "a/b")));
+        Assert.Equal(EditRefusal.SheetName, refused.Outcome.Refusal);
+        Assert.Equal(before, (workbook.Revision, workbook.ActiveSheet, workbook.IsDirty));
+        await Assert.ThrowsAsync<NotSupportedException>(() => DoneAsync(session.EditSheetsAsync(Nth(2), _ => throw new NotSupportedException())));
+        Assert.Equal(before, (workbook.Revision, workbook.ActiveSheet, workbook.IsDirty));
+
+        // One that is made begins from the sheet on screen, and its undo leads back there.
+        await ChangeAsync(session, Nth(2), editor => editor.AddSheet(0, "New"));
+        Assert.Equal((Nth(3), true), (workbook.ActiveSheet, workbook.IsDirty));
+        await DoneAsync(session.EditAsync(editor => editor.Undo()));
+        Assert.Equal(Nth(2), workbook.ActiveSheet);
     }
 
     [Fact]

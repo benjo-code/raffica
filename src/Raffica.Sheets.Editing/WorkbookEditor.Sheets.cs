@@ -140,6 +140,37 @@ public sealed partial class WorkbookEditor
         static bool IsVisible(Worksheet other) => other.Visibility == SheetVisibility.Visible;
     }
 
+    /// <summary>
+    /// Makes a change of the sheets with another sheet as the active one: that on screen, which the workbook need not know of. It is so only when the change is made, and its undo leads back
+    /// there. A change that is refused, or ends in an exception, leaves the workbook as it was, its revision included.
+    /// </summary>
+    /// <param name="active">The sheet. The active one stays when the workbook does not have it.</param>
+    /// <param name="edit">One of the changes of the sheets.</param>
+    public EditOutcome EditFrom(SheetId active, Func<WorkbookEditor, EditOutcome> edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var (before, isDone) = (workbook.ActiveSheet, false);
+        if (workbook.TrySheet(active, out _))
+        {
+            // No change by itself: that is what the edit is.
+            workbook.FillActiveSheet(active);
+        }
+
+        try
+        {
+            var outcome = edit(this);
+            isDone = outcome.IsDone;
+            return outcome;
+        }
+        finally
+        {
+            if (!isDone)
+            {
+                workbook.FillActiveSheet(before);
+            }
+        }
+    }
+
     private EditOutcome EditSheets(SheetId sheet, SheetListPlan? plan, Action change, RecordedChange? done = null, RecordedChange? back = null)
     {
         var outcome = Edit(
