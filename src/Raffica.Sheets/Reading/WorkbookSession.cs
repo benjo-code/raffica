@@ -361,8 +361,10 @@ internal sealed partial class WorkbookSession : IDisposable
 
             // Who edits has seen the first frame, and the read that a job waits for must not wait for one.
             EndHold();
-            return job.Result;
         }
+
+        _seams.AfterAsked?.Invoke(job.Result);
+        return job.Result;
     }
 
     // Under the gate.

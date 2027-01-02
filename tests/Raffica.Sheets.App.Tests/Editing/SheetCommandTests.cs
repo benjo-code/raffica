@@ -71,6 +71,19 @@ public sealed class SheetCommandTests
         await sheet.SettleAsync();
     }
 
+    /// <summary>Types into a part of an array formula, and is at another sheet when the worker refuses it.</summary>
+    private static async Task RefuseAndLeaveAsync(EditedSheet sheet, SheetId elsewhere)
+    {
+        using var gate = new ManualResetEventSlim();
+        _ = sheet.HoldWorker(gate);
+        sheet.GoTo("A2");
+        sheet.Type("5");
+        sheet.Press(PhysicalKey.Enter);
+        sheet.Tab.ShowSheet(elsewhere);
+        gate.Set();
+        await sheet.SettleAsync();
+    }
+
     /// <summary>The names of all sheets in their order, the one on screen in brackets.</summary>
     private static string Names(EditedSheet sheet) => string.Join(' ', sheet.Tab.Session.Outline.Sheets.Select(each => each.Id == sheet.Tab.ActiveSheet ? $"[{each.Name}]" : each.Name));
 
@@ -587,11 +600,7 @@ public sealed class SheetCommandTests
         var array = "<row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A3\">Two!A1:A3</f><v>1</v></c></row>";
         var sheet = await OpenAsync(fixture, new XlsxBuilder().Sheet(array, name: "One").Sheet(Numbers(3), name: "Two").Sheet(Numbers(3), name: "Three").Build());
         var (one, two) = (sheet.Tab.ActiveSheet, IdOf(sheet, "Two"));
-        sheet.GoTo("A2");
-        sheet.Type("5");
-        sheet.Press(PhysicalKey.Enter);
-        sheet.Tab.ShowSheet(two);
-        await sheet.SettleAsync();
+        await RefuseAndLeaveAsync(sheet, two);
         Assert.NotNull(sheet.Tab.Entries.WaitingReason);
         Assert.Equal(sheet.Tab.Entries.WaitingReason, sheet.Window.Status.Message);
         await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, one));
@@ -667,11 +676,7 @@ public sealed class SheetCommandTests
         await DoneAsync(sheet, SheetCommands.Delete(sheet.Tab, sheet.Tab.ActiveSheet));
         await UndoAsync(sheet);
         sheet.Tab.ShowSheet(IdOf(sheet, "One"));
-        sheet.GoTo("A2");
-        sheet.Type("5");
-        sheet.Press(PhysicalKey.Enter);
-        sheet.Tab.ShowSheet(IdOf(sheet, elsewhere));
-        await sheet.SettleAsync();
+        await RefuseAndLeaveAsync(sheet, IdOf(sheet, elsewhere));
         Assert.NotNull(sheet.Tab.Entries.WaitingReason);
         Assert.Null(EntryController.ReasonOf(sheet.Tab, SheetsCommandIds.Redo));
 

@@ -359,7 +359,9 @@ internal sealed partial class EntryController
         var shown = _tab.ActiveSheet;
         try
         {
-            var reply = await InLineAsync<EditReply?>(async () => ready is not null && await ready is not null ? null : await Send(), ready);
+            // The worker can be done already. What became of it still comes behind what the user does now: inside of it a refused entry would open again and keep him in its cell.
+            var reply = await InLineAsync<EditReply?>(async () => ready is not null && await ready is not null ? null : await Send(), ready)
+                .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.ForceYielding);
             return reply is null ? new Made(null, (await ready!)!) : new Made(reply, RefusalText.Of(reply.Outcome));
         }
         catch (OperationCanceledException)
